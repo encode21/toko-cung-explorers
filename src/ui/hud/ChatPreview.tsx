@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
-import { ChevronRight, Laugh, Send, Smile, Triangle } from "lucide-react";
+import { Laugh, Send, Smile, Triangle } from "lucide-react";
 import { useNet } from "@/net/net-store";
 import { getActiveChannel, sendChat } from "@/net/useWorldChannel";
 import { CHAT_CHANNEL_LABELS, isNearbyChatSender } from "@/net/chat-channels";
@@ -8,6 +8,9 @@ import { useGame } from "@/state/game-store";
 import { useGamePanelLock } from "@/ui/game-ui/GamePanel";
 import { CHAT_EMOTES, selectChatEmote, type ChatEmoteId } from "@/game/social/social-actions";
 import { useVoice } from "@/game/voice/vehicle-voice";
+import { GarageOptions, PetOptions } from "./ChatSummons";
+import { PhoneAppArtwork } from "./PhoneAppArtwork";
+import { useHorizontalRail } from "./use-horizontal-rail";
 import { MountainHotbar } from "./MountainHotbar";
 import { TalkButton } from "./VehicleVoice";
 import "./chat-dock.css";
@@ -20,7 +23,19 @@ const QUICK_MESSAGES = [
   "Tunggu aku!",
   "Sampai jumpa!",
 ];
-type ChatTray = "quick" | "emote";
+const trayLabels = {
+  pets: "Pet",
+  quick: "Quick chat",
+  emote: "Emote",
+  garage: "Garasi",
+};
+type ChatTray = keyof typeof trayLabels;
+const optionsLabels: Record<ChatTray, string> = {
+  pets: "Petku",
+  quick: "Pilihan quick chat",
+  emote: "Pose karakter",
+  garage: "Kendaraanku",
+};
 
 function TypingLock() {
   useGamePanelLock();
@@ -70,7 +85,7 @@ function EmoteGlyph({ id }: { id: ChatEmoteId }) {
   );
 }
 
-/** Bottom-center composer, with quick messages and character poses in an expanding tray. */
+/** The composer stays available above a single horizontal tray. */
 export function ChatPreview() {
   const chat = useNet((s) => s.chat);
   const name = useNet((s) => s.name) || "Pengunjung";
@@ -89,9 +104,8 @@ export function ChatPreview() {
   const sendingRef = useRef(false);
   const dockRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
-  const quickRef = useRef<HTMLButtonElement>(null);
-  const emoteRef = useRef<HTMLButtonElement>(null);
-  const optionsRef = useRef<HTMLDivElement>(null);
+  const rail = useHorizontalRail<HTMLDivElement>(tray ?? undefined);
+  const optionsRef = rail.ref;
   const trayId = useId();
 
   useEffect(() => {
@@ -118,9 +132,14 @@ export function ChatPreview() {
   }, [tray, typing]);
 
   useEffect(() => {
-    optionsRef.current?.scrollTo({ left: 0 });
-    optionsRef.current?.querySelector<HTMLButtonElement>("button")?.focus({ preventScroll: true });
-  }, [tray]);
+    const options = optionsRef.current;
+    if (!options) return;
+    options.scrollLeft = 0;
+    const first =
+      options.querySelector<HTMLButtonElement>('button[aria-pressed="true"]:enabled') ??
+      options.querySelector<HTMLButtonElement>("button:enabled");
+    (first ?? options).focus({ preventScroll: true });
+  }, [tray, optionsRef]);
 
   const latest = chat
     .filter(
@@ -130,13 +149,23 @@ export function ChatPreview() {
     .at(-1);
   const showLatest = latest && !typing && !text && !talking;
   const closeTray = () => {
-    (tray === "quick" ? quickRef : emoteRef).current?.focus({ preventScroll: true });
+    dockRef.current
+      ?.querySelector<HTMLButtonElement>('.mmo-chat-round[aria-expanded="true"]')
+      ?.focus({ preventScroll: true });
     setTray(null);
   };
-  const toggleTray = (next: ChatTray) => {
-    inputRef.current?.blur();
-    setTray((current) => (current === next ? null : next));
-  };
+  const toggleProps = (kind: ChatTray) => ({
+    type: "button" as const,
+    className: "mmo-chat-round mmo-chat-" + kind + "-toggle",
+    "aria-label": trayLabels[kind],
+    title: trayLabels[kind],
+    "aria-expanded": tray === kind,
+    "aria-controls": tray === kind ? trayId : undefined,
+    onClick: () => {
+      inputRef.current?.blur();
+      setTray((current) => (current === kind ? null : kind));
+    },
+  });
   const send = async (value: string, fromInput: boolean) => {
     if (!value.trim() || sendingRef.current) return;
     sendingRef.current = true;
@@ -192,17 +221,10 @@ export function ChatPreview() {
     >
       {typing && <TypingLock />}
       {!tray && !typing && <MountainHotbar />}
-      <button
-        ref={quickRef}
-        type="button"
-        aria-label="Quick chat"
-        title="Quick chat"
-        aria-expanded={tray === "quick"}
-        aria-controls={tray === "quick" ? trayId : undefined}
-        data-chat-quick-toggle
-        className="mmo-chat-round mmo-chat-quick-toggle"
-        onClick={() => toggleTray("quick")}
-      >
+      <button {...toggleProps("pets")} data-chat-pets-toggle>
+        <PhoneAppArtwork kind="pets" />
+      </button>
+      <button {...toggleProps("quick")} data-chat-quick-toggle>
         <ChatGlyph />
       </button>
 
@@ -275,18 +297,11 @@ export function ChatPreview() {
         )}
       </form>
 
-      <button
-        ref={emoteRef}
-        type="button"
-        aria-label="Emote"
-        title="Emote karakter"
-        aria-expanded={tray === "emote"}
-        aria-controls={tray === "emote" ? trayId : undefined}
-        data-chat-emote-toggle
-        className="mmo-chat-round mmo-chat-emote-toggle"
-        onClick={() => toggleTray("emote")}
-      >
+      <button {...toggleProps("emote")} data-chat-emote-toggle>
         <Smile aria-hidden="true" />
+      </button>
+      <button {...toggleProps("garage")} data-chat-garage-toggle>
+        <PhoneAppArtwork kind="garasi" />
       </button>
       <TalkButton className="mmo-chat-round mmo-chat-talk" />
       {!typing && !tray && (
@@ -309,11 +324,29 @@ export function ChatPreview() {
           data-chat-tray={tray}
           className="mmo-chat-tray"
           role="group"
-          aria-label={tray === "quick" ? "Pilihan quick chat" : "Pose karakter"}
+          aria-label={optionsLabels[tray]}
         >
-          <div ref={optionsRef} className="mmo-chat-options">
-            {tray === "quick"
-              ? QUICK_MESSAGES.map((message) => (
+          <div
+            className="mmo-chat-options"
+            tabIndex={-1}
+            {...rail}
+            onKeyDown={(event) => {
+              if (event.key !== "ArrowRight" && event.key !== "ArrowLeft") return;
+              event.preventDefault();
+              const items = Array.from(
+                event.currentTarget.querySelectorAll<HTMLButtonElement>("button:enabled"),
+              );
+              if (!items.length) return;
+              const index = items.findIndex((item) => item === event.target);
+              const next = event.key === "ArrowRight" ? index + 1 : (index < 0 ? 0 : index) - 1;
+              items.at(next % items.length)?.focus();
+            }}
+          >
+            <div className="mmo-chat-items">
+              {tray === "pets" && <PetOptions close={() => setTray(null)} />}
+              {tray === "garage" && <GarageOptions close={() => setTray(null)} />}
+              {tray === "quick" &&
+                QUICK_MESSAGES.map((message) => (
                   <button
                     key={message}
                     type="button"
@@ -323,8 +356,9 @@ export function ChatPreview() {
                   >
                     {message}
                   </button>
-                ))
-              : CHAT_EMOTES.map((item) => (
+                ))}
+              {tray === "emote" &&
+                CHAT_EMOTES.map((item) => (
                   <button
                     key={item.id}
                     type="button"
@@ -337,23 +371,7 @@ export function ChatPreview() {
                     </span>
                   </button>
                 ))}
-          </div>
-          <div className="mmo-chat-tray-tools">
-            <button
-              type="button"
-              aria-label="Pilihan berikutnya"
-              className="mmo-chat-next"
-              onClick={() => {
-                const element = optionsRef.current;
-                if (!element) return;
-                const atEnd = element.scrollLeft + element.clientWidth >= element.scrollWidth - 4;
-                element.scrollTo({
-                  left: atEnd ? 0 : element.scrollLeft + element.clientWidth * 0.8,
-                });
-              }}
-            >
-              <ChevronRight aria-hidden="true" />
-            </button>
+            </div>
           </div>
         </div>
       )}

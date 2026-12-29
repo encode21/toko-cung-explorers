@@ -32,7 +32,7 @@ test("Nila loads only the requested LOD and never shares its skeleton or cache w
   await kirana.ready;
   assert.deepEqual(
     petLoader.mock.calls.map((c) => c.arguments[0]),
-    ["/assets/pets/nila/LOD2.glb", "/assets/pets/kirana/LOD0.glb"],
+    ["/assets/pets/nila/LOD2.glb", "/assets/pets/kirana/LOD0.glb?v=2"],
   );
   assert.equal(parts(far)[0].skeleton.bones.length, 29);
   assert.equal(parts(kirana)[0].skeleton.bones.length, 30);

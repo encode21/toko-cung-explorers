@@ -13,8 +13,8 @@ export const cream = "#fff5dd";
 const ink = "#241926",
   sides = [-1, 1];
 
-export function furBody(b: Pieces, kind: Furry, stage: number, accessory: number) {
-  if (kind === "husky") return huskyBody(b, stage, accessory);
+export function furBody(b: Pieces, kind: Furry, stage: number, wearsCollar: boolean) {
+  if (kind === "husky") return huskyBody(b, stage, wearsCollar);
   const fur = coat[kind];
   const waist = [1.09, 1.035, 0.86, 0.91][stage]!,
     chest = [0.94, 1, 1.02, 1.17][stage]!;

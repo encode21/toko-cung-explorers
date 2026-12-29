@@ -15,7 +15,7 @@ function torso(
   coat: CatCoat,
   stage: number,
   spine: number,
-  accessory: number,
+  wearsCollar: boolean,
   mounted: boolean,
 ) {
   const { pattern } = coat;
@@ -85,22 +85,10 @@ function torso(
         );
       }
   }
-  if (accessory > 1) {
-    const scarf = accessory === 3,
-      col = scarf ? "#ee3152" : "#0bbfae",
-      z = 0.245 * spine,
+  if (wearsCollar) {
+    const z = 0.245 * spine,
       r = persian ? 0.242 : 0.206;
-    p.ring(col, [0, 0.099, z], r, scarf ? 0.038 : 0.027, [1.972, 0, 0]);
-    if (scarf)
-      p.plume(
-        col,
-        [0, 0.028, z + r - 0.041],
-        [0, -0.069, z + r + 0.029],
-        [0.056, -0.161, z + r - 0.004],
-        0.079,
-        0.375,
-        [1, 0, 0],
-      );
+    p.ring("#0bbfae", [0, 0.099, z], r, 0.027, [1.972, 0, 0]);
     p.ball("#ffcc49", [0, 0.071 - r * 0.38, z + r], [0.043, 0.046, 0.031]);
   }
   if (mounted) {
@@ -109,7 +97,7 @@ function torso(
     for (const i of sides)
       p.box("#f7b44e", [i * 0.205, 0.203, -0.072], [0.051, 0.068, 0.361], 0.023);
   }
-  if (mounted || accessory > 1 || persian) body.add(p.mesh());
+  if (mounted || wearsCollar || persian) body.add(p.mesh());
 }
 
 function pawRig(
@@ -242,7 +230,7 @@ function tailRig(body: Group, coat: CatCoat, stage: number, spine: number) {
 export function felineRig(
   kind: CatKind,
   stage: number,
-  accessory: number,
+  wearsCollar: boolean,
   mounted: boolean,
   size: number,
   index = 0,
@@ -258,7 +246,7 @@ export function felineRig(
   const spine = [0.683, 0.825, 0.982, 1][stage]!;
   const height = [0.313, 0.341, 0.397, 0.368][stage]!;
   body.position.y = height;
-  torso(body, coat, stage, spine, accessory, mounted);
+  torso(body, coat, stage, spine, wearsCollar, mounted);
   const neck = [0.246, 0.241, 0.237, 0.235][stage]!;
   const { head, gaze, ears } = felineHead(
     body,

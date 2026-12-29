@@ -38,20 +38,15 @@ export function bridle(skull: Pieces) {
   }
 }
 
-export function barding(body: Pieces, accessory: number) {
+export function barding(body: Pieces, wearsCollar: boolean) {
   mount(body, "body");
   stud(body, bronze, [0, 0.059, 0.595], [0.066, 0.069, 0.025]);
   stud(body, satin, [0, 0.059, 0.606], [0.058, 0.061, 0.022]);
   stud(body, "#fff6dc", [0, 0.059, 0.619], [0.043, 0.045, 0.027]);
   for (const i of [-1, 1]) {
-    // The clasp keeps the colour of an earned scarf or collar.
+    // Match the clasp to the earned collar.
     stud(body, bronze, [i * 0.223, 0.17, 0.386], [0.019, 0.031, 0.031]);
-    stud(
-      body,
-      accessory > 1 ? (accessory === 3 ? "#f6535d" : "#23c0b8") : satin,
-      [i * 0.234, 0.17, 0.386],
-      [0.014, 0.02, 0.02],
-    );
+    stud(body, wearsCollar ? "#23c0b8" : satin, [i * 0.234, 0.17, 0.386], [0.014, 0.02, 0.02]);
     stud(body, gold, [i * 0.159, 0.115, 0.531], [0.014, 0.014, 0.014]);
     stud(body, gold, [i * 0.092, 0.086, 0.577], [0.012, 0.012, 0.012]);
     for (const z of [-0.194, -0.06])

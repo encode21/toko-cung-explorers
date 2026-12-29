@@ -58,7 +58,7 @@ test("the coat bends across adjacent joints at every age", () => {
     ["pegasus", "FrontLeftCoat"],
     ["raptor", "RaptorSpine"],
     ["naga_merah", "DragonSpine"],
-    ["naga", "Tail"],
+    // The seven-joint blue dragon tail uses four weights per vertex (pet-dragon.test.mjs).
     ["shiba", "Tail"],
     ["husky", "Tail"],
   ]) {

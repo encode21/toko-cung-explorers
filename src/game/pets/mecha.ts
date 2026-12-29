@@ -163,7 +163,7 @@ function limb(body: Group, stage: number, i: number, front: boolean, height: num
   return { i, front, z, length, thigh, shin, foot, fit };
 }
 
-export function mechaRig(stage: number, accessory: number, mounted: boolean, size: number) {
+export function mechaRig(stage: number, wearsCollar: boolean, mounted: boolean, size: number) {
   const root = new Group(),
     pivot = new Group();
   root.name = "MechaDragon";
@@ -171,7 +171,7 @@ export function mechaRig(stage: number, accessory: number, mounted: boolean, siz
   root.scale.setScalar(size);
   const height = hipHeights[stage]!;
   const body = chassis(stage, mounted).attach(pivot, [0, height, 0]);
-  const { neck, head, tilt } = mechaNeck(body, stage, accessory, mounted);
+  const { neck, head, tilt } = mechaNeck(body, stage, wearsCollar, mounted);
   const wings = sides.map((i) => mechaWing(body, i, stage));
   const tail = mechaTail(body, stage);
   const legs = sides.flatMap((i) => [

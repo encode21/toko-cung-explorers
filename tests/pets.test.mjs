@@ -1,4 +1,5 @@
 import "./pet-assets.mjs";
+import { createHash } from "node:crypto";
 import { test } from "node:test";
 import { Box3, Group, Vector3 } from "three";
 import { catCoat, catCoats, isCat } from "../src/game/pets/catCoats.ts";
@@ -29,6 +30,9 @@ test("pet looks round-trip across the network at every growth stage", () => {
         assert.ok(isPetLook(look));
         assert.deepEqual(decodePet(look), { kind, stage, accessory });
       }
+  assert.equal(appearance("naga", 0), 94);
+  assert.equal(appearance("naga", 3, 3), 105);
+  assert.equal(appearance("naga", 4, 3), 108);
   assert.equal(appearance("feniks", 4, 3), 138);
   assert.equal(appearance("naga_merah", 0), 139);
   assert.equal(appearance("raptor", 0), 154);
@@ -65,30 +69,9 @@ test("each companion can grow, walk, idle and roll with bounded geometry", async
     }
 });
 
-test("a blue dragon keeps both wings folded and visible on the ground at every age", () => {
-  for (const stage of [0, 1, 2, 3]) {
-    const rig = companionRig("naga", stage);
-    const wings = ["WingLeft", "WingRight"].map((name) => rig.root.getObjectByName(name));
-    for (const speed of [0, 7]) {
-      for (let j = 0; j < 60; j++) {
-        // A free companion stays grounded even when its owner flies.
-        rig.animate(j / 60, 1 / 60, { speed, sit: 0, roll: 0, happy: Infinity }, speed > 0);
-      }
-      rig.root.updateMatrixWorld();
-      assert.ok(rig.body.position.y < 0.7);
-      for (const wing of wings) {
-        assert.ok(wing.visible);
-        const box = new Box3().setFromObject(wing, true);
-        const width = (box.max.x - box.min.x) / rig.root.scale.x;
-        assert.ok(width > 0.23 && width < 0.75 && box.min.y > 0);
-      }
-    }
-    rig.dispose();
-  }
-});
-
+// See pet-dragon.test.mjs for the skinned wing membranes and weighted paw pads.
 test("a flying mount unfolds both wings smoothly and folds them again on landing", () => {
-  for (const kind of ["feniks", "pegasus", "naga"]) {
+  for (const kind of ["feniks", "pegasus"]) {
     const rig = companionRig(kind, 3, 3, true);
     const left = rig.root.getObjectByName("WingLeft");
     const right = rig.root.getObjectByName("WingRight");
@@ -150,7 +133,6 @@ test("four-pawed companions plant their feet, lift each paw in turn and keep the
     "shiba",
     "husky",
     ...breeds,
-    "naga",
     "panda",
     "gorila",
     "pegasus",
@@ -241,7 +223,7 @@ test("the cat follows the owner's footsteps around a corner and stops beside the
   assert.ok(Math.hypot(500 - f.position[0], 500 - f.position[2]) < 1, "teleports along");
 });
 
-test("rewards change the look other players see", () => {
+test("earning a scarf still sends the original appearance ID", () => {
   const pet = (n) => ({
     levels: ["trick", "collar", "scarf"].map((reward, i) => ({ reward, reached: i < n })),
   });
@@ -249,6 +231,51 @@ test("rewards change the look other players see", () => {
     [0, 1, 2, 3].map((n) => petLook(pet(n))),
     [1, 1, 2, 3],
   );
+});
+
+test("every scarf look uses the plain mesh and keeps the other collar distinct", async () => {
+  // Some pets bake the accessory into vertex colours on an existing mesh.
+  async function appearanceOf(kind, accessory) {
+    const rig = companionRig(kind, 3, accessory);
+    try {
+      await rig.ready;
+      const paint = createHash("sha256");
+      rig.root.traverse((part) => {
+        if (!part.isMesh) return;
+        const { position, color } = part.geometry.attributes;
+        paint.update(position.array);
+        if (color) paint.update(color.array);
+      });
+      return paint.digest("hex");
+    } finally {
+      rig.dispose();
+    }
+  }
+  for (const kind of kinds) {
+    const plain = await appearanceOf(kind, 1);
+    assert.equal(await appearanceOf(kind, 3), plain, kind);
+    assert.notEqual(await appearanceOf(kind, 2), plain, kind);
+  }
+});
+
+test("only an adult phoenix grows by 25% and keeps room for its beak", () => {
+  for (const [stage, scale] of [1.554 / 5 / 1.355, 0.73, 0.88, 1.25, 0.84].entries()) {
+    const rig = worldPetRig("feniks", stage, 3);
+    try {
+      assert.deepEqual(rig.root.scale.toArray(), [scale, scale, scale]);
+      if (stage !== 3) {
+        assert.equal(followStop("feniks", stage), 1.25);
+        continue;
+      }
+      rig.animate(0, 1 / 60, { speed: 0, sit: 0, roll: 0, happy: Infinity });
+      rig.root.updateMatrixWorld(true);
+      const stop = followStop("feniks", stage);
+      assert.ok(new Box3().setFromObject(rig.body, true).max.z + 0.3 < stop);
+      assert.ok(stop < 2.6);
+    } finally {
+      rig.dispose();
+    }
+  }
 });
 
 test("saddling an adult keeps the size it had while following", async () => {
@@ -397,7 +424,7 @@ test("Velociraptor breathes at rest, takes alternating steps and keeps planted f
 });
 
 test("new companions stop clear of the owner while still within pet care reach", () => {
-  for (const kind of ["raptor", "naga_merah", "naga_mecha", "gorila", "kirana"]) {
+  for (const kind of ["raptor", "naga_merah", "naga_mecha", "gorila", "kirana", "feniks"]) {
     const pet = createFollower([0, 0, 0], 0);
     for (let i = 0; i < 300; i++) follow(pet, [0, 0, 7], 0, 1 / 60, followStop(kind, 3));
     const distance = Math.hypot(pet.position[0], 7 - pet.position[2]);

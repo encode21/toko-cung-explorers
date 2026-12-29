@@ -176,6 +176,7 @@ export function followStop(kind: PetKind, stage: number) {
   if (kind === "gorila" && stage >= 2) return stage === 3 ? 2.19 : 1.67;
   if (kind === "kirana" && stage === 3) return 1.75;
   if (kind === "raptor" && stage === 3) return 1.55;
+  if (kind === "feniks" && stage === 3) return 1.65;
   return FOLLOW_STOP;
 }
 const TELEPORT = 12;

@@ -244,7 +244,7 @@ export function mechaHead(neck: Group, stage: number, length: number) {
   return head;
 }
 
-export function mechaNeck(body: Group, stage: number, accessory: number, mounted: boolean) {
+export function mechaNeck(body: Group, stage: number, wearsCollar: boolean, mounted: boolean) {
   const b = new Pieces();
   const length = [0.408, 0.546, 0.693, 0.814][stage]!;
   const bands = stage + 2;
@@ -357,13 +357,9 @@ export function mechaNeck(body: Group, stage: number, accessory: number, mounted
       );
     }
   }
-  if (accessory > 1) {
+  if (wearsCollar) {
     // Inset the earned trim in the bottom seam, below the raised gorget.
-    b.ring(accessory === 3 ? "#d14453" : "#209fa9", [0, 0.119, 0], radius(0.119) + 0.036, 0.014, [
-      Math.PI / 2 - 0.26,
-      0,
-      0,
-    ]);
+    b.ring("#209fa9", [0, 0.119, 0], radius(0.119) + 0.036, 0.014, [Math.PI / 2 - 0.26, 0, 0]);
     b.ball("#ffd673", [0, 0.056, radius(0.119) + 0.036], [0.026, 0.026, 0.023]);
   }
   const neck = b.attach(body, [0, 0.091, 0.346]);

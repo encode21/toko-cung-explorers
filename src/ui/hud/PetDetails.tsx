@@ -9,7 +9,6 @@ import {
   Info,
   LockKeyhole,
   Moon,
-  PawPrint,
   Pencil,
   Volleyball,
   Utensils,
@@ -45,12 +44,14 @@ import {
 import { rupiah } from "@/game/warung/model";
 import { GameButton, GameIconButton, GameModal } from "@/ui/game-ui/GamePanel";
 import { PurchaseAmount } from "@/ui/game-ui/PurchaseAmount";
+import { PetRideIcon } from "./PetRideIcon";
 import { PetPreview } from "./PetPreview";
 import "./pet.css";
 
 const bios: Partial<Record<PetKind, string>> = {
   oyen: "Si belang oranye yang dulu suka mampir ke depan rumahmu.",
   persia: "Bulunya lebat sampai ke ekor. Coba lihat mata birunya!",
+  naga: "Naga air ini berjalan dengan dua kaki saat kecil. Lihat sayapnya mengembang saat lepas landas!",
   nila: "Kucing biru dengan liontin C. Coba lihat ujung ekornya saat ia melayang!",
   kirana: "Si penjaga bertanduk emas. Coba cari bintang kecil di punggungnya!",
   doberman: "Langkahnya gesit dan tatapannya waspada. Teman setia untuk menjelajah kota.",
@@ -202,7 +203,7 @@ function Care({ pet, busy, mounted }: { pet: PetData; busy: boolean; mounted: bo
         )}
         {travelLabel && !mounted ? (
           <GameButton disabled={busy} onClick={rideActivePet}>
-            <PawPrint />
+            <PetRideIcon action="mount" />
             {travelLabel}
           </GameButton>
         ) : (
@@ -318,7 +319,7 @@ export function PetDetails({
       <section className="pet-info">
         {showTricks ? (
           <>
-            <div className="pet-tricks">
+            <div className="pet-tricks" data-kind={kind}>
               {visible.map((id) => (
                 <GameButton
                   key={id}

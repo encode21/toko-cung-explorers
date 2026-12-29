@@ -74,10 +74,16 @@ test("care actions track cat growth and leave dog and egg markers alone", async 
   assert.equal(marker("oyen", 0, false, false), heights[3]);
   assert.equal(marker("persia", 0, true), 0.85);
   assert.equal(marker("husky", 435), 0.85);
+  assert.equal(marker("feniks", 435, true), 0.85);
+  assert.equal(marker("feniks", 434), 0.85);
+  assert.ok(marker("feniks", 435) > 2.04);
   assert.equal(marker("kirana", 0, true), 0.85);
   const kirana = [0, 75, 225, 435].map((bond) => marker("kirana", bond));
   assert.ok(kirana.every((h, i) => !i || kirana[i - 1] < h));
   assert.ok(kirana[3] > 2.14 && kirana[3] < 2.3);
+  assert.equal(marker("naga", 0, true), 0.85);
+  const dragons = [0, 75, 225, 435].map((bond) => marker("naga", bond));
+  assert.ok(dragons.every((h, i) => h > [0.31, 1.08, 1.37, 1.64][i]));
 });
 
 test("pet flight uses Bromo's own limits at Jemplang and Jakarta's in town", async (t) => {
@@ -155,6 +161,9 @@ test("a nearby adult follower can be ridden without opening the pet panel", asyn
   }
   const { rideActivePet } = await load("game/pets/actions");
   for (const blocked of [
+    { kind: "naga", egg: true },
+    { kind: "naga", bond: 434 },
+    { kind: "naga", adopted: false },
     { kind: "gorila", egg: true },
     { kind: "gorila", bond: 434 },
     { kind: "gorila", adopted: false },

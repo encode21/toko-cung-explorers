@@ -135,6 +135,7 @@ export function animatePet(
       break;
     }
     case "stand": {
+      if (root.userData["rearFromHips"]) break;
       const a = 0.96 * amount;
       root.rotation.x = -a;
       root.position.y += 0.32 * size * Math.sin(a);

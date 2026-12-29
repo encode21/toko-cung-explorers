@@ -1,5 +1,7 @@
 # Tutorial animasi langkah pet berkaki empat
 
+Untuk setiap pet baru yang berjalan dengan empat kaki, ikuti [standar jalan dan lari pet berkaki empat](standar-langkah-pet.md). Panduan tersebut memuat sembilan tahap dari video acuan, urutan tumpuan, dan cara menguji kaki saat mengejar pemain.
+
 Coba mulai dari Doberman dewasa. Lihat dari samping saat berjalan lurus di lantai berpetak, kemudian dari belakang saat berbelok. Putar ulang satu siklus dengan kecepatan rendah. Gunakan orientasi landscape untuk pratinjau.
 
 ## 1. Cocokkan jarak dan waktu
@@ -40,9 +42,31 @@ Coba **Lompat**, **Dor!**, dan **Berguling**, lalu pilih **Trik** → **Lainnya*
 
 Di kota atau gang, periksa aksi **Tunggangi** setelah pet menetas dan mencapai level 30. Pegasus, Feniks Emas, Naga Biru, Naga Merah, dan Naga Mecha bisa terbang. Velociraptor dan Kirana bisa ditunggangi di darat. Gorila punya aksi khusus **Digendong** di darat. Jenis lain tetap menjadi pendamping. Gunakan aturan di [ride.ts](../src/game/pets/ride.ts) untuk katalog, aksi pemain, dan tampilan pemain lain.
 
-Bandingkan pet saat mengikuti, ditunggangi, dan setelah turun. Gunakan skala dewasa yang sama untuk ketiganya. Periksa sayap naga biru sejak bayi, termasuk saat diam dan berjalan. Sayap terlipat di darat dan membuka bertahap saat lepas landas.
+Bandingkan pet saat mengikuti, ditunggangi, dan setelah turun. Gunakan skala dewasa yang sama untuk ketiganya. Periksa juga aksesorinya. Kalung toska harus mengikuti leher saat pet menunduk. Saat hadiah syal terbuka, pastikan kalung merah tidak muncul di katalog, pada pendamping, atau saat ditunggangi.
 
-Untuk Kirana, uji **Loncat** dengan tombol layar dan Spasi. Ketinggian lompatan mengikuti fisika pemain. Periksa gerak pelana, keempat telapak, dan ekor saat mendarat. Bandingkan LOD0, LOD1, dan LOD2 pada jarak kamera 3, 14, dan 40 meter. Langkah dan posisi penunggang harus berlanjut saat jarak berubah. Jalankan `node --import tsx --test tests/pet-kirana.test.mjs` untuk menguji ketiga berkas.
+### Naga Biru
+
+Di **Info Pet**, bandingkan keempat tahap pertumbuhan. Bayi dan Junior berjalan dengan kedua kaki belakang sambil menggerakkan tangan. Remaja dan Dewasa menapak dengan empat kaki. Periksa sirip sayap saat diam dan berjalan. Coba **Tangan**, **Berdiri**, **Dor!**, dan **Berguling** untuk melihat kontak dengan tanah dari setiap sisi.
+
+Setiap tahap memakai tiga berkas di `public/assets/pets/naga/{0,1,2,3}/LOD{0,1,2}.glb`. Pertahankan urutan sendi dan pose dasar pada setiap LOD dalam satu tahap. [Pemuat bersama](../src/game/pets/skinned-assets.ts) hanya mengganti geometri dan material ketika kamera menjauh. Bandingkan pada jarak 3, 14, dan 40 meter sambil berjalan dan terbang. Periksa agar langkah, posisi pelana, dan kepakan tetap berlanjut.
+
+Di [pengendali Naga Biru](../src/game/pets/dragon.ts), `Idle`, `Blink`, `Breathing`, dan `TailSway` mengisi waktu diam. `Walk` dan `Run` mengikuti kecepatan pemain. `Happy` dan `Sleep` dipakai saat bereaksi dan beristirahat, sedangkan `WingFlap` mengiringi trik lompat. `Takeoff` dan `Landing` menghubungkan gerak di tanah dengan `Hover` dan `Fly`. Saat meluncur, sayap menahan pose awal `Fly`. Saat menukik, pergelangan sayap menyapu ke belakang. Periksa posisi pinggul penunggang pada sendi `Seat` dan dengarkan bunyi saat sayap menekan udara ke bawah.
+
+Amati dari samping saat Naga Biru mulai berjalan, berlari, lalu berhenti. Panjang langkah mengikuti ukuran tubuh. Koreksi jangkauan telapak mengikuti bobot kedua animasi selama pergantian langkah. Leher ikut mengayun dan pandangan tetap ke depan. Saat terbang biasa, siku dan lutut sedikit menekuk mengikuti kepakan. Ketika melesat atau menukik, leher menjulur dan keempat kaki merapat ke perut. Saat melambat, kepala kembali terangkat dan kaki membuka sebelum menapak.
+
+Periksa [urutan pijakan Naga Biru](../src/game/pets/dragon-gallop.ts) dari samping. Saat berlari, kaki kiri dan kanan Remaja dan Dewasa menyentuh lantai bergantian dengan jeda sekitar 18,4% siklus. Bayi dan Junior menolak dengan kedua kaki belakang secara bergantian. Uji saat pemain berlari 7,4 m/s dan saat pet mengejar hingga 9 m/s. Perhatikan telapak di atas garis ubin selama menumpu.
+
+Jalankan `node --import tsx --test tests/pet-dragon.test.mjs tests/pet-stroke.test.mjs` untuk menguji berkas setiap usia, kontak kaki, posisi penunggang, dan perubahan gerak terbang.
+
+### Feniks Emas
+
+Di level 30, skala Feniks Emas bertambah 25% dan bentang sayapnya mencapai sekitar 5,23 m. Putar model di **Info Pet** dan periksa ujung sayap saat mengepak. Setelah turun dari pelana, pastikan ekor terlihat, tombol **Rawat** berada di atas kepala, dan jarak istirahat 1,65 m masih memungkinkan pemain menungganginya kembali.
+
+### Kirana
+
+Untuk Kirana, uji **Loncat** dengan tombol layar dan Spasi. Ketinggian lompatan mengikuti fisika pemain. Periksa gerak pelana, keempat telapak, dan ekor saat mendarat. Bandingkan LOD0, LOD1, dan LOD2 pada jarak kamera 3, 14, dan 40 meter. Bros giok di dada tetap terpasang tanpa tali atau pita merah. Langkah dan posisi penunggang harus berlanjut saat jarak berubah. Jalankan `node --import tsx --test tests/pet-kirana.test.mjs` untuk menguji ketiga berkas.
+
+### Kontrol penerbangan
 
 Uji kontrol penerbangan berikut dengan layar mendatar untuk pet bersayap.
 

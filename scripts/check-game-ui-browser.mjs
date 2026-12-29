@@ -463,7 +463,8 @@ const checkChatDock = async (page, label) => {
       bounds.y + bounds.height <= viewport.height + 1,
     `${label}: chat sits inside the bottom of the viewport`,
   );
-  assert(bounds.width <= 345, `${label}: idle chat stays compact`);
+  const touch = await page.evaluate(() => matchMedia("(pointer: coarse)").matches);
+  if (!touch) assert(bounds.width <= 345, `${label}: idle desktop chat stays compact`);
   const input = await dock.locator("[data-chat-input]").boundingBox();
   const capsule = await dock.getByRole("form", { name: "Chat dunia" }).boundingBox();
   const quick = await dock.locator("[data-chat-quick-toggle]").boundingBox();
@@ -474,8 +475,11 @@ const checkChatDock = async (page, label) => {
   );
   assert(
     input.height >= 24 &&
-      [capsule, quick, emote].every(({ height }) => height >= 32 && height <= 34),
-    `${label}: the chat capsule and side controls use the compact 32px height`,
+      [quick, emote].every(({ height }) => height >= 32 && height <= 34) &&
+      (touch
+        ? capsule.height >= 40 && capsule.width >= Math.min(320, viewport.width * 0.32)
+        : capsule.height === 32),
+    `${label}: larger touch composer with compact side controls`,
   );
   for (const kind of ["quick", "emote"]) {
     const toggle = dock.locator(`[data-chat-${kind}-toggle]`);
@@ -743,7 +747,201 @@ const checkFullscreenMap = async (page, label) => {
   );
   return checkMapCanvas(page, label);
 };
-try {
+// Run these cases in fresh contexts so a chosen pet or vehicle never leaks into other HUD checks.
+async function checkChatCollections(width, height, touch) {
+  const context = await browser.newContext({
+    viewport: { width, height },
+    hasTouch: touch,
+    isMobile: touch,
+  });
+  try {
+    const page = await context.newPage();
+    const label = `${width}x${height}`;
+    page.on("pageerror", (error) => errors.push(error.message));
+    await page.route("**/*", (route) =>
+      new URL(route.request().url()).hostname === "127.0.0.1" ? route.continue() : route.abort(),
+    );
+    await page.goto("http://127.0.0.1:4221/");
+    const dock = page.locator("[data-chat-dock]");
+    await dock.waitFor();
+    await page.evaluate(
+      async (src) => {
+        const { useTravelScene } = await import(src + "/ui/hud/travel-loader.ts");
+        const { kinds } = await import(src + "/game/pets/model.ts");
+        const { loadPets, usePets } = await import(src + "/game/pets/store.ts");
+        const { useGarasi } = await import(src + "/game/garasi/store.ts");
+        const { SHOWROOM_EXHIBITS } = await import(src + "/game/showroom/models.ts");
+        const city = { key: "0/city", art: "kota", title: "Kota", revision: 0 };
+        useTravelScene.setState({ mounted: city, target: city, ready: true });
+        window.game.setState({ inside: false, nearby: null, playerPos: [10, 0.83, 12] });
+        window.channels.setState({ lease: { channel: "CHANNEL-01" } });
+        window.dockCalls = [];
+        window.dockTransport = (op, { action, kind, summonVehicle, summonAt }) => {
+          const owned = window.dockOwned;
+          if (op === "mobility") {
+            if (action === "vehicle-summon")
+              window.dockCalls.push([action, summonVehicle, summonAt]);
+            return { serverTime: Date.now(), vehicles: [], carries: [] };
+          }
+          if (op === "garasi") {
+            const car = SHOWROOM_EXHIBITS.filter((v) => v.kind === "car");
+            const showroom = SHOWROOM_EXHIBITS.filter((v) => v.kind === "showroom");
+            const entries = [...car, ...showroom].filter((v) => owned && v.id !== "bima");
+            return {
+              catalog: { car, showroom, paint: [] },
+              garasi: { owned: entries.map((v) => ({ kind: v.kind, itemId: v.id })) },
+            };
+          }
+          if (action === "select") window.dockCalls.push([action, kind]);
+          const catalog = Object.fromEntries(
+            kinds.map((name) => [
+              name,
+              {
+                name: name.replaceAll("_", " ").replace(/\b\w/g, (letter) => letter.toUpperCase()),
+                owned: owned && name !== "husky",
+                bond: 435,
+                egg: false,
+              },
+            ]),
+          );
+          return {
+            enabled: true,
+            catalog,
+            adopted: owned,
+            kind: kind ?? "oyen",
+            name: catalog[kind ?? "oyen"].name,
+            levels: [],
+            bond: 435,
+            egg: false,
+          };
+        };
+        window.setCollection = async (owned) => {
+          window.dockOwned = owned;
+          useGarasi.setState({ data: null });
+          usePets.setState({ out: false });
+          await loadPets();
+        };
+        await window.setCollection(false);
+      },
+      "/@fs" + root + "src",
+    );
+    await checkChatDock(page, label);
+    await page.screenshot({ path: `${output}/${label}-dock-idle.png` });
+    if (touch) {
+      const area = await page.locator("[data-mobile-move-zone]").boundingBox();
+      const finger = { x: area.x + area.width * 0.4, y: area.y + area.height / 2 };
+      const session = await context.newCDPSession(page);
+      await session.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [finger] });
+      await session.send("Input.dispatchTouchEvent", {
+        type: "touchMove",
+        touchPoints: [{ x: finger.x + 25, y: finger.y - 18 }],
+      });
+      const stick = page.locator('[data-mobile-joystick][data-moving="true"] .mmo-joystick-disc');
+      await stick.evaluate((el) => Promise.all(el.getAnimations().map((a) => a.finished)));
+      assert(
+        !rectanglesOverlap(await stick.boundingBox(), await dock.boundingBox()),
+        label + ": moving analog clears chat",
+      );
+      await session.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+      await session.detach();
+    }
+    const trigger = (el) => (touch ? el.tap() : el.click());
+    const toggle = (name) => dock.locator(`[data-chat-${name}-toggle]`);
+    const tray = (name) => dock.locator(`[data-chat-tray="${name}"]`);
+    for (const [name, message] of [
+      ["pets", "Belum punya pet."],
+      ["garage", "Garasi kosong."],
+    ]) {
+      await trigger(toggle(name));
+      await tray(name).getByRole("status").filter({ hasText: message }).waitFor();
+      await page.keyboard.press("Escape");
+      await tray(name).waitFor({ state: "hidden" });
+    }
+    await page.evaluate(() => window.setCollection(true));
+    const actions = [
+      ["pets", "pet-kind", "naga_merah", "husky", ["select", "naga_merah"]],
+      ["garage", "vehicle-id", "cung-rx7", "bima", ["vehicle-summon", "cung-rx7", "here"]],
+    ];
+    for (const [name, attr, chosen, unowned, expected] of actions) {
+      await trigger(toggle(name));
+      const rail = tray(name).locator(".mmo-chat-options");
+      const item = rail.locator(`[data-${attr}="${chosen}"]`);
+      await item.waitFor({ state: "attached" });
+      assert.equal(await rail.locator(`[data-${attr}="${unowned}"]`).count(), 0);
+      assert.equal(await toggle(name).getAttribute("aria-expanded"), "true");
+      await tray(name).evaluate((el) => Promise.all(el.getAnimations().map((a) => a.finished)));
+      await page.screenshot({ path: `${output}/${label}-dock-${name}.png` });
+      const { x, y, width: w, height: h } = await rail.boundingBox();
+      const trayBounds = await tray(name).boundingBox();
+      assert(w >= trayBounds.width - 10, label + ": choices use the full tray");
+      assert(x >= 0 && x + w <= width && y >= 0 && y + h <= height);
+      assert(
+        await rail.evaluate((el) => {
+          const edge = el.getBoundingClientRect().right;
+          return Array.from(el.querySelectorAll("button")).every((card) => {
+            const { left, right } = card.getBoundingClientRect();
+            return right <= edge + 1 || left >= edge - 1;
+          });
+        }),
+        label + ": " + name + " opens with complete cards",
+      );
+      if (touch) {
+        const session = await context.newCDPSession(page);
+        for (const fraction of [0.85, 0.65, 0.45, 0.25]) {
+          await session.send("Input.dispatchTouchEvent", {
+            type: fraction === 0.85 ? "touchStart" : "touchMove",
+            touchPoints: [{ x: x + fraction * w, y: y + h / 2 }],
+          });
+        }
+        await session.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+        await session.detach();
+      } else {
+        await page.mouse.move(x + w * 0.7, y + h / 2);
+        await page.mouse.down();
+        await page.mouse.move(x + w * 0.4, y + h / 2, { steps: 5 });
+        await page.mouse.up();
+        const left = await rail.evaluate((el) => el.scrollLeft);
+        assert(left > 10, "dragging with the mouse moves the rail");
+        await page.mouse.wheel(0, 110);
+        await page.waitForFunction(({ el, left }) => el.scrollLeft > left, {
+          el: await rail.elementHandle(),
+          left,
+        });
+      }
+      await page.waitForFunction((el) => el.scrollLeft > 10, await rail.elementHandle());
+      assert.deepEqual(await page.evaluate(() => window.dockCalls), [], "scrolling never summons");
+      await trigger(item);
+      await tray(name).waitFor({ state: "hidden" });
+      await page.waitForFunction(() => window.dockCalls.length > 0);
+      assert.deepEqual(await page.evaluate(() => window.dockCalls.splice(0)), [expected]);
+      if (name === "pets") {
+        await trigger(toggle(name));
+        await item.waitFor({ state: "attached" });
+        assert.equal(await item.getAttribute("aria-pressed"), "true");
+        await trigger(item);
+        await tray(name).waitFor({ state: "hidden" });
+        await trigger(toggle(name));
+        assert.equal(await item.getAttribute("aria-pressed"), "false");
+        await trigger(item);
+        await tray(name).waitFor({ state: "hidden" });
+        assert.deepEqual(
+          await page.evaluate(() => window.dockCalls),
+          [],
+          "recall the active pet locally",
+        );
+      }
+    }
+    if (process.env.CHAT_DOCK_ONLY && width !== 667) await checkInlineChat(page, label);
+    assert.deepEqual(errors, []);
+    console.log(
+      `PASS ${label}: quick chat, emotes, empty collections, horizontal scroll and summons`,
+    );
+  } finally {
+    await context.close();
+  }
+}
+
+async function checkGameUI() {
   for (const [width, height] of process.env.GUIDANCE_QA_ONLY ? [] : sizes) {
     const touch = width !== 1280;
     const context = await browser.newContext({
@@ -2157,6 +2355,17 @@ try {
       ? "PASS focused guidance and chat history checks (mock transport)."
       : "PASS six landscape sizes: panels, nested profile/designer/quest, inventory, settings/audio, secret, dialogue, rewards, club/DJ, multitouch, orientation state preservation. Mock transport; not real-device or multiplayer certification.",
   );
+}
+
+try {
+  if (!process.env.GUIDANCE_QA_ONLY) {
+    await checkChatCollections(667, 375, true);
+    await checkChatCollections(740, 360, true);
+    await checkChatCollections(844, 390, true);
+    await checkChatCollections(962, 445, true);
+    await checkChatCollections(1280, 720, false);
+  }
+  if (!process.env.CHAT_DOCK_ONLY) await checkGameUI();
 } finally {
   await browser.close();
   await server.close();

@@ -206,26 +206,14 @@ function equipment(
   ape: boolean,
   stage: number,
   mounted: boolean,
-  accessory: number,
+  wearsCollar: boolean,
   saddle: number,
 ) {
-  if (accessory > 1) {
-    const red = accessory === 3,
-      r = ape ? 0.277 + 0.025 * stage : 0.233 + 0.018 * stage,
+  if (wearsCollar) {
+    const r = ape ? 0.277 + 0.025 * stage : 0.233 + 0.018 * stage,
       y = ape ? 0.081 + 0.016 * stage : 0.115,
       z = ape ? 0.31 : 0.17 + 0.015 * stage;
-    const cloth = red ? "#e64452" : "#0eac99";
-    b.ring(cloth, [0, y, z], r, red ? 0.049 : 0.029, [1.206, 0, 0]);
-    if (red)
-      b.plume(
-        cloth,
-        [0, y - 0.077, z + r - 0.012],
-        [0, y - 0.178, z + r + 0.02],
-        [0.071, y - 0.28, z + r - 0.04],
-        0.125,
-        0.322,
-        [1, 0, 0],
-      );
+    b.ring("#0eac99", [0, y, z], r, 0.029, [1.206, 0, 0]);
     b.ball("#ffc13f", [0, y - 0.154, z + r + 0.018], [0.053, 0.055, 0.029]);
   }
   if (mounted && !ape) {
@@ -259,7 +247,7 @@ function shoulderStars(body: Group) {
 export function safariRig(
   kind: "panda" | "gorila",
   stage: number,
-  accessory: number,
+  wearsCollar: boolean,
   mounted: boolean,
   size: number,
 ) {
@@ -275,7 +263,7 @@ export function safariRig(
   root.add(pivot);
   if (ape) gorillaTorso(b, stage);
   else pandaTorso(b, stage);
-  equipment(b, ape, stage, mounted, accessory, saddleHeight);
+  equipment(b, ape, stage, mounted, wearsCollar, saddleHeight);
   const body = b.attach(pivot, [0, height, 0]);
   const { head, eyes } = ape ? gorillaFace(body, stage) : pandaFace(body, stage);
   const limbs = sides.flatMap((i) => [
