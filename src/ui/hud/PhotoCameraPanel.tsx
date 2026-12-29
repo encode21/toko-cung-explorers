@@ -3,6 +3,7 @@ import {
   Download,
   Gift,
   House,
+  Images,
   Mic,
   MicOff,
   RotateCcw,
@@ -43,9 +44,7 @@ function RecordingTime() {
 export function PhotoCameraPanel({ passenger = false }: { passenger?: boolean } = {}) {
   const photo = usePhoto();
   const drag = useRef<{ id: number; x: number; y: number } | null>(null);
-  const [saveError, setSaveError] = useState(false);
-  const [album, setAlbum] = useState<"kept" | "full" | null>(null);
-  const kept = useRef<string | null>(null);
+  const [album, setAlbum] = useState<"saving" | "kept" | "full" | "failed" | null>(null);
   const [mic, setMic] = useState(false);
   const video = photo.format !== "png";
   const recording = photo.recorder === "recording";
@@ -73,15 +72,16 @@ export function PhotoCameraPanel({ passenger = false }: { passenger?: boolean } 
     ? "Geser bingkai untuk mengatur sudut kamera"
     : "Joystick atau WASD untuk jalan · Geser bingkai untuk membidik";
   if (photo.card) hint = "Atur posisimu, lalu jepret untuk kartu Natal.";
-  if (saveError) hint = "Belum tersimpan. Coba simpan lagi.";
-  else if (photo.error) hint = photo.error;
+  if (photo.error) hint = photo.error;
   else if (photo.preview && album)
-    hint =
-      album === "kept"
-        ? "Tersimpan! Lihat lagi di Album Foto dalam Paspor."
-        : `Foto tersimpan. Album penuh (${ALBUM_LIMIT}), hapus beberapa untuk menambah.`;
+    hint = {
+      saving: "Menyimpan ke Album…",
+      kept: "Tersimpan! Lihat lagi di Album Foto dalam Paspor.",
+      full: `Belum tersimpan. Album penuh (${ALBUM_LIMIT}), hapus beberapa dulu atau unduh fotonya.`,
+      failed: "Belum masuk Album. Coba lagi, atau unduh fotonya.",
+    }[album];
   else if (photo.preview)
-    hint = video ? "Video siap diputar atau disimpan." : "Foto siap! Simpan momenmu.";
+    hint = video ? "Video siap diputar atau disimpan." : "Foto siap! Simpan ke Album atau unduh.";
   else if (photo.recorder === "starting") hint = "Menyiapkan rekaman…";
   else if (photo.recorder === "stopping") hint = "Memproses video…";
   else if (photo.busy) hint = "Memproses foto…";
@@ -215,33 +215,42 @@ export function PhotoCameraPanel({ passenger = false }: { passenger?: boolean } 
       <div className="photo-camera-actions">
         {photo.preview ? (
           <>
-            <GameButton
-              className="photo-save"
-              onClick={() => {
-                try {
-                  const link = document.createElement("a");
-                  link.href = photo.preview!;
-                  link.download = `toko-cung-${photo.mode}-${new Date().toISOString().replace(/[:.]/g, "-")}.${photo.format}`;
-                  document.body.appendChild(link);
-                  link.click();
-                  link.remove();
-                  // The download already succeeded; the album copy is a bonus and is kept once.
+            {!video && (
+              <GameButton
+                className="photo-save"
+                disabled={album === "saving" || album === "kept"}
+                onClick={() => {
+                  setAlbum("saving");
                   const url = photo.preview!;
-                  if (video || kept.current === url) return;
-                  kept.current = url;
                   const [x, , z] = useGame.getState().playerPos;
                   const account = String(useProfile.getState().profile?.id ?? "");
+                  // A slow save must not mark the next photo as kept.
+                  const done = (result: "kept" | "full" | "failed") => {
+                    if (usePhoto.getState().preview === url) setAlbum(result);
+                  };
                   keepPhoto(url, account, photoPlace(x, z)).then(
-                    (ok) => setAlbum(ok ? "kept" : "full"),
-                    () => (kept.current = null),
+                    (ok) => done(ok ? "kept" : "full"),
+                    () => done("failed"),
                   );
-                } catch {
-                  setSaveError(true);
-                }
+                }}
+              >
+                <Images aria-hidden />
+                {album === "kept" ? "Tersimpan" : "Simpan ke Album"}
+              </GameButton>
+            )}
+            <GameButton
+              className={video ? "photo-save" : ""}
+              onClick={() => {
+                const link = document.createElement("a");
+                link.href = photo.preview!;
+                link.download = `toko-cung-${photo.mode}-${new Date().toISOString().replace(/[:.]/g, "-")}.${photo.format}`;
+                document.body.appendChild(link);
+                link.click();
+                link.remove();
               }}
             >
               <Download aria-hidden />
-              {video ? "Simpan video" : "Simpan foto"}
+              {video ? "Simpan video" : "Unduh"}
             </GameButton>
             {!video && christmasSeason() && (
               <GameButton onClick={() => usePhoto.setState({ card: true })}>
@@ -251,7 +260,6 @@ export function PhotoCameraPanel({ passenger = false }: { passenger?: boolean } 
             )}
             <GameButton
               onClick={() => {
-                setSaveError(false);
                 setAlbum(null);
                 photo.retake();
               }}

@@ -98,10 +98,23 @@ try {
   await shot("selfie");
   for (const save of [1, 2]) {
     await page.getByRole("button", { name: "Ambil foto", exact: true }).click();
-    const button = page.getByRole("button", { name: "Simpan foto" });
+    const button = page.getByRole("button", { name: "Simpan ke Album" });
+    if (save === 1) {
+      await page.evaluate(() => {
+        window.openDb = IDBFactory.prototype.open;
+        IDBFactory.prototype.open = () => {
+          throw new Error("blocked");
+        };
+      });
+      await button.click();
+      await page.getByText("Belum masuk Album").waitFor();
+      await shot("save-failed");
+      await page.evaluate(() => (IDBFactory.prototype.open = window.openDb));
+    }
     await button.click();
     await page.getByText("Tersimpan! Lihat lagi").waitFor();
-    if (save === 1) await button.click();
+    assert.ok(await page.getByRole("button", { name: "Tersimpan" }).isDisabled());
+    await shot("saved");
     await page.getByRole("button", { name: "Ambil ulang" }).click();
     await page.waitForFunction(() => window.photo.getState().ready);
   }

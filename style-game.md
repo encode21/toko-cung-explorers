@@ -78,9 +78,9 @@ Untuk panel bertema terang, tetapkan `--world-panel`, `--world-panel-foreground`
 Pilih lensa **Selfie** atau **Kamera Belakang**. Bingkai sudut putih menyisakan dunia
 terlihat, area luar diredupkan, pilihan mode memakai kapsul krem/orange, dan shutter berupa
 lingkaran putih besar. Pilihan zoom **0,5× / 1× / 2×** berada di bawah bingkai dengan target sentuh 44 px: 0,5× memperluas pemandangan, 2× mendekatkan. Zoom berlaku pada Selfie dan Kamera Belakang, ikut tersimpan dalam foto, dan kamera permainan dipulihkan saat ditutup. Geser bingkai atau gunakan tombol panah untuk mengatur sudut; setelah
-jepret tampilkan pratinjau dengan **Simpan foto** cyan dan **Ambil ulang**. Sembunyikan HUD,
+jepret tampilkan pratinjau dengan **Simpan ke Album** cyan, **Unduh** dan **Ambil ulang**. Sembunyikan HUD,
 nama dan balon chat saat memotret. Saat berjalan kaki, tutup kamera untuk kembali ke handphone. Foto PNG mengikuti
-area bingkai dan disimpan di perangkat atas aksi pemain. **Simpan foto** juga menaruh salinan kecil di Album Foto (maksimal 60, tidak diunggah, tidak ada foto yang dihapus otomatis). **Kartu Natal** (1 Desember–6 Januari) membingkai foto dengan ucapan pemain lewat `ChristmasCard`; kartu dibuat di perangkat dan hanya keluar lewat **Simpan** atau **Bagikan**. Saat kamera aktif, gunakan WASD
+area bingkai dan disimpan di perangkat atas aksi pemain. **Simpan ke Album** hanya menaruh salinan kecil di Album Foto (maksimal 60, tidak diunggah, tidak ada foto yang dihapus otomatis) dan memberi pesan jika gagal; **Unduh** hanya mengunduh. **Kartu Natal** (1 Desember–6 Januari) membingkai foto dengan ucapan pemain lewat `ChristmasCard`; kartu dibuat di perangkat dan hanya keluar lewat **Simpan** atau **Bagikan**. Saat kamera aktif, gunakan WASD
 atau joystick kiri untuk berjalan. Pratinjau menahan gerak. Penumpang mengikuti kendaraannya.
 
 **Rekam** memulai video dari bingkai yang sama. Tampilkan durasi, tombol **Stop**, dan

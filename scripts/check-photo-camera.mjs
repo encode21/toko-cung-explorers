@@ -280,8 +280,11 @@ const children = (node) =>
 let panel = PhotoCameraPanel();
 let nodes = children(panel);
 nodes.find((n) => n.props?.className === "photo-save").props.onClick();
-assert(linkClicked, "save triggers PNG download");
-assert.deepEqual(albumCopies, [["blob:photo-1", "qa", "Penanjakan 1"]], "and keeps an album copy");
+assert(!linkClicked, "saving to the album does not download");
+assert.deepEqual(albumCopies, [["blob:photo-1", "qa", "Penanjakan 1"]], "it keeps an album copy");
+nodes.find((n) => n.props?.children?.includes?.("Unduh")).props.onClick();
+assert(linkClicked, "download triggers PNG download");
+assert.equal(albumCopies.length, 1, "and leaves the album alone");
 nodes
   .find((n) => n.type === "button" && n.props.children?.includes?.("Ambil ulang"))
   .props.onClick();

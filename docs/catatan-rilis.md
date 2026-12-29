@@ -62,6 +62,13 @@ Posisi terakhirmu di Bromo juga tersimpan, jadi kamu bisa memilih **Lanjut ke Br
 
 Popup izin menampilkan nama kurir, kendaraan, dan biayanya. Jika kamu mengizinkan dari depan warung, kurir itu terlihat memuat dus lalu berangkat. Admin membutuhkan minimal satu kurir; tanpa kurir, rekrut dulu atau antar sendiri.
 
+### Simpan foto ke Album
+
+- Game-New: Kamera kini punya tombol **Simpan ke Album** dan **Unduh** yang terpisah.
+- Game-Fix: Kamera memberi tahu jika foto belum masuk Album.
+
+Setelah menjepret, pilih **Simpan ke Album** untuk mengisi Album Foto di Paspor, atau **Unduh** untuk menyimpan foto ke perangkatmu. Video tetap memakai **Simpan video**.
+
 ### Karyawan di depan warung
 
 - Game-Fix: Penjaga warung dan kurir kulakan kini terlihat di depan warung, di kota maupun di kampung.
