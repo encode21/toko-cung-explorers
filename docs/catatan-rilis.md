@@ -2,6 +2,13 @@
 
 ## 29 Desember 2026
 
+### Gerakan pedang di Gua Kaldera
+
+- Game-Fix: Langkah menyamping, gerak mundur, dan gerakan menghindar di dungeon kini lebih luwes.
+- Game-Fix: Jejak cahaya mengikuti ayunan pedang dan kamera kembali lebih halus setelah kamu menghindar.
+
+Kunci penjaga, lalu bergerak ke samping atau mundur sambil tetap menghadapnya. Ketuk Serang berulang kali untuk menyambung tebasan atau tahan dan lepaskan untuk menyerang dengan kuat.
+
 ### Kamera di dalam bangunan
 
 - Game-Fix: Kamu bisa mengarahkan kamera ke atas, ke bawah, dan ke sekeliling saat menjelajahi showroom, bioskop, Toko Cung, rumah, warung, garasi, dan bangunan lainnya.

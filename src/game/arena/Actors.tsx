@@ -1,12 +1,14 @@
 /** @jsxImportSource @/game/jsx */
 import { Suspense, useEffect, useMemo, useRef } from "react";
-import { useFrame } from "@react-three/fiber";
+import { useFrame, type RootState } from "@react-three/fiber";
 import { Billboard, Text } from "@react-three/drei";
 import { Group, Vector3, MathUtils, type Mesh, type MeshBasicMaterial, type Object3D } from "three";
 import { BaseAvatarV2 } from "../avatar/BaseAvatarV2";
 import { readParachuteGrip } from "../avatar/hand-grip";
 import { useSceneryModel } from "../engine/model-memory";
 import { guardianRig } from "./guardian-rig";
+import { dungeonStride, dungeonStroke } from "./dungeon-motion";
+import { BladeTrail } from "./BladeTrail";
 import { gripBlade } from "./two-hands";
 import { avatarFromSeed } from "@/identity/avatar";
 import { useProfile } from "@/identity/profile-store";
@@ -50,12 +52,13 @@ function Shadow({ r }: { r: number }) {
   );
 }
 // The relay sends 15 snapshots/s. Bridge at most one interval with measured velocity.
-function useActor(p: Fighter | Mob, position?: Vector3) {
+function useActor(p: Fighter | Mob, position?: Vector3, dungeon = false) {
   const group = useRef<Group>(null);
   const target = useMemo(() => new Vector3(), []);
   const frame = useRef({ sample: p, age: 0, first: true });
   const speed = useRef(0);
-  useFrame((_, dt) => {
+  const travel = useMemo(() => new Vector3(), []);
+  function follow(_: RootState, dt: number) {
     const g = group.current!,
       state = frame.current;
     if (p !== state.sample) {
@@ -81,9 +84,20 @@ function useActor(p: Fighter | Mob, position?: Vector3) {
     speed.current = state.first
       ? 0
       : Math.min(11, Math.hypot(g.position.x - x, g.position.z - z) / Math.max(dt, 0.001));
+    if (dungeon) {
+      // Use the rendered displacement, including local prediction and sideways dodges.
+      target.set(g.position.x - x, 0, g.position.z - z);
+      if (state.first || target.lengthSq() > 16) travel.setScalar(0);
+      else {
+        target.setLength(speed.current).applyAxisAngle(g.up, -g.rotation.y);
+        travel.lerp(target, 1 - Math.exp(-18 * dt));
+      }
+    }
     state.first = false;
-  });
-  return { group, speed };
+  }
+  // Dungeon order: local prediction (-1), travel, stance, avatar mixer and blade trail.
+  useFrame(follow, dungeon ? -0.75 : 0);
+  return { group, speed, travel };
 }
 
 const FALLEN = 1.75;
@@ -168,7 +182,9 @@ export function Hero({
     () => (mine ? own : other) ?? avatarFromSeed(p.id),
     [other, own, mine, p.id],
   );
-  const { group, speed } = useActor(p, position);
+  const { group, speed, travel } = useActor(p, position, dungeon);
+  const stride = useRef<ReturnType<typeof dungeonStride> | null>(null);
+  const dodge = useRef(0);
   const fall = useFall(p.hp);
   const weapon = useRef<Group>(null),
     body = useRef<Group>(null);
@@ -176,35 +192,66 @@ export function Hero({
   const arc = useRef<Mesh>(null),
     streak = useRef<MeshBasicMaterial>(null);
   const swing = useRef(0),
+    lastSwing = useRef(0),
     guard = useRef(0),
     raise = useRef(0);
   const overhead = p.pose === "cut3" || p.pose.startsWith("heavy");
   const mirror = p.pose === "cut2" ? -1 : 1;
+  const slashing =
+    !gun && p.swing > 0 && (!p.pose.startsWith("skill") || (p.pose === "skill1" && p.kit !== 4));
   // Wind up, cut fast, then recover: 0 at rest, 1 at the end of the stroke.
   const stroke = () => {
     const t = swing.current > 0 ? 1 - swing.current / p.swingMax : 1;
-    return { t, cut: MathUtils.smoothstep(t, 0.1, 0.42), rest: MathUtils.smoothstep(t, 0.6, 1) };
+    if (dungeon) return dungeonStroke(t);
+    return {
+      t,
+      cut: MathUtils.smoothstep(t, 0.1, 0.42),
+      rest: MathUtils.smoothstep(t, 0.6, 1),
+      pitch: 0,
+    };
   };
-  useFrame((_, dt) => {
+  function stance(_: RootState, dt: number) {
     const g = body.current!;
-    const strafe = p.vx * Math.cos(p.yaw) + p.vz * Math.sin(p.yaw);
-    g.rotation.z = MathUtils.damp(g.rotation.z, strafe * 0.014, 18, dt);
-    const flinch = dungeon && p.hp > 0 ? p.flash * 1.35 : 0;
-    g.rotation.x = MathUtils.damp(
-      g.rotation.x,
-      p.dash > 0 ? 0.36 : speed.current * 0.009 - flinch,
-      20,
-      dt,
-    );
-    g.scale.y = MathUtils.damp(g.scale.y, p.slide > 0 ? 0.62 : p.dash > 0 ? 0.86 : 1, 26, dt);
+    if (dungeon) {
+      stride.current?.restore();
+      dodge.current = MathUtils.damp(dodge.current, Number(p.dash > 0), p.dash > 0 ? 29 : 14, dt);
+    } else {
+      const strafe = p.vx * Math.cos(p.yaw) + p.vz * Math.sin(p.yaw);
+      g.rotation.z = MathUtils.damp(g.rotation.z, strafe * 0.014, 18, dt);
+      g.rotation.x = MathUtils.damp(
+        g.rotation.x,
+        p.dash > 0 ? 0.36 : speed.current * 0.009,
+        20,
+        dt,
+      );
+      g.scale.y = MathUtils.damp(g.scale.y, p.slide > 0 ? 0.62 : p.dash > 0 ? 0.86 : 1, 26, dt);
+    }
     guard.current = MathUtils.damp(guard.current, Number(p.parry > 0), 27, dt);
     raise.current = MathUtils.damp(raise.current, Number(p.charge > 0.15), 14, dt);
     if (!self || performance.now() > impact.until) swing.current = Math.max(0, swing.current - dt);
+    if (dungeon) {
+      // A repeated snapshot must not rewind the wrist or restart a finished cut.
+      if (p.swing > lastSwing.current) swing.current = p.swing;
+      lastSwing.current = p.swing;
+    }
     if (!gun) {
-      const { cut, rest } = stroke();
+      const { cut, rest, pitch } = stroke();
       const twist = swing.current > 0 && !overhead ? (0.65 - cut * 1.5) * (1 - rest) : 0;
-      g.rotation.y = MathUtils.damp(g.rotation.y, twist * mirror - raise.current * 0.5, 30, dt);
-      if (swing.current > 0 && overhead) g.rotation.x += (cut * 0.34 - 0.12) * (1 - rest);
+      const turn = twist * mirror - raise.current * 0.5;
+      if (dungeon) {
+        const lean = travel.z * (0.006 + dodge.current * 0.018) - p.flash * 1.35;
+        g.rotation.x = MathUtils.damp(g.rotation.x, lean + (overhead ? pitch : 0), 24, dt);
+        g.rotation.y = MathUtils.damp(g.rotation.y, turn + travel.x * 0.026, 30, dt);
+        g.rotation.z = MathUtils.damp(
+          g.rotation.z,
+          -travel.x * (0.014 + dodge.current * 0.017),
+          22,
+          dt,
+        );
+      } else {
+        g.rotation.y = MathUtils.damp(g.rotation.y, turn, 30, dt);
+        if (swing.current > 0 && overhead) g.rotation.x += (cut * 0.34 - 0.12) * (1 - rest);
+      }
     }
     if (p.hp <= 0) {
       const { t, tip, gone } = fall.step(dt);
@@ -217,33 +264,47 @@ export function Hero({
       if (fall.rise()) g.scale.setScalar(1);
       group.current!.visible = true;
     }
-    if (p.swing > swing.current + 0.07) swing.current = p.swing;
+    if (!dungeon && p.swing > swing.current + 0.07) swing.current = p.swing;
     if (arc.current && streak.current) {
       const { t, cut } = stroke();
       arc.current.rotation.z = -0.85 + cut * 2.1 + (overhead ? 0.25 : 0);
       streak.current.opacity = Math.sin(Math.PI * Math.min(1, t / 0.7)) ** 2 * 0.8;
     }
-  });
+  }
+  useFrame(stance, dungeon ? -0.5 : 0);
   function pose(scene: Object3D) {
     const g = body.current,
       held = weapon.current;
     if (!g || !held) return;
     if (!gun) {
-      // Overhead blows fall from behind the head. The others sweep level, along the drawn arc.
       const { cut, rest } = stroke();
       const active = swing.current > 0 ? 1 - rest : 0;
+      if (dungeon && p.hp > 0) {
+        if (stride.current?.scene !== scene)
+          stride.current = scene.getObjectByName("LeftLeg") ? dungeonStride(scene) : null;
+        const plant = active * (0.35 + cut * 0.65);
+        const drop = dodge.current * 0.17 + guard.current * 0.06 + raise.current * 0.09;
+        stride.current?.apply(
+          g.quaternion,
+          travel,
+          drop + plant * (overhead ? 0.14 : 0.085),
+          plant * mirror,
+        );
+      }
+      // Overhead blows fall from behind the head. The others sweep level, along the drawn arc.
       const high = Math.max(raise.current, overhead ? active : 0);
       const level = overhead ? 0 : active;
       const drop = swing.current > 0 ? cut : 0;
       const side = mirror * (cut * 2.6 - 1.3);
+      const carry = dungeon ? (travel.length() * 0.036 + dodge.current * 0.29) * (1 - level) : 0;
       const { lerp } = MathUtils;
       held.rotation.set(
-        lerp(lerp(lerp(0.85, 1.45, level), -0.05 + drop * 1.85, high), 0.25, guard.current),
+        lerp(lerp(lerp(0.85, 1.45, level) + carry, -0.05 + drop * 1.85, high), 0.25, guard.current),
         0,
-        lerp(lerp(lerp(-0.5, side, level), 0, high), 1.2, guard.current),
+        lerp(lerp(lerp(-0.5, side, level) - carry, 0, high), 1.2, guard.current),
       );
       hand.set(
-        lerp(0.04, -Math.sin(side) * 0.17, level) * (1 - high),
+        (lerp(0.04, -Math.sin(side) * 0.17, level) + carry * 0.17) * (1 - high),
         lerp(lerp(-0.13, -0.04, level), 0.2 - drop * 0.34, high),
         lerp(0.3, 0.38, high),
       );
@@ -299,9 +360,14 @@ export function Hero({
           />
         </mesh>
       )}
-      {!gun &&
-        p.swing > 0 &&
-        (!p.pose.startsWith("skill") || (p.pose === "skill1" && p.kit !== 4)) && (
+      {dungeon ? (
+        <BladeTrail
+          weapon={weapon}
+          color={aura}
+          active={p.hp > 0 && (p.dash > 0 || (slashing && p.swing > p.swingMax * 0.43))}
+        />
+      ) : (
+        slashing && (
           <mesh
             ref={arc}
             rotation={overhead ? [0, Math.PI / 2, 0] : [Math.PI / 2, 0.22 * mirror, 0]}
@@ -313,7 +379,8 @@ export function Hero({
             />
             <meshBasicMaterial ref={streak} color={aura} transparent depthWrite={false} side={2} />
           </mesh>
-        )}
+        )
+      )}
     </group>
   );
 }

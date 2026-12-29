@@ -219,6 +219,8 @@ function Battle({ m, id, view }: { m: Match; id: string; view?: string | undefin
     eye: 1.42,
     reach: 0,
     shoulder: 0,
+    boss: 0,
+    close: 0,
     aim: 0,
     bob: 0,
     roll: 0,
@@ -382,24 +384,30 @@ function Battle({ m, id, view }: { m: Match; id: string; view?: string | undefin
     if (!m.gun) {
       const dir = offset;
       const boss = m.bots.find((b) => b.boss && b.hp > 0);
-      const close = boss ? Math.max(0, 1 - Math.hypot(p.x - boss.x, p.z - boss.z) / 10) : 0;
       const hunt = m.mode === "hunt";
-      const follow = boss ? 4.58 + close * 1.56 : hunt ? 3.95 : 3.32;
-      cam.position.y += boss ? 0.89 + close * 0.54 : hunt ? 0.17 : -0.15;
-      if (hunt) cam.rotation.x -= boss ? 0.14 - close * 0.2 : 0.11;
+      if (hunt) {
+        const ease = rig.reach ? 1 - Math.exp(-dt * 7) : 1;
+        const close = boss ? Math.max(0, 1 - Math.hypot(p.x - boss.x, p.z - boss.z) / 10) : 0;
+        rig.boss += (Number(!!boss) - rig.boss) * ease;
+        rig.close += (close - rig.close) * ease;
+        cam.position.y += 0.17 + 0.72 * rig.boss + rig.close * 0.54;
+        cam.rotation.x -= 0.11 + 0.03 * rig.boss - rig.close * 0.2;
+      } else cam.position.y -= 0.15;
+      const follow = hunt ? 3.95 + 0.63 * rig.boss + rig.close * 1.56 : 3.32;
       const side = offset.set(Math.cos(yaw), 0, Math.sin(yaw));
       const shoulder = Math.max(
         0,
-        Math.min(boss ? 1.4 : 1.21, rayMap(m.map, cam.position, side) - 0.2),
+        Math.min(1.21 + 0.19 * rig.boss, rayMap(m.map, cam.position, side) - 0.2),
       );
       rig.shoulder = Math.min(shoulder, rig.shoulder + (shoulder - rig.shoulder) * blend);
       cam.position.addScaledVector(side, rig.shoulder);
       cam.getWorldDirection(dir).negate();
-      const reach = Math.max(
-        0.1,
-        Math.min(follow + (body.dash > 0 ? 0.55 : 0), rayMap(m.map, cam.position, dir) - 0.28),
-      );
-      rig.reach = rig.reach ? Math.min(reach, rig.reach + (reach - rig.reach) * blend) : reach;
+      // Ease back in after a dodge. Only an obstruction should shorten the boom instantly.
+      const clearance = Math.max(0.1, rayMap(m.map, cam.position, dir) - 0.28);
+      const reach = Math.min(follow + (body.dash > 0 ? 0.55 : 0), clearance);
+      if (!rig.reach) rig.reach = reach;
+      const followRate = hunt && reach < rig.reach ? 1 - Math.exp(-dt * 9) : blend;
+      rig.reach = Math.min(hunt ? clearance : reach, rig.reach + (reach - rig.reach) * followRate);
       cam.position.addScaledVector(dir, rig.reach);
       const lift = Math.max(0, 1 - rig.reach / 3);
       cam.position.y += lift * 3.25;

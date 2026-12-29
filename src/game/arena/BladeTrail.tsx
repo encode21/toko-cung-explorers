@@ -1,0 +1,83 @@
+/** @jsxImportSource @/game/jsx */
+import { useMemo, useRef, type RefObject } from "react";
+import { useFrame } from "@react-three/fiber";
+import { AdditiveBlending, DoubleSide, Vector3, type Group, type Mesh } from "three";
+
+// One tapered strip, sampled after the avatar has placed the hilt in both hands.
+const samples = 16;
+const indices = new Uint16Array(
+  Array.from({ length: samples - 1 }, (_, i) => {
+    const j = i * 2;
+    return [j, j + 1, j + 2, j + 2, j + 1, j + 3];
+  }).flat(),
+);
+
+export function BladeTrail({
+  weapon,
+  color,
+  active,
+}: {
+  weapon: RefObject<Group | null>;
+  color: string;
+  active: boolean;
+}) {
+  const mesh = useRef<Mesh>(null);
+  const history = useMemo(
+    () =>
+      Array.from({ length: samples }, () => ({
+        tip: new Vector3(),
+        inner: new Vector3(),
+        age: 1,
+      })),
+    [],
+  );
+  const positions = useMemo(() => new Float32Array(samples * 6), []);
+  const colors = useMemo(() => new Float32Array(samples * 8).fill(1), []);
+  useFrame((_, dt) => {
+    const blade = weapon.current,
+      strip = mesh.current!;
+    strip.visible = false;
+    if (!blade || (!active && history[0]!.age > 0.12)) return;
+    for (const sample of history) sample.age += dt;
+    if (active) {
+      const latest = history.pop()!;
+      blade.localToWorld(latest.tip.set(0, 1.56, 0));
+      blade.localToWorld(latest.inner.set(0, 0.81, 0));
+      latest.age = 0;
+      history.unshift(latest);
+    }
+    let count = 0;
+    for (const { inner, tip, age } of history) {
+      if (age > 0.12) break;
+      inner.toArray(positions, count * 6);
+      tip.toArray(positions, count * 6 + 3);
+      colors[count * 8 + 3] = 0;
+      colors[count * 8 + 7] = 0.85 * (1 - age / 0.12);
+      count++;
+    }
+    if (count < 2) return;
+    strip.visible = true;
+    strip.geometry.setDrawRange(0, (count - 1) * 6);
+    strip.geometry.getAttribute("position").needsUpdate = true;
+    strip.geometry.getAttribute("color").needsUpdate = true;
+  });
+  return (
+    <mesh ref={mesh} frustumCulled={false} matrixWorldAutoUpdate={false}>
+      <bufferGeometry>
+        <bufferAttribute attach="index" args={[indices, 1]} />
+        <bufferAttribute attach="attributes-position" args={[positions, 3]} />
+        <bufferAttribute attach="attributes-color" args={[colors, 4]} />
+      </bufferGeometry>
+      <meshBasicMaterial
+        color={color}
+        vertexColors
+        transparent
+        toneMapped={false}
+        blending={AdditiveBlending}
+        side={DoubleSide}
+        depthWrite={false}
+        forceSinglePass
+      />
+    </mesh>
+  );
+}
