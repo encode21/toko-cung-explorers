@@ -252,8 +252,7 @@ function Upload({
     if (background && !start && !preparation.current?.next().done) return;
     // Hide the previous batch so the final frame never redraws the entire car.
     let end = background ? Math.min(start + batch, car.meshes.length) : car.meshes.length;
-    if (background && tabletUpload && !npcTraffic)
-      end = uploadTabletMaps(gl, car.meshes, start, end);
+    if (background && tabletUpload) end = uploadTabletMaps(gl, car.meshes, start, end);
     for (let i = Math.max(0, start - batch); i < end; i++) car.meshes[i]!.visible = i >= start;
     cursor.current = end;
     if (end === car.meshes.length) {

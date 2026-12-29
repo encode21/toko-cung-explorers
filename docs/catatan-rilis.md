@@ -2,6 +2,12 @@
 
 ## 29 Desember 2026
 
+### Lalu lintas Jakarta di tablet Android
+
+- Game-Fix: Di tablet Android, mobil warga kini lebih ringan saat melintas di jalan yang ramai.
+
+Perubahan ini berlaku otomatis saat kamu berjalan kaki atau berkendara. Tampilan mobil pribadi dan modifikasi dari Bengkel tetap sama.
+
 ### Setelah game diperbarui
 
 - Game-Fix: Kalau ada pembaruan saat kamu bermain, layar "Halaman gagal dimuat" kini beralih sendiri ke versi terbaru.
