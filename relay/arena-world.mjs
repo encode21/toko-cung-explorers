@@ -1,5 +1,6 @@
 // Metres, Y up. The renderer and authoritative simulation share the same solid bounds.
 // spread is the hip-fire cone in radians. head multiplies damage. kick lifts the aim per shot.
+// pace scales the carrier's speed: light guns run, heavy ones trudge.
 export const weapons = [
   {
     name: "Assault Rifle",
@@ -12,6 +13,7 @@ export const weapons = [
     spread: 0.024,
     head: 1.6,
     kick: 0.0075,
+    pace: 1,
   },
   {
     name: "SMG",
@@ -24,6 +26,7 @@ export const weapons = [
     spread: 0.034,
     head: 1.5,
     kick: 0.0048,
+    pace: 1.05,
   },
   {
     name: "Shotgun",
@@ -37,6 +40,7 @@ export const weapons = [
     spread: 0.062,
     head: 1,
     kick: 0.03,
+    pace: 1,
   },
   {
     name: "Sniper",
@@ -49,6 +53,7 @@ export const weapons = [
     spread: 0.055,
     head: 2,
     kick: 0.034,
+    pace: 0.92,
   },
   {
     name: "Pistol",
@@ -61,6 +66,7 @@ export const weapons = [
     spread: 0.014,
     head: 1.7,
     kick: 0.012,
+    pace: 1.08,
   },
 ];
 // First five entries follow the sword roles. The last one restores the player's look.
@@ -331,8 +337,10 @@ export function moveBody(a, map, dx, dz) {
     for (const b of map.boxes) {
       if (!trail && a.y >= b.h - 0.001) continue;
       if (Math.abs(a.x - b.x) < b.w / 2 + r && Math.abs(a.z - b.z) < b.d / 2 + r) {
-        a[axis] = old;
-        break;
+        // Rest against the face at any frame rate. Someone already inside must not jump across.
+        const face = (axis === "x" ? b.w : b.d) / 2 + r;
+        const from = old - b[axis];
+        a[axis] = Math.abs(from) < face ? old : b[axis] + Math.sign(from) * (face + 1e-4);
       }
     }
   }
@@ -367,7 +375,9 @@ export function wallNear(a, map) {
 export function beginMove(p, i, press, map, gun) {
   const grounded = p.y <= ground(p, map) + 0.001 && p.vy <= 0;
   if (gun && press.jump) p.jumpBuffer = 0.12;
-  if (p.moveCD > 0 || !(press.dash || (gun && press.slide && grounded))) return;
+  if (gun && press.slide) p.slideBuffer = 0.12;
+  if (p.moveCD > 0 || !(press.dash || (p.slideBuffer > 0 && grounded))) return;
+  p.slideBuffer = 0;
   const a = p.yaw + Math.atan2(i.x, i.z || (!i.x ? 1 : 0));
   p.dx = Math.sin(a);
   p.dz = -Math.cos(a);
@@ -408,7 +418,8 @@ export function motion(p, i, map, gun, dt) {
     p.ads = !!i.aim && p.reload <= 0;
     p.crouch += (Number(p.slide > 0) - p.crouch) * (1 - Math.exp(-dt * 19));
   }
-  const stride = gun && p.ads ? 4.6 : i.run && !(gun && p.reload > 0) ? 10.4 : 6.8;
+  const pace = gun ? weapons[p.slot ? 4 : p.kit].pace : 1;
+  const stride = pace * (gun && p.ads ? 4.6 : i.run && !(gun && p.reload > 0) ? 10.4 : 6.8);
   const speed =
     // A blade commits the body: slower while it swings, slower still while it charges.
     (stride * (p.slow > 0 ? 0.45 : 1) * (gun ? 1 : p.charge > 0 ? 0.32 : p.swing > 0 ? 0.5 : 1)) /
@@ -504,6 +515,6 @@ export function motion(p, i, map, gun, dt) {
     p.vy = 0;
     if (!i.jump) p.fuel = Math.min(100, p.fuel + dt * 32);
   }
-  for (const key of ["dash", "slide", "moveCD", "pull", "grace", "jumpBuffer"])
+  for (const key of ["dash", "slide", "moveCD", "pull", "grace", "jumpBuffer", "slideBuffer"])
     p[key] = Math.max(0, p[key] - dt);
 }

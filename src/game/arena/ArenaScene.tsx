@@ -28,7 +28,8 @@ import { controls, gunView, movement } from "./input";
 import { Battleground } from "./Battleground";
 import { Guardian, Hero } from "./Actors";
 import { Gun } from "./Weapons";
-import { reloadPose } from "./gun-motion";
+import { newTrigger, pullTrigger, punch, reloadPose, spring, swapTrigger } from "./gun-motion";
+import { createPrediction } from "./prediction";
 import { ArenaLineup } from "./ArenaLineup";
 import { FieldHands } from "./Gunner";
 import { sound, warmBlade } from "./sounds";
@@ -236,6 +237,10 @@ function Battle({ m, id, view }: { m: Match; id: string; view?: string | undefin
   const offset = useMemo(() => new Vector3(), []);
   const hand = useRef<Group>(null);
   const predicted = useRef<Fighter | null>(null);
+  const prediction = useMemo(createPrediction, []);
+  /** What is left of the last correction. It fades instead of jumping. */
+  const error = useMemo(() => new Vector3(), []);
+  const trigger = useRef(newTrigger());
   const cameraMotion = useRef({
     eye: 1.42,
     reach: 0,
@@ -246,21 +251,23 @@ function Battle({ m, id, view }: { m: Match; id: string; view?: string | undefin
     aim: 0,
     bob: 0,
     roll: 0,
-    dip: 0,
+    dip: { x: 0, v: 0 },
     fall: 0,
     kick: 0,
+    recoil: { x: 0, v: 0 },
+    lift: 0,
+    rush: 0,
+    step: 0,
     punch: 0,
     climb: 0,
     flash: 0,
-    shot: 0,
-    fired: 0,
     sprint: 0,
     reload: 0,
     switchAt: 0,
     yaw: 0,
     pitch: 0,
-    swayX: 0,
-    swayY: 0,
+    swayX: { x: 0, v: 0 },
+    swayY: { x: 0, v: 0 },
   });
   const eyes = useRef({ id: "", yaw: 0, pitch: 0 });
   const muzzle = useRef<Group>(null);
@@ -297,8 +304,21 @@ function Battle({ m, id, view }: { m: Match; id: string; view?: string | undefin
     if (initial.current !== key) {
       initial.current = key;
       cameraMotion.current.reach = 0;
-      cameraMotion.current.fired = p.fired;
+      trigger.current = newTrigger(p.fired);
+      prediction.clear();
+      error.setScalar(0);
       position.copy(offset);
+    } else if (m.gun && self && !m.pause && p.hp > 0 && predicted.current) {
+      const body = { ...p };
+      prediction.replay(body, m.map, movement.sent.get(p.ack));
+      const { x, y, z } = predicted.current;
+      error.x += x - body.x;
+      error.y += y - body.y;
+      error.z += z - body.z;
+      if (error.length() > 4.5) error.setScalar(0);
+      age.current = 0;
+      predicted.current = body;
+      return;
     } else if (
       self &&
       !m.pause &&
@@ -309,9 +329,13 @@ function Battle({ m, id, view }: { m: Match; id: string; view?: string | undefin
       // Ignore pre-dash packets only until the relay consumes this input.
       return;
     } else if (position.distanceTo(offset) > 4.5) position.copy(offset);
+    if (m.gun) {
+      prediction.clear();
+      error.setScalar(0);
+    }
     age.current = 0;
     predicted.current = { ...p };
-  }, [p, offset, position, key, self, m.pause]);
+  }, [p, offset, position, key, self, m.pause, m.gun, m.map, prediction, error]);
   useFrame(({ camera }, dt) => {
     if (!p || p.team < 0 || p.waiting) return;
     const sim = predicted.current;
@@ -353,9 +377,21 @@ function Battle({ m, id, view }: { m: Match; id: string; view?: string | undefin
     ) {
       age.current += dt;
       sim.yaw = yaw;
-      if (movement.seq > p.ack && movement.until > performance.now())
-        beginMove(sim, controls, busy ? {} : movement.press, m.map, m.gun);
-      motion(sim, busy ? { x: 0, z: 0 } : controls, m.map, m.gun, Math.min(dt, 0.05));
+      if (m.gun) {
+        const { x, z, run, jump, aim } = controls;
+        const drive = busy
+          ? { x: 0, z: 0, run: false, jump: false, aim: false, press: {} }
+          : { x, z, run, jump, aim, press: movement.press };
+        prediction.advance(
+          sim,
+          { ...drive, yaw, at: performance.now(), dt: Math.min(dt, 0.05), seq: movement.seq },
+          m.map,
+        );
+      } else {
+        if (movement.seq > p.ack && movement.until > performance.now())
+          beginMove(sim, controls, busy ? {} : movement.press, m.map, false);
+        motion(sim, busy ? { x: 0, z: 0 } : controls, m.map, false, Math.min(dt, 0.05));
+      }
     }
     const tapped = movement.press["fire"];
     const swapping = movement.press["swap"];
@@ -364,57 +400,58 @@ function Battle({ m, id, view }: { m: Match; id: string; view?: string | undefin
     const body = sim ?? p;
     const rig = cameraMotion.current;
     const blend = 1 - Math.exp(-dt * 17);
-    position.lerp(offset.set(body.x, body.y, body.z), 1 - Math.exp(-dt * 36));
+    offset.set(body.x, body.y, body.z);
+    if (m.gun && self && p.hp > 0)
+      position.copy(offset).add(error.multiplyScalar(Math.exp(-dt * 12)));
+    else position.lerp(offset, 1 - Math.exp(-dt * 36));
     const cam = camera as PerspectiveCamera;
     const kit = p.slot ? 4 : p.kit;
     if (m.gun) {
       // Show the shot on the trigger. The relay still decides ammo, hits and damage.
       const now = performance.now();
-      const ready = p.hp > 0 && p.ammo[p.slot]! > 0 && p.reload <= 0 && !m.pause && m.intro <= 0;
-      if (swapping) rig.switchAt = now + 200;
-      if (p.hp <= 0) {
-        rig.fired = rig.flash = rig.kick = rig.climb = rig.shot = 0;
+      const ready =
+        self && p.hp > 0 && p.reload <= 0 && !busy && !m.pause && m.intro <= 0 && m.breakTime <= 0;
+      if (swapping) {
+        rig.switchAt = now + 200;
+        swapTrigger(trigger.current, now, p.slot);
       }
-      // Predict the trigger press once. Sustained fire follows confirmed rounds, not a second timer.
-      const predict =
-        self &&
-        tapped &&
-        !loading &&
-        ready &&
-        !busy &&
-        m.breakTime <= 0 &&
-        now >= rig.switchAt &&
-        now >= rig.shot &&
-        p.attack <= 0 &&
-        rig.fired === p.fired;
-      const shot = predict || (p.hp > 0 && p.fired > rig.fired);
+      // Give the relay time to answer a reload before showing another shot.
+      if (loading && p.ammo[p.slot]! < weapons[kit]!.ammo) trigger.current.next = now + 250;
+      if (p.hp <= 0) {
+        trigger.current = newTrigger();
+        rig.flash = rig.climb = rig.lift = 0;
+        rig.recoil = { x: 0, v: 0 };
+      }
+      const pulled = ready && (controls.fire || !!tapped);
+      const shot = p.hp > 0 && pullTrigger(trigger.current, now, p, pulled);
       if (shot) {
-        rig.fired++;
-        rig.shot = now + weapons[kit]!.delay * 1000;
-        rig.kick += [0.034, 0.024, 0.09, 0.11, 0.045][kit]!;
+        punch(rig.recoil, [0.034, 0.024, 0.09, 0.11, 0.045][kit]!, 30);
         rig.flash = 0.05;
         muzzle.current?.rotation.set(0, 0, Math.random() * Math.PI);
         muzzle.current?.scale.setScalar((kit === 1 || kit === 4 ? 0.75 : 1) + Math.random() * 0.35);
         if (kit !== 3 || self) eject.current?.(camera);
         if (self) {
           const lift = weapons[kit]!.kick * (controls.aim ? 0.7 : 1);
-          controls.pitch = Math.min(1.42, controls.pitch + lift);
+          rig.lift += lift;
           controls.yaw += (Math.random() - 0.5) * lift;
-          rig.climb += lift;
         }
         if (self || replay) sound("shot", kit, true);
       }
-      rig.kick *= Math.exp(-dt * 13);
+      spring(rig.recoil, 0, 30, 1, dt);
       rig.flash -= dt;
+      const rise = rig.lift * (1 - Math.exp(-dt * 45));
+      rig.lift -= rise;
+      rig.climb += rise;
+      if (self) controls.pitch = Math.min(1.42, controls.pitch + rise);
       // Let go of the trigger and most of the climb settles back.
-      if (self && now > rig.shot + 60) {
+      if (self && now > trigger.current.next + 60) {
         const back = rig.climb * (1 - Math.exp(-dt * 9));
         rig.climb -= back;
         controls.pitch -= back * 0.7;
       }
       if (muzzle.current) muzzle.current.visible = rig.flash > 0;
     }
-    const recoil = m.gun ? rig.kick : 0;
+    const recoil = m.gun ? rig.recoil.x : 0;
     cam.position.copy(position);
     const down = m.gun && p.hp <= 0;
     // Down: the view drops to the floor and rolls onto its side.
@@ -423,9 +460,11 @@ function Battle({ m, id, view }: { m: Match; id: string; view?: string | undefin
     cam.position.y += m.gun ? rig.eye : 1.35;
     let roll = 0;
     if (m.gun) {
-      if (body.vy === 0 && rig.fall < -7) rig.dip = Math.min(0.3, -rig.fall * 0.015);
+      if (!still && body.vy === 0 && rig.fall < -7)
+        punch(rig.dip, Math.min(0.24, -rig.fall * 0.012), 13);
       rig.fall = body.vy;
-      rig.dip *= Math.exp(-dt * 9);
+      spring(rig.dip, 0, 13, 0.8, dt);
+      cam.position.y -= rig.dip.x;
       if (!still) {
         // Lean into sideways speed and the grapple, and away from a wall.
         const cs = Math.cos(yaw),
@@ -498,7 +537,7 @@ function Battle({ m, id, view }: { m: Match; id: string; view?: string | undefin
       const reload = reloadPose(kit, p.reload);
       rig.reload += (reload.raise - rig.reload) * blend;
       const sprint =
-        !still && !aiming && p.reload <= 0 && !body.slide && !controls.fire && !p.swing;
+        !still && !aiming && p.reload <= 0 && !body.slide && !(self && controls.fire) && !p.swing;
       rig.sprint +=
         ((sprint ? Math.min(1, Math.max(0, (body.speed - 7) / 3.4)) : 0) - rig.sprint) * blend;
       const swap = Math.max(0, (rig.switchAt - performance.now()) / 200);
@@ -506,21 +545,25 @@ function Battle({ m, id, view }: { m: Match; id: string; view?: string | undefin
       const hip = 1 - rig.aim;
       const turn = Math.atan2(Math.sin(yaw - rig.yaw), Math.cos(yaw - rig.yaw));
       const trail = (v: number) => Math.max(-0.05, Math.min(0.05, v * 0.55));
-      rig.swayX += (trail(turn) - rig.swayX) * blend;
-      rig.swayY += (trail(pitch - rig.pitch) - rig.swayY) * blend;
+      // The gun trails the turn, then swings a little past before it rests.
+      spring(rig.swayX, trail(turn), 19, still ? 1 : 0.6, dt);
+      spring(rig.swayY, trail(pitch - rig.pitch), 19, still ? 1 : 0.6, dt);
       rig.yaw = yaw;
       rig.pitch = pitch;
       hand.current.visible = rig.aim < 0.6 || kit !== 3;
-      rig.bob += Math.min(10, body.speed) * dt * 1.8;
-      const bob = still ? 0 : Math.sin(rig.bob) * Math.min(1, body.speed / 6) * 0.016 * hip;
+      // Steps only sway the gun on the ground.
+      const walking = body.vy === 0 && !body.slide ? Math.min(1, body.speed / 6) : 0;
+      rig.step += (walking - rig.step) * (1 - Math.exp(-dt * 11));
+      if (walking) rig.bob += Math.min(10, body.speed) * dt * 1.8;
+      const bob = still ? 0 : Math.sin(rig.bob) * rig.step * 0.016 * hip;
       hand.current.position
         .copy(cam.position)
         .add(
           offset
             .set(
-              hip * (0.26 - rig.swayX) - rig.reload * 0.101 - rig.sprint * 0.055 + bob * 0.45,
+              hip * (0.26 - rig.swayX.x) - rig.reload * 0.101 - rig.sprint * 0.055 + bob * 0.45,
               -0.187 -
-                hip * (0.06 + rig.swayY + rig.dip * 0.4 + Math.max(-0.05, body.vy * 0.004)) +
+                hip * (0.06 + rig.swayY.x + rig.dip.x * 0.4 + Math.max(-0.05, body.vy * 0.004)) +
                 bob -
                 rig.sprint * 0.067 +
                 rig.reload * 0.075 -
@@ -537,8 +580,9 @@ function Battle({ m, id, view }: { m: Match; id: string; view?: string | undefin
       hand.current.rotateZ(hip * rig.roll * 0.8 - rig.reload * 0.72 + rig.sprint * 0.18);
     }
     const rush = Math.min(m.gun && !still ? 13 : 4, Math.max(0, body.speed - 7) * 0.65);
+    rig.rush += (rush - rig.rush) * (1 - Math.exp(-dt * 8));
     const fov = m.gun
-      ? (76 + rush) * (1 - rig.aim) + (kit === 3 ? 29 : 53) * rig.aim
+      ? (76 + rig.rush) * (1 - rig.aim) + (kit === 3 ? 29 : 53) * rig.aim
       : (m.mode === "hunt" ? 58 : 51) + rush * 0.6 - 15 * rig.punch;
     if (Math.abs(cam.fov - fov) > 0.01) {
       cam.fov += (fov - cam.fov) * (m.gun ? 1 : 1 - Math.exp(-dt * 14));

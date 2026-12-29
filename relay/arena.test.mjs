@@ -1683,3 +1683,78 @@ test("a clear grants each participating account one medal, survives a wipe, retr
   book.clear(m.players[0], 1, 0, 1300);
   assert.equal(book.leaders("p0")[0].points, 3200);
 });
+
+test("a run into a wall rests on its face at every frame rate and slides along it", () => {
+  const ends = [30, 60, 120].map((hz) => {
+    const m = match("deathmatch"),
+      p = m.players[0];
+    m.map.boxes = [{ x: 0, z: 0, w: 4, d: 40, h: 5, kind: "roof" }];
+    Object.assign(p, { x: -5, y: 0, z: 15, yaw: Math.PI / 4, vx: 0, vy: 0, vz: 0 });
+    for (let f = 0; f < hz; f++) motion(p, { x: 0, z: 1, run: true }, m.map, true, 1 / hz);
+    assert.ok(Math.abs(p.x + 2.39) < 0.001, "no gap: " + p.x);
+    assert.ok(-p.vz > 7, "keeps running along the wall");
+    return p.z;
+  });
+  for (const z of ends) assert.ok(Math.abs(z - ends[0]) < 0.3, JSON.stringify(ends));
+});
+
+test("a slide pressed just before landing starts on the ground, an early one is dropped", () => {
+  for (const hz of [30, 60, 120])
+    for (const [height, slides] of [
+      [0.35, true],
+      [4, false],
+    ]) {
+      const m = match("deathmatch"),
+        p = m.players[0];
+      m.map.boxes = [];
+      Object.assign(p, { x: 0, y: height, z: 10, yaw: 0, vx: 0, vy: -6, vz: -8 });
+      const i = { x: 0, z: 1, run: true };
+      let started = 0;
+      for (let f = 0; f < hz * 1.5; f++) {
+        const before = p.slide;
+        beginMove(p, i, f ? {} : { slide: true }, m.map, true);
+        if (p.slide > before) started++;
+        motion(p, i, m.map, true, 1 / hz);
+      }
+      assert.equal(started, Number(slides), hz + " fps from " + height);
+    }
+});
+
+test("light guns outrun heavy ones", () => {
+  const pace = (kit, slot) => {
+    const m = match("deathmatch"),
+      p = m.players[0];
+    m.map.boxes = [];
+    Object.assign(p, { kit, slot, x: 0, y: 0, z: 20, yaw: 0 });
+    for (let f = 0; f < 30; f++) motion(p, { x: 0, z: 1, run: true }, m.map, true, DT);
+    return p.speed;
+  };
+  const [rifle, smg, , sniper] = [0, 1, 2, 3].map((kit) => pace(kit, 0));
+  assert.ok(pace(3, 1) > smg && smg > rifle && rifle > sniper);
+  assert.ok(sniper > 9);
+});
+
+test("the pistol follows a sniper shot at once, but swapping never shortens the sniper's delay", () => {
+  const m = match("deathmatch"),
+    p = m.players[0];
+  m.map.boxes = [];
+  Object.assign(p, { kit: 3, ammo: [5, 12] });
+  tick(m, input({ fire: true }));
+  assert.equal(p.ammo[0], 4);
+  tick(m, input({ swap: true }));
+  let wait = 0;
+  while (p.ammo[1] === 12 && ++wait < 60) tick(m, input({}, { fire: true }));
+  assert.ok(wait * DT <= 0.24, "pistol after " + wait * DT);
+  tick(m, input({ swap: true }));
+  let ticks = wait + 2;
+  while (p.ammo[0] === 4 && ++ticks < 90) tick(m, input({}, { fire: true }));
+  assert.ok(ticks * DT >= weapons[3].delay, "sniper after " + ticks * DT);
+});
+
+test("a grenade turns back on the step it meets a wall", () => {
+  const m = match("deathmatch");
+  m.map.boxes = [{ x: 5, z: 0, w: 2, d: 20, h: 6, kind: "roof" }];
+  m.nades = [{ id: 1, x: 3.4, y: 3, z: 0, vx: 15, vy: 0, vz: 0, ttl: 1.5, radius: 0.13 }];
+  tick(m, new Map());
+  assert.ok(m.nades[0].x > 3.8 && m.nades[0].vx < 0, JSON.stringify(m.nades[0]));
+});

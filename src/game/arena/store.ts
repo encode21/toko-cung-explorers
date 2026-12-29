@@ -22,6 +22,8 @@ export type Fighter = Point & {
   pitch: number;
   speed: number;
   ack: number;
+  /** Relay steps driven by that input. */
+  held: number;
   vx: number;
   vy: number;
   vz: number;

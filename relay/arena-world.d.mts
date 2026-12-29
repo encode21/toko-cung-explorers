@@ -15,6 +15,7 @@ export const weapons: {
   spread: number;
   head: number;
   kick: number;
+  pace: number;
 }[];
 export const dungeonOutfits: string[];
 export const outfits: string[];

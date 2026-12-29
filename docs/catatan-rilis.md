@@ -8,9 +8,15 @@
 - Game-New: Tim pemenang tampil bersama di podium dengan MVP di tengah.
 - Game-Fix: Arena kini lebih luas dengan jalur samping dan tempat berlindung tambahan.
 - Game-Fix: Bot dan pemain yang terkena ledakan kini tersentak disertai percikan dan asap.
+- Game-New: Eliminasi berturut-turut dalam 5 detik kini tampil sebagai hitungan beruntun dengan nada makin tinggi.
+- Game-New: Setiap senjata punya kecepatan lari sendiri, dari Pistol yang paling ringan sampai Sniper yang paling berat.
+- Game-Fix: Lari, berhenti, slide dan dash kini langsung mengikuti gerakanmu, juga saat koneksi agak lambat.
+- Game-Fix: Tembakan beruntun, recoil dan pendaratan kini terasa lebih halus.
+- Game-Fix: Pistol langsung siap setelah kamu berganti dari Sniper atau Shotgun.
 
 Pilih **Red** atau **Blue** di atas, lalu atur senjata dan kostum di bawah. Jika kamu belum memilih atau tim pilihanmu penuh, kamu akan masuk ke tim yang tersedia. Jika keduanya penuh, kamu bisa menonton. Buat ruang atau buka **Ruang** untuk bergabung dengan teman. Di dalam ruang, kamu bisa berpindah ke tim yang belum penuh atau mengetuk ikon mata untuk menonton.
 Ketua ruang bisa menambahkan bot lewat **Bot** agar kedua tim seimbang. Tekan **Siap** lagi kalau kamu berganti tim. Setelah pertandingan, buka **Skor** untuk melihat peserta dan hasilnya.
+Setelah menembak dengan Sniper, ganti ke Pistol untuk menembak lagi dengan cepat. Sniper tetap perlu waktu sebelum tembakan berikutnya. Tekan slide sesaat sebelum mendarat untuk langsung meluncur.
 
 ### Gua Kaldera
 

@@ -499,23 +499,30 @@ function CombatHud({
   latest.current = m;
   const [downed, setDowned] = useState("");
   const headshot = useRef(false);
+  const streak = useRef({ count: 0, at: 0 });
   const replay = useArena((s) => s.replay);
   const fallen = p.hp <= 0;
   useEffect(() => {
-    const scored = p.kills > kills.current;
+    const scored = p.kills - kills.current;
     kills.current = p.kills;
-    if (!scored) return;
+    if (scored <= 0) return;
     const out = latest.current.effects.filter((e) => e.kind === "out" && e.by === p.id).at(-1);
     const victim = out?.actor;
     headshot.current = !!out?.head;
     setDowned(latest.current.players.find((v) => v.id === victim)?.name ?? "Lawan");
-    if (latest.current.gun) sound("kill", 0, true);
+    const now = performance.now();
+    const chained = now - streak.current.at < 5000;
+    streak.current = { count: (chained ? streak.current.count : 0) + scored, at: now };
+    if (latest.current.gun) sound("kill", streak.current.count - 1, true);
     const timer = setTimeout(() => setDowned(""), 1500);
     return () => {
       clearTimeout(timer);
       setDowned("");
     };
   }, [p.kills, p.id]);
+  useEffect(() => {
+    streak.current = { count: 0, at: 0 };
+  }, [fallen, round, game]);
   // Stay bound through a respawn, so the mouse stays captured for the next life.
   const bound = enabled || (gun && !menu && !spectating && !m.pause && fallen && m.breakTime <= 0);
   useEffect(() => {
@@ -701,7 +708,8 @@ function CombatHud({
       ) : null}
       {downed && gun && !fallen && (
         <div className="battle-kill">
-          <Skull size={17} /> {headshot.current && <em>Headshot</em>} {downed} tumbang
+          <Skull size={17} /> {streak.current.count > 1 && <em>{streak.current.count} beruntun</em>}{" "}
+          {headshot.current && <em>Headshot</em>} {downed} tumbang
         </div>
       )}
       {gun && fallen && p.wounds?.length > 0 && (replay || p.respawn > 0) && (

@@ -55,15 +55,18 @@ function spawn(m, p) {
     vy: 0,
     grace: 0,
     jumpBuffer: 0,
+    slideBuffer: 0,
     dx: 0,
     dz: 0,
     slot: 0,
     ammo: [weapons[p.kit]?.ammo ?? 0, 12],
     fuel: 100,
     ack: -1,
+    held: 0,
     shield: m.mode === "hunt" && p.kit === 2 ? 25 : 0,
     reload: 0,
     attack: 0,
+    stow: 0,
     slide: 0,
     crouch: 0,
     ads: false,
@@ -420,8 +423,9 @@ function fly(m) {
     n.vy -= 18 * DT;
     const { x, z } = n;
     moveBody(n, m.map, n.vx * DT, n.vz * DT);
-    if (n.x === x) n.vx *= -0.45;
-    if (n.z === z) n.vz *= -0.45;
+    // Anything short of the full step was a wall.
+    if (Math.abs(n.x - x - n.vx * DT) > 1e-6) n.vx *= -0.45;
+    if (Math.abs(n.z - z - n.vz * DT) > 1e-6) n.vz *= -0.45;
     n.y += n.vy * DT;
     let floor = 0;
     for (const b of m.map.boxes)
@@ -518,7 +522,8 @@ function gun(m, p, i, press) {
   if (press.swap) {
     p.slot = 1 - p.slot;
     p.reload = 0;
-    p.attack = Math.max(p.attack, 0.2);
+    // Each gun keeps its own delay, so the pistol is ready while the sniper still cycles.
+    [p.attack, p.stow] = [Math.max(p.stow, 0.2), p.attack];
   }
   const w = weapons[p.slot ? 4 : p.kit];
   if (press.hook && p.hookCD <= 0) {
@@ -1127,12 +1132,14 @@ export function tick(m, inputs) {
   for (const p of m.players) {
     if (p.team < 0 || p.waiting || p.offline) continue;
     if (p.hp <= 0) {
+      inputs.delete(p.id);
       if (p.respawn > 0 && (p.respawn -= DT) <= 0) spawn(m, p);
       continue;
     }
     p.bloom = Math.max(0, p.bloom - 1.2 * DT);
     for (const k of [
       "attack",
+      "stow",
       "guardCD",
       "parry",
       "hookCD",
@@ -1155,6 +1162,8 @@ export function tick(m, inputs) {
     let cmd = active ? i : { x: 0, z: 0 },
       press = active ? i.press : {};
     if (active) {
+      // How many steps this input has driven, so the client knows where to resume its prediction.
+      p.held = p.ack === i.seq ? p.held + 1 : 1;
       p.ack = i.seq;
       p.yaw = i.yaw;
       p.pitch = i.pitch;

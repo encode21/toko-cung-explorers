@@ -16,7 +16,13 @@ export const controls = { yaw: 0, pitch: 0, ...empty() };
 export const gunView = { zoom: 0 };
 export const touchLook = (x: number, y: number, gun: boolean) => look(x * 1.65, y * 1.65, gun);
 let flush: (() => void) | undefined;
-export const movement = { press: {} as Record<string, boolean>, seq: -1, until: 0 };
+export const movement = {
+  press: {} as Record<string, boolean>,
+  seq: -1,
+  until: 0,
+  /** When each recent packet left, by its number. */
+  sent: new Map<number, number>(),
+};
 export function resetInput() {
   gunView.zoom = 0;
   movement.press = {};
@@ -124,6 +130,8 @@ export function bindCombat(
     if (now - last < 25) return;
     last = now;
     send("input", { room: m.id, round: m.round, game: m.game, seq: ++seq, ...controls });
+    movement.sent.set(seq, now);
+    movement.sent.delete(seq - 60);
     controls.press = {};
   };
   const timer = window.setInterval(flush, 50);
