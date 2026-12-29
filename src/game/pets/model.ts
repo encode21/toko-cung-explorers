@@ -49,7 +49,15 @@ const otherKinds = [
   "raptor",
   "naga_mecha",
 ] as const;
-export const kinds = ["oyen", "kucing", "persia", ...otherKinds, ...breeds, "kirana"] as const;
+export const kinds = [
+  "oyen",
+  "kucing",
+  "persia",
+  ...otherKinds,
+  ...breeds,
+  "kirana",
+  "nila",
+] as const;
 export type PetKind = (typeof kinds)[number];
 export type PetItem = {
   coat?: number;
@@ -77,6 +85,7 @@ const looks = [
   ...dogCoats.doberman.flatMap((_, coat) => breeds.map((kind) => ({ kind, coat }))),
   ...catCoats.map((_, coat) => ({ kind: "kucing" as const, coat })),
   { kind: "kirana" as const, coat: 0 },
+  { kind: "nila" as const, coat: 0 },
 ];
 const rows = new Map<PetKind, number[]>();
 looks.forEach(({ kind, coat }, index) => {

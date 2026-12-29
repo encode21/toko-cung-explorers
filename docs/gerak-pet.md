@@ -30,6 +30,12 @@ Ulangi sambil menunggangi pet. Untuk [Pegasus](../src/game/pets/pegasus.ts) dan 
 node --import tsx --test tests/pet-gait.test.mjs tests/pet-follow.test.mjs tests/pet-hooves.test.mjs tests/pets.test.mjs
 ```
 
+### Nila di Taman Kucing
+
+Bandingkan tinggi Nila dengan Oyen, Persia, dan Kucing selama empat detik saat diam. Tinggi maksimum di dunia sekitar 21 cm saat Bayi, 52 cm saat Junior, 65 cm saat Remaja, dan 73 cm saat Dewasa. Uji gerakan dari diam ke jalan, lari, lalu berhenti. Nila tidur setelah enam detik diam dan bereaksi senang saat dielus.
+
+Coba **Lompat**, **Dor!**, dan **Berguling**, lalu pilih **Trik** → **Lainnya** untuk mencoba **Melayang** dan **Meluncur**. Nila tetap menjadi pendamping. Bandingkan tiga LOD pada jarak 3, 14, dan 40 meter. Ekor, kalung, dan langkah harus berlanjut saat jarak kamera berubah. Jalankan `node --import tsx --test tests/pet-nila.test.mjs tests/pet-kirana.test.mjs` untuk menguji kedua rig.
+
 ## 6. Terbang dengan tunggangan dewasa
 
 Di kota atau gang, periksa aksi **Tunggangi** setelah pet menetas dan mencapai level 30. Pegasus, Feniks Emas, Naga Biru, Naga Merah, dan Naga Mecha bisa terbang. Velociraptor dan Kirana bisa ditunggangi di darat. Gorila punya aksi khusus **Digendong** di darat. Jenis lain tetap menjadi pendamping. Gunakan aturan di [ride.ts](../src/game/pets/ride.ts) untuk katalog, aksi pemain, dan tampilan pemain lain.

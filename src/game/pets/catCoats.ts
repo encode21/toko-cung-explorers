@@ -1,6 +1,6 @@
-export type CatKind = "oyen" | "persia" | "kucing";
+export type CatKind = "oyen" | "persia" | "kucing" | "nila";
 export function isCat(kind: string): kind is CatKind {
-  return kind === "oyen" || kind === "persia" || kind === "kucing";
+  return kind === "oyen" || kind === "persia" || kind === "kucing" || kind === "nila";
 }
 // World models and their interaction markers share the same reduction.
 // Eggs and the fixed-camera previews keep their original scale.
@@ -47,7 +47,9 @@ export const catCoats: readonly CatCoat[] = [
 ];
 const oyen = coat("Oyen", "tabby", 0xffa03e, 0xd65c1f, snow, 0x6bcc90);
 const persia = coat("Persia", "persia", 0xfff9ed, 0x855044, snow, 0x62daf7);
+const nila = coat("Nila", "solid", 0x4e679d, 0x49eedc, snow, 0x29d5e2);
 export function catCoat(kind: CatKind, index = 0): CatCoat {
+  if (kind === "nila") return nila;
   if (kind === "oyen") return oyen;
   if (kind === "persia") return persia;
   return catCoats[index] ?? catCoats[0]!;

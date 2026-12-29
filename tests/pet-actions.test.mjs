@@ -20,6 +20,9 @@ test("a cat can perform a previewed trick, but eggs and other species cannot use
   for (const [pet, command] of [
     [data, "roll"],
     [data, "bark"],
+    [data, "hover"],
+    [data, "glide"],
+    [{ ...data, kind: "nila", egg: true }, "hover"],
     [{ ...data, egg: true }, "look"],
     [{ ...data, kind: "shiba" }, "look"],
     [{ ...data, adopted: false }, "look"],
@@ -29,7 +32,7 @@ test("a cat can perform a previewed trick, but eggs and other species cannot use
     assert.ok(usePets.getState().panel);
     assert.equal(usePets.getState().trick, null);
   }
-  for (const kind of ["kucing", "oyen", "persia"]) {
+  for (const kind of ["kucing", "oyen", "persia", "nila"]) {
     usePets.setState({ panel: true, data: { ...data, kind } });
     performTrick("look");
     const { panel, trick } = usePets.getState();
@@ -54,6 +57,20 @@ test("care actions track cat growth and leave dog and egg markers alone", async 
   assert.ok(heights[0] < 0.35 && heights[3] > 0.68 && heights[3] < 0.8);
   assert.ok(heights.every((h, i) => !i || heights[i - 1] < h));
   assert.equal(marker("kucing", 435), heights[3]);
+  assert.deepEqual(
+    [0, 75, 225, 435].map((bond) => marker("nila", bond)),
+    heights,
+  );
+  assert.equal(marker("nila", 0, true), 0.85);
+  for (const id of ["hover", "glide", "jump"]) {
+    const trick = { kind: "nila", id, started: performance.now() - 750 };
+    usePets.setState({ trick });
+    assert.ok(marker("nila", 435) > heights[3] + 0.15);
+    assert.equal(marker("nila", 0, true), 0.85);
+    assert.equal(marker("persia", 435), heights[3]);
+    usePets.setState({ trick: { ...trick, started: performance.now() - 4000 } });
+    assert.equal(marker("nila", 435), heights[3]);
+  }
   assert.equal(marker("oyen", 0, false, false), heights[3]);
   assert.equal(marker("persia", 0, true), 0.85);
   assert.equal(marker("husky", 435), 0.85);

@@ -51,6 +51,7 @@ import "./pet.css";
 const bios: Partial<Record<PetKind, string>> = {
   oyen: "Si belang oranye yang dulu suka mampir ke depan rumahmu.",
   persia: "Bulunya lebat sampai ke ekor. Coba lihat mata birunya!",
+  nila: "Kucing biru dengan liontin C. Coba lihat ujung ekornya saat ia melayang!",
   kirana: "Si penjaga bertanduk emas. Coba cari bintang kecil di punggungnya!",
   doberman: "Langkahnya gesit dan tatapannya waspada. Teman setia untuk menjelajah kota.",
   samoyed: "Si bulu tebal yang suka berlari. Lihat senyumnya saat dia menyambutmu!",

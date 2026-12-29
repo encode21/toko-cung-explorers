@@ -17,6 +17,21 @@ const palette = {
   shop: "#927364",
 };
 
+// Nila watches the three running kittens from the tallest shelf. Place her
+// paws towards the front so the raised tail sweeps clear of the wall steps.
+export const catTree = [0, 1, 2].map((step) => ({
+  x: 0.381 + 1.233 * step,
+  y: 1.1 + 0.615 * step,
+  z: -0.834,
+  thickness: 0.177,
+}));
+const perch = catTree[2]!;
+export const nilaSpot = {
+  x: perch.x,
+  y: perch.y + perch.thickness / 2,
+  z: perch.z + 0.24,
+};
+
 // Keep the raptor on the bridge and Kirana on the stepping stone to its left.
 export const safariSpots = {
   panda: { x: -2.42, y: 0.09, z: 1.226 },

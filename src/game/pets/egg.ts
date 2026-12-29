@@ -9,6 +9,7 @@ const palette: Record<PetKind, [shell: string, print: string, accent: string]> =
   oyen: ["#ffac56", cream, "#f37d35"],
   kucing: ["#abeee0", "#168e99", "#ffc562"],
   persia: [cream, "#ec96ab", "#ffbbcb"],
+  nila: ["#4e679d", "#fffdf7", "#ffd374"],
   shiba: ["#ffce72", cream, "#ac5732"],
   husky: ["#91daff", "#ffffff", "#ffffff"],
   panda: ["#fffdf0", "#474456", "#353345"],
@@ -111,10 +112,30 @@ function mechaEgg(b: Pieces, armor: string, cyan: string) {
   printPaw(b, armor, Math.PI, 0.79, 0.45, 0);
 }
 
+// Paint Nila's gold and turquoise forehead strokes directly on the shell.
+function nilaMark(b: Pieces, gold: string) {
+  for (const side of [-1, 1]) {
+    for (const inner of [true, false]) {
+      const patch = new PlaneGeometry(2, 2, 2, 8);
+      const p = patch.getAttribute("position");
+      for (let j = 0; j < p.count; j++) {
+        const t = (p.getY(j) + 1) / 2;
+        const lat = inner ? 0.4 + 0.63 * t : 0.41 + 0.34 * t;
+        const lon =
+          side * (inner ? 0.04 + 0.32 * t * t : 0.34 + 0.28 * t) +
+          p.getX(j) * (0.012 + 0.071 * Math.sin(Math.PI * t));
+        p.setXYZ(j, Math.sin(lon) * Math.cos(lat), Math.sin(lat), Math.cos(lon) * Math.cos(lat));
+      }
+      b.geometry(curve(patch, 0.004), inner ? gold : "#49eedc");
+    }
+  }
+}
+
 export function eggShell(b: Pieces, kind: PetKind): void {
   const [shell, print, accent] = palette[kind];
   b.geometry(curve(new SphereGeometry(1, 32, 20)), shell);
   if (kind === "naga_mecha") return mechaEgg(b, print, accent);
+  if (kind === "nila") nilaMark(b, accent);
   printPaw(b, print, 0, -0.055, 0.86, 0.09);
   printPaw(b, print, Math.PI, 0.04, 0.74, -0.23);
   for (const i of [-1, 1]) {
@@ -132,7 +153,7 @@ export function eggShell(b: Pieces, kind: PetKind): void {
         [1, 0, 0],
       );
       b.plume(
-        "#f58b98",
+        kind === "nila" ? "#b6a8ea" : "#f58b98",
         [i * 0.206, 0.329, 0.063],
         [i * 0.26, 0.396, 0.069],
         [i * 0.282, 0.46, 0.032],

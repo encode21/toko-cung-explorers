@@ -38,7 +38,9 @@ test("pet looks round-trip across the network at every growth stage", () => {
   assert.equal(appearance("kucing", 4, 3, 9), 1233);
   assert.equal(appearance("kirana", 0), 1234);
   assert.equal(appearance("kirana", 4, 3), 1248);
-  for (const invalid of [NaN, 0, -1, 1.5, 1249, {}, "3"]) assert.equal(isPetLook(invalid), false);
+  assert.equal(appearance("nila", 0), 1249);
+  assert.equal(appearance("nila", 4, 3), 1263);
+  for (const invalid of [NaN, 0, -1, 1.5, 1264, {}, "3"]) assert.equal(isPetLook(invalid), false);
   assert.deepEqual([0, 74, 75, 224, 225, 434, 435, 9999].map(stageFor), [0, 0, 1, 1, 2, 2, 3, 3]);
   assert.equal(levelFor(99999), 30);
 });
@@ -457,9 +459,10 @@ test("gorilla knuckles stay planted while body weight shifts between arms", () =
   }
 });
 
-test("cats stay smaller than dogs in the world while growing, with full-size eggs and previews", () => {
-  function bounds(kind, stage) {
+test("cats stay smaller than dogs in the world while growing, with full-size eggs and previews", async () => {
+  async function bounds(kind, stage) {
     const pet = worldPetRig(kind, stage, 1);
+    await pet.ready;
     pet.animate(0, 1 / 60, { speed: 0, sit: 0, roll: 0, happy: Infinity });
     pet.root.updateMatrixWorld(true);
     const box = new Box3();
@@ -469,11 +472,11 @@ test("cats stay smaller than dogs in the world while growing, with full-size egg
     pet.dispose();
     return box.getSize(new Vector3()).y;
   }
-  const dogs = [0, 1, 2, 3].map((stage) => bounds("samoyed", stage));
+  const dogs = await Promise.all([0, 1, 2, 3].map((stage) => bounds("samoyed", stage)));
   for (const kind of kinds.filter(isCat)) {
     let last = 0;
     for (const stage of [0, 1, 2, 3]) {
-      const height = bounds(kind, stage);
+      const height = await bounds(kind, stage);
       assert.ok(height > last && height < dogs[stage] * 0.8, kind + " stage " + stage);
       last = height;
     }
@@ -706,6 +709,8 @@ test("cats look up, sit, jump, play dead on their backs and return to standing",
     if (!isCat(kind)) continue;
     assert.deepEqual(commands.slice(0, 5), ["come", "sit", "jump", "playDead", "look"]);
     assert.ok(!commands.includes("bark"));
+    // The skinned kitten has its own bone hierarchy, exercised in pet-nila.test.mjs.
+    if (kind === "nila") continue;
     for (const stage of [0, 1, 2, 3]) {
       const rig = companionRig(kind, stage, 1, false, 6);
       const head = rig.root.getObjectByName("Head");

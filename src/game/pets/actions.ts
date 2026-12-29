@@ -4,6 +4,7 @@ import { useHome } from "@/game/home/store";
 import { useGame } from "@/state/game-store";
 import { CAT_WORLD_SCALE, isCat } from "./catCoats";
 import { petLook, stageFor } from "./model";
+import { trickFrame, trickHold } from "./tricks";
 import { petOutdoors } from "./on-foot";
 import { petTravelMode, petTravelLabel, mountPet, usePetRide } from "./ride";
 import { closePet, feedPet, openPet, petScene, setPetOut, usePets } from "./store";
@@ -89,7 +90,16 @@ export function petContextActions(): ContextAction[] {
         : 0.85;
   const anchor = () => {
     const at = petScene.position;
-    return at && ([at[0], at[1] + markerHeight, at[2]] as const);
+    if (!at) return null;
+    // Follow Nila's takeoff and landing without moving the interaction point on the ground.
+    let height = markerHeight;
+    if (data.kind === "nila" && !data.egg) {
+      const { trick } = usePets.getState();
+      const frame = trick?.kind === "nila" && trickFrame(trick, performance.now());
+      if (frame && (frame.id === "hover" || frame.id === "glide" || frame.id === "jump"))
+        height += 0.28 * catEarHeight[stage] * CAT_WORLD_SCALE * trickHold(frame.progress);
+    }
+    return [at[0], at[1] + height, at[2]] as const;
   };
   if (!data.adopted)
     return data.fedToday

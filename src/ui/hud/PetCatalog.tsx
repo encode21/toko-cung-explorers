@@ -36,6 +36,7 @@ const icons = {
   kucing: Cat,
   oyen: Cat,
   persia: Cat,
+  nila: Cat,
   shiba: Dog,
   husky: Dog,
   panda: PawPrint,
@@ -55,6 +56,7 @@ const palette = {
   kucing: "#9dd9b5",
   oyen: "#ffdb9f",
   persia: "#fbd6df",
+  nila: "#aedeea",
   shiba: "#ffd6b0",
   husky: "#bee0f9",
   panda: "#b2eacb",
@@ -70,6 +72,23 @@ const palette = {
   samoyed: "#a4e3ec",
   poodle: "#ffb6c1",
 };
+
+// Keep the shared cat silhouette at catalog size, including Nila's white paws.
+// Add the white tail tip, forehead markings and the little C pendant.
+function NilaPortrait() {
+  return (
+    <svg viewBox="0 0 64 64" aria-hidden="true">
+      <CatPortrait coat={catCoat("nila")} />
+      <path d="M58 6Q58 10 57 13" stroke="#fffdf7" strokeWidth="6" strokeLinecap="round" />
+      <path fill="#b6a8ea" d="M8 21L7 7Q12 10 16 17ZM29 17L41 9L39 23Z" />
+      <path fill="#ffda78" d="M15 14L20 19L26 13Q24 19 20 23Q16 20 15 14" />
+      <path fill="#49eedc" d="M9 18Q15 18 16 23Q11 23 9 18M26 23Q27 18 32 17Q30 22 26 23" />
+      <circle cx="26" cy="48" r="4.2" fill="#0c93a0" stroke="#ffd374" strokeWidth="1.5" />
+      <path d="M27 46A2.2 2.2 0 1 0 27 50" stroke="#fff7ac" strokeWidth="1.3" fill="none" />
+    </svg>
+  );
+}
+
 export function PetCatalog({
   pet,
   shop,
@@ -275,7 +294,9 @@ export function PetCatalog({
                   }}
                 >
                   <span style={{ background: palette[k] }}>
-                    {isCat(k) && !info.egg ? (
+                    {k === "nila" && !info.egg ? (
+                      <NilaPortrait />
+                    ) : isCat(k) && !info.egg ? (
                       <CatPortrait coat={catCoat(k, info.coat)} />
                     ) : isBreed(k) && !info.egg ? (
                       <DogPortrait kind={k} index={info.coat ?? 0} />

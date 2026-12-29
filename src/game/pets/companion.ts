@@ -7,7 +7,7 @@ import { eggShell } from "./egg";
 import { quadrupedRig } from "./quadruped";
 import { mechaRig } from "./mecha";
 import { redDragonRig } from "./red-dragon";
-import { kiranaRig } from "./kirana";
+import { skinnedPetRig } from "./skinned-pet";
 import { raptorRig } from "./raptor";
 import { phoenixRig } from "./phoenix";
 import { pegasusRig } from "./pegasus";
@@ -31,13 +31,18 @@ const babyHeight: Record<PetKind, number> = {
   naga_merah: 1.48,
   raptor: 1.28,
   kirana: 1.29,
+  nila: 1.329,
   naga_mecha: 1.247,
   doberman: 0.939,
   poodle: 0.968,
   samoyed: 0.878,
 };
-export const petScale = (stage: number, kind: PetKind = "oyen") =>
-  stage === 0 ? 1.554 / 5 / babyHeight[kind] : ([1, 0.73, 0.88, 1, 0.84][stage] ?? 1);
+export function petScale(stage: number, kind: PetKind = "oyen") {
+  if (stage === 0) return 1.554 / 5 / babyHeight[kind];
+  const scale = [1, 0.73, 0.88, 1, 0.84][stage] ?? 1;
+  // Match the cats' peak idle heights before their shared world reduction.
+  return kind === "nila" ? scale * ([1, 0.776, 0.79, 0.77][stage] ?? 1) : scale;
+}
 
 export function companionRig(kind: PetKind, stage = 3, accessory = 1, mounted = false, coat = 0) {
   const size = petScale(stage, kind);
@@ -56,7 +61,8 @@ export function companionRig(kind: PetKind, stage = 3, accessory = 1, mounted = 
     case "naga_merah":
       return redDragonRig(stage, accessory, mounted, size);
     case "kirana":
-      return kiranaRig(stage, accessory, mounted, size);
+    case "nila":
+      return skinnedPetRig(kind, stage, accessory, kind === "kirana" && mounted, size);
     case "raptor":
       return raptorRig(stage, accessory, mounted, size);
     case "feniks":

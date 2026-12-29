@@ -17,13 +17,15 @@ export const tricks = {
   paw: ["Tangan", 2.08],
   bark: ["Gonggong", 1.52],
   look: ["Lihat sini", 2.28],
+  hover: ["Melayang", 2.8],
+  glide: ["Meluncur", 2.4],
 } as const;
 export type PetTrick = keyof typeof tricks;
 export type TrickPlay = { id: PetTrick; started: number };
 export type TrickFrame = { id: PetTrick; progress: number };
 
 const commands = Object.keys(tricks) as PetTrick[];
-const dogTricks = commands.filter((id) => id !== "look");
+const dogTricks = commands.filter((id) => id !== "look" && id !== "hover" && id !== "glide");
 const catTricks: PetTrick[] = [
   "come",
   "sit",
@@ -36,7 +38,13 @@ const catTricks: PetTrick[] = [
   "roll",
   "paw",
 ];
+const nilaTricks: PetTrick[] = [
+  ...catTricks.filter((id) => id !== "stand" && id !== "paw"),
+  "hover",
+  "glide",
+];
 export function tricksFor(kind: PetKind): PetTrick[] {
+  if (kind === "nila") return nilaTricks;
   if (isCat(kind)) return catTricks;
   if (isBreed(kind) || kind === "husky" || kind === "shiba") return dogTricks;
   const paws = kind === "naga";
@@ -91,6 +99,9 @@ export function animatePet(
       root.position.y += 0.14 * size * Math.sin(Math.PI * ease(p, 0.37, 0.75));
       break;
     }
+    case "glide":
+      root.translateZ(0.35 * size * Math.sin(p * Math.PI) ** 2);
+      break;
     case "search":
       root.rotation.y += 0.62 * amount * Math.sin(p * Math.PI * 3);
       break;

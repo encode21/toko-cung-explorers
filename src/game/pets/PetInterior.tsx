@@ -40,7 +40,7 @@ import { PetExit } from "./PetExit";
 import { FoodPouches } from "./FoodPouches";
 import { safariGarden } from "./pet-plants";
 import { boutique, sampleModels } from "./shop-display";
-import { habitatBase, puppyPark, safariSpots } from "./pet-habitats";
+import { catTree, habitatBase, nilaSpot, puppyPark, safariSpots } from "./pet-habitats";
 
 const cream = "#fff3de",
   honey = "#ffb750",
@@ -220,11 +220,9 @@ function playArea(zone: PetZone) {
     }
     b.ring(wood, [-2, 1.429, -0.766], 1.212, 0.157, [0, 0, 0]);
     b.ring("#ffb1c0", [-2, 1.429, -0.745], 1.035, 0.074, [0, 0, 0]);
-    for (let j = 0; j < 3; j++) {
-      const x = 0.381 + 1.233 * j,
-        y = 1.1 + 0.615 * j;
-      b.tube(wood, [x, y / 2, -0.834], 0.139, 0.139, y);
-      b.tube("#ffb8c7", [x, y, -0.834], 0.825, 0.807, 0.177);
+    for (const { x, y, z, thickness } of catTree) {
+      b.tube(wood, [x, y / 2, z], 0.139, 0.139, y);
+      b.tube("#ffb8c7", [x, y, z], 0.825, 0.807, thickness);
     }
     b.box("#ffa5ad", [1.61, 2.131, -0.865], [1.187, 0.805, 1.179], 0.172);
     b.ball(chocolate, [1.61, 2.087, -0.266], [0.318, 0.308, 0.036]);
@@ -338,6 +336,7 @@ const displayPose: Partial<Record<PetKind, { scale: number; yaw: number }>> = {
   naga_mecha: { scale: 0.7, yaw: -0.603 },
   raptor: { scale: 0.94, yaw: 0.32 },
   kirana: { scale: 0.94, yaw: 0.32 },
+  nila: { scale: 1, yaw: -0.38 },
 };
 
 export function Mascot({
@@ -392,8 +391,7 @@ export function Mascot({
       }
       rig.root.rotation.y = (pose?.yaw ?? 0) + 0.21 * Math.sin(t);
     }
-    const distance =
-      kind === "kirana" ? rig.root.getWorldPosition(at).distanceTo(camera.position) : 0;
+    const distance = "ready" in rig ? rig.root.getWorldPosition(at).distanceTo(camera.position) : 0;
     rig.animate(t, dt, { speed, roll: 0, happy: 10, sit, distance });
   });
   return (
@@ -458,16 +456,20 @@ function Area({ zone }: { zone: PetZone }) {
         )}
         {id === "safari"
           ? pets.map((kind) => <Mascot key={kind} kind={kind} {...safariSpots[kind]} />)
-          : pets.map((kind, j) => (
-              <Mascot
-                key={kind}
-                kind={kind}
-                x={runner ? 0 : eggX(pets.length, j)}
-                y={id === "sky" ? skyPlatform(kind) : ground}
-                z={id === "cat" ? 0.71 : runner ? 1.051 : 0.68}
-                runner={runner ? j : -1}
-              />
-            ))}
+          : pets.map((kind, j) =>
+              kind === "nila" ? (
+                <Mascot key={kind} kind={kind} {...nilaSpot} />
+              ) : (
+                <Mascot
+                  key={kind}
+                  kind={kind}
+                  x={runner ? 0 : eggX(pets.length, j)}
+                  y={id === "sky" ? skyPlatform(kind) : ground}
+                  z={id === "cat" ? 0.71 : runner ? 1.051 : 0.68}
+                  runner={runner ? j : -1}
+                />
+              ),
+            )}
         {pets.map((kind, j) => (
           <EggStand key={"egg" + kind} kind={kind} x={eggX(pets.length, j)} />
         ))}

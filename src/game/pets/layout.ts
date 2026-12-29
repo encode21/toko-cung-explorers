@@ -12,7 +12,12 @@ const wings = [
     color: "#7c60ba",
     pets: ["feniks", "naga", "naga_mecha", "pegasus", "naga_merah"],
   },
-  { id: "cat", label: "Taman Kucing", color: "#dc6887", pets: ["oyen", "kucing", "persia"] },
+  {
+    id: "cat",
+    label: "Taman Kucing",
+    color: "#dc6887",
+    pets: ["oyen", "kucing", "persia", "nila"],
+  },
   { id: "puppy", label: "Anak Anjing", color: "#ed8824", pets: ["shiba", "poodle"] },
   { id: "dog", label: "Arena Anjing", color: "#347abe", pets: ["doberman", "husky", "samoyed"] },
   {

@@ -18,6 +18,7 @@ const previewPose: Record<
   kucing: { scale: 1.27, angle: -0.63 },
   oyen: { scale: 1.27, angle: -0.63 },
   persia: { scale: 1.25, angle: -0.63 },
+  nila: { scale: 1.25, angle: -0.59, width: 1.23 },
   husky: { scale: 1.11 },
   shiba: { scale: 1.11 },
   gorila: { scale: 1 },
@@ -67,7 +68,7 @@ function Model({
   const displayTime = useRef(0);
   const holdFront = isCat(kind) || kind === "kirana";
   useEffect(() => {
-    // Start face-on when switching coats or revealing Kirana from the egg.
+    // Start face-on when switching coats or revealing a hatchling.
     displayTime.current = 0;
     if (holdFront && !drag.current.manual) drag.current.angle = 0;
   }, [kind, coat, stage, drag, holdFront]);
@@ -110,7 +111,12 @@ function Model({
         frame?.id === "spin" ||
         frame?.id === "roll" ||
         frame?.id === "stand";
-      const pull = tall ? trickHold(frame.progress) : 0;
+      const hovering = frame?.id === "hover" || frame?.id === "glide";
+      const pull = tall
+        ? trickHold(frame.progress)
+        : hovering
+          ? 0.5 * trickHold(frame.progress)
+          : 0;
       platform.current.position.z = -0.98 * pull;
       platform.current.position.y = (flight ? y * fit : y) - 0.36 * pull;
     }

@@ -2,6 +2,13 @@
 
 ## 29 Desember 2026
 
+### Nila, kucing biru
+
+- Game-New: Nila hadir di Taman Kucing dengan kalung kecil Toko Cung dan dua trik khas.
+- Game-Fix: Tombol trik kucing kini lebih besar agar mudah diketuk.
+
+Beli telur Nila seharga Rp300.000 di Cung Pet House. Setelah menetas, ajak Nila menemanimu. Buka **Trik** lalu pilih **Lainnya** untuk mencoba **Melayang** dan **Meluncur**. Pilih **Peragakan** untuk melihat Nila beraksi di dekatmu.
+
 ### Memanggil kendaraan di tablet
 
 - Game-Fix: Di tablet, gerakan kini lebih lancar saat mobil atau motor pribadi muncul di jalan.
