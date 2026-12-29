@@ -1,12 +1,12 @@
-import { Object3D, type Group } from "three";
+import { Matrix4, Object3D, type Group } from "three";
 
 // Only for render groups. Hidden levels get a full update on their first visible frame.
 export function updateVisible(this: Group, force?: boolean) {
   if (this.visible) Object3D.prototype.updateMatrixWorld.call(this, force);
 }
 
-// These bodies contain only fixed colliders at the local origin. Rapier owns the
-// physics. Revisit the Three hierarchy only when its parent moves or it remounts.
+// Rapier can leave a non-identity local transform under rotated stations.
+const expectedWorld = new Matrix4();
 export const fixedCityBounds = {
   type: "fixed",
   colliders: false,
@@ -15,7 +15,8 @@ export const fixedCityBounds = {
     if (
       !this.matrixAutoUpdate &&
       !this.matrixWorldNeedsUpdate &&
-      this.parent?.matrixWorld.equals(this.matrixWorld)
+      this.parent &&
+      expectedWorld.multiplyMatrices(this.parent.matrixWorld, this.matrix).equals(this.matrixWorld)
     )
       return;
     Object3D.prototype.updateMatrixWorld.call(this, true);

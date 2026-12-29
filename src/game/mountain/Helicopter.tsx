@@ -84,7 +84,10 @@ export function Helicopter({ location }: { location?: WorldLocation }) {
   return (
     <group name={`Helicopter-${location ?? "preview"}`}>
       <group ref={cabin}>
-        <TabletDetail distance={location === "city" && !rental && !piloting ? 88 : 0}>
+        <TabletDetail
+          distance={location === "city" && !rental && !piloting ? 88 : 0}
+          busyDistance={65}
+        >
           <primitive object={model.body} dispose={null} />
         </TabletDetail>
         {rental?.returnFrom && !piloting && (

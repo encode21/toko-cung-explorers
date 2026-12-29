@@ -138,7 +138,7 @@ export function DeliveryTruck() {
   return (
     <group name="DeliveryMission">
       <group position={[TRUCK_START.x, 0.055, TRUCK_START.z]}>
-        <TabletDetail distance={35}>
+        <TabletDetail distance={35} busyDistance={18}>
           {[-1, 1].flatMap((x) =>
             [-1, 1].map((z) => (
               <group
@@ -175,6 +175,7 @@ export function DeliveryTruck() {
       <group ref={visual} position={[truck.x, 0, truck.z]} rotation-y={truck.yaw}>
         <TabletDetail
           distance={room.mission ? 0 : 32}
+          busyDistance={13}
           far={<DistantVehicle model="truck" color={ENGKEL_YELLOW} />}
         >
           <VehicleModel

@@ -72,9 +72,15 @@ test("fixed collider matrices follow a moved parent and hidden levels refresh on
   parent.updateMatrixWorld();
   parent.updateMatrixWorld();
   assert.equal(updates, 1);
+  // A fixed Rapier body under a rotated station can retain a small local offset.
+  body.matrix.makeTranslation(1e-7, 0, 0);
+  body.matrixWorldNeedsUpdate = true;
+  parent.updateMatrixWorld();
+  parent.updateMatrixWorld();
+  assert.equal(updates, 2);
   parent.position.x = 4;
   parent.updateMatrixWorld();
-  assert.equal(child.matrixWorld.elements[12], 6);
+  assert.equal(child.matrixWorld.elements[12], 6 + 1e-7);
   const level = new Group();
   level.updateMatrixWorld = updateVisible;
   level.visible = false;
@@ -82,7 +88,7 @@ test("fixed collider matrices follow a moved parent and hidden levels refresh on
   parent.add(level);
   parent.position.x = 7;
   parent.updateMatrixWorld();
-  assert.equal(updates, 2);
+  assert.equal(updates, 3);
   level.visible = true;
   parent.updateMatrixWorld();
   assert.equal(child.matrixWorld.elements[12], 9);

@@ -3,6 +3,7 @@ import { updateVisible } from "./visual-matrices";
 import { Detailed } from "@react-three/drei";
 import { useMemo, type ReactNode } from "react";
 import { MOBILE_TABLET } from "../engine/quality";
+import { useRenderBudget } from "../engine/AdaptiveQuality";
 import { StyledGeometry } from "../assets/StyledBatch";
 import { vehicleParts, type VehicleKind } from "../assets/vehicles";
 
@@ -10,15 +11,18 @@ import { vehicleParts, type VehicleKind } from "../assets/vehicles";
 export function TabletDetail({
   children,
   distance,
+  busyDistance = distance,
   far,
 }: {
   children: ReactNode;
   distance: number;
+  busyDistance?: number;
   far?: ReactNode;
 }) {
+  const range = useRenderBudget((s) => (MOBILE_TABLET && !s.sharp ? busyDistance : distance));
   if (!MOBILE_TABLET || !distance) return <>{children}</>;
   return (
-    <Detailed autoUpdate={false} distances={[0, distance]} hysteresis={0.12}>
+    <Detailed autoUpdate={false} distances={[0, range]} hysteresis={0.12}>
       <group updateMatrixWorld={updateVisible}>{children}</group>
       <group updateMatrixWorld={updateVisible}>{far}</group>
     </Detailed>

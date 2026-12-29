@@ -502,6 +502,7 @@ export function VehicleModel({
       {MOBILE_TABLET && (cityTraffic || parkedBike) ? (
         <TabletDetail
           distance={parkedBike ? 36 : 19}
+          busyDistance={parkedBike ? 13 : 19}
           far={<DistantVehicle model={type} color={trafficCar?.color ?? color} />}
         >
           {body}

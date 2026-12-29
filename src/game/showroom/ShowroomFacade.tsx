@@ -340,7 +340,11 @@ export function ShowroomFacade({ venue = MOTOR_VENUE }: { venue?: ShowroomVenue 
       position={[lot.x, 0, lot.z]}
       rotation-y={lot.rotation}
     >
-      <TabletDetail distance={54} far={<OutdoorBatch items={facade} shadows={false} />}>
+      <TabletDetail
+        distance={54}
+        busyDistance={29}
+        far={<OutdoorBatch items={facade} shadows={false} />}
+      >
         <StyledBatch items={panels} />
         {venue.id === "motor" ? (
           <SportWindow />

@@ -281,6 +281,7 @@ import { findNearestWalkablePosition } from "@/game/world/outdoor-layout";
 import { BRT_STOPS } from "@/game/world/transjakarta";
 import { JAKARTA_WALKABLE, SIDEWALK_Y } from "@/game/world/jakarta";
 import { LOW_QUALITY, MOBILE_TABLET } from "@/game/engine/quality";
+import { updateVisible } from "@/game/world/visual-matrices";
 import { footSurfaceAt, footTravel } from "@/game/audio/world-acoustics";
 import { playFootstepSfx } from "@/game/audio/sfx";
 import { updateRideAudio } from "@/game/audio/ride-engine";
@@ -3406,7 +3407,7 @@ export function Player() {
             <PlayerChatBubble local senderId={playerId} height={2.48 - PLAYER_VISUAL_DROP} />
           )}
         </group>
-        <group ref={visual} position={[0, -0.83, 0]}>
+        <group ref={visual} position={[0, -0.83, 0]} updateMatrixWorld={updateVisible}>
           <DungeonParcel />
           <group name="CharacterVisual" ref={avatarVisual} scale={1}>
             {jetSki ? (
@@ -3436,6 +3437,7 @@ export function Player() {
             ) : (
               <BaseAvatarV2
                 playerAvatar
+                {...(MOBILE_TABLET ? { remoteGroup: visual } : {})}
                 selfieCamera={cameraOpen && selfieMode}
                 sportPose={gaze.apply}
                 kalderaId={

@@ -3,6 +3,7 @@ import { CuboidCollider, RigidBody } from "@react-three/rapier";
 import { CulledOutdoorBatch, type OutdoorPart } from "./OutdoorBatch";
 import { LRT, LRT_LENGTH, LRT_STOPS, lrtCentre, lrtShallow, lrtTrack } from "./lrt";
 import { LRT_PIERS, lrtLegs } from "./lrt-layout";
+import { fixedCityBounds } from "./visual-matrices";
 
 const concrete = "#c4beb1",
   parapet = "#dedad0",
@@ -86,7 +87,7 @@ export function LrtLine() {
     <group name="LrtLine">
       <CulledOutdoorBatch items={solid} shadows={false} castShadow />
       <CulledOutdoorBatch items={trim} shadows={false} />
-      <RigidBody type="fixed" colliders={false} name="LrtPiers">
+      <RigidBody {...fixedCityBounds} name="LrtPiers">
         {LRT_PIERS.flatMap((p, i) =>
           lrtLegs(p).map((leg, n) => (
             <CuboidCollider

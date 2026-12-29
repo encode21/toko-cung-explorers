@@ -157,7 +157,11 @@ export function ClubFacade() {
   });
   return (
     <group position={[22, 0, 35]} rotation-y={Math.PI} name="club-facade">
-      <TabletDetail distance={48} far={<OutdoorBatch items={distantClub} shadows={false} />}>
+      <TabletDetail
+        distance={48}
+        busyDistance={24}
+        far={<OutdoorBatch items={distantClub} shadows={false} />}
+      >
         <StyledBatch items={PARTS} />
         {NEON.map(([p, s, color], i) => (
           <mesh key={i} position={p}>

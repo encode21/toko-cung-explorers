@@ -6,6 +6,7 @@ import { type Mesh, MeshStandardMaterial } from "three";
 import { VISITOR_PARKING } from "./jakarta";
 import { CulledOutdoorBatch, type OutdoorPart } from "./OutdoorBatch";
 import { BAY_DEPTH, BAY_WIDTH } from "./visitor-parking";
+import { fixedCityBounds } from "./visual-matrices";
 import { pavingMaterial } from "./PavingMaterial";
 
 const asphalt = pavingMaterial("#ffffff", false, true);
@@ -81,7 +82,7 @@ export function VisitorParking() {
       <OptionalAsset>
         <ParkingHardware />
       </OptionalAsset>
-      <RigidBody type="fixed" colliders={false}>
+      <RigidBody {...fixedCityBounds}>
         {pads.map(({ p, s, ry }, i) => (
           <CuboidCollider
             key={i}
