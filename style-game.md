@@ -872,6 +872,6 @@ Tampilkan peluang akhir ikan Rare dari server di bawah nama pancing di toko, di 
 
 ### Kontrol Battle Arena
 
-Di lobi Gun, letakkan pratinjau karakter bersenjata di kanan dan pilihan kostum gratis tepat di bawahnya. Gunakan model dan kostum yang juga dilihat pemain lain saat bertanding. Saat bermain di HP, pisahkan Bidik dan Tembak. Pemain bisa menyeret tombol Tembak untuk mengikuti sasaran sambil menggerakkan joystick kiri.
+Di lobi Gun, letakkan pratinjau karakter bersenjata di kanan dan pilihan kostum gratis tepat di bawahnya. Gunakan model dan kostum yang juga dilihat pemain lain saat bertanding. Saat bermain di HP, pisahkan Bidik dan Tembak. Pemain bisa menyeret tombol Tembak untuk mengikuti sasaran sambil menggerakkan joystick kiri. Tombol Tembak paling besar dan area sentuhnya melebihi gambarnya. Beri jarak antartombol di sekitarnya, dan letakkan tombol mengintip di atas joystick kiri. Saat kursor lepas, tampilkan petunjuk klik di arena tanpa membuka menu.
 
 Di dalam pertandingan, gunakan HUD arena yang ringkas agar bagian tengah layar tetap terlihat. Gun memakai panel gelap bersudut, aksen oranye, peta di kiri atas dan amunisi di kanan bawah. Sword memakai tombol bundar dengan warna elemen dan cincin waktu tunggu. Pertahankan posisi kedua jurus saat pemain berganti elemen. Gunakan ikon berbeda untuk setiap aksi, label aksesibel dan target sentuh minimal 44 px. Lobi memakai siluet senjata, warna pilihan dan tombol utama yang sesuai dengan mode. Aturan ini berlaku khusus untuk [Battle Arena](src/ui/hud/arena/ArenaHud.tsx).

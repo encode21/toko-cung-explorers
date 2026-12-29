@@ -14,7 +14,10 @@ import {
 import {
   beginMove,
   eyeHeight,
+  fields,
   ground,
+  leanOf,
+  loud,
   motion,
   rayMap,
   riseTicks,
@@ -26,6 +29,7 @@ import {
 import { impact, useArena, observer, type Effect, type Fighter, type Match } from "./store";
 import { controls, gunView, movement } from "./input";
 import { Battleground } from "./Battleground";
+import { Field } from "./Field";
 import { Guardian, Hero } from "./Actors";
 import { Gun } from "./Weapons";
 import { newTrigger, pullTrigger, punch, reloadPose, spring, swapTrigger } from "./gun-motion";
@@ -251,6 +255,8 @@ function Battle({ m, id, view }: { m: Match; id: string; view?: string | undefin
     aim: 0,
     bob: 0,
     roll: 0,
+    y: 0,
+    stair: 0,
     dip: { x: 0, v: 0 },
     fall: 0,
     kick: 0,
@@ -274,6 +280,25 @@ function Battle({ m, id, view }: { m: Match; id: string; view?: string | undefin
   const eject = useRef<Eject | null>(null);
   const still = useMemo(calm, []);
   const age = useRef(0);
+  useEffect(() => () => useArena.setState({ scope: -1 }), []);
+  const strides = useRef(new Map<string, { x: number; z: number; far: number }>());
+  const camera = useThree((s) => s.camera);
+  useEffect(() => {
+    if (!m.gun || view) return;
+    for (const v of m.players) {
+      const last = strides.current.get(v.id);
+      const moved = last ? Math.hypot(v.x - last.x, v.z - last.z) : 0;
+      let far = v.hp > 0 && moved < 3 && loud(v) ? (last?.far ?? 0) + moved : 0;
+      if (far > 2.6) {
+        far = 0;
+        const ear = offsetFrom(camera, v);
+        if (ear.distance < 26) sound("step", 0, v.id === p?.id, ear);
+      }
+      strides.current.set(v.id, { x: v.x, z: v.z, far });
+    }
+    // Once per snapshot.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [m]);
   const foes =
     self && p && p.hp > 0 && !m.gun && locked
       ? (m.mode === "hunt" ? m.bots : m.players).filter(
@@ -378,10 +403,10 @@ function Battle({ m, id, view }: { m: Match; id: string; view?: string | undefin
       age.current += dt;
       sim.yaw = yaw;
       if (m.gun) {
-        const { x, z, run, jump, aim } = controls;
+        const { x, z, run, jump, aim, crouch, lean } = controls;
         const drive = busy
-          ? { x: 0, z: 0, run: false, jump: false, aim: false, press: {} }
-          : { x, z, run, jump, aim, press: movement.press };
+          ? { x: 0, z: 0, run: false, jump: false, aim: false, crouch: false, lean: 0, press: {} }
+          : { x, z, run, jump, aim, crouch, lean, press: movement.press };
         prediction.advance(
           sim,
           { ...drive, yaw, at: performance.now(), dt: Math.min(dt, 0.05), seq: movement.seq },
@@ -452,6 +477,8 @@ function Battle({ m, id, view }: { m: Match; id: string; view?: string | undefin
       if (muzzle.current) muzzle.current.visible = rig.flash > 0;
     }
     const recoil = m.gun ? rig.recoil.x : 0;
+    // The rifle and the sniper look through glass, the others over their sights.
+    const scoped = m.gun && p.hp > 0 && !!hand.current && rig.aim > 0.6 && (kit === 0 || kit === 3);
     cam.position.copy(position);
     const down = m.gun && p.hp <= 0;
     // Down: the view drops to the floor and rolls onto its side.
@@ -465,6 +492,16 @@ function Battle({ m, id, view }: { m: Match; id: string; view?: string | undefin
       rig.fall = body.vy;
       spring(rig.dip, 0, 13, 0.8, dt);
       cam.position.y -= rig.dip.x;
+      // A stair lifts the body at once. The view follows it smoothly.
+      const rise = body.y - rig.y;
+      rig.y = body.y;
+      if (self && !body.vy && Math.abs(rise) < 0.45)
+        rig.stair = Math.max(-0.8, Math.min(0.8, rig.stair - rise));
+      rig.stair *= Math.exp(-dt * 13);
+      cam.position.y += rig.stair;
+      const out = down ? 0 : leanOf(body, m.map);
+      cam.position.x += Math.cos(yaw) * out;
+      cam.position.z += Math.sin(yaw) * out;
       if (!still) {
         // Lean into sideways speed and the grapple, and away from a wall.
         const cs = Math.cos(yaw),
@@ -473,7 +510,7 @@ function Battle({ m, id, view }: { m: Match; id: string; view?: string | undefin
         const wall = body.vy !== 0 && wallNear(body, m.map);
         if (wall) roll -= (wall.x * cs + wall.z * sn) * 0.14;
         if (body.slide > 0) roll += 0.045;
-        roll = down ? 0.62 : Math.max(-0.19, Math.min(0.19, roll));
+        roll = down ? 0.62 : Math.max(-0.19, Math.min(0.19, roll)) - body.lean * 0.12;
       }
       rig.roll += (roll - rig.roll) * (1 - Math.exp(-dt * 9));
     }
@@ -533,7 +570,7 @@ function Battle({ m, id, view }: { m: Match; id: string; view?: string | undefin
       const aiming =
         (self ? controls.aim : p.ads) && p.reload <= 0 && performance.now() >= rig.switchAt;
       rig.aim += (Number(aiming) - rig.aim) * blend;
-      if (self) gunView.zoom = rig.aim;
+      if (self) gunView.zoom = rig.aim * (kit === 3 ? 1.25 : 1);
       const reload = reloadPose(kit, p.reload);
       rig.reload += (reload.raise - rig.reload) * blend;
       const sprint =
@@ -550,7 +587,7 @@ function Battle({ m, id, view }: { m: Match; id: string; view?: string | undefin
       spring(rig.swayY, trail(pitch - rig.pitch), 19, still ? 1 : 0.6, dt);
       rig.yaw = yaw;
       rig.pitch = pitch;
-      hand.current.visible = rig.aim < 0.6 || kit !== 3;
+      hand.current.visible = !scoped;
       // Steps only sway the gun on the ground.
       const walking = body.vy === 0 && !body.slide ? Math.min(1, body.speed / 6) : 0;
       rig.step += (walking - rig.step) * (1 - Math.exp(-dt * 11));
@@ -579,10 +616,12 @@ function Battle({ m, id, view }: { m: Match; id: string; view?: string | undefin
       );
       hand.current.rotateZ(hip * rig.roll * 0.8 - rig.reload * 0.72 + rig.sprint * 0.18);
     }
+    if (useArena.getState().scope !== (scoped ? kit : -1))
+      useArena.setState({ scope: scoped ? kit : -1 });
     const rush = Math.min(m.gun && !still ? 13 : 4, Math.max(0, body.speed - 7) * 0.65);
     rig.rush += (rush - rig.rush) * (1 - Math.exp(-dt * 8));
     const fov = m.gun
-      ? (76 + rig.rush) * (1 - rig.aim) + (kit === 3 ? 29 : 53) * rig.aim
+      ? (76 + rig.rush) * (1 - rig.aim) + [40, 53, 58, 24, 53][kit]! * rig.aim
       : (m.mode === "hunt" ? 58 : 51) + rush * 0.6 - 15 * rig.punch;
     if (Math.abs(cam.fov - fov) > 0.01) {
       cam.fov += (fov - cam.fov) * (m.gun ? 1 : 1 - Math.exp(-dt * 14));
@@ -724,12 +763,24 @@ export default function ArenaScene({ gun, id }: { gun: boolean; id: string }) {
     camera.position.set(Math.sin(a) * r, gun ? 11 : 3.2, Math.cos(a) * r);
     camera.lookAt(0, 1.2, -4);
   });
-  if (lineup) return <ArenaLineup id={id} gun={gun} still={calm()} />;
+  if (lineup)
+    return (
+      <>
+        <ArenaLineup id={id} gun={gun} still={calm()} />
+        {/* Ready before the round starts, but not on the GPU yet. */}
+        {room?.field && fields[room.field] && (
+          <Suspense fallback={null}>
+            <Field id={room.field} visible={false} />
+          </Suspense>
+        )}
+      </>
+    );
   return (
     <>
       <Battleground
         gun={gun}
         size={m?.size ?? 2}
+        field={m?.field ?? ""}
         stage={Math.min(m?.stage ?? 0, 3)}
         dungeon={m?.mode === "hunt"}
       />

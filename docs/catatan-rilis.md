@@ -13,10 +13,17 @@
 - Game-Fix: Lari, berhenti, slide dan dash kini langsung mengikuti gerakanmu, juga saat koneksi agak lambat.
 - Game-Fix: Tembakan beruntun, recoil dan pendaratan kini terasa lebih halus.
 - Game-Fix: Pistol langsung siap setelah kamu berganti dari Sniper atau Shotgun.
+- Game-New: Empat map baru: Downtown, Red Rock, Crackdown dan Mini Indonesia.
+- Game-New: Bidikan Assault Rifle dan Sniper kini memakai teropong.
+- Game-New: Di map baru, kamu bisa mengintip ke kiri atau kanan dari balik tembok.
+- Game-Fix: Tembakan kini paling akurat saat kamu berhenti atau jongkok. Langkah lari terdengar oleh lawan.
+- Game-Fix: Tombol tembak di HP dan tablet kini lebih besar, dan tombol lain lebih berjarak.
+- Game-Fix: Kalau kursor terlepas saat bermain, cukup klik arena untuk lanjut.
 
 Pilih **Red** atau **Blue** di atas, lalu atur senjata dan kostum di bawah. Jika kamu belum memilih atau tim pilihanmu penuh, kamu akan masuk ke tim yang tersedia. Jika keduanya penuh, kamu bisa menonton. Buat ruang atau buka **Ruang** untuk bergabung dengan teman. Di dalam ruang, kamu bisa berpindah ke tim yang belum penuh atau mengetuk ikon mata untuk menonton.
 Ketua ruang bisa menambahkan bot lewat **Bot** agar kedua tim seimbang. Tekan **Siap** lagi kalau kamu berganti tim. Setelah pertandingan, buka **Skor** untuk melihat peserta dan hasilnya.
 Setelah menembak dengan Sniper, ganti ke Pistol untuk menembak lagi dengan cepat. Sniper tetap perlu waktu sebelum tembakan berikutnya. Tekan slide sesaat sebelum mendarat untuk langsung meluncur.
+Ketua ruang memilih arena lewat **Map**. Jet dan kait hanya ada di map Markas Cawang.
 
 ### Gua Kaldera
 

@@ -374,6 +374,65 @@
 .battle-cross:has(b):after {
   display: none;
 }
+.battle-cross.holo::before {
+  display: block;
+  width: 44px;
+  height: 44px;
+  left: -9px;
+  top: -9px;
+  right: auto;
+  bottom: auto;
+  margin: 0;
+  border: 1.5px solid #ff6a45d9;
+  border-radius: 50%;
+  background: none;
+}
+.battle-cross.holo i {
+  background: #ff5230;
+}
+.battle-scope {
+  --tube: 84vmin;
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+  background: radial-gradient(
+    circle closest-side,
+    #0000 calc(var(--tube) / 2 - 26px),
+    #0b1118a6 calc(var(--tube) / 2 - 2px),
+    #0b1118 calc(var(--tube) / 2),
+    #29333c calc(var(--tube) / 2 + 5px),
+    #0b1118 calc(var(--tube) / 2 + 13px),
+    #0b1118c4 calc(var(--tube) / 2 + 15px)
+  );
+}
+.battle-scope.sniper {
+  --tube: 90vmin;
+  background: radial-gradient(
+    circle closest-side,
+    #0000 calc(var(--tube) / 2 - 44px),
+    #04070b99 calc(var(--tube) / 2 - 8px),
+    #04070b calc(var(--tube) / 2)
+  );
+}
+.battle-scope svg {
+  width: var(--tube);
+  height: var(--tube);
+  fill: none;
+  stroke: #ff7a4d;
+  overflow: visible;
+}
+.battle-scope.sniper svg {
+  stroke: #0a0f14;
+}
+.battle-scope .dot {
+  fill: #ff3f24;
+  stroke: none;
+}
+.battle-scope.hit svg {
+  stroke: #ff3f24;
+}
 .battle-from {
   position: absolute;
   left: calc(50% - 90px);
@@ -625,6 +684,13 @@
   width: clamp(58px, 8vw, 115px);
   filter: drop-shadow(0 2px 0 #050711);
 }
+/* Leaves room for the touch buttons beside it on a wide tablet. */
+.battle-gun:has(.battle-pad.mobile) .battle-weapon {
+  width: 156px;
+}
+.battle-gun:has(.battle-pad.mobile) .battle-weapon svg {
+  width: 58px;
+}
 .battle-radar {
   position: absolute;
   top: calc(2px + var(--game-edge-top));
@@ -757,24 +823,62 @@
   right: var(--edge);
   bottom: calc(62px + var(--game-edge-bottom));
 }
+/* The see-through border also takes the touch, so a thumb that lands beside a button still counts. */
 .battle-gun .battle-pad.mobile .battle-action {
-  border-radius: 11px 3px;
-  background: linear-gradient(145deg, #243448b3, #0e1723b8);
-  border: 1px solid #fffa;
+  --size: var(--unit);
+  --slop: 8px;
+  width: calc(var(--size) + 2 * var(--slop));
+  height: calc(var(--size) + 2 * var(--slop));
+  border: var(--slop) solid transparent;
+  border-radius: 19px 11px;
+  background: linear-gradient(145deg, #243448b3, #0e1723b8) padding-box;
   box-shadow:
-    inset 0 0 0 3px #0b111933,
-    0 2px 6px #101b2d47;
+    inset 0 0 0 1px #fffa,
+    inset 0 0 0 4px #0b111933;
 }
 .battle-gun .battle-pad.mobile .is-fire {
-  background: linear-gradient(135deg, #f98f3edb, #c34113d9);
-  border: 2px solid #ffd3a1;
+  --size: calc(1.75 * var(--unit));
+  --slop: 12px;
+  right: 0;
+  bottom: 0;
+  background: linear-gradient(135deg, #f98f3edb, #c34113d9) padding-box;
+  box-shadow: inset 0 0 0 2px #ffd3a1;
   border-radius: 50%;
 }
 .battle-gun .battle-pad.mobile .is-aim {
+  --size: calc(1.1 * var(--unit));
+  right: calc(0.35 * var(--unit));
+  bottom: calc(1.75 * var(--unit) + 28px);
   border-radius: 50%;
 }
-.battle-gun .battle-pad.mobile .is-aim.on {
-  background: #c75e1ce6;
+.battle-gun .battle-pad.mobile .is-jump,
+.battle-gun .battle-pad.mobile .is-slide,
+.battle-gun .battle-pad.mobile .is-hook {
+  right: calc(1.75 * var(--unit) + 30px);
+}
+.battle-gun .battle-pad.mobile .is-slide {
+  bottom: calc(var(--unit) + 22px);
+}
+.battle-gun .battle-pad.mobile .is-hook {
+  bottom: calc(2 * var(--unit) + 44px);
+}
+.battle-gun .battle-pad.mobile .is-dash {
+  right: calc(2.75 * var(--unit) + 52px);
+  bottom: calc(0.5 * var(--unit));
+}
+/* Peeking belongs to the other thumb, above the stick and away from the trigger. */
+.battle-gun .battle-pad.peek {
+  right: auto;
+  left: calc(18px + var(--edge));
+  bottom: calc(80px + 2 * var(--unit) + var(--game-edge-bottom));
+}
+.battle-gun .battle-pad.peek .battle-action {
+  --size: calc(0.9 * var(--unit));
+  --slop: 6px;
+  position: relative;
+}
+.battle-gun .battle-pad .battle-action.on {
+  background: #c75e1ce6 padding-box;
   color: white;
 }
 .battle-pad.mobile .is-fire {
@@ -785,17 +889,14 @@
   border-color: #ffc091;
   background: linear-gradient(135deg, #fc853b, #c34113);
 }
-.battle-pad.mobile .is-jump,
 .battle-pad.mobile .is-one {
   right: calc(1.78 * var(--unit));
   bottom: calc(0.01 * var(--unit));
 }
-.battle-pad.mobile .is-aim,
 .battle-pad.mobile .is-two {
   right: calc(1.65 * var(--unit));
   bottom: calc(1.22 * var(--unit));
 }
-.battle-pad.mobile .is-hook,
 .battle-pad.mobile .is-parry {
   right: calc(0.25 * var(--unit));
   bottom: calc(1.78 * var(--unit));
@@ -804,20 +905,21 @@
   right: calc(2.97 * var(--unit));
   bottom: calc(0.23 * var(--unit));
 }
-.battle-pad.mobile .is-slide,
 .battle-pad.mobile .is-lock {
   right: calc(2.85 * var(--unit));
   bottom: calc(1.45 * var(--unit));
 }
-.battle-gun .mobile .is-reload,
-.battle-gun .mobile .is-swap {
-  bottom: -60px;
-  right: calc(164px + 0.1 * var(--unit));
-  width: 46px;
-  height: 46px;
+.battle-gun .battle-pad.mobile :is(.is-reload, .is-swap, .is-nade) {
+  --size: 46px;
+  --slop: 3px;
+  bottom: -63px;
+  right: calc(161px + 0.1 * var(--unit));
 }
-.battle-gun .mobile .is-swap {
-  right: calc(216px + 0.1 * var(--unit));
+.battle-gun .battle-pad.mobile .is-swap {
+  right: calc(213px + 0.1 * var(--unit));
+}
+.battle-gun .battle-pad.mobile .is-nade {
+  right: calc(265px + 0.1 * var(--unit));
 }
 .battle-sword .battle-pad .battle-action {
   border: 2px solid #dfc594;
@@ -877,12 +979,6 @@
 .battle-pad .battle-action:active {
   transform: scale(0.89);
   filter: brightness(1.48);
-}
-.battle-gun .mobile .is-nade {
-  bottom: -60px;
-  right: calc(268px + 0.1 * var(--unit));
-  width: 46px;
-  height: 46px;
 }
 .battle-zones {
   display: flex;

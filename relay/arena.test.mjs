@@ -1249,10 +1249,10 @@ test("Gun slides lower the firing position progressively and widen the hip cone 
   steps(m, 7);
   assert.ok(standing > start && start > eyeHeight(p));
   for (const w of weapons) {
-    const fast = spreadOf(w, 0, false, 0.5);
-    const aimed = spreadOf(w, 0, true, 0.5);
-    assert.ok(fast > aimed && aimed > spreadOf(w, 0, true, 0.2));
-    assert.ok(spreadOf(w, 0, false, 0.2) > spreadOf(w, 0, false));
+    const cone = (aim, slide) =>
+      spreadOf(w, { bloom: 0, slide, speed: 0, vy: 0, crouch: 0 }, aim, m.map);
+    assert.ok(cone(false, 0.5) > cone(true, 0.5) && cone(true, 0.5) > cone(true, 0.2));
+    assert.ok(cone(false, 0.2) > cone(false, 0));
   }
   steps(m, 25);
   assert.ok(Math.abs(standing - eyeHeight(p)) < 0.01);

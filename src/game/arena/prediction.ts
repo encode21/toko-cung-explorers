@@ -1,7 +1,15 @@
 import { beginMove, DT, motion, type ArenaMap, type Point } from "../../../relay/arena-world.mjs";
 
 type Body = Point & { yaw: number; ack: number; held: number };
-type Drive = { x: number; z: number; run: boolean; jump: boolean; aim: boolean };
+type Drive = {
+  x: number;
+  z: number;
+  run: boolean;
+  jump: boolean;
+  aim: boolean;
+  crouch: boolean;
+  lean: number;
+};
 type Step = Drive & {
   /** End of the frame in ms, and the seconds it simulated. */
   at: number;

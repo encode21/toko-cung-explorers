@@ -74,8 +74,17 @@ function gunPose(
       const hip = scene.getObjectByName(side + "Leg"),
         knee = scene.getObjectByName(side + "Knee");
       if (!hip || !knee) continue;
-      hip.rotation.x = MathUtils.lerp(hip.rotation.x, side === "Left" ? -1.76 : -1.98, slide);
-      knee.rotation.x = MathUtils.lerp(knee.rotation.x, side === "Left" ? 0.75 : 2.32, slide);
+      // Both legs reach forward in a slide. A crouch rests on the right knee.
+      const front = side === "Left";
+      const [thigh, shin] = p?.slide
+        ? front
+          ? [-1.76, 0.75]
+          : [-1.98, 2.32]
+        : front
+          ? [-1.5, 1.55]
+          : [-0.1, 1.75];
+      hip.rotation.x = MathUtils.lerp(hip.rotation.x, thigh!, slide);
+      knee.rotation.x = MathUtils.lerp(knee.rotation.x, shin!, slide);
     }
   }
   const right = scene.getObjectByName("RightArm"),

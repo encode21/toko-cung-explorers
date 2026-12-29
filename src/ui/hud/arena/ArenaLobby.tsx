@@ -10,6 +10,7 @@ import {
   DoorOpen,
   Eye,
   LogOut,
+  Map as MapIcon,
   Shirt,
   Swords,
   Trophy,
@@ -24,6 +25,7 @@ import { GameButton as Button } from "@/ui/game-ui/GamePanel";
 import { lobbySquad, podiumX, type Command, type Snapshot } from "@/game/arena/store";
 import {
   botLevels,
+  gunMaps,
   gunModes,
   duelModes,
   dungeonOutfits,
@@ -73,6 +75,7 @@ export function ArenaLobby({
   loadout,
 }: Props) {
   const [panel, setPanel] = useState("");
+  const [draft, setDraft] = useState(gunMaps[0]!.id);
   const room = data?.room;
   const me = room?.players.find((v) => v.id === id);
   const host = room?.host === id;
@@ -87,10 +90,13 @@ export function ArenaLobby({
   );
   const selected = room?.mode ?? mode;
   const hunt = selected === "hunt";
+  const field = room?.field ?? draft;
+  const fieldName = (id?: string) => gunMaps.find((v) => v.id === id)?.name;
   const costumes = gun ? outfits : dungeonOutfits;
   const loadoutTab = gun ? "Senjata" : "Pedang";
   const tabs: [string, LucideIcon][] = [[loadoutTab, gun ? Crosshair : Swords]];
   if (gun || hunt) tabs.push(["Kostum", Shirt]);
+  if (gun) tabs.push(["Map", MapIcon]);
   if (hunt) tabs.push(["Level", Gauge]);
   if (!room) tabs.push(["Ruang", DoorOpen]);
   else if (gun) tabs.push(["Tim", Users], ["Bot", Bot]);
@@ -236,6 +242,23 @@ export function ArenaLobby({
                 </p>
               </>
             )}
+            {panel === "Map" && (
+              <>
+                {gunMaps.map((v) => (
+                  <Button
+                    key={v.id}
+                    className="prep-map"
+                    aria-pressed={field === v.id}
+                    disabled={!!room && !host}
+                    onClick={() => (room ? send("field", { field: v.id }) : setDraft(v.id))}
+                  >
+                    {v.name}
+                    <small>{v.detail}</small>
+                  </Button>
+                ))}
+                {room && !host && <p>Ketua ruang yang memilih map.</p>}
+              </>
+            )}
             {panel === "Level" && (
               <>
                 <strong>Kesulitan · {huntLevels[level]!.name}</strong>
@@ -276,7 +299,8 @@ export function ArenaLobby({
                 data.rooms.map((v) => (
                   <Button key={v.id} onClick={() => send("join", { id: v.id })}>
                     {v.invited ? "Undangan · " : ""}
-                    {v.host} · {modes[v.mode]} · {v.count}
+                    {v.host} · {modes[v.mode]} · {gun && fieldName(v.field) + " · "}
+                    {v.count}
                     {v.mode === "hunt" && "/5 · " + huntLevels[v.level ?? 1]!.name}
                     {v.stage !== null ? " · Susul tahap " + (v.stage + 2) : ""}
                   </Button>
@@ -403,6 +427,7 @@ export function ArenaLobby({
               {hunt && label === "Kostum" && panel !== "Kostum" && (
                 <small>{costumes[outfit]}</small>
               )}
+              {label === "Map" && panel !== "Map" && <small>{fieldName(field)}</small>}
               {label === "Ruang" && !!data?.rooms?.length && <sup>{data.rooms.length}</sup>}
             </Button>
           ))}
@@ -435,7 +460,7 @@ export function ArenaLobby({
             disabled={team < 0 && !host}
             onClick={() =>
               !room
-                ? send("create", { mode, ...(hunt && { access, level }) })
+                ? send("create", { mode, ...(gun && { field }), ...(hunt && { access, level }) })
                 : send(host ? "start" : "ready")
             }
           >
