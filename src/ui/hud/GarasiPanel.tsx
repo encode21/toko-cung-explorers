@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { CarFront, ChevronDown, Plus, Search, X } from "lucide-react";
+import { useGarageWarmup } from "@/game/assets/cars/vehicle-warmup";
 import { garasiCommand, summonVehicle, useGarasi } from "@/game/garasi/store";
 import { garageTier, ownedVehicles, type GarageVehicle } from "@/game/garasi/collection";
 import { isShowroomRoom } from "@/game/showroom/layout";
@@ -64,10 +65,15 @@ export function GarasiPanel() {
   }, [query, tier, vehicle?.id]);
 
   const loading = data ? !!vehicle && previewLoading : !error;
+  const prepare = useGarageWarmup(
+    inShowroom || vehicle?.unavailable ? undefined : vehicle,
+    !loading,
+  );
   const fee =
     vehicle &&
     data?.garasi.repairs?.[vehicle.id === "motor" ? "motor:" + data.garasi.motor?.id : vehicle.id];
   function summon({ id, model }: GarageVehicle) {
+    prepare();
     useHud.getState().setSheet(null);
     void summonVehicle(id, "here", model);
   }

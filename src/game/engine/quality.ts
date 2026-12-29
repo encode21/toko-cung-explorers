@@ -39,6 +39,7 @@ const device = detectDevice();
 export const CONSTRAINED = device.constrained;
 export const COMPACT_TRAFFIC = CONSTRAINED || device.ipad;
 export const LOW_QUALITY = device.low;
+export const MOBILE_TABLET = device.low && device.tabletPixels > 0;
 // A tablet can use mobile assets and still run at 60.
 export const FAST_TABLET = device.fastTablet;
 export const LOW_POWER = LOW_QUALITY && !FAST_TABLET;

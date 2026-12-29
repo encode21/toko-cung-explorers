@@ -107,6 +107,7 @@ async function checkTablet() {
     deviceScaleFactor: 2,
     hasTouch: true,
     isMobile: true,
+    userAgent: "Mozilla/5.0 (iPad; CPU OS 18_4 like Mac OS X) AppleWebKit/605.1.15 Safari/604.1",
   });
   page.on("pageerror", (e) => errors.push(e.message));
   await page.addInitScript(() => {
@@ -131,10 +132,22 @@ async function checkTablet() {
     qa.warm.setState({ scene: true });
   });
   await page.waitForFunction(() => window.warmupQA.ready());
-  await page.waitForFunction(() => window.warmupQA.frames > 120);
+  await page.waitForFunction(() => {
+    const qa = window.warmupQA;
+    return qa.frames > 120 && !qa.warm.getState().pending.length;
+  });
   await page.evaluate(() => {
     const qa = window.warmupQA;
     const compile = qa.gl.compile.bind(qa.gl);
+    const context = qa.gl.getContext();
+    const upload = context.texSubImage2D.bind(context);
+    qa.uploads = {};
+    context.texSubImage2D = (...args) => {
+      const image = args.at(-1);
+      if (image instanceof HTMLImageElement || image instanceof ImageBitmap)
+        qa.uploads[qa.frames] = (qa.uploads[qa.frames] || 0) + 1;
+      return upload(...args);
+    };
     qa.batches = {};
     qa.gl.compile = (...args) => {
       const materials = compile(...args);
@@ -176,16 +189,43 @@ async function checkTablet() {
     });
   const auto = await carStats();
   const batches = await page.evaluate(() => Object.values(window.warmupQA.batches));
-  console.log("Tablet city spawn", auto, await stats(page));
+  const uploads = await page.evaluate(() => Object.values(window.warmupQA.uploads));
+  console.log("Tablet city spawn", auto, await stats(page), "peak uploads", Math.max(...uploads));
+  assert(uploads.length > 1 && Math.max(...uploads) <= 2, "limit new vehicle textures per frame");
   assert(auto.paint && auto.casters < auto.meshes / 2, "only the car silhouette casts shadows");
-  if (await page.evaluate(() => window.warmupQA.gl.extensions.has("KHR_parallel_shader_compile")))
-    assert(batches.length > 1 && Math.max(...batches) <= 4, "limit materials per frame");
+  assert(batches.length > 1 && Math.max(...batches) <= 4, "limit materials per frame");
   await page.evaluate(() => window.warmupQA.settings.setState({ graphics: "HIGH" }));
   const high = await carStats();
   assert.equal(auto.meshes, high.meshes);
   assert(high.casters > auto.casters);
   await page.evaluate(() => window.warmupQA.settings.setState({ graphics: "AUTO" }));
   assert.deepEqual(await carStats(), auto);
+  // A garage preview uses a separate canvas. The street should already have the selected GLB.
+  for (const [model, file] of [
+    ["cung-rx7", "mazda-rx7-lite.glb"],
+    ["cung-eclipse", "ducati-v4r-lite.glb"],
+  ]) {
+    await page.evaluate((model) => window.warmupQA.preview(model), model);
+    await page.waitForFunction((file) => {
+      const { pending, deferred } = window.warmupQA.warm.getState();
+      return ![...pending, ...deferred].some((a) => a.url.includes(file));
+    }, file);
+    await page.evaluate((model) => {
+      const qa = window.warmupQA;
+      qa.closePreview();
+      qa.uploads = {};
+      qa.gaps.length = 0;
+      const [car] = qa.mobility.getState().vehicles;
+      qa.mobility.setState({ vehicles: [{ ...car, id: model, model }] });
+    }, model);
+    await page.waitForFunction((model) => {
+      const qa = window.warmupQA;
+      const ride = qa.scene.getObjectByName("ride-visual-" + model);
+      return qa.gaps.length >= 30 && ride?.getObjectByName("VehicleHeadlights");
+    }, model);
+    assert.deepEqual(await page.evaluate(() => window.warmupQA.uploads), {});
+    console.log("Tablet summon from garage", model, await stats(page));
+  }
   // Moving past the market and park should only reveal the already prepared districts.
   for (const [x, visible] of [
     [-32, false],

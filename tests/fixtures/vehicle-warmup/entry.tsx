@@ -18,6 +18,9 @@ import { SceneEnvironment } from "@/game/time/SceneEnvironment";
 import { VehicleModel } from "@/game/traffic/VehicleModel";
 import { FAST_TABLET, LOW_QUALITY, outdoorViewDistance, renderDpr } from "@/game/engine/quality";
 import { useMobility } from "@/game/mobility/store";
+import { useGarasi } from "@/game/garasi/store";
+import { GarasiPanel } from "@/ui/hud/GarasiPanel";
+import "@/ui/hud/showroom-panel.css";
 import { useGame } from "@/state/game-store";
 import { useGameSettings } from "@/state/game-settings";
 import type { RideModel, RideVehicle } from "@/game/vehicles/model";
@@ -54,6 +57,30 @@ qa.settings = useGameSettings;
 qa.ready = cityVehiclesWarm;
 qa.canEnter = canEnterVehicleScene;
 qa.urls = CITY_VEHICLES.map(({ url }) => url);
+qa.preview = (model: RideModel) => {
+  const car = { id: model, model, name: model, color: "#d7604b", price: 0, blurb: "" };
+  useGarasi.setState({
+    busy: true, // Keep the local catalog when the panel mounts.
+    data: {
+      catalog: { car: [car], paint: [], jacket: [], helmet: [] },
+      garasi: {
+        motor: null,
+        cash: 0,
+        spotName: "",
+        hasWarung: true,
+        owned: [{ kind: "car", itemId: model, equipped: true }],
+      },
+    },
+  });
+  const host = document.body.appendChild(document.createElement("div"));
+  host.style.cssText = "position:fixed;inset:0;display:flex";
+  const panel = createRoot(host);
+  panel.render(<GarasiPanel />);
+  qa.closePreview = () => {
+    panel.unmount();
+    host.remove();
+  };
+};
 if (query.has("warm") && !query.has("skipLobby"))
   for (const { url } of LOBBY_VEHICLES) useGLTF.preload(url, false);
 function Spawner() {

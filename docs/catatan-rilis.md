@@ -2,6 +2,12 @@
 
 ## 29 Desember 2026
 
+### Memanggil kendaraan di tablet
+
+- Game-Fix: Di tablet, gerakan kini lebih lancar saat mobil atau motor pribadi muncul di jalan.
+
+Pilih kendaraan di Kendaraanku, lalu ketuk Panggil seperti biasa. Game mulai menyiapkan kendaraan saat kamu melihat pratinjaunya.
+
 ### Wajah pet
 
 - Game-Fix: Pipi pet kini lebih halus tanpa jumbai bulu yang menonjol di samping wajah.

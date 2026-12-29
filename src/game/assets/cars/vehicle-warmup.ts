@@ -1,9 +1,10 @@
-import { useEffect, useMemo } from "react";
+import { useCallback, useEffect, useMemo } from "react";
 import { create } from "zustand";
-import { COMPACT_TRAFFIC, FAST_TABLET, LOW_QUALITY } from "../../engine/quality.ts";
+import { COMPACT_TRAFFIC, FAST_TABLET, LOW_QUALITY, MOBILE_TABLET } from "../../engine/quality.ts";
 import { patrolAsset } from "../../traffic/patrol-car.ts";
 import { RIDE_MODELS } from "../../vehicles/definitions.ts";
 import type { RideVehicle } from "../../vehicles/model.ts";
+import type { VehicleAppearance } from "../../vehicles/thumbnails.ts";
 import { hasMotorcycleBody, motorcycleAsset } from "../../vehicles/motorcycles.ts";
 import {
   BRAKE_KITS,
@@ -157,11 +158,11 @@ export function queueVehicleAssets(urls: string[], traffic: boolean) {
   });
 }
 
-export function usePendingCar(vehicle?: RideVehicle, trafficModel?: string) {
+function useVehicleUrls(vehicle?: VehicleAppearance, trafficModel?: string) {
   const model = vehicle?.model;
   const stock = vehicle?.stockColor ?? vehicle?.color;
   const { rim, brakeKit, bodyKit } = vehicle?.tuning ?? {};
-  const urls = useMemo(() => {
+  return useMemo(() => {
     if (
       !model &&
       COMPACT_TRAFFIC &&
@@ -170,13 +171,43 @@ export function usePendingCar(vehicle?: RideVehicle, trafficModel?: string) {
       TRAFFIC_MODELS.includes(trafficModel)
     )
       return [trafficCarPath(trafficModel)];
-    if (!model || !isGlbCar(model) || model === "angkot") return [];
-    const body = carPath(model, LOW_QUALITY, bodyKit, stock);
-    const paths = [body];
+    if (!model || model === "angkot") return [];
+    const paths: string[] = [];
+    if (isGlbCar(model)) paths.push(carPath(model, LOW_QUALITY, bodyKit, stock));
+    else if (MOBILE_TABLET && hasMotorcycleBody(model))
+      paths.push(motorcycleAsset(model, LOW_QUALITY));
+    else return [];
     if (rim && rim !== "stock") paths.push(rimPath(rim));
     if (brakeKit && brakeKit !== "stock") paths.push(brakePath(brakeKit));
     return paths;
   }, [model, stock, rim, brakeKit, bodyKit, trafficModel]);
+}
+
+// The garage has its own WebGL context. Use idle road frames for a settled selection.
+export function useGarageWarmup(vehicle: VehicleAppearance | undefined, previewReady: boolean) {
+  const urls = useVehicleUrls(vehicle);
+  const idle = useVehicleWarmup(
+    (s) =>
+      MOBILE_TABLET &&
+      s.scene &&
+      s.cached === true &&
+      !s.pending.length &&
+      s.deferred.some((a) => urls.includes(a.url)),
+  );
+  const start = useCallback(() => {
+    if (idle) queueVehicleAssets(urls, false);
+  }, [idle, urls]);
+  useEffect(() => {
+    if (!idle || !previewReady) return;
+    const timer = setTimeout(start, 250);
+    return () => clearTimeout(timer);
+  }, [idle, previewReady, start]);
+  return start;
+}
+
+export function usePendingCar(vehicle?: RideVehicle, trafficModel?: string) {
+  const model = vehicle?.model;
+  const urls = useVehicleUrls(vehicle, trafficModel);
   const waiting = useVehicleWarmup(
     (s) =>
       (s.cached === true || (!model && s.scene)) &&

@@ -342,6 +342,8 @@ Saat aset atau kursi berubah, jalankan juga `node --import tsx scripts/check-veh
 
 ## Riwayat perubahan
 
+- **29 Desember 2026** — Di tablet, [Garasi](../src/ui/hud/GarasiPanel.tsx) menyiapkan kendaraan pilihan di kanvas jalan setelah pratinjau tampil selama 250 ms dengan antrean kosong. Jika pemain langsung menekan **Panggil**, penyiapan bisa dimulai sambil menunggu server. [VehicleWarmup](../src/game/assets/cars/VehicleWarmup.tsx) mengirim shader sebelum menggambar model, termasuk tanpa kompilasi paralel, dan membatasi unggahan gambar baru kendaraan pemain hingga dua per frame. Motor dan Viar ikut antre bersama velg pilihan. ID, tampilan akhir dan batas laju tetap. Dalam simulasi Chrome mendatar, GT-R mengunggah maksimal dua gambar per frame dan RX-7 serta motor yang sudah siap di Garasi muncul tanpa unggahan gambar tambahan. Uji dengan `node scripts/check-vehicle-warmup-browser.mjs` dan `npm run check:mobil`.
+
 - **29 Desember 2026** — [Terowongan Tol Trans Jawa](../src/ui/hud/TollTunnel.tsx) menganimasikan lengkung pada satu lapisan dan menampilkan jalan bertahap setelah aset dan posisi tujuan siap. Uji perjalanan pengemudi dan penumpang dua arah dengan `node scripts/check-gang-drive-browser.mjs --bromo --toll` lulus. Spawn dari peta hanya untuk pemain yang sudah turun dari kendaraan.
 
 - **29 Desember 2026** — [Antrean saat hijau](../src/game/traffic/junctions.ts) mengizinkan kendaraan searah mengikuti kendaraan depan yang sudah melaju di simpang. Lampu di sisi keluar tidak menghentikan kendaraan di tengah simpang selama fase kendaraan. Waktu penyeberangan, jarak pengereman dan batas laju tetap. Uji dengan `tests/bus-junction.test.mjs` dan `tests/crossing-signals.test.mjs`.

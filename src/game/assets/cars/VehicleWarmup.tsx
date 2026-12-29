@@ -8,7 +8,7 @@ import { vehicleBitmaps } from "./vehicle-bitmaps";
 import { MeshoptDecoder as meshopt } from "three/addons/libs/meshopt_decoder.module.js";
 import { useChannels } from "@/net/channel-store";
 import { OptionalAsset } from "../../engine/OptionalAsset";
-import { FAST_TABLET, LOW_QUALITY } from "../../engine/quality";
+import { FAST_TABLET, LOW_QUALITY, MOBILE_TABLET } from "../../engine/quality";
 import { PATROL_WAGON } from "../../traffic/patrol-car";
 import { RoadBeams } from "../../traffic/VehicleLights";
 import { vehicleBodyPaint } from "../StyledBatch";
@@ -154,6 +154,26 @@ function* uploadLargeMaps(gl: WebGLRenderer, meshes: Mesh[]) {
   }
 }
 
+// Four meshes can reference six or more new images. Upload before drawing so even
+// a single multi-map material can span frames, including Safari's HTML images.
+function uploadTabletMaps(gl: WebGLRenderer, meshes: Mesh[], start: number, end: number) {
+  let remaining = 2;
+  for (let i = start; i < end; i++) {
+    for (const map of Object.values(meshes[i]!.material)) {
+      if (!(map instanceof Texture) || gl.properties.has(map)) continue;
+      if (
+        !(map.image instanceof HTMLImageElement) &&
+        !(typeof ImageBitmap !== "undefined" && map.image instanceof ImageBitmap)
+      )
+        continue;
+      if (!remaining) return i;
+      gl.initTexture(map);
+      remaining--;
+    }
+  }
+  return end;
+}
+
 /** Draw each asset too small to see, with the shader variants used on the road. */
 function Upload({
   model,
@@ -180,9 +200,10 @@ function Upload({
   }, [source, model, bodyKit, patrol]);
   const cursor = useRef(-1);
   const onDemand = onDemandAsset(url);
-  const parallel = onDemand && FAST_TABLET && gl.extensions.has("KHR_parallel_shader_compile");
-  // Without parallel compilation the first draw of each new material blocks the frame.
-  const batch = !onDemand || npcTraffic ? 8 : FAST_TABLET && !parallel ? 2 : PLAYER_BATCH;
+  const tabletUpload = onDemand && MOBILE_TABLET;
+  const parallel = tabletUpload && gl.extensions.has("KHR_parallel_shader_compile");
+  // Without completion polling, a first draw can still block on unfinished shaders.
+  const batch = !onDemand || npcTraffic ? 8 : MOBILE_TABLET && !parallel ? 2 : PLAYER_BATCH;
   const preparation = useRef<Generator<void, void> | null>(null);
   useEffect(() => {
     // Only the common traffic bodies need to be prepared again under Bromo's lights.
@@ -201,8 +222,8 @@ function Upload({
     }
     if (!onDemand) compile(car.root);
     function* prepareUpload() {
-      if (parallel) {
-        // Submitting all 74 GT-R materials at once can stall even a parallel compiler.
+      if (tabletUpload) {
+        // Submit shaders ahead of the first draw even if the driver can't report readiness.
         const unique = new Map(car.meshes.map((m) => [m.material, m]));
         const batch = new Group();
         for (const mesh of unique.values()) {
@@ -223,14 +244,16 @@ function Upload({
       preparation.current?.return();
       cursor.current = -1;
     };
-  }, [car, gl, camera, scene, url, onDemand, parallel]);
+  }, [car, gl, camera, scene, url, onDemand, tabletUpload]);
   useFrame(() => {
     const start = cursor.current;
     if (start < 0) return;
     const background = useVehicleWarmup.getState().cached || useChannels.getState().playing;
     if (background && !start && !preparation.current?.next().done) return;
     // Hide the previous batch so the final frame never redraws the entire car.
-    const end = background ? Math.min(start + batch, car.meshes.length) : car.meshes.length;
+    let end = background ? Math.min(start + batch, car.meshes.length) : car.meshes.length;
+    if (background && tabletUpload && !npcTraffic)
+      end = uploadTabletMaps(gl, car.meshes, start, end);
     for (let i = Math.max(0, start - batch); i < end; i++) car.meshes[i]!.visible = i >= start;
     cursor.current = end;
     if (end === car.meshes.length) {
