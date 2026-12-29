@@ -17,6 +17,7 @@ import {
   weapons,
   spreadOf,
   eyeHeight,
+  leanOf,
   clamp,
   grenade,
   blends,
@@ -42,11 +43,12 @@ function spawn(m, p) {
   const team = m.players.filter((a) => a.team === p.team && !a.waiting);
   const s = p.team === 0 ? 1 : -1;
   Object.assign(p, {
-    x: (team.indexOf(p) - (team.length - 1) / 2) * 2.1,
-    y: m.gun ? 9 : 0,
+    // Mirrored like the maps, so both teams line up the same way.
+    x: (m.gun ? s : 1) * (team.indexOf(p) - (team.length - 1) / 2) * 2.1,
+    y: m.map.air ? 9 : 0,
     z: s * (m.map.depth + (m.map.trail?.length ?? 0) - 2),
     yaw: s > 0 ? 0 : Math.PI,
-    pitch: m.gun ? -0.29 : 0,
+    pitch: m.map.air ? -0.29 : 0,
     hp: 100,
     max: 100,
     speed: 0,
@@ -69,6 +71,7 @@ function spawn(m, p) {
     stow: 0,
     slide: 0,
     crouch: 0,
+    lean: 0,
     ads: false,
     fired: 0,
     dash: 0,
@@ -112,7 +115,7 @@ function round(m) {
   m.round++;
   m.roundTick = 0;
   // The two optional challenges start directly in the throne room.
-  m.map = bounds(m.gun, m.size, Math.min(m.stage, 3), m.mode === "hunt");
+  m.map = bounds(m.gun, m.size, Math.min(m.stage, 3), m.mode === "hunt", m.field);
   m.nades = [];
   m.bomb = null;
   // Teams take turns to attack.
@@ -380,7 +383,7 @@ function toss(m, p) {
   p.nadeCD = grenade.cooldown;
   p.immune = 0;
   const d = dirOf({ yaw: p.yaw, pitch: Math.min(1.4, p.pitch + 0.12) }),
-    from = eye(p);
+    from = eye(m, p);
   m.nades.push({
     id: ++m.serial,
     by: p.id,
@@ -517,7 +520,14 @@ const dirOf = (p) => ({
   y: Math.sin(p.pitch),
   z: -Math.cos(p.yaw) * Math.cos(p.pitch),
 });
-const eye = (p) => ({ x: p.x, y: p.y + eyeHeight(p), z: p.z });
+const eye = (m, p) => {
+  const out = leanOf(p, m.map);
+  return {
+    x: p.x + Math.cos(p.yaw) * out,
+    y: p.y + eyeHeight(p),
+    z: p.z + Math.sin(p.yaw) * out,
+  };
+};
 function gun(m, p, i, press) {
   if (press.swap) {
     p.slot = 1 - p.slot;
@@ -526,9 +536,9 @@ function gun(m, p, i, press) {
     [p.attack, p.stow] = [Math.max(p.stow, 0.2), p.attack];
   }
   const w = weapons[p.slot ? 4 : p.kit];
-  if (press.hook && p.hookCD <= 0) {
+  if (press.hook && m.map.air && p.hookCD <= 0) {
     const d = dirOf(p),
-      a = eye(p),
+      a = eye(m, p),
       h = rayMap(m.map, a, d);
     if (h <= 38) {
       const x = a.x + d.x * (h + 0.42),
@@ -556,8 +566,8 @@ function gun(m, p, i, press) {
   p.immune = 0;
   p.swing = 0.12;
   p.pose = "fire";
-  const a = eye(p);
-  const cone = spreadOf(w, p.bloom, i.aim, p.slide);
+  const a = eye(m, p);
+  const cone = spreadOf(w, p, i.aim, m.map);
   p.bloom = Math.min(1, p.bloom + 0.25);
   const hits = new Map(),
     ends = [];
@@ -603,7 +613,12 @@ function trace(m, p, w, a, cone) {
       z = t.z - a.z;
     const along = x * d.x + z * d.z + y * d.y;
     if (along <= 0 || along >= best) continue;
-    const off = Math.hypot(x - d.x * along, z - d.z * along);
+    // The body bends at the hips, so only what is above them moves out.
+    const out = t.lean ? leanOf(t, m.map) * clamp((a.y + d.y * along - t.y) / 1.3, 0, 1) : 0;
+    const off = Math.hypot(
+      x + Math.cos(t.yaw) * out - d.x * along,
+      z + Math.sin(t.yaw) * out - d.z * along,
+    );
     if (off < 0.52 && Math.abs(y - d.y * along) < 0.95 - t.crouch * 0.3) {
       best = along;
       target = t;
@@ -1129,7 +1144,9 @@ export function tick(m, inputs) {
     }
     return;
   }
-  for (const p of m.players) {
+  // Take turns going first, or one team would win every exchange that lands on the same step.
+  const order = m.gun && m.roundTick % 2 ? [...m.players].reverse() : m.players;
+  for (const p of order) {
     if (p.team < 0 || p.waiting || p.offline) continue;
     if (p.hp <= 0) {
       inputs.delete(p.id);

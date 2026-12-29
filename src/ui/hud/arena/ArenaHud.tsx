@@ -40,6 +40,7 @@ import {
   blends,
   modes,
   spreadOf,
+  gunMaps,
   goal,
   stages,
   swords,
@@ -51,7 +52,7 @@ import {
   usable,
 } from "../../../../relay/arena-world.mjs";
 import { ConnectionStatus } from "../ConnectionStatus";
-import { Ability, MiniRadar, Vitals, RifleIcon } from "./CombatIcons";
+import { Ability, MiniRadar, Scope, Vitals, RifleIcon } from "./CombatIcons";
 import { KalderaBoard } from "./KalderaBoard";
 import { ArenaLobby } from "./ArenaLobby";
 import "./arena.css";
@@ -292,9 +293,13 @@ export function ArenaPanel({ gun, id, send, exit }: PanelProps) {
             <div className="battle-options">
               {gun ? (
                 <p>
-                  WASD bergerak · Shift lari · Spasi lompat / jet, pantul di dinding, lepas kait · C
-                  slide · Q dash · E kait · F ganti · R isi ulang · G granat · Tahan X pasang /
-                  jinakkan bom · Klik kanan bidik
+                  WASD bergerak · Shift lari · Tahan C jongkok, saat lari slide ·{" "}
+                  {room.map.air
+                    ? "Spasi lompat / jet, pantul di dinding, lepas kait · Q dash · E kait"
+                    : "Spasi lompat · Q / E mengintip · V dash"}{" "}
+                  · F ganti · R isi ulang · G granat · Tahan X pasang / jinakkan bom · Klik kanan
+                  bidik. Berhenti atau jongkok supaya tembakan lebih akurat. Langkah lari terdengar
+                  lawan.
                 </p>
               ) : (
                 <SwordGuide mobile={mobile} kit={p?.kit ?? 0} />
@@ -486,6 +491,9 @@ function CombatHud({
   const drag = useRef({ x: 0, y: 0, id: -1, orbit: false, moved: false });
   const lookArea = useRef<HTMLDivElement>(null);
   const { gun } = m;
+  const { air } = m.map;
+  const scope = useArena((s) => s.scope);
+  const loose = useArena((s) => s.loose);
   const hunt = m.mode === "hunt";
   const blade = swords[p.kit]!;
   const boss = m.bots.find((b) => b.boss && b.hp > 0);
@@ -526,8 +534,10 @@ function CombatHud({
   // Stay bound through a respawn, so the mouse stays captured for the next life.
   const bound = enabled || (gun && !menu && !spectating && !m.pause && fallen && m.breakTime <= 0);
   useEffect(() => {
-    return bound && !inviting ? bindCombat({ id: room, round, game, gun }, p.id, send) : undefined;
-  }, [bound, inviting, room, round, game, gun, p.id, send]);
+    return bound && !inviting
+      ? bindCombat({ id: room, round, game, gun, air }, p.id, send)
+      : undefined;
+  }, [bound, inviting, room, round, game, gun, air, p.id, send]);
   useEffect(() => {
     const area = lookArea.current;
     if (!area || gun || mobile || !bound || inviting || !locked) return;
@@ -549,10 +559,13 @@ function CombatHud({
   const spawnYaw = useRef(0);
   spawnYaw.current = p.yaw;
   useEffect(() => {
-    if (!gun || fallen) return;
+    if (!gun) return;
+    controls.crouch = controls.aim = false;
+    controls.lean = 0;
+    if (fallen) return;
     controls.yaw = spawnYaw.current;
-    controls.pitch = -0.29;
-  }, [gun, fallen]);
+    controls.pitch = air ? -0.29 : 0;
+  }, [gun, air, fallen]);
   const canSkip = gun && fallen && p.respawn > 0 && p.respawn <= 2.5;
   useEffect(() => {
     if (!canSkip) return;
@@ -576,8 +589,14 @@ function CombatHud({
   function press(e: MouseEvent<HTMLDivElement>) {
     if (!enabled || inviting || (e.button !== 0 && e.button !== 2)) return;
     if (!gun && ((mobile && e.button === 0) || (e.button === 2 && drag.current.orbit))) return;
-    if (gun && !document.pointerLockElement)
+    if (gun && !document.pointerLockElement) {
       void e.currentTarget.requestPointerLock?.()?.catch(() => {});
+      // This click only catches the mouse again.
+      if (loose) {
+        useArena.setState({ loose: false });
+        return;
+      }
+    }
     action(e.button === 2 ? (gun ? "aim" : "parry") : "fire", true);
   }
   function move(e: PointerEvent<HTMLDivElement>) {
@@ -590,7 +609,22 @@ function CombatHud({
     d.y = e.clientY;
   }
   const touch = (key: string, label: string, cd = 0) => (
-    <Ability key={key} name={key} label={label} gun={gun} small={!mobile} kit={p.kit} cd={cd} />
+    <Ability
+      key={key}
+      name={key}
+      label={label}
+      gun={gun}
+      small={!mobile}
+      kit={p.kit}
+      cd={cd}
+      air={!!air}
+    />
+  );
+  const peek = (
+    <>
+      {touch("leanLeft", "Intip kiri")}
+      {touch("leanRight", "Intip kanan")}
+    </>
   );
   const score = m.score.map(Math.floor);
   return (
@@ -612,6 +646,12 @@ function CombatHud({
           }
         }}
       />
+      {scope >= 0 && (
+        <Scope
+          kit={scope}
+          hit={m.effects.some((e) => e.kind === "hit" && e.actor === current?.id)}
+        />
+      )}
       <Button
         className="battle-menu"
         aria-label="Menu arena"
@@ -699,8 +739,13 @@ function CombatHud({
           {m.why && m.why + " · "}
           {hunt ? "Tahap berikutnya" : "Ronde berikutnya"} · {Math.ceil(m.breakTime)}
         </div>
+      ) : loose && enabled ? (
+        <div className="battle-notice pointer-events-none">Klik untuk lanjut · Esc untuk menu</div>
       ) : m.intro > 0 ? (
-        <div className="battle-notice">{Math.ceil(m.intro)}</div>
+        <div className="battle-notice">
+          {gun && gunMaps.find((v) => v.id === m.field)?.name + " · "}
+          {Math.ceil(m.intro)}
+        </div>
       ) : p.respawn > 0 ? (
         <div className="battle-notice">
           {replay ? "Replay" : "Tumbang"} · kembali dalam {Math.ceil(p.respawn)}
@@ -743,19 +788,19 @@ function CombatHud({
           {p.flash > 0 && <div className="battle-hit" />}
           {enabled && m.intro <= 0 && <UseBomb m={m} p={p} mobile={mobile} />}
           {gun && !fallen && <HitFrom m={m} id={p.id} />}
-          {gun && !fallen && (
+          {gun && !fallen && scope < 0 && (
             <div
               className={
                 "battle-cross" +
+                (p.ads ? " holo" : "") +
                 (m.effects.some((e) => e.kind === "hit" && e.actor === p.id) ? " hit" : "") +
                 (downed ? " kill" : "")
               }
               style={
                 {
                   "--gap":
-                    Math.round(
-                      spreadOf(weapons[p.slot ? 4 : p.kit]!, p.bloom, p.ads, p.slide) * 420,
-                    ) + "px",
+                    Math.round(spreadOf(weapons[p.slot ? 4 : p.kit]!, p, p.ads, m.map) * 420) +
+                    "px",
                 } as CSSProperties
               }
             >
@@ -796,6 +841,11 @@ function CombatHud({
               <i />
             </div>
           )}
+          {mobile && gun && !air && (
+            <div className="battle-pad mobile peek" hidden={fallen}>
+              {peek}
+            </div>
+          )}
           <div
             className={"battle-pad " + (mobile ? "mobile" : "desktop") + (locked ? " locked" : "")}
             hidden={gun && fallen}
@@ -806,9 +856,9 @@ function CombatHud({
                 {touch("reload", "Isi")}
                 {touch("nade", "Granat", p.nadeCD)}
                 {touch("aim", "Bidik")}
-                {touch("hook", "Kait", p.hookCD)}
-                {touch("slide", "Slide", p.moveCD)}
-                {touch("jump", "Jet")}
+                {air ? touch("hook", "Kait", p.hookCD) : !mobile && peek}
+                {touch("slide", "Jongkok / slide", p.moveCD)}
+                {touch("jump", air ? "Jet" : "Lompat")}
               </>
             ) : (
               <>
@@ -983,6 +1033,7 @@ function stick(e: PointerEvent<HTMLDivElement>, gun: boolean) {
   controls.z = -y / mag;
   controls.run = gun ? len > b.width * (controls.run ? 0.33 : 0.41) : len > 41;
   if (gun) e.currentTarget.classList.toggle("sprinting", controls.run);
+  if (gun && controls.run) controls.crouch = false;
   e.currentTarget.style.setProperty(
     "--stick",
     "translate(" + controls.x * 30 + "px," + -controls.z * 30 + "px)",

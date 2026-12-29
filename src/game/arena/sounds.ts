@@ -181,6 +181,22 @@ export function sound(kind: string, kit: number, own: boolean, ear?: Ear) {
     source.start();
     return;
   }
+  if (kind === "step") {
+    const source = ctx.createBufferSource(),
+      filter = ctx.createBiquadFilter(),
+      gain = ctx.createGain(),
+      pan = ctx.createStereoPanner();
+    source.buffer = shot(ctx, 4);
+    source.playbackRate.value = 0.55 + Math.random() * 0.12;
+    filter.type = "lowpass";
+    filter.frequency.value = own ? 380 : 620;
+    gain.gain.setValueAtTime(own ? 0.13 : 0.55 * near, ctx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + 0.11);
+    pan.pan.value = own ? 0 : (ear?.pan ?? 0) * 0.85;
+    source.connect(filter).connect(gain).connect(pan).connect(bus);
+    source.start(0, 0, 0.12);
+    return;
+  }
   if (kind === "reload") {
     if (own || near > 0.5) clicks(ctx, weapons[kit]!.reload, bus, (own ? 0.5 : 0.2) * near);
     return;

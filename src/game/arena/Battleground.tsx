@@ -1,5 +1,5 @@
 /** @jsxImportSource @/game/jsx */
-import { memo, useEffect, useMemo, useRef } from "react";
+import { memo, Suspense, useEffect, useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import {
   BoxGeometry,
@@ -12,10 +12,18 @@ import {
 } from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { Brazier, Masonry, Skylight } from "./Atmosphere";
-import { bounds } from "../../../relay/arena-world.mjs";
+import { bounds, fields } from "../../../relay/arena-world.mjs";
 import { buildCaldera } from "./caldera";
 import { CraterLava } from "./CraterLava";
+import { Field } from "./Field";
 
+/** Light and haze of the maps fought on foot. */
+const air: Record<string, { sky: string; fog: [number, number]; sun: string; bounce: string }> = {
+  downtown: { sky: "#b9cbd8", fog: [40, 135], sun: "#fff0d2", bounce: "#a9b2bb" },
+  redrock: { sky: "#e6c6a2", fog: [45, 140], sun: "#ffd9a0", bounce: "#d09a74" },
+  crackdown: { sky: "#b7c0c3", fog: [32, 125], sun: "#ffe8c8", bounce: "#9da19f" },
+  nusantara: { sky: "#bcdcea", fog: [48, 145], sun: "#fff3d6", bounce: "#a3c7b4" },
+};
 // Batch the fixed architecture. All walkable surfaces come from the relay map.
 function build(gun: boolean, size: number, stage: number, dungeon: boolean) {
   const map = bounds(gun, size, stage, dungeon);
@@ -399,49 +407,72 @@ function Embers({ dungeon }: { dungeon: boolean }) {
 export const Battleground = memo(function Battleground({
   gun,
   size,
+  field = "",
   stage,
   dungeon,
 }: {
   gun: boolean;
   size: number;
+  field?: string;
   stage: number;
   dungeon: boolean;
 }) {
-  const geometry = useMemo(() => build(gun, size, stage, dungeon), [gun, size, stage, dungeon]);
+  const foot = gun ? air[field] : undefined;
+  const geometry = useMemo(
+    () => (foot ? [] : build(gun, size, stage, dungeon)),
+    [foot, gun, size, stage, dungeon],
+  );
   useEffect(() => () => geometry.forEach((g) => g.dispose()), [geometry]);
-  const sky = gun ? "#bbd1df" : dungeon ? "#2c2647" : "#b3b0c0";
+  // The low sun reaches every corner of the larger maps.
+  const reach = foot ? fields[field]!.depth + 10 : dungeon ? 68 : 35;
+  const sky = foot ? foot.sky : gun ? "#bbd1df" : dungeon ? "#2c2647" : "#b3b0c0";
   return (
     <>
       <color attach="background" args={[sky]} />
-      <fog attach="fog" args={[sky, gun ? 21 : dungeon ? 8 : 13, gun ? 86 : 64]} />
+      <fog
+        attach="fog"
+        args={[sky, foot?.fog[0] ?? (gun ? 21 : dungeon ? 8 : 13), foot?.fog[1] ?? (gun ? 86 : 64)]}
+      />
       {!dungeon && <Skylight />}
       <hemisphereLight
         args={[
           gun ? "#fff8f2" : dungeon ? "#cbd0ff" : "#eee7ff",
-          gun ? "#b6ccde" : dungeon ? "#a04a4c" : "#ff9273",
+          foot ? foot.bounce : gun ? "#b6ccde" : dungeon ? "#a04a4c" : "#ff9273",
           gun ? 1.27 : dungeon ? 2.18 : 1.43,
         ]}
       />
       <directionalLight
         castShadow
-        shadow-mapSize={[1536, 1536]}
+        shadow-mapSize={foot ? [2048, 2048] : [1536, 1536]}
         shadow-camera-near={0.5}
-        shadow-camera-far={109}
-        shadow-camera-left={dungeon ? -68 : -35}
-        shadow-camera-right={dungeon ? 68 : 35}
-        shadow-camera-top={dungeon ? 68 : 35}
-        shadow-camera-bottom={dungeon ? -68 : -35}
+        shadow-camera-far={foot ? 170 : 109}
+        shadow-camera-left={-reach}
+        shadow-camera-right={reach}
+        shadow-camera-top={reach}
+        shadow-camera-bottom={-reach}
         shadow-bias={-0.00027}
         shadow-normalBias={0.022}
-        position={[23, 34, -17]}
+        position={foot ? [46, 68, -34] : [23, 34, -17]}
         intensity={gun ? 3 : dungeon ? 1.17 : 2.1}
-        color="#ffe6b6"
+        color={foot?.sun ?? "#ffe6b6"}
       />
       <directionalLight
         position={[-7, 6, -8]}
         color={gun ? "#9bdcfe" : "#ff6630"}
         intensity={gun ? 0.45 : 1.2}
       />
+      {foot && (
+        <Suspense
+          fallback={
+            <mesh rotation-x={-Math.PI / 2} receiveShadow>
+              <planeGeometry args={[200, 200]} />
+              <meshStandardMaterial color={foot.bounce} />
+            </mesh>
+          }
+        >
+          <Field id={field} />
+        </Suspense>
+      )}
       {geometry.map((geo, i) => (
         <mesh castShadow={!i && !dungeon} receiveShadow key={geo.uuid} geometry={geo}>
           {i === 2 ? (

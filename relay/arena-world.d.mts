@@ -19,12 +19,15 @@ export const weapons: {
 }[];
 export const dungeonOutfits: string[];
 export const outfits: string[];
-export function eyeHeight(p: { crouch: number }): number;
+type Stance = Point & { yaw: number; crouch: number; lean: number };
+export function eyeHeight(p: { crouch: number; lean: number }): number;
+export function leanOf(p: Stance, map: ArenaMap): number;
+export function loud(p: { speed: number; vy: number; slide: number }): boolean;
 export function spreadOf(
   w: { spread: number; pellets?: number },
-  bloom: number,
+  p: { bloom: number; slide: number; speed: number; vy: number; crouch: number },
   aim: boolean,
-  slide?: number,
+  map: ArenaMap,
 ): number;
 export const grenade: { fuse: number; radius: number; damage: number; cooldown: number };
 export const botLevels: string[];
@@ -60,12 +63,22 @@ export type ArenaMap = {
     x: number[];
     phase: "guards" | "open" | "fight" | "exit";
   };
+  /** Jet, grapple and wall jumps work here. Otherwise the map is fought on foot. */
+  air?: boolean;
   wall: number;
   depth: number;
   boxes: { x: number; z: number; w: number; d: number; h: number; kind: string }[];
   points: { id: string; x: number; z: number }[];
 };
-export function bounds(gun: boolean, size: number, stage: number, dungeon?: boolean): ArenaMap;
+export function bounds(
+  gun: boolean,
+  size: number,
+  stage: number,
+  dungeon?: boolean,
+  field?: string,
+): ArenaMap;
+export const fields: Record<string, ArenaMap>;
+export const gunMaps: { id: string; name: string; detail: string; air?: boolean }[];
 export function trailX(map: ArenaMap, z: number): number;
 export type Point = { x: number; y: number; z: number };
 export function beginMove(

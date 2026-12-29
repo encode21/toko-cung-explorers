@@ -1,5 +1,5 @@
 import { create } from "zustand";
-import type { ArenaMap, Point } from "../../../relay/arena-world.mjs";
+import { fields, type ArenaMap, type Point } from "../../../relay/arena-world.mjs";
 export type Fighter = Point & {
   id: string;
   connection: string;
@@ -10,6 +10,8 @@ export type Fighter = Point & {
   outfit?: number;
   ads: boolean;
   crouch: number;
+  /** -1 to 1, how far the body peeks to its right. */
+  lean: number;
   fired: number;
   attack: number;
   ready: boolean;
@@ -134,6 +136,8 @@ export type Match = {
   size: number;
   host: string;
   gun: boolean;
+  /** Which of gunMaps. */
+  field?: string;
   mode: string;
   access: string;
   phase: "lobby" | "play" | "done";
@@ -176,6 +180,7 @@ export type Snapshot = {
     host: string;
     count: number;
     mode: string;
+    field?: string;
     stage: number | null;
     invited: boolean;
     level: number;
@@ -196,17 +201,23 @@ export const useArena = create<{
   watch: number;
   locked: boolean;
   menu: boolean;
+  /** The mouse slipped out of a gun match and waits for a click. */
+  loose: boolean;
   huntPreview: boolean;
   replay: boolean;
   finale: boolean;
+  /** The gun whose scope fills the view, or -1. */
+  scope: number;
 }>(() => ({
   data: null,
   huntPreview: true,
   watch: 0,
   locked: false,
   menu: false,
+  loose: false,
   replay: false,
   finale: false,
+  scope: -1,
 }));
 let finaleTimer: ReturnType<typeof setTimeout> | undefined;
 export function arenaMessage(data: Snapshot | null) {
@@ -214,6 +225,8 @@ export function arenaMessage(data: Snapshot | null) {
   const previous = useArena.getState();
   const before = previous.data?.room;
   const room = data?.room;
+  // The relay only names these maps, see arena.mjs.
+  if (room?.field && fields[room.field]) room.map = fields[room.field]!;
   const finish =
     (room?.gun || (room?.mode === "hunt" && room.winner === 0)) &&
     room.phase === "done" &&
@@ -229,7 +242,9 @@ export function arenaMessage(data: Snapshot | null) {
   useArena.setState({
     data,
     finale: start || (finish && previous.finale),
-    ...(!data?.room || data.room.phase !== "play" ? { watch: 0, locked: false, menu: false } : {}),
+    ...(!data?.room || data.room.phase !== "play"
+      ? { watch: 0, locked: false, menu: false, loose: false }
+      : {}),
   });
 }
 export type Command = (action: string, args?: Record<string, unknown>) => void;

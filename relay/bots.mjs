@@ -1,4 +1,16 @@
-import { DT, ZONE, clamp, distance, ground, rayMap, usable, weapons } from "./arena-world.mjs";
+import {
+  DT,
+  ZONE,
+  clamp,
+  distance,
+  ground,
+  leanOf,
+  loud,
+  rayMap,
+  usable,
+  weapons,
+} from "./arena-world.mjs";
+import { nextStep } from "./routes.mjs";
 
 // A bot only produces the same inputs a player sends. Movement, ammo and hits stay in combat.mjs.
 // Easy, normal, hard. react: seconds before the first shot. sway: aim error in radians, plus extra
@@ -61,6 +73,12 @@ function steer(m, p, b, x, z) {
   return b.dir;
 }
 
+/** Without a jet there is no going over, so follow the streets and stairs. */
+function walk(m, p, b, x, z) {
+  const to = !m.map.air && b.hold <= 0 && nextStep(m.map, p, { x, z });
+  return to && distance(to, p) > 0.1 ? Math.atan2(to.x - p.x, p.z - to.z) : steer(m, p, b, x, z);
+}
+
 /** Where the mode wants this bot: a zone to take or hold, a site, or the bomb itself. */
 function duty(m, p, b) {
   const mates = m.players.filter((v) => v.team === p.team && v.hp > 0);
@@ -101,9 +119,19 @@ export function think(m, p, b) {
   const foes = m.players.filter((v) => v.team === 1 - p.team && v.hp > 0 && !v.offline);
   const eye = { x: p.x, y: p.y + 1.42, z: p.z };
   const far = (v) => Math.hypot(v.x - p.x, v.y - p.y, v.z - p.z);
+  // A peeking body shows its head and shoulders beside the cover.
+  const body = (v) => {
+    const out = v.lean ? leanOf(v, m.map) : 0;
+    return {
+      x: v.x + Math.cos(v.yaw) * out,
+      y: v.y + (out ? 1.3 - v.crouch * 0.4 : 0.92),
+      z: v.z + Math.sin(v.yaw) * out,
+    };
+  };
   const sight = (v) => {
-    const d = Math.max(0.1, Math.hypot(v.x - eye.x, v.y + 0.92 - eye.y, v.z - eye.z));
-    const dir = { x: (v.x - eye.x) / d, y: (v.y + 0.92 - eye.y) / d, z: (v.z - eye.z) / d };
+    const t = body(v);
+    const d = Math.max(0.1, Math.hypot(t.x - eye.x, t.y - eye.y, t.z - eye.z));
+    const dir = { x: (t.x - eye.x) / d, y: (t.y - eye.y) / d, z: (t.z - eye.z) / d };
     return rayMap(m.map, eye, dir) >= d;
   };
   foes.sort((a, c) => far(a) - far(c));
@@ -125,8 +153,8 @@ export function think(m, p, b) {
   const go = objective ?? foe;
   let heading = null;
   if (use) b.fly = b.stuck = 0;
-  else if (objective) heading = steer(m, p, b, post.x, post.z);
-  else if (!post && foe && (!visible || far(foe) > reach)) heading = steer(m, p, b, foe.x, foe.z);
+  else if (objective) heading = walk(m, p, b, post.x, post.z);
+  else if (!post && foe && (!visible || far(foe) > reach)) heading = walk(m, p, b, foe.x, foe.z);
   else if (visible || post) {
     // Keep moving under fire: around the zone while holding it, else around the opponent.
     const way = Math.sin(b.t * 1.3) > 0 ? 1.5 : -1.5;
@@ -142,13 +170,17 @@ export function think(m, p, b) {
   if (visible) {
     const wobble =
       s.sway + s.extra * Math.exp(-b.seen * s.settle) + Math.min(0.03, visible.speed * 0.0025);
-    const flat = Math.hypot(visible.x - p.x, visible.z - p.z);
-    const yaw = Math.atan2(visible.x - p.x, p.z - visible.z) + Math.sin(b.t * 3.1) * wobble;
-    const pitch = Math.atan2(visible.y + 0.92 - eye.y, flat) + Math.sin(b.t * 4.3) * wobble * 0.6;
+    const t = body(visible);
+    const flat = Math.hypot(t.x - p.x, t.z - p.z);
+    const yaw = Math.atan2(t.x - p.x, p.z - t.z) + Math.sin(b.t * 3.1) * wobble;
+    const pitch = Math.atan2(t.y - eye.y, flat) + Math.sin(b.t * 4.3) * wobble * 0.6;
     b.yaw = turn(b.yaw, yaw, s.turn * DT);
     b.pitch = turn(b.pitch, pitch, s.turn * 0.8 * DT);
   } else {
-    if (heading !== null) b.yaw = turn(b.yaw, heading, 5 * DT);
+    // Running boots give a position away. The easy bot does not listen.
+    const heard = !m.map.air && s.nade > 0 && foes.find((v) => loud(v) && far(v) < 15);
+    const look = heard ? Math.atan2(heard.x - p.x, p.z - heard.z) : heading;
+    if (look !== null) b.yaw = turn(b.yaw, look, 5 * DT);
     b.pitch = turn(b.pitch, 0, 3 * DT);
   }
 
@@ -178,8 +210,9 @@ export function think(m, p, b) {
   if (p.flash > 0 && p.moveCD <= 0 && Math.sin(b.t * 7) > 0.2) press.dash = true;
 
   if (!visible && p.ammo[p.slot] < w.ammo * 0.5 && p.reload <= 0) press.reload = true;
+  const seen = visible && body(visible);
   const onTarget =
-    visible && Math.abs(Math.sin(b.yaw - Math.atan2(visible.x - p.x, p.z - visible.z))) < 0.16;
+    seen && Math.abs(Math.sin(b.yaw - Math.atan2(seen.x - p.x, p.z - seen.z))) < 0.16;
   const fire =
     !!onTarget && b.seen > s.react && far(visible) < w.range && Math.sin(b.t * 5) > s.rest;
   // Lob a grenade at someone it has watched for a moment. 19 m/s against a fall of 18 m/s².

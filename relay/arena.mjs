@@ -5,6 +5,8 @@ import {
   gunTeamSize,
   gunRoomLimit,
   duelModes,
+  fields,
+  gunMaps,
   clamp,
   outfits,
   dungeonOutfits,
@@ -46,8 +48,10 @@ export function createArena(send, book) {
   const groups = new Map();
   function state(a, error) {
     if (!a?.ws || a.ws.bufferedAmount > 128 * 1024) return;
+    const m = a.room?.match ?? null;
     const payload = {
-      room: a.room?.match ?? null,
+      // These maps never change, so the client looks them up by name.
+      room: m && Object.hasOwn(fields, m.field ?? "") ? { ...m, map: undefined } : m,
       error,
       outfit: a.outfit,
       kit: a.kit,
@@ -67,6 +71,7 @@ export function createArena(send, book) {
             mode: m.mode,
             host: m.players.find((p) => p.id === m.host)?.name,
             count: m.players.length,
+            field: m.field,
             level: m.level,
             stage: m.phase === "play" ? m.stage : null,
             invited: r.invites.has(a.id),
@@ -223,6 +228,8 @@ export function createArena(send, book) {
         fire: d.fire === true,
         aim: d.aim === true,
         use: d.use === true,
+        crouch: d.crouch === true,
+        lean: Math.sign(number(d.lean, 1)),
       });
       return;
     }
@@ -276,6 +283,11 @@ export function createArena(send, book) {
           players: [],
           game: 0,
           // Bots start easy. The host can raise it.
+          field: g.gun
+            ? gunMaps.some((v) => v.id === d.field)
+              ? d.field
+              : gunMaps[0].id
+            : undefined,
           level: d.mode === "hunt" ? ([0, 1, 2].includes(d.level) ? d.level : 1) : 0,
         },
         invites: new Set(),
@@ -331,6 +343,14 @@ export function createArena(send, book) {
       [0, 1, 2].includes(d.level)
     )
       m.level = d.level;
+    else if (
+      host &&
+      d.action === "field" &&
+      m.gun &&
+      m.phase === "lobby" &&
+      gunMaps.some((v) => v.id === d.field)
+    )
+      m.field = d.field;
     else if (host && d.action === "unbot" && m.phase === "lobby")
       m.players = m.players.filter((v) => !v.bot || v.id !== d.id);
     else if (host && d.action === "invite" && m.access === "friends" && g.members.has(d.id))

@@ -1,3 +1,5 @@
+import { fields } from "./arena-maps.mjs";
+export { fields, gunMaps } from "./arena-maps.mjs";
 // Metres, Y up. The renderer and authoritative simulation share the same solid bounds.
 // spread is the hip-fire cone in radians. head multiplies damage. kick lifts the aim per shot.
 // pace scales the carrier's speed: light guns run, heavy ones trudge.
@@ -85,12 +87,33 @@ export const outfits = [
   "Komando Nusantara",
   "Barong Inferno",
 ];
-export const eyeHeight = (p) => 1.42 - 0.7 * p.crouch;
-/** Use the same cone for the reticle and the relay, including the first slide tick. */
-export function spreadOf(w, bloom, aim, slide = 0) {
-  const base = w.pellets ? (aim ? 0.72 : 1) : aim ? 0.4 * bloom : 0.5 + 0.8 * bloom;
-  return w.spread * (base + slide * 2 * (aim ? 0.12 : 0.32));
+export const eyeHeight = (p) => 1.42 - 0.7 * p.crouch - 0.08 * Math.abs(p.lean);
+/** How far the head is out to the right, in metres. A wall beside it stops the lean. */
+export function leanOf(p, map) {
+  if (Math.abs(p.lean) < 0.01) return 0;
+  const side = Math.sign(p.lean);
+  const dir = { x: Math.cos(p.yaw) * side, y: 0, z: Math.sin(p.yaw) * side };
+  let room = rayMap(map, { x: p.x, y: p.y + eyeHeight(p), z: p.z }, dir);
+  for (const [k, edge] of [
+    ["x", map.wall],
+    ["z", map.depth],
+  ])
+    if (Math.abs(dir[k]) > 1e-6)
+      room = Math.min(room, (edge - p[k] * Math.sign(dir[k])) / Math.abs(dir[k]));
+  return side * clamp(Math.abs(p.lean) * 0.55, 0, Math.max(0, room - 0.12));
 }
+/** Use the same cone for the reticle and the relay. Standing still or crouching keeps it tight. */
+export function spreadOf(w, p, aim, map) {
+  const base = w.pellets ? (aim ? 0.72 : 1) : aim ? 0.4 * p.bloom : 0.5 + 0.8 * p.bloom;
+  const slide = p.slide * 2 * (aim ? 0.12 : 0.32);
+  // Pellets already spread. A slide has its own penalty.
+  const loose =
+    w.pellets || p.slide > 0 ? 0 : p.vy ? (map.air ? 1 : 1.6) : clamp((p.speed - 1.5) / 8, 0, 1);
+  const duck = p.slide > 0 || p.vy ? 1 : 1 - 0.3 * p.crouch;
+  return w.spread * (base + slide + loose * (aim ? 0.35 : 0.9)) * duck;
+}
+/** Boots carry this far at a run. Walking and crouching stay silent. */
+export const loud = (p) => p.speed > 7.6 && !p.vy && !p.slide;
 /** Thrown from the hand, bounces, then bursts. Walls shield. */
 export const grenade = { fuse: 1.7, radius: 5.5, damage: 90, cooldown: 9 };
 export const botLevels = ["Mudah", "Normal", "Sulit"];
@@ -217,6 +240,8 @@ export function usable(m, p) {
     return !m.bomb && m.points.some((s) => distance(s, p) < ZONE) ? "plant" : null;
   return m.bomb && distance(m.bomb, p) < 2 ? "defuse" : null;
 }
+/** A little over one stair, see arena-maps.mjs. */
+export const STAIR = 0.42;
 export const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 export const distance = (a, b) => Math.hypot(b.x - a.x, b.z - a.z);
 // Lateral waypoints, from the gate back to the spawn. The offset eases into each turn.
@@ -226,7 +251,8 @@ const trails = [
   { length: 112, width: 6, x: [0, 8, 14, 14, 0, -13, -13, 0] },
   { length: 136, width: 5.5, x: [0, 11, -6, 10, 0, -14, 3, -9, 0] },
 ];
-export function bounds(gun, size, stage, dungeon = false) {
+export function bounds(gun, size, stage, dungeon = false, field = "") {
+  if (gun && Object.hasOwn(fields, field)) return fields[field];
   const wall = gun ? 28 + size * 4 : dungeon ? [16, 8, 18, 20][stage] : 12;
   const depth = dungeon && stage === 1 ? 18 : wall;
   const boxes = [];
@@ -274,7 +300,7 @@ export function bounds(gun, size, stage, dungeon = false) {
       ]
     : [];
   const trail = dungeon ? { ...trails[stage], phase: "guards" } : undefined;
-  return { wall, depth, boxes, points, trail };
+  return { wall, depth, boxes, points, trail, air: gun };
 }
 
 // The rocky path extends from the south gate. Keep its centreline identical in the mesh and prediction.
@@ -313,7 +339,8 @@ export function rayMap(map, origin, dir) {
   for (const b of map.boxes) hit = Math.min(hit, rayBox(origin, dir, b));
   return hit;
 }
-export function moveBody(a, map, dx, dz) {
+/** `step` is how high a face the body simply walks up. */
+export function moveBody(a, map, dx, dz, step = 0) {
   const r = a.radius || 0.39;
   const { trail, depth } = map;
   for (const axis of ["x", "z"]) {
@@ -335,7 +362,7 @@ export function moveBody(a, map, dx, dz) {
       }
     }
     for (const b of map.boxes) {
-      if (!trail && a.y >= b.h - 0.001) continue;
+      if (!trail && a.y >= b.h - step - 0.001) continue;
       if (Math.abs(a.x - b.x) < b.w / 2 + r && Math.abs(a.z - b.z) < b.d / 2 + r) {
         // Rest against the face at any frame rate. Someone already inside must not jump across.
         const face = (axis === "x" ? b.w : b.d) / 2 + r;
@@ -400,7 +427,7 @@ export function motion(p, i, map, gun, dt) {
     p.vy = 8.5;
     p.jumpBuffer = p.grace = p.slide = 0;
   }
-  const wall = gun && !grounded ? wallNear(p, map) : null;
+  const wall = gun && map.air && !grounded ? wallNear(p, map) : null;
   if (gun && p.jumpBuffer > 0 && p.hook) {
     p.vy = Math.min(14, Math.max(0, p.vy) + 5);
     p.jumpBuffer = 0;
@@ -416,10 +443,14 @@ export function motion(p, i, map, gun, dt) {
     cs = Math.cos(p.yaw);
   if (gun) {
     p.ads = !!i.aim && p.reload <= 0;
-    p.crouch += (Number(p.slide > 0) - p.crouch) * (1 - Math.exp(-dt * 19));
+    p.crouch += (Number(p.slide > 0 || !!i.crouch) - p.crouch) * (1 - Math.exp(-dt * 19));
+    // Peeking belongs to the maps fought on foot.
+    const lean = !map.air && grounded && p.slide <= 0 && p.dash <= 0 ? (i.lean ?? 0) : 0;
+    p.lean += (lean - p.lean) * (1 - Math.exp(-dt * 14));
   }
   const pace = gun ? weapons[p.slot ? 4 : p.kit].pace : 1;
-  const stride = pace * (gun && p.ads ? 4.6 : i.run && !(gun && p.reload > 0) ? 10.4 : 6.8);
+  const careful = gun && (i.crouch ? 3.6 : p.ads || i.lean ? 4.6 : 0);
+  const stride = pace * (careful || (i.run && !(gun && p.reload > 0) ? 10.4 : 6.8));
   const speed =
     // A blade commits the body: slower while it swings, slower still while it charges.
     (stride * (p.slow > 0 ? 0.45 : 1) * (gun ? 1 : p.charge > 0 ? 0.32 : p.swing > 0 ? 0.5 : 1)) /
@@ -482,7 +513,7 @@ export function motion(p, i, map, gun, dt) {
     p.vx += (tx - p.vx) * gain;
     p.vz += (tz - p.vz) * gain;
     if (gun) {
-      const jet = i.jump && p.fuel > 0 && !grounded;
+      const jet = map.air && i.jump && p.fuel > 0 && !grounded;
       const fall = p.vy - 24 * dt;
       let next = Math.max(-23, jet ? Math.max(fall, Math.min(10, p.vy + 30 * dt)) : fall);
       if (wall && tx * wall.x + tz * wall.z < 0) next = Math.max(next, -3);
@@ -504,12 +535,14 @@ export function motion(p, i, map, gun, dt) {
   }
   const ox = p.x,
     oz = p.z;
-  moveBody(p, map, dx, dz);
+  moveBody(p, map, dx, dz, gun && grounded ? STAIR : 0);
   if (p.x === ox && dx) p.vx = 0;
   if (p.z === oz && dz) p.vz = 0;
   p.speed = Math.hypot(p.x - ox, p.z - oz) / dt;
   const floor = ground(p, map);
-  p.y = clamp(p.y + dy, floor, 23);
+  // Stay on the stairs going down as well, instead of falling off every step.
+  const settle = gun && grounded && p.vy <= 0 && p.y - floor < STAIR;
+  p.y = settle ? floor : clamp(p.y + dy, floor, 23);
   if (p.y >= 23) p.vy = Math.min(p.vy, 0);
   if (p.y <= floor) {
     p.vy = 0;

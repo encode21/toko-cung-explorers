@@ -3,12 +3,15 @@ import {
   Anchor,
   ArrowLeftRight,
   Bomb,
+  ChevronsDown,
   ChevronsRight,
   ChevronsUp,
   Crosshair,
   Crown,
   Eclipse,
   Flame,
+  CornerUpLeft,
+  CornerUpRight,
   Focus,
   LockKeyhole,
   MoonStar,
@@ -27,7 +30,7 @@ import { useProfile } from "@/identity/profile-store";
 import { avatarFromSeed } from "@/identity/avatar";
 import { AvatarPortrait } from "@/ui/profile/AvatarPortrait";
 import { GameButton } from "@/ui/game-ui/GamePanel";
-import { action, controls, touchLook } from "@/game/arena/input";
+import { action, controls, sprinting, touchLook } from "@/game/arena/input";
 import type { Fighter, Match } from "@/game/arena/store";
 import { grenade, weapons, ZONE, swordCooldown } from "../../../../relay/arena-world.mjs";
 
@@ -42,6 +45,8 @@ const keys: Record<string, string> = {
   hook: "E",
   jump: "␣",
   slide: "C",
+  leanLeft: "Q",
+  leanRight: "E",
   dash: "Q",
   reload: "R",
   aim: "M2",
@@ -59,7 +64,9 @@ const icons: Record<string, typeof Shield> = {
   hook: Anchor,
   jump: ChevronsUp,
   dash: ChevronsRight,
-  slide: Wind,
+  slide: ChevronsDown,
+  leanLeft: CornerUpLeft,
+  leanRight: CornerUpRight,
   reload: RotateCw,
   aim: Focus,
   swap: ArrowLeftRight,
@@ -74,6 +81,7 @@ export function Ability({
   gun,
   kit,
   small,
+  air = true,
 }: {
   name: string;
   label: string;
@@ -81,6 +89,8 @@ export function Ability({
   gun: boolean;
   kit: number;
   small: boolean;
+  /** The map with jet and grapple, where Q and E are taken. */
+  air?: boolean;
 }) {
   const Icon =
     name === "fire"
@@ -105,14 +115,23 @@ export function Ability({
                 ? 2
                 : 1.65;
   const drag = useRef({ id: -1, x: 0, y: 0 });
+  // These stay on until the next tap on touch, so the thumb is free to fire.
+  const held: Record<string, boolean> = {
+    aim: controls.aim,
+    slide: controls.crouch,
+    leanLeft: controls.lean < 0,
+    leanRight: controls.lean > 0,
+  };
   const shortcut =
-    !gun && name === "dash"
-      ? "Spasi"
-      : !gun && name === "fire"
-        ? "Kiri"
-        : !gun && name === "parry"
-          ? "R / Kanan"
-          : keys[name];
+    gun && !air && name === "dash"
+      ? "V"
+      : !gun && name === "dash"
+        ? "Spasi"
+        : !gun && name === "fire"
+          ? "Kiri"
+          : !gun && name === "parry"
+            ? "R / Kanan"
+            : keys[name];
   const onMove = (e: PointerEvent<HTMLButtonElement>) => {
     if (
       gun &&
@@ -129,13 +148,10 @@ export function Ability({
   return (
     <GameButton
       aria-label={label}
-      aria-pressed={name === "aim" ? controls.aim : undefined}
+      aria-pressed={gun ? held[name] : undefined}
       title={small && !gun ? label + " (" + shortcut + ")" : label}
       className={
-        "battle-action is-" +
-        name +
-        (cd > 0 ? " cooling" : "") +
-        (name === "aim" && controls.aim ? " on" : "")
+        "battle-action is-" + name + (cd > 0 ? " cooling" : "") + (gun && held[name] ? " on" : "")
       }
       style={{ "--angle": Math.max(0, (cd / total) * 360) + "deg" } as CSSProperties}
       onPointerDown={(e) => {
@@ -146,14 +162,15 @@ export function Ability({
         if (drag.current.id !== -1) return;
         drag.current = { id: e.pointerId, x: e.clientX, y: e.clientY };
         e.currentTarget.setPointerCapture(e.pointerId);
-        // On touch, aim stays on until the next tap, so the thumb is free to fire.
-        action(name, name !== "aim" || e.pointerType === "mouse" || !controls.aim);
+        const slides = name === "slide" && sprinting();
+        action(name, e.pointerType === "mouse" || slides || !(name in held && held[name]));
+        if (slides && e.pointerType !== "mouse") controls.crouch = false;
       }}
       onPointerMove={onMove}
       onLostPointerCapture={(e) => {
         if (drag.current.id !== e.pointerId) return;
         drag.current.id = -1;
-        if (name !== "aim" || e.pointerType === "mouse") action(name, false);
+        if (!(gun && name in held) || e.pointerType === "mouse") action(name, false);
       }}
     >
       <Icon strokeWidth={2.3} />
@@ -218,7 +235,7 @@ export function Vitals({ p, gun, team }: { p: Fighter; gun: boolean; team: strin
   );
 }
 export function MiniRadar({ m, p }: { m: Match; p: Fighter }) {
-  const w = m.map.wall;
+  const w = Math.max(m.map.wall, m.map.depth);
   const angle = (-p.yaw * 180) / Math.PI;
   return (
     <div className="battle-radar">
@@ -258,6 +275,35 @@ export function MiniRadar({ m, p }: { m: Match; p: Fighter }) {
         </g>
       </svg>
       <span>{Math.round(Math.hypot(p.x, p.z))} M</span>
+    </div>
+  );
+}
+/** Looking through the glass. The middle stays clear, the tube hides the rest. */
+export function Scope({ kit, hit }: { kit: number; hit: boolean }) {
+  const sniper = kit === 3;
+  return (
+    <div
+      className={"battle-scope" + (sniper ? " sniper" : "") + (hit ? " hit" : "")}
+      aria-hidden="true"
+    >
+      <svg viewBox="-100 -100 200 200">
+        {sniper ? (
+          <>
+            <path d="M-98 0H-5M5 0H98M0 -98V-5M0 5V98" strokeWidth=".55" />
+            <path d="M-98 0H-46M46 0H98M0 46V98" strokeWidth="2.4" />
+            {[12, 22, 32].map((v) => (
+              <path key={v} d={`M${v} -2v4M${-v} -2v4M-2 ${v}h4`} strokeWidth=".7" />
+            ))}
+          </>
+        ) : (
+          <>
+            <circle r="24" strokeWidth="1.1" />
+            <path d="M-34 0H-24M24 0H34M0 24V34M0 -24V-34" strokeWidth="1.4" />
+            <path d="M-4 13L0 9L4 13M-3 19L0 16L3 19" strokeWidth="1" />
+          </>
+        )}
+        <circle className="dot" r={sniper ? 0.9 : 1.7} />
+      </svg>
     </div>
   );
 }

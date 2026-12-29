@@ -9,6 +9,9 @@ const empty = () => ({
   fire: false,
   aim: false,
   use: false,
+  crouch: false,
+  /** -1 peeks left, 1 peeks right. */
+  lean: 0,
   press: {} as Record<string, boolean>,
 });
 export const controls = { yaw: 0, pitch: 0, ...empty() };
@@ -34,7 +37,20 @@ export function look(x: number, y: number, gun: boolean) {
   controls.yaw += x * scale;
   controls.pitch = clamp(controls.pitch - y * scale, gun ? -1.42 : -0.78, gun ? 1.42 : 0.3);
 }
+export const sprinting = () => controls.run && !!(controls.x || controls.z);
 export function action(key: string, down: boolean) {
+  if (key === "slide") {
+    // One key: slide out of a sprint, otherwise crouch.
+    controls.crouch = down;
+    if (!sprinting()) return;
+  }
+  if (key === "leanLeft" || key === "leanRight") {
+    const side = key === "leanLeft" ? -1 : 1;
+    if (down) controls.lean = side;
+    else if (controls.lean === side) controls.lean = 0;
+    return;
+  }
+  if (key === "jump" && down) controls.crouch = false;
   if (key === "lock" && down) {
     useArena.setState((s) => ({ locked: !s.locked }));
     return;
@@ -54,7 +70,7 @@ export function action(key: string, down: boolean) {
 }
 let seq = 0;
 export function bindCombat(
-  m: Pick<Match, "id" | "round" | "game" | "gun">,
+  m: Pick<Match, "id" | "round" | "game" | "gun"> & { air?: boolean | undefined },
   id: string,
   send: Command,
 ) {
@@ -70,8 +86,9 @@ export function bindCombat(
         Space: "jump",
         ShiftLeft: "run",
         KeyC: "slide",
-        KeyQ: "dash",
-        KeyE: "hook",
+        KeyQ: m.air ? "dash" : "leanLeft",
+        KeyE: m.air ? "hook" : "leanRight",
+        KeyV: "dash",
         KeyR: "reload",
         KeyF: "swap",
         KeyG: "nade",
@@ -120,8 +137,12 @@ export function bindCombat(
     }
   };
   const unlock = () => {
-    if (!document.pointerLockElement && (m.gun || useArena.getState().locked))
-      useArena.setState({ menu: true, locked: false });
+    if (document.pointerLockElement) return;
+    if (m.gun) {
+      // A tablet toolbar also takes the mouse. Play on, the next click catches it again.
+      controls.fire = controls.aim = false;
+      useArena.setState({ loose: true });
+    } else if (useArena.getState().locked) useArena.setState({ menu: true, locked: false });
   };
   document.addEventListener("pointerlockchange", unlock);
   let last = -Infinity;

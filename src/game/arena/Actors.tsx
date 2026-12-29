@@ -262,7 +262,12 @@ export function Hero({
       dodge.current = MathUtils.damp(dodge.current, Number(p.dash > 0), p.dash > 0 ? 29 : 14, dt);
     } else {
       const strafe = p.vx * Math.cos(p.yaw) + p.vz * Math.sin(p.yaw);
-      g.rotation.z = MathUtils.damp(g.rotation.z, strafe * 0.014, 18, dt);
+      g.rotation.z = MathUtils.damp(
+        g.rotation.z,
+        strafe * 0.014 + (gun ? p.lean * 0.38 : 0),
+        18,
+        dt,
+      );
       g.rotation.x = MathUtils.damp(
         g.rotation.x,
         p.dash > 0 ? 0.36 : speed.current * 0.009,
