@@ -2,6 +2,10 @@
 
 ## 29 Desember 2026
 
+### Setelah game diperbarui
+
+- Game-Fix: Kalau ada pembaruan saat kamu bermain, layar "Halaman gagal dimuat" kini beralih sendiri ke versi terbaru.
+
 ### Memanggil kendaraan di tablet
 
 - Game-Fix: Di tablet, gerakan kini lebih lancar saat mobil atau motor pribadi muncul di jalan.

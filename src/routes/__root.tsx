@@ -15,6 +15,7 @@ import { useAccount } from "../auth/useSession";
 import { StudioSplashContext, isStudioSplashRoute } from "../state/studio-splash";
 import { StudioSplash } from "../ui/entry/StudioSplash";
 import { inTurnedFrame } from "../lib/landscape";
+import { reloadWhenOutdated } from "../lib/game-version";
 
 import appCss from "../styles.css?url";
 import { reportLovableError } from "../lib/lovable-error-reporting";
@@ -44,12 +45,12 @@ function NotFoundComponent() {
   );
 }
 
-function ErrorComponent({ error, reset }: ErrorComponentProps) {
+function ErrorComponent({ error }: ErrorComponentProps) {
   console.error(error);
-  const router = useRouter();
   useEffect(() => {
     reportLovableError(error, { boundary: "tanstack_root_error_component" });
   }, [error]);
+  useEffect(() => (import.meta.env.PROD ? reloadWhenOutdated() : undefined), []);
 
   return (
     <div className="flex min-h-screen items-center justify-center bg-background px-4">
@@ -69,10 +70,7 @@ function ErrorComponent({ error, reset }: ErrorComponentProps) {
         )}
         <div className="mt-6 flex flex-wrap justify-center gap-2">
           <button
-            onClick={() => {
-              router.invalidate();
-              reset();
-            }}
+            onClick={() => window.location.reload()}
             className="inline-flex items-center justify-center rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90"
           >
             Coba lagi
