@@ -2,6 +2,14 @@
 
 ## 29 Desember 2026
 
+### Garasi dan Toko Cung di tablet
+
+- Game-New: Di tablet, ketuk **Lihat 3D** di Garasi untuk memutar dan memperbesar kendaraan.
+- Game-Fix: Membuka Garasi dan memanggil kendaraan kini lebih ringan di tablet.
+- Game-Fix: Di tablet, permainan lebih lancar saat melewati kerumunan di depan Toko Cung dan masuk ke toko.
+
+Di **Kendaraanku**, pilih mobil atau motor lalu ketuk **Panggil** tanpa perlu membuka tampilan 3D. Kalau kamu memilih **Lihat 3D**, tampilan itu tetap aktif sampai Garasi ditutup.
+
 ### Nila, kucing biru
 
 - Game-New: Nila hadir di Taman Kucing dengan kalung kecil Toko Cung dan dua trik khas.

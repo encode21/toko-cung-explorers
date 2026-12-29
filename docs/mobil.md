@@ -106,6 +106,7 @@ Bak kayu, bak panjang, dan box memakai `stockColor` untuk mengenali varian. Cat 
 
 ### Garasi, model dan pintu
 
+- Di tablet, **Kendaraanku** menampilkan gambar pilihan terlebih dahulu. **Lihat 3D** mengaktifkan pratinjau interaktif sampai panel ditutup. **Panggil** dan persiapan model jalan tetap bekerja tanpa membuka 3D. Pratinjau di Bengkel dan Cung Motor tetap otomatis.
 - **Etalase → Kendaraan** di Atur rumah memajang mobil pribadi, motor utama (`motor`) dan motor showroom (`cung-eclipse`). Bedakan dari mobil `cung-eclipse-gsx`. Pilihan tidak mengubah lokasi panggil, petak Garasi atau kapasitasnya. Satu ID hanya bisa dipajang sekali di rumah. Etalase kosong boleh disimpan.
 - **Etalase Mobil 01** dan **Etalase Motor 01** memutar kendaraan dan bayangannya sekali tiap 36 detik, mengikuti Cung Motor dan preferensi pengurangan gerakan. Alas dan lampu tetap diam. Batasi setengah diagonal kendaraan sampai 16 cm sebelum pusat lampu sorot. Sakelar lampu tidak memengaruhi putaran.
 - Simpan hanya `vehicleId` pada penempatan di tata letak. Server memeriksa jenis dan kepemilikan, lalu mengirim `displayVehicles` untuk kendaraan yang dipajang saja. Pengunjung melihat cat dan setelan pemilik melalui [StandExhibit](../src/game/home/StandExhibit.tsx). Gunakan model Garasi, sesuaikan skala pajangan dengan alas, dan hindari mesin atau pengemudi aktif. Rilis dukungan API sebelum klien.
@@ -341,6 +342,8 @@ Saat aset atau kursi berubah, jalankan juga `node --import tsx scripts/check-veh
 
 
 ## Riwayat perubahan
+
+- **29 Desember 2026** — [Garasi](../src/ui/hud/ShowroomVehiclePreview.tsx) tablet memakai gambar koleksi sampai pemain memilih **Lihat 3D**. Pada tablet cepat dengan grafik AUTO, [mobil di etalase luar](../src/game/showroom/ShowroomFacade.tsx) memakai bayangan sederhana dan trim utama [Fulus Reptil](../src/game/assets/cars/GlbCar.tsx) tidak lagi membuat bayangan tambahan. Model yang terlihat, cat, modifikasi, ID dan fisika tetap. Dalam tiga kali buka Garasi untuk Reptil di simulasi Chrome Android 1280 × 800, jeda terpanjang per pembukaan turun dari 102–114 ms ke 18–24 ms. Uji dengan `node scripts/check-vehicle-warmup-browser.mjs` dan `npm run check:mobil`.
 
 - **29 Desember 2026** — [Profil grafis](../src/game/engine/quality.ts) tablet Android juga memakai model lalu lintas ringan untuk enam mobil NPC di Jakarta, termasuk saat target otomatis 60 FPS. Innova dan Mazda 3 memakai berkas ringan sejak lobi. Civic, GT-R, Supra dan RX-7 warga masuk antrean saat mendekat. [VehicleWarmup](../src/game/assets/cars/VehicleWarmup.tsx) membatasi unggahan tekstur baru mobil warga yang masuk antrean di tablet hingga dua per frame. Model pribadi, patroli, ID, fisika dan batas laju tetap. Di Chrome desktop dengan simulasi tablet Android 1280 × 800, satu mobil pemain dan 15 NPC, median segitiga per frame turun dari 3,34 juta ke 1,59 juta. Uji `tests/render-dpr.test.mjs`, `tests/traffic-car-batches.test.mjs` dan `npm run check:mobil` lulus.
 

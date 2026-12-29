@@ -35,6 +35,7 @@ export function GlbCar({
   setup,
   animate,
   lite = false,
+  showroomDisplay = false,
   distant = false,
   npcTraffic = false,
   patrol,
@@ -48,6 +49,7 @@ export function GlbCar({
   stockColor?: string | undefined;
   setup?: WheelSetup | undefined;
   lite?: boolean;
+  showroomDisplay?: boolean;
   distant?: boolean;
   npcTraffic?: boolean;
   patrol?: PatrolSignal | undefined;
@@ -115,21 +117,29 @@ export function GlbCar({
       paintFinish,
     ],
   );
-  const lightShadows = useGameSettings((s) => FAST_TABLET && s.graphics === "AUTO") && !!animate;
+  const lightShadows =
+    useGameSettings((s) => FAST_TABLET && s.graphics === "AUTO") && (!!animate || showroomDisplay);
   useLayoutEffect(() => {
     if (!lightShadows) return;
     // The city sun needs the silhouette, not a second draw of the cabin and wheel hardware.
     const skipped: Object3D[] = [];
     car.root.traverse((part) => {
-      if (!part.castShadow || !isVehicleMesh(part) || Array.isArray(part.material)) return;
-      if (/^(paint|roof|trim|rubber|livery|cab)$/.test(part.material.name)) return;
+      if (!part.castShadow || !isVehicleMesh(part)) return;
+      const bodyTrim = model === "cung-raptor" && part.name === "gt-body-trim";
+      if (
+        !showroomDisplay &&
+        !bodyTrim &&
+        (Array.isArray(part.material) ||
+          /^(paint|roof|trim|rubber|livery|cab)$/.test(part.material.name))
+      )
+        return;
       part.castShadow = false;
       skipped.push(part);
     });
     return () => {
       for (const part of skipped) part.castShadow = true;
     };
-  }, [car, lightShadows]);
+  }, [car, lightShadows, model, showroomDisplay]);
   useLayoutEffect(() => (cabin ? clearCabinGlass(car.root) : undefined), [car, cabin]);
   useLayoutEffect(() => {
     if (!distant || cabin) return;
@@ -196,6 +206,12 @@ export function GlbCar({
   return (
     <>
       <primitive object={car.root} dispose={null} />
+      {showroomDisplay && lightShadows && (
+        <mesh castShadow position-y={spec.collision.centerY} scale={spec.collision.half}>
+          <boxGeometry args={[2, 2, 2]} />
+          <meshBasicMaterial colorWrite={false} depthWrite={false} />
+        </mesh>
+      )}
       {cabin && model !== "angkot" && <CabinSteering model={model} body={car.root} />}
     </>
   );

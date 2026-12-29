@@ -295,7 +295,12 @@ function SportWindow() {
       </mesh>
       <OptionalAsset>
         <group position={[0, 9.35, front - 1.56]} rotation-y={-1.37} scale={0.92}>
-          <GlbCar model="cung-velocity" color={SHOWROOM_MODELS["cung-velocity"].color} lite />
+          <GlbCar
+            model="cung-velocity"
+            color={SHOWROOM_MODELS["cung-velocity"].color}
+            lite
+            showroomDisplay
+          />
         </group>
       </OptionalAsset>
       <RigidBody type="fixed" colliders={false}>
@@ -385,7 +390,7 @@ export function ShowroomFacade({ venue = MOTOR_VENUE }: { venue?: ShowroomVenue 
             {isGlbCar(model) ? (
               <OptionalAsset>
                 <group scale={model === "cung-raptor" ? 0.75 : 0.88}>
-                  <GlbCar model={model} color={color} />
+                  <GlbCar model={model} color={color} showroomDisplay />
                 </group>
               </OptionalAsset>
             ) : (
