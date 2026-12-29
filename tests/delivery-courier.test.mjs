@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { adminDelivery } from "../src/game/delivery/model.ts";
+import { adminDelivery, adminTrip } from "../src/game/delivery/model.ts";
 import {
   cityDock,
   courierAlerts,
@@ -104,4 +104,35 @@ test("the owner is alerted once per troubled trip and per sickness", () => {
   assert.deepEqual(courierAlerts(calm), []);
   const self = { ...trip, gimmick, assignedSelf: true };
   assert.deepEqual(courierAlerts({ ...calm, orders: [self] }), []);
+});
+
+test("the admin's request carries the same ride and cost as the delivery panel", () => {
+  const nisa = { ...admin, status: "IDLE", commissionPercent: 15 };
+  const van = { id: 1, status: "IDLE", type: "viar", capacity: 6, setoranPercent: 10 };
+  const delivery = {
+    vehicles: [
+      { ...van, id: 2, type: "truk", setoranPercent: 0 },
+      { ...van, id: 3, status: "BUSY", setoranPercent: 0 },
+      { ...van, id: 4, capacity: 1, setoranPercent: 0 },
+      van,
+    ],
+    couriers: [nisa],
+    orders: [{ ...offer, npcName: "Teh Euis", ongkir: 9999 }],
+  };
+  const [alert, ...rest] = courierAlerts(delivery);
+  assert.equal(rest.length, 0);
+  assert.equal(alert.title, "Nisa minta izin berangkat");
+  assert.deepEqual(alert.trip, adminTrip(delivery));
+  assert.equal(alert.trip.ride, van);
+  assert.equal(alert.trip.commission, 1499);
+  assert.equal(alert.trip.rent, 999);
+
+  const [waiting] = courierAlerts({ ...delivery, vehicles: [] });
+  assert.equal(waiting.trip, undefined);
+  assert.match(waiting.hint, /Menunggu motor/);
+  const sick = courierAlerts({ ...delivery, couriers: [{ ...nisa, status: "SICK" }] });
+  assert.deepEqual(
+    sick.map((a) => a.tab),
+    ["kurir"],
+  );
 });

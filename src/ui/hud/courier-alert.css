@@ -1,0 +1,39 @@
+/* Same card as Rekap harian (daily-recap.css); only the message text is new. */
+.courier-alert .daily-recap-heading [role="img"] {
+  flex: none;
+  width: 46px;
+  height: 46px;
+  border: 2px solid #fff;
+  border-radius: 50%;
+  background: #c8eee4;
+}
+.courier-alert .daily-recap-heading h2 {
+  font-size: 17px;
+}
+.courier-alert-body {
+  padding: 12px 16px;
+  font-size: 14px;
+  line-height: 1.45;
+}
+.courier-alert-body p {
+  margin: 0;
+}
+.courier-alert-body p + p {
+  margin-top: 4px;
+  color: var(--world-muted);
+}
+.courier-alert-body .courier-alert-error {
+  color: #98573a;
+}
+.courier-alert-body + .daily-recap-ledger {
+  padding-top: 0;
+}
+/* Both cards share one spot. The recap waits until the courier card is closed. */
+.mmo-hud:has(.courier-alert) .daily-recap:not(.courier-alert) {
+  display: none;
+}
+@media (max-height: 500px) {
+  .courier-alert-body {
+    padding-block: 8px;
+  }
+}

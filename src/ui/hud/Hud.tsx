@@ -180,7 +180,7 @@ export function Hud() {
         <UsahaHud />
         <WarungSfx />
         <DisasterAlert />
-        <CourierAlert />
+        <CourierAlert visible={playing && !sheet} />
         <DailyRecapCard visible={playing && !sheet} />
         <div
           className="mmo-topbar"

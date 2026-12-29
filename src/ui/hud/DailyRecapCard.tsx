@@ -1,17 +1,13 @@
 import { useEffect, useId, useState } from "react";
 import { ArrowRight } from "lucide-react";
 import { useAccount } from "@/auth/useSession";
-import { useEasyJobs } from "@/game/easyjobs/store";
-import { useFishing } from "@/game/fishing/store";
 import { gameDate, gameDateLabel, gameDateStart } from "@/game/time/calendar";
 import { rupiah } from "@/game/warung/model";
 import { openWarungPanel } from "@/game/warung/store";
 import { worldRequest } from "@/services/world/client";
-import { useGame } from "@/state/game-store";
-import { useGameUi } from "@/state/game-ui-store";
-import { useSpending } from "@/state/spending";
 import { GameButton } from "@/ui/game-ui/GamePanel";
 import { PhoneAppArtwork } from "./PhoneAppArtwork";
+import { useHudClear } from "./use-hud-clear";
 import "./daily-recap.css";
 
 type Recap = {
@@ -130,18 +126,8 @@ function AccountRecap({ accountId, visible }: { accountId: string; visible: bool
 
 export function DailyRecapCard({ visible }: { visible: boolean }) {
   const accountId = useAccount((s) => (s.user && !s.user.guest ? s.user.id : null));
-  const toast = useGame((s) => !!s.toast);
-  const spending = useSpending((s) => s.pending.length > 0);
-  const blocked = useGameUi(
-    (s) => s.traveling || s.panels > 0 || s.portrait || s.storeIntro || s.showroomIntro,
-  );
-  const fishing = useFishing((s) => s.open);
-  const picking = useEasyJobs((s) => !!s.harvest);
+  const clear = useHudClear();
   return accountId ? (
-    <AccountRecap
-      key={accountId}
-      accountId={accountId}
-      visible={visible && !blocked && !toast && !spending && !fishing && !picking}
-    />
+    <AccountRecap key={accountId} accountId={accountId} visible={visible && clear} />
   ) : null;
 }

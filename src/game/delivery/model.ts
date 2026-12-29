@@ -157,6 +157,23 @@ export function adminDelivery(delivery: DeliverySnapshot) {
   return { admin, offer };
 }
 
+/** The trip the admin asks to start: the cheapest idle ride that fits, and what it costs. */
+export function adminTrip(delivery: DeliverySnapshot) {
+  const { admin, offer } = adminDelivery(delivery);
+  if (!admin || !offer) return undefined;
+  const ride = delivery.vehicles
+    .filter((v) => v.status === "IDLE" && v.type !== "truk" && v.capacity >= offer.boxes)
+    .sort((a, b) => a.setoranPercent - b.setoranPercent || a.capacity - b.capacity)[0];
+  const share = (percent: number) => Math.floor((offer.ongkir * percent) / 100);
+  return {
+    admin,
+    offer,
+    ride,
+    commission: share(admin.commissionPercent),
+    rent: share(ride?.setoranPercent ?? 0),
+  };
+}
+
 /** A pending admin request has one thread across the inbox and CungChat. */
 export function adminRequest(delivery: DeliverySnapshot | null | undefined) {
   const offer = delivery?.orders.find((o) => o.status === "PREPARED" && o.courierId);

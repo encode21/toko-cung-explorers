@@ -6,7 +6,7 @@ import type { BuildingLot, Point } from "../world/outdoor-layout";
 import { lotFront, lotRoadZ } from "../warung/lots.ts";
 import { smoothRoadPath } from "../world/road-path.ts";
 import { deliveryApproach } from "./dropoff.ts";
-import type { DeliverySnapshot, DeliveryVehicle } from "./model";
+import { adminTrip, type DeliverySnapshot, type DeliveryVehicle } from "./model.ts";
 
 export type DeliveryDock = Point & {
   yaw: number;
@@ -60,9 +60,32 @@ export function courierTrips(delivery: DeliverySnapshot) {
   });
 }
 
-/** What the owner should know without opening Warungku: trouble on the road and couriers off sick. */
-export function courierAlerts(delivery: DeliverySnapshot) {
-  const sick = delivery.couriers
+type CourierAlert = {
+  key: string;
+  title: string;
+  text: string;
+  hint?: string;
+  tab: "kurir" | "antar";
+  /** Set when the owner can approve the admin's trip from the popup. */
+  trip?: NonNullable<ReturnType<typeof adminTrip>>;
+};
+
+/** What the owner should know without opening Warungku: a waiting admin, road trouble, sickness. */
+export function courierAlerts(delivery: DeliverySnapshot): CourierAlert[] {
+  const trip = adminTrip(delivery);
+  const waiting: CourierAlert[] =
+    trip?.admin.status === "IDLE"
+      ? [
+          {
+            key: `offer-${trip.offer.id}`,
+            title: `${trip.admin.name} minta izin berangkat`,
+            text: `${trip.offer.boxes} dus untuk ${trip.offer.npcName} sudah siap.`,
+            tab: "antar",
+            ...(trip.ride ? { trip } : { hint: "Menunggu motor atau Viar yang muat." }),
+          },
+        ]
+      : [];
+  const sick: CourierAlert[] = delivery.couriers
     .filter((c) => c.status === "SICK")
     .map((c) => ({
       // Only paying cures a courier, so a new pay day means a new sickness.
@@ -72,7 +95,7 @@ export function courierAlerts(delivery: DeliverySnapshot) {
       hint: "Bayar gaji kurir hari ini supaya pulih.",
       tab: "kurir",
     }));
-  const trouble = courierTrips(delivery).flatMap(({ order, courier }) =>
+  const trouble: CourierAlert[] = courierTrips(delivery).flatMap(({ order, courier }) =>
     order.gimmick
       ? [
           {
@@ -85,7 +108,7 @@ export function courierAlerts(delivery: DeliverySnapshot) {
         ]
       : [],
   );
-  return [...trouble, ...sick];
+  return [...waiting, ...trouble, ...sick];
 }
 
 type Kind = ReturnType<typeof courierKind>;

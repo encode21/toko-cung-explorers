@@ -292,7 +292,7 @@ export function Preview() {
         >
           {!storePreview && <WarungHud />}
           <DisasterAlert />
-          <CourierAlert />
+          <CourierAlert visible />
         </div>
         <PreviewManagementSheet />
         {!inside && !storePreview && (

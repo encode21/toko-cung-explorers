@@ -1,5 +1,20 @@
 # Catatan rilis Toko Cung World
 
+## 30 Desember 2026
+
+### Bromo setelah Spawn
+
+- Game-Fix: Kamu bisa menyewa jip, jajan di warung, dan naik kuda di Bromo setelah memilih Spawn di peta.
+
+Posisi terakhirmu di Bromo juga tersimpan, jadi kamu bisa memilih **Lanjut ke Bromo** saat kembali.
+
+### Izin berangkat admin
+
+- Game-New: Popup kini muncul saat admin menunggu izinmu untuk mengantar pesanan.
+- Game-Fix: Popup kabar kurir kini memakai tampilan kartu yang sama dengan Rekap harian.
+
+Popup menampilkan kendaraan, ongkir, dan biayanya. Ketuk **Izinkan berangkat** untuk langsung mengirim admin, atau **Nanti** untuk memutuskan lewat **Warungku → Pesan antar**.
+
 ## 29 Desember 2026
 
 ### Masuk Gua Kaldera

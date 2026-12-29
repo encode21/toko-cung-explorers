@@ -11,7 +11,7 @@ import { PhoneAppArtwork } from "./PhoneAppArtwork";
 import { useWarung } from "@/game/warung/store";
 import { rupiah } from "@/game/warung/model";
 import { deliveryCommand, useDelivery } from "@/game/delivery/store";
-import { adminDelivery, deliverySecondsLeft, personalCar } from "@/game/delivery/model";
+import { adminTrip, deliverySecondsLeft, personalCar } from "@/game/delivery/model";
 import { useGame } from "@/state/game-store";
 import { useHud } from "@/state/hud-store";
 import "./delivery-panel.css";
@@ -101,7 +101,9 @@ export function DeliveryPanel({ openCouriers = false }: { openCouriers?: boolean
     );
   }
 
-  const { admin, offer } = adminDelivery(delivery);
+  const request = adminTrip(delivery);
+  const admin = delivery.couriers.find((c) => c.role === "admin");
+  const offer = request?.offer;
   const terms = delivery.adminTerms;
   const preparedOrders = delivery.orders.filter((o) => o.status === "PREPARED" && !o.courierId);
   const selectedOrders = (
@@ -115,7 +117,7 @@ export function DeliveryPanel({ openCouriers = false }: { openCouriers?: boolean
   const available = idleVehicles
     .filter((v) => v.capacity >= (offer?.boxes ?? 0))
     .sort((a, b) => a.setoranPercent - b.setoranPercent || a.capacity - b.capacity);
-  const adminRide = available.find((v) => v.type !== "truk");
+  const adminRide = request?.ride;
   const car = personalCar(delivery);
   const ownRide = car && offer && car.capacity >= offer.boxes ? car : (adminRide ?? available[0]);
   const selectedBoxes = delivery.orders
@@ -268,7 +270,7 @@ export function DeliveryPanel({ openCouriers = false }: { openCouriers?: boolean
             {admin.status !== "IDLE"
               ? "Admin sedang berhalangan."
               : adminRide
-                ? `${adminRide.label} · Komisi ${rupiah(Math.floor((offer.ongkir * admin.commissionPercent) / 100))}${adminRide.setoranPercent ? " · Sewa " + rupiah(Math.floor((offer.ongkir * adminRide.setoranPercent) / 100)) : ""}`
+                ? `${adminRide.label} · Komisi ${rupiah(request.commission)}${request.rent ? " · Sewa " + rupiah(request.rent) : ""}`
                 : "Menunggu motor atau Viar yang muat."}
           </div>
           <div className="delivery-actions">
