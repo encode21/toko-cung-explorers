@@ -63,6 +63,8 @@ export function dungeonSword(scene: Object3D) {
     const sweep = returnCut && !dual ? 1 - cut : cut;
     const rising = pose === "launch";
     const high = pose === "vault" || pose === "plunge" ? 1 : charge * rest;
+    // A mage points the free hand at the target. A healer lifts both.
+    const calling = pose === "pray" ? -2.05 : pose === "chant" ? -1.42 : -0.68;
     const reach = Math.sin(cut * Math.PI);
     const blend = started ? 1 - Math.exp(-(pose === "fallen" ? 7 : 46) * dt) : 1;
     started = true;
@@ -137,7 +139,7 @@ export function dungeonSword(scene: Object3D) {
     } else {
       rotate(
         3,
-        angle(0.14 + carry, -0.42 + 1.43 * sweep, -0.68, -0.78),
+        angle(0.14 + carry, -0.42 + 1.43 * sweep, calling, -0.78),
         0,
         -angle(0.34, 0.69 + 0.54 * reach, 0.55, -0.35),
       );

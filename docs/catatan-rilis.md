@@ -2,6 +2,16 @@
 
 ## 30 Desember 2026
 
+### Peran di Gua Kaldera
+
+- Game-New: Kelima peran di dungeon kini punya jurus, gaya, dan efek yang berbeda.
+- Game-New: Jurus 1 dan Ultimate Support kini khusus memulihkan tim, tanpa menyerang.
+- Game-New: Tanker menerima damage 30% lebih kecil, bisa membekukan musuh biasa, dan memancing musuh.
+- Game-New: Assassin bisa muncul di belakang musuh.
+- Game-Fix: Jurus langsung keluar saat kamu sedang menebas, dan tidak batal karena menekan Serang.
+
+Hanya **Hindar** yang membatalkan jurus. Lihat kegunaan tiap jurus di **Peran** sebelum mulai.
+
 ### Bromo setelah Spawn
 
 - Game-Fix: Kamu bisa menyewa jip, jajan di warung, dan naik kuda di Bromo setelah memilih Spawn di peta.

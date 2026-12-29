@@ -181,20 +181,27 @@ function Loadout({
           {sword.skills.map((skill, i) => (
             <div key={skill}>
               <b>{i === 2 ? "Ultimate" : "Jurus " + (i + 1)}</b>
-              <span>{skill}</span>
-              <b>{sword.damage[i]} DMG</b>
+              <span>
+                {skill}
+                {hunt && <small>{sword.guide[i]}</small>}
+              </span>
+              <b>
+                {hunt && sword.mend?.[i] ? sword.mend[i].heal + " HP" : sword.damage[i] + " DMG"}
+              </b>
             </div>
           ))}
-          <p>
-            {sword.detail} · {sword.ultimate}
-          </p>
+          {hunt && sword.perk && <p>{sword.perk}</p>}
+          {!hunt && (
+            <p>
+              {sword.detail} · {sword.ultimate}
+            </p>
+          )}
         </div>
       )}
       {!gun && hunt && (
         <>
           <p>
-            Jurus 1 memecah tanah ke depan. Jurus 2 mengangkat musuh lalu membantingnya. Ultimate
-            merangkai terjangan, tebasan udara, dan hantaman elemen.
+            Jurus langsung keluar meski kamu sedang menebas. Hanya hindaran yang membatalkannya.
           </p>
           <p>Paduan bersama teman · {partners.join(" · ")}</p>
         </>

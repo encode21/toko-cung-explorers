@@ -1485,9 +1485,14 @@ test("two elements blend on one guardian, use up both marks, and never blend alo
   };
   const cast = (m, id, key) => {
     tick(m, new Map([[id, { press: { [key]: true }, ticks: 1, x: 0, z: 0, yaw: 0, pitch: 0 }]]));
-    steps(m, key === "one" ? 12 : 24);
+    // Effects live for ten steps, so keep the blends that went by.
+    for (let i = 0; i < 25; i++) {
+      tick(m, new Map());
+      for (const e of m.effects)
+        if (e.kind === "blend" && !m.seen?.includes(e)) (m.seen ??= []).push(e);
+    }
   };
-  const blended = (m) => m.effects.filter((e) => e.kind === "blend");
+  const blended = (m) => m.seen ?? [];
   {
     const { m, near, far } = setupPair(2, 0);
     cast(m, "p0", "one");
@@ -1509,7 +1514,7 @@ test("two elements blend on one guardian, use up both marks, and never blend alo
     const stagger = near.stagger;
     cast(m, "p1", "two");
     assert.equal(blended(m)[0].blend, 1);
-    assert.ok(near.slow > 2.9 && near.stagger - stagger > 80);
+    assert.ok(near.slow > 2 && near.stagger - stagger > 75);
   }
   {
     const { m, p, q } = setupPair(3, 4);
@@ -1572,42 +1577,191 @@ test("Dungeon roles equip their own set, allow overrides and never dress duelist
   assert.equal(users[0].data.outfit, 0);
 });
 
-test("five sword roles have distinct base damage, effects and independent ultimate cooldowns", () => {
-  assert.equal(new Set(swords.map((s) => s.role)).size, 5);
-  assert.equal(new Set(swords.map((s) => s.skills[2])).size, 5);
-  for (const [kit, sword] of swords.entries()) {
-    assert.equal(new Set(sword.damage).size, 3);
+// Steps the match and returns every effect that went by.
+function record(m, count) {
+  const seen = new Map();
+  for (let i = 0; i < count; i++) {
+    for (const e of m.effects) seen.set(e.id, e);
+    tick(m, new Map());
+  }
+  for (const e of m.effects) seen.set(e.id, e);
+  return [...seen.values()];
+}
+function roleMatch(kit, z = 2) {
+  const m = match("hunt", 2);
+  enterArena(m);
+  m.map.boxes = [];
+  const [p, ally] = m.players;
+  Object.assign(p, { kit, hp: 45, shield: 0, x: 0, z });
+  Object.assign(ally, { hp: 45, x: 1, z, slow: 9 });
+  const b = m.bots[0];
+  Object.assign(b, { hp: 1000, max: 1000, poise: 9999, x: 0, z: 0, swing: 9, attack: 9 });
+  m.bots = [b];
+  return { m, p, ally, b };
+}
+test("every dungeon role moves in its own way and support heals instead of striking", () => {
+  const styles = [];
+  for (const [kit, sword] of swords.entries())
     for (const [index, key] of ["one", "two", "ultimate"].entries()) {
-      const m = match("hunt", 2);
-      enterArena(m);
-      const [p, ally] = m.players;
-      // Start the Abyss finisher beyond dash range so it has room to pull the target.
-      Object.assign(p, { kit, hp: 45, x: 0, z: kit === 3 && index === 2 ? 6.5 : 2 });
-      Object.assign(ally, { hp: 45, x: 1, z: 2 });
-      const b = m.bots[0];
-      Object.assign(b, { hp: 1000, max: 1000, x: 0, z: 0, swing: 5, attack: 5 });
-      m.bots = [b];
+      const label = sword.name + " " + key;
+      // Start the Abyss finisher beyond its reach so it has room to pull the target.
+      const { m, p, ally, b } = roleMatch(kit, kit === 3 && index === 2 ? 6.5 : 2);
       tick(m, input({ [key]: true }));
       assert.equal(p["cd" + (index + 1)], swordCooldown[index]);
       assert.equal(b.hp, 1000, "wind-up does not deal damage");
-      steps(m, [20, 24, 38][index]);
-      assert.equal(1000 - b.hp, sword.damage[index], sword.name + " " + key);
-      assert.ok(m.effects.some((e) => e.kind === "skill" + (index + 1)));
+      const seen = record(m, 47);
+      assert.equal(p.cast, null, label + " ends");
+      const own = seen.filter((e) => e.actor === p.id);
+      assert.equal(own.filter((e) => e.kind === "skill" + (index + 1)).length, 1, label);
+      styles.push(own.filter((e) => !/damage|heal|stagger/.test(e.kind)).map((e) => kit + e.kind));
+      const mend = sword.mend?.[index];
+      const burned = kit === 0 && index > 0;
+      if (mend) assert.equal(b.hp, 1000, label + " never strikes");
+      else if (burned) assert.ok(1000 - b.hp >= sword.damage[index], label);
+      else assert.equal(1000 - b.hp, sword.damage[index], label);
+      if (kit === 1 && index > 0) assert.ok(own.some((e) => e.kind === "bolt"));
+      if (kit === 2) {
+        if (index) assert.equal(ally.shield, index === 1 ? 35 : 50);
+        assert.equal(!!b.taunt, index > 0);
+      }
+      if (kit === 3 && index !== 1) assert.ok(p.hp > 45);
+      if (kit === 3 && index === 1) assert.ok(p.z < b.z - 0.5, "Shadow Step ends behind the foe");
+      if (kit === 3 && index === 2) assert.ok(b.z > 0);
+      if (mend) {
+        assert.ok(ally.hp >= 45 + mend.heal && p.hp >= 45 + mend.heal);
+        assert.equal(ally.slow, 0);
+      }
       if (index !== 2) continue;
-      assert.equal(p.cd1 + p.cd2, 0);
-      if (kit === 0) assert.ok(p.trail > 0);
-      if (kit === 1) assert.ok(m.effects.some((e) => e.kind === "bolt"));
-      if (kit === 2) assert.ok(ally.shield === 50 && b.slow > 0);
-      if (kit === 3) assert.ok(p.hp > 45 && b.z > 0);
-      if (kit === 4) assert.equal(ally.hp, 90);
-      steps(m, 32);
       tick(m, input({ ultimate: true }));
-      assert.ok(p.cd3 < 24 && p.cd3 > 20);
-      assert.equal(
-        m.effects.some((e) => e.kind === "skill3"),
-        false,
-      );
+      assert.ok(p.cd3 < 24 && p.cd3 > 20 && !p.cast);
     }
+  // Without the element, no two roles may share a sequence for the same skill.
+  for (let i = 0; i < 3; i++) {
+    const plain = styles.filter((_, n) => n % 3 === i).map((v) => v.map((k) => k.slice(1)).join());
+    assert.equal(new Set(plain).size, 5, plain.join(" | "));
+  }
+});
+
+test("the tanker takes less and freezes guards, while a boss only slows down", () => {
+  const blow = (kit) => {
+    const { m, p, ally, b } = roleMatch(kit);
+    ally.x = 9;
+    Object.assign(p, { hp: 100, immune: 0 });
+    Object.assign(b, { attack: 0, swing: 0, type: 0 });
+    for (let i = 0; i < 60 && p.hp === 100; i++) tick(m, new Map());
+    return 100 - p.hp;
+  };
+  assert.equal(blow(2), Math.round(blow(0) * 0.7));
+
+  const { m, b } = roleMatch(2);
+  const boss = { ...b, id: "boss", x: 1.2, boss: true };
+  m.bots.push(boss);
+  Object.assign(b, { attack: 0, swing: 0, type: 0 });
+  tick(m, input({ one: true }));
+  steps(m, 13);
+  assert.ok(b.frozen > 0.9 && b.wind === 0, "the wind-up breaks");
+  assert.ok(!boss.frozen && boss.slow > 2);
+  const { x, z } = b;
+  steps(m, 20);
+  assert.deepEqual([b.x, b.z, b.wind], [x, z, 0]);
+  steps(m, 30);
+  assert.ok(!b.frozen && b.wind > 0, "it fights again after thawing");
+});
+
+test("the sanctuary keeps healing those who stay inside and never burns the guardians", () => {
+  const { m, p, ally, b } = roleMatch(4);
+  ally.x = 9;
+  tick(m, input({ ultimate: true }));
+  steps(m, 16);
+  const [near, far] = [p.hp, ally.hp];
+  steps(m, 90);
+  assert.ok(p.hp >= near + 15);
+  assert.equal(ally.hp, far);
+  assert.equal(b.hp, 1000);
+  assert.ok(p.shield > 0);
+  steps(m, 120);
+  assert.equal(m.zones.length, 0);
+  // A hero felled on the very step that heals stays down.
+  m.zones = [{ x: 0, z: 0, owner: p.id, ttl: 6, r: 7 }];
+  Object.assign(ally, { x: 0, z: 0, hp: 1, immune: 0, shield: 0 });
+  m.stage = 1;
+  m.map.trail.phase = "fight";
+  m.roundTick = 59;
+  tick(m, new Map());
+  tick(m, new Map());
+  assert.equal(ally.hp, 0);
+});
+
+test("a taunted guardian turns on the tanker, then goes back to the nearest hero", () => {
+  const { m, p, ally, b } = roleMatch(2, 4);
+  Object.assign(ally, { x: 0, z: 1.4, hp: 100 });
+  Object.assign(b, { attack: 0.5, swing: 0, type: 0 });
+  tick(m, input({ two: true }));
+  let aim;
+  for (let i = 0; i < 60 && !aim; i++) {
+    tick(m, new Map());
+    if (b.taunt && b.wind > 0) aim = b.aim;
+  }
+  assert.ok(Math.abs(aim.z - p.z) < 0.5, "it aims at the tanker, not at the closer ally");
+  p.hp = 0;
+  Object.assign(b, { wind: 0, swing: 0, attack: 0 });
+  Object.assign(ally, { x: b.x, z: b.z + 1.5 });
+  tick(m, new Map());
+  assert.ok(b.wind > 0 && Math.hypot(b.aim.x - ally.x, b.aim.z - ally.z) < 0.5);
+});
+
+test("a skill outranks a cut, waits out a guard and is never cancelled by attacking", () => {
+  for (const mode of ["hunt", "best"])
+    for (const kit of [0, 1, 2, 3, 4]) {
+      const { m, p } = mode === "hunt" ? roleMatch(kit) : { m: match("best") };
+      const hero = p ?? Object.assign(m.players[0], { kit });
+      tick(m, input({ fire: true }));
+      steps(m, 1);
+      assert.equal(hero.pose, "cut");
+      tick(m, input({ one: true }));
+      assert.equal(hero.cd1, 5, "cast in the middle of the cut");
+      assert.equal(hero.strike, 0);
+    }
+  // Hammering attack through the whole cast changes nothing.
+  for (const kit of [0, 1, 2, 3, 4])
+    for (const [i, key] of ["one", "two", "ultimate"].entries()) {
+      const play = (fire) => {
+        const { m, p } = roleMatch(kit, 4);
+        tick(m, input({ [key]: true }));
+        const poses = [];
+        while (p.cast) {
+          poses.push(p.pose);
+          tick(m, input(fire ? { fire: true } : {}));
+        }
+        return poses;
+      };
+      const calm = play(false);
+      assert.ok(calm.includes("skill" + (i + 1)));
+      assert.deepEqual(play(true), calm);
+    }
+  {
+    const { m, p } = roleMatch(0);
+    p.moveCD = 1;
+    tick(m, input({ one: true }));
+    tick(m, input({ dash: true }));
+    assert.ok(p.cast, "a dodge still on cooldown does not drop the cast");
+  }
+  {
+    const { m, p } = roleMatch(1);
+    tick(m, input({ parry: true }));
+    tick(m, input({ two: true }));
+    assert.equal(p.cd2, 0);
+    steps(m, 15);
+    assert.ok(p.cd2 > 0, "cast as soon as the guard drops");
+  }
+  {
+    const { m, p } = roleMatch(4);
+    tick(m, input({ one: true }));
+    steps(m, 2);
+    tick(m, input({ ultimate: true }));
+    assert.equal(p.cd3, 0);
+    steps(m, 22);
+    assert.ok(p.cd3 > 0, "the second skill follows the first");
   }
 });
 
@@ -1615,7 +1769,7 @@ test("the fissure travels along the original aim, hits once and stops at a wall"
   const m = match("hunt");
   enterArena(m);
   const p = m.players[0];
-  Object.assign(p, { x: 0, z: 5 });
+  Object.assign(p, { x: 0, z: 5, kit: 2 });
   const b = m.bots[0];
   m.bots = [3.7, 0, -2.5].map((z, i) => ({
     ...b,
@@ -1629,19 +1783,16 @@ test("the fissure travels along the original aim, hits once and stops at a wall"
   }));
   m.map.boxes = [{ x: 0, z: -1.5, w: 3, d: 0.1, h: 4 }];
   tick(m, input({ one: true }));
-  steps(m, 6);
-  assert.ok(p.y > 0.5);
-  steps(m, 6, input({}, { yaw: Math.PI }));
+  steps(m, 9, input({}, { yaw: Math.PI }));
   assert.deepEqual(
     m.bots.map((b) => b.hp),
-    [80, 120, 120],
+    [92, 120, 120],
   );
   steps(m, 10);
   assert.deepEqual(
     m.bots.map((b) => b.hp),
-    [80, 80, 120],
+    [92, 92, 120],
   );
-  assert.equal(p.y, 0);
 });
 
 test("Ultimate closes distance, lifts regular guards, strikes in the air, then lands", () => {
@@ -1671,17 +1822,14 @@ test("Ultimate closes distance, lifts regular guards, strikes in the air, then l
 });
 
 test("dodging out of a dungeon cast cancels its remaining strikes without refunding cooldown", () => {
-  const m = match("hunt");
-  enterArena(m);
-  const p = m.players[0];
+  const { m, p, b } = roleMatch(1);
   tick(m, input({ two: true }));
-  steps(m, 8);
+  steps(m, 6);
   tick(m, input({ dash: true }));
   steps(m, 16);
   assert.equal(p.cast, null);
-  assert.equal(p.y, 0);
   assert.ok(p.cd2 > 0);
-  assert.equal(p.trail, 0);
+  assert.equal(b.hp, 1000);
 });
 
 test("difficulty is chosen by the host before play and changes guardian health", () => {

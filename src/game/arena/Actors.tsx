@@ -228,20 +228,34 @@ export function Hero({
     lastSwing = useRef(0),
     guard = useRef(0),
     raise = useRef(0);
+  // Casters hold the staff up for as long as the spell lasts. A tanker stays behind the shield.
+  const calls =
+    dungeon &&
+    (p.pose === "chant" ||
+      (role === "Mage" && ["skill2", "skill3"].includes(p.pose)) ||
+      (role === "Support" && ["skill1", "skill3"].includes(p.pose)));
+  const braced = dungeon && role === "Tanker" && ["brace", "skill2", "skill3"].includes(p.pose);
+  const level =
+    dungeon && ((role === "Fighter" && p.pose !== "skill3") || (dual && p.pose === "skill1"));
   const overhead =
     p.pose === "cut3" ||
     p.pose === "skill3" ||
     p.pose.startsWith("heavy") ||
-    (dungeon && ["vault", "plunge", "launch", "skill1", "skill2"].includes(p.pose));
+    (dungeon &&
+      (["vault", "plunge", "launch"].includes(p.pose) ||
+        (!level && ["skill1", "skill2"].includes(p.pose))));
   const mirror = p.pose === "cut2" || p.pose === "skycut" ? -1 : 1;
   const slashing =
     !gun &&
     p.swing > 0 &&
-    !["skill2", "vault", "rush", "plunge"].includes(p.pose) &&
-    !(p.pose === "skill1" && p.kit === 4);
+    !calls &&
+    !braced &&
+    !["vault", "rush", "plunge", "vanish"].includes(p.pose) &&
+    (dungeon || (p.pose !== "skill2" && !(p.pose === "skill1" && p.kit === 4)));
   // Wind up, cut fast, then recover: 0 at rest, 1 at the end of the stroke.
   const stroke = () => {
     const t = swing.current > 0 ? 1 - swing.current / p.swingMax : 1;
+    if (calls || braced) return { t: 1, cut: 0, rest: 1, pitch: 0 };
     if (dungeon) return dungeonStroke(t);
     return {
       t,
@@ -306,8 +320,20 @@ export function Hero({
       );
       if (!gun) g.scale.y = MathUtils.damp(g.scale.y, p.dash > 0 ? 0.86 : 1, 26, dt);
     }
-    guard.current = MathUtils.damp(guard.current, Number(p.parry > 0), 27, dt);
-    raise.current = MathUtils.damp(raise.current, Number(p.charge > 0.15), 14, dt);
+    const casting = p.swing > 0;
+    guard.current = MathUtils.damp(
+      guard.current,
+      Number(p.parry > 0 || (braced && casting)),
+      27,
+      dt,
+    );
+    raise.current = MathUtils.damp(
+      raise.current,
+      Number(p.charge > 0.15 || (calls && casting)),
+      calls ? 21 : 14,
+      dt,
+    );
+    g.visible = !(dungeon && p.hp > 0 && casting && p.pose === "vanish");
     if (!self || performance.now() > impact.until) swing.current = Math.max(0, swing.current - dt);
     if (dungeon) {
       // A repeated snapshot must not rewind the wrist or restart a finished cut.
@@ -320,8 +346,9 @@ export function Hero({
       if (dungeon) {
         const turn =
           (overhead ? 0.47 - cut * 0.98 : mirror * (0.69 - cut * 1.59)) * (1 - rest) +
-          raise.current * rest * 0.5;
-        const rotate = p.pose === "whirl" || p.pose === "skycut";
+          (calls ? 0 : raise.current * rest * 0.5);
+        const rotate =
+          p.pose === "whirl" || p.pose === "skycut" || (role === "Fighter" && p.pose === "skill2");
         spin.current!.rotation.y = rotate
           ? mirror * 2 * Math.PI * MathUtils.smoothstep(t, 0, 0.94)
           : 0;
@@ -407,7 +434,7 @@ export function Hero({
           stride.current.wield(
             g,
             held,
-            p.pose,
+            calls ? (role === "Support" ? "pray" : "chant") : p.pose,
             t,
             overhead,
             guard.current,
@@ -548,7 +575,10 @@ function GuardianModel({ p, scale, still }: { p: Mob; scale: number; still: bool
   const { scene } = useSceneryModel("/assets/arena/" + models[p.type]);
   const rig = useMemo(() => guardianRig(scene, p.type, still), [scene, p.type, still]);
   useEffect(() => () => rig.dispose(), [rig]);
-  useFrame((_, dt) => rig.pose(p, dt, scale));
+  // Ice holds the last pose.
+  useFrame((_, dt) => {
+    if (!(p.frozen > 0 && p.hp > 0)) rig.pose(p, dt, scale);
+  });
   return <primitive object={rig.model} />;
 }
 export function Guardian({ p, locked, still }: { p: Mob; locked: boolean; still: boolean }) {

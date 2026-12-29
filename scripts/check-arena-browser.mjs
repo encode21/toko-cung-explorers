@@ -239,8 +239,8 @@ try {
   await phone.waitForFunction(() => window.arena.getState().data.room.players[0].attack <= 0);
   await phone.locator(".is-ultimate").tap();
   await phone.waitForFunction(() => window.arena.getState().data.room.players[0].cd3 > 0);
-  await phone.waitForFunction(() => window.arena.getState().data.room.players[0].pose === "skycut");
-  await shot(phone, "air-combo", 0);
+  await phone.waitForFunction(() => window.arena.getState().data.room.players[0].pose === "chant");
+  await shot(phone, "chant", 0);
   await phone.waitForFunction(() => window.arena.getState().data.room.players[0].pose === "skill3");
   await shot(phone, "tempest", 220);
   await phone.setViewportSize({ width: 1024, height: 768 });

@@ -47,6 +47,11 @@ export const swords: {
   role: string;
   color: string;
   skills: [string, string, string];
+  /** What each skill does in the dungeon. */
+  guide: [string, string, string];
+  /** A passive that only counts in the dungeon. */
+  perk?: string;
+  mend?: ({ radius: number; heal: number; shield?: number; ttl?: number } | null)[];
   damage: [number, number, number];
   radius: number;
   detail: string;

@@ -148,6 +148,11 @@ export const swords = [
     ultimate: "Letusan api dan jalur bara",
     color: "#ff6833",
     skills: ["Flame Slash", "Burning Trail", "Caldera Nova"],
+    guide: [
+      "Terjang lalu dua tebasan api",
+      "Lari menembus musuh dan membakar jalurnya",
+      "Angkat musuh, tebas di udara, lalu hantam",
+    ],
     detail: "Tebasan lebar · Jalur api",
   },
   {
@@ -158,6 +163,11 @@ export const swords = [
     ultimate: "Badai petir menyambar semua lawan",
     color: "#ffcf32",
     skills: ["Lightning Dash", "Chain Lightning", "Tempest Crown"],
+    guide: [
+      "Melesat jadi kilat dan menyambar jalurnya",
+      "Petir jarak jauh yang melompat ke 4 musuh",
+      "Badai menyambar semua musuh 4 kali",
+    ],
     detail: "Terjang · Petir berantai",
   },
   {
@@ -168,6 +178,12 @@ export const swords = [
     ultimate: "Duri es memperlambat lawan dan melindungi tim",
     color: "#49e8ff",
     skills: ["Frozen Strike", "Ice Shield", "Glacier Bastion"],
+    perk: "Menerima damage 30% lebih kecil",
+    guide: [
+      "Gelombang es yang membekukan musuh, bos hanya melambat",
+      "Perisai untuk tim dan memancing musuh ke arahmu",
+      "Hantaman perisai, melindungi tim dan memancing musuh",
+    ],
     detail: "Perlambat · Perisai es",
   },
   {
@@ -178,6 +194,11 @@ export const swords = [
     ultimate: "Pusaran menarik lawan dan menyerap HP",
     color: "#bb77ff",
     skills: ["Life Steal", "Shadow Step", "Midnight Vortex"],
+    guide: [
+      "Tiga tusukan cepat yang menyerap HP",
+      "Muncul di belakang musuh lalu menikam",
+      "Menyedot musuh, menebasnya, dan menyerap HP",
+    ],
     detail: "Serap HP · Langkah bayangan",
   },
   {
@@ -188,6 +209,13 @@ export const swords = [
     ultimate: "Cahaya melukai lawan dan memulihkan tim",
     color: "#fff3ac",
     skills: ["Healing Light", "Holy Wave", "Solar Sanctuary"],
+    guide: [
+      "Memulihkan tim dan menghapus efek lambat",
+      "Gelombang cahaya yang mendorong musuh",
+      "Lingkaran suci: pulih, perisai, dan pulih bertahap",
+    ],
+    // In the dungeon these two replace the damage of skill 1 and the Ultimate.
+    mend: [{ radius: 8, heal: 28 }, null, { radius: 7, heal: 30, shield: 25, ttl: 6 }],
     detail: "Pulihkan HP · Dorong musuh",
   },
 ];

@@ -37,7 +37,10 @@ const cuts = {
   heavy1: { power: 42, range: 3.1, angle: 0.3, hit: 0.17, time: 0.74, lunge: 0.12, weight: 1.7 },
   heavy2: { power: 60, range: 3.4, angle: 0.2, hit: 0.2, time: 0.86, lunge: 0.16, weight: 2 },
 };
-const chain = ["cut", "cut2", "cut3"];
+const combo = ["cut", "cut2", "cut3"];
+const skillKeys = ["", "one", "two", "ultimate"];
+/** Seconds a pressed skill waits. Longer than a parry, so guarding never eats it. */
+const BUFFER = 0.5;
 
 export function fighter(id, name, team, kit) {
   return { id, name, team, kit, offline: 0, waiting: false, kills: 0 };
@@ -103,6 +106,8 @@ function spawn(m, p) {
     combo: 0,
     comboT: 0,
     queued: 0,
+    want: 0,
+    wantT: 0,
     charge: 0,
     focus: 0,
     bloom: 0,
@@ -210,6 +215,7 @@ function encounter(m) {
       name: guardians[type],
       team: 1,
       slow: 0,
+      frozen: 0,
       flash: 0,
       speed: 0,
       attack: 0.5 + m.bots.length * 0.4,
@@ -407,6 +413,8 @@ function hurt(m, p, a, amount, weight = 1, head = false, kit = p.slot ? 4 : p.ki
     return 0;
   }
   if (a.down > 0) amount = Math.round(amount * 1.5);
+  // Drawing every blow only works for a body that can take them.
+  if (m.mode === "hunt" && a.team === 0 && a.kit === 2) amount = Math.round(amount * 0.7);
   const absorbed = Math.min(a.shield || 0, amount);
   if (absorbed) a.shield -= absorbed;
   const damage = Math.min(a.hp, amount - absorbed);
@@ -423,7 +431,12 @@ function hurt(m, p, a, amount, weight = 1, head = false, kit = p.slot ? 4 : p.ki
       kind: "damage",
       actor: p.id,
       ...(m.mode === "hunt" && { to: a.id }),
-      ...(!m.gun && weight && (cuts[p.pose] || p.pose === "skill1") && { blade: true }),
+      ...(!m.gun &&
+        weight &&
+        (cuts[p.pose] ||
+          (p.pose === "skill1" && (m.mode !== "hunt" || p.kit === 0 || p.kit === 3))) && {
+          blade: true,
+        }),
       age: 0,
       x: a.x + 0.48,
       y: a.y + (a.boss ? 3.25 : 1.8),
@@ -753,7 +766,7 @@ function visible(m, p, a) {
     ) >= dist
   );
 }
-function protect(m, p, radius, heal, shield) {
+function protect(m, p, radius, heal, shield, cleanse = false) {
   for (const ally of m.players) {
     if (
       ally.team !== p.team ||
@@ -764,6 +777,7 @@ function protect(m, p, radius, heal, shield) {
     )
       continue;
     ally.shield = Math.max(ally.shield, shield);
+    if (cleanse) ally.slow = 0;
     const amount = Math.min(ally.max - ally.hp, heal);
     if (amount <= 0) continue;
     ally.hp += amount;
@@ -773,99 +787,347 @@ function protect(m, p, radius, heal, shield) {
   }
 }
 
-// Each hit is resolved against the current positions, on a fixed 30 Hz timeline.
-function dungeonCast(m, p, foes, sweep) {
+// What each dungeon role does on every frame of a cast, at 30 Hz. time also covers the recovery.
+const moves = [
+  // Fighter: close in, cut, burn the ground.
+  [
+    {
+      time: 24,
+      step(c, f) {
+        if (f === 0) {
+          c.dash(c.gap(2.6));
+          c.pose("cut2", 11);
+        }
+        if (f === 5) c.sweep(3.8, c.part(0.4), -0.1);
+        if (f === 11) c.pose("skill1", 13);
+        if (f === 15) c.sweep(4.2, c.rest(0.4), -0.1);
+      },
+    },
+    {
+      time: 24,
+      step(c, f) {
+        if (f === 0) {
+          c.dash(5.5);
+          c.p.trail = 2.6;
+          c.pose("rush", 9);
+        }
+        if (f === 9) {
+          c.pose("skill2", 13);
+          c.line(5.5, 2.2, c.part(1));
+        }
+      },
+    },
+    {
+      time: 47,
+      step(c, f) {
+        const slice = c.part(1 / 6);
+        if (f === 0) {
+          c.dash(c.gap(4.1));
+          c.pose("rush", 6);
+        }
+        if (f === 6) {
+          c.pose("whirl", 8);
+          c.sweep(6, slice, -1.1);
+        }
+        if (f === 14) {
+          c.pose("launch", 11);
+          c.p.vy = 16 * 24 * DT;
+          c.sweep(6, slice, -1.1, (a) => {
+            if (a.boss || !a.hp) return;
+            a.wind = a.speed = a.swing = a.vx = a.vz = 0;
+            a.air = 24;
+            a.vy = c.p.vy;
+          });
+        }
+        if (f === 25) {
+          c.pose("skycut", 7);
+          c.sweep(6, slice, -1.1);
+        }
+        if (f === 32) c.pose("plunge", 6);
+        if (f !== 38) return;
+        c.pose("skill3", 9);
+        c.p.trail = 4;
+        c.sweep(6, c.power - slice * 3, -1.1, null, 2);
+      },
+    },
+  ],
+  // Mage: slip away, then strike from far.
+  [
+    {
+      time: 20,
+      step(c, f) {
+        if (f === 0) {
+          c.dash(4.6);
+          c.pose("rush", 8);
+        }
+        if (f !== 8) return;
+        c.pose("skill1", 12);
+        c.line(4.6, 1.7, c.power, (a) => c.emit("bolt", a));
+      },
+    },
+    {
+      time: 24,
+      step(c, f) {
+        if (f === 0) c.pose("chant", 10);
+        if (f !== 10) return;
+        c.pose("skill2", 14);
+        c.chain(4, 10, c.power);
+      },
+    },
+    {
+      time: 46,
+      step(c, f) {
+        if (f === 0) c.pose("chant", 12);
+        if (f === 12) c.pose("skill3", 32);
+        if (f === 14 || f === 21 || f === 28 || f === 35)
+          c.sweep(8, c.power / 4, -1.1, (a) => c.emit("bolt", a), 2);
+      },
+    },
+  ],
+  // Tanker: hold the front and draw the blows.
+  [
+    {
+      time: 26,
+      step(c, f) {
+        if (f === 0) c.pose("brace", 9);
+        if (f === 9) c.pose("skill1", 13);
+        c.wave(f - 9, c.power, (a) => {
+          a.slow = 2.4;
+          if (a.boss || a.hp <= 0) return;
+          a.frozen = 1.2;
+          a.wind = a.swing = a.speed = a.vx = a.vz = 0;
+        });
+      },
+    },
+    {
+      time: 22,
+      step(c, f) {
+        if (f === 0) c.pose("brace", 6);
+        if (f !== 6) return;
+        c.pose("skill2", 16);
+        protect(c.m, c.p, 5, 0, 35);
+        c.taunt(9);
+        c.sweep(4, c.power, -1.1);
+      },
+    },
+    {
+      time: 32,
+      step(c, f) {
+        if (f === 0) {
+          c.p.vy = 7;
+          c.pose("vault", 11);
+        }
+        if (f === 11) c.pose("plunge", 4);
+        if (f !== 15) return;
+        c.pose("skill3", 14);
+        protect(c.m, c.p, 6, 0, 50);
+        c.taunt(9);
+        c.sweep(6, c.power, -1.1, (a) => (a.slow = 4), 2);
+      },
+    },
+  ],
+  // Assassin: reach one target, bleed it, leave.
+  [
+    {
+      time: 18,
+      step(c, f) {
+        const drain = (_, dealt) => (c.p.hp = Math.min(c.p.max, c.p.hp + Math.min(4, dealt)));
+        if (f === 0) {
+          c.dash(c.gap(3));
+          c.pose("cut", 5);
+        }
+        if (f === 4) c.sweep(3.2, c.part(0.3), 0.1, drain);
+        if (f === 5) c.pose("cut2", 5);
+        if (f === 8) c.sweep(3.2, c.part(0.3), 0.1, drain);
+        if (f === 10) c.pose("skill1", 8);
+        if (f === 12) c.sweep(3.2, c.power - 2 * c.part(0.3), 0.1, drain);
+      },
+    },
+    {
+      time: 26,
+      step(c, f) {
+        if (f === 0) {
+          const { target, travel } = c.behind(8.5);
+          c.cast.to = target?.id;
+          c.cast.land = Math.ceil(travel / 22 / DT) + 1;
+          c.dash(travel, target);
+          c.pose("vanish", c.cast.land);
+        }
+        if (f !== c.cast.land) return;
+        c.pose("skill2", 10);
+        // The marked one is struck from behind, whichever way the camera looks.
+        const target = c.foes.find((a) => a.id === c.cast.to);
+        if (target && distance(c.p, target) < 4) {
+          if (c.strike(target, c.power)) c.p.focus = 0;
+        } else c.sweep(2.6, c.power, -1.1);
+      },
+    },
+    {
+      time: 40,
+      step(c, f) {
+        const slice = c.part(1 / 6);
+        if (f === 0) c.pose("chant", 9);
+        if (f < 27) c.pull(7.5);
+        if (f === 9 || f === 15 || f === 21) {
+          c.pose("whirl", 6);
+          c.sweep(5.5, slice, -1.1);
+        }
+        if (f !== 28) return;
+        c.pose("skill3", 11);
+        c.sweep(
+          5.5,
+          c.power - slice * 3,
+          -1.1,
+          (_, dealt) => {
+            c.p.hp = Math.min(c.p.max, c.p.hp + Math.min(14, dealt));
+          },
+          2,
+        );
+      },
+    },
+  ],
+  // Support: the first skill and the Ultimate only help the team.
+  [
+    {
+      time: 20,
+      step(c, f) {
+        if (f === 0) c.pose("chant", 8);
+        if (f !== 8) return;
+        c.pose("skill1", 12);
+        protect(c.m, c.p, c.sword.mend[0].radius, c.sword.mend[0].heal, 0, true);
+      },
+    },
+    {
+      time: 26,
+      step(c, f) {
+        if (f === 0) c.pose("chant", 8);
+        if (f === 8) c.pose("skill2", 14);
+        c.wave(f - 8, c.power, (a) => {
+          if (a.boss) return;
+          for (let n = 0; n < 8; n++) moveBody(a, c.m.map, c.fx * 0.45, c.fz * 0.45);
+        });
+      },
+    },
+    {
+      time: 30,
+      step(c, f) {
+        if (f === 0) c.pose("chant", 14);
+        if (f !== 14) return;
+        const { radius, heal, shield, ttl } = c.sword.mend[2];
+        c.pose("skill3", 16);
+        protect(c.m, c.p, radius, heal, shield, true);
+        c.m.zones.push({ x: c.p.x, z: c.p.z, owner: c.p.id, ttl, r: radius });
+      },
+    },
+  ],
+];
+
+function dungeonCast(m, p, foes, sweep, chain) {
   const cast = p.cast;
-  const { skill, yaw } = cast;
-  const frame = cast.frame++;
   const sword = swords[p.kit];
-  const power = sword.damage[skill - 1];
-  const fx = Math.sin(yaw),
-    fz = -Math.cos(yaw);
-  function pose(name, frames) {
-    p.pose = name;
-    p.swing = p.swingMax = frames * DT;
-    emit(m, name, p);
+  const power = sword.damage[cast.skill - 1];
+  const fx = Math.sin(cast.yaw),
+    fz = -Math.cos(cast.yaw);
+  const ahead = (a) => (a.x - p.x) * fx + (a.z - p.z) * fz;
+  const part = (share) => Math.floor(power * share);
+  function strike(a, amount, extra) {
+    const dealt = hurt(m, p, a, Math.round(amount * (p.focus > 0 ? 1.35 : 1)));
+    if (!dealt) return false;
+    infuse(m, p, a);
+    extra?.(a, dealt);
+    return true;
   }
-  if (frame === 0) {
-    pose(["vault", "windcut", "rush"][skill - 1], [12, 6, 6][skill - 1]);
-    if (skill === 1) p.vy = 6.4;
-    if (skill === 3 || (skill === 1 && p.kit === 1) || (skill === 2 && p.kit === 3)) {
-      let travel = skill === 3 ? 4.1 : 3;
+  const c = {
+    m,
+    p,
+    foes,
+    sword,
+    cast,
+    power,
+    fx,
+    fz,
+    sweep,
+    chain,
+    strike,
+    part,
+    rest: (share) => power - part(share),
+    emit: (kind, a) => emit(m, kind, p, a.x, 1, a.z),
+    pose(name, frames) {
+      p.pose = name;
+      p.swing = p.swingMax = frames * DT;
+      emit(m, name, p);
+    },
+    dash(travel, target) {
+      const d = target ? distance(p, target) : 0;
+      p.dx = d ? (target.x - p.x) / d : fx;
+      p.dz = d ? (target.z - p.z) / d : fz;
+      p.dash = Math.max(0, travel) / 22;
+    },
+    /** How far to run before bumping into someone in front. */
+    gap(travel) {
       for (const a of foes) {
         const d = distance(a, p);
-        if ((a.x - p.x) * fx + (a.z - p.z) * fz >= d * 0.72)
-          travel = Math.min(travel, d - a.radius - 1);
+        if (ahead(a) >= d * 0.72) travel = Math.min(travel, d - a.radius - 1);
       }
-      p.dx = fx;
-      p.dz = fz;
-      p.dash = Math.max(0, travel) / 22;
-    }
-    return;
-  }
-  if (skill === 1) {
-    if (![12, 16, 20].includes(frame)) return;
-    if (frame === 12) {
-      pose("skill1", 11);
-      cast.x = p.x;
-      cast.z = p.z;
-      cast.hit = [];
-      if (p.kit === 4) protect(m, p, 4, 28, 0);
-    }
-    // The wave keeps its original bearing even when the camera turns.
-    const reach = 1.45 + (frame - 12) * 0.72;
-    const center = { x: cast.x + fx * reach, z: cast.z + fz * reach };
-    if (visible(m, cast, center)) {
-      emit(m, "rift", p, center.x, 0, center.z);
+      return travel;
+    },
+    /** The nearest foe in front, and the way through it to its back. */
+    behind(range) {
+      const target = foes
+        .filter((a) => distance(p, a) < range && ahead(a) >= 0.3 * distance(p, a))
+        .filter((a) => visible(m, p, a))
+        .sort((a, b) => distance(p, a) - distance(p, b))[0];
+      return { target, travel: target ? distance(p, target) + target.radius + 1.1 : 4 };
+    },
+    /** Everyone along the path just travelled. */
+    line(length, width, amount, extra) {
+      let hit = false;
+      // A wall may have cut the run short.
+      const back = Math.min(length, distance(p, cast));
       for (const a of foes) {
-        if (
-          cast.hit.includes(a.id) ||
-          distance(center, a) > 2.05 + a.radius ||
-          !visible(m, cast, a)
-        )
-          continue;
-        const dealt = hurt(m, p, a, Math.round(power * (p.focus > 0 ? 1.35 : 1)));
-        if (!dealt) continue;
-        cast.hit.push(a.id);
-        if (p.kit === 1) emit(m, "bolt", p, a.x, 1, a.z);
-        if (p.kit === 2) a.slow = 2.4;
-        if (p.kit === 3) p.hp = Math.min(p.max, p.hp + Math.min(12, dealt));
-        infuse(m, p, a);
+        const along = clamp(ahead(a), -back, 1.2);
+        const from = { x: p.x + fx * along, z: p.z + fz * along };
+        if (distance(from, a) <= width + a.radius && visible(m, p, a))
+          hit = strike(a, amount, extra) || hit;
       }
-    }
-    if (frame === 20) {
-      if (cast.hit.length) p.focus = 0;
-      p.cast = null;
-    }
-    return;
-  }
-  const ultimate = skill === 3;
-  const range = ultimate ? sword.radius : 4;
-  const slice = Math.floor(power / (ultimate ? 6 : 3));
-  if (ultimate && frame === 6) {
-    pose("whirl", 8);
-    sweep(range, slice, -1.1);
-  }
-  if (frame === (ultimate ? 14 : 6)) {
-    const duration = ultimate ? 24 : 18;
-    pose("launch", ultimate ? 11 : 10);
-    p.vy = 16 * duration * DT;
-    sweep(range, slice, -1.1, (a) => {
-      if (a.boss || !a.hp) return;
-      a.wind = a.speed = a.swing = a.vx = a.vz = 0;
-      a.air = duration;
-      a.vy = p.vy;
-    });
-  }
-  if (ultimate && frame === 25) {
-    pose("skycut", 7);
-    sweep(range, slice, -1.1);
-  }
-  if (frame === (ultimate ? 32 : 16)) pose("plunge", ultimate ? 6 : 8);
-  if (frame !== (ultimate ? 38 : 24)) return;
-  p.cast = null;
-  pose("skill" + skill, 9);
-  return power - slice * (ultimate ? 3 : 1);
+      if (hit) p.focus = 0;
+    },
+    /** Three bursts along the original aim. Each foe is hit once, and walls stop it. */
+    wave(f, amount, extra) {
+      if (f !== 0 && f !== 4 && f !== 8) return;
+      if (!f) Object.assign(cast, { x: p.x, z: p.z, hit: [] });
+      const reach = 1.45 + f * 0.72;
+      const center = { x: cast.x + fx * reach, z: cast.z + fz * reach };
+      if (visible(m, cast, center)) {
+        emit(m, "rift", p, center.x, 0, center.z);
+        for (const a of foes)
+          if (
+            !cast.hit.includes(a.id) &&
+            distance(center, a) <= 2.05 + a.radius &&
+            visible(m, cast, a) &&
+            strike(a, amount, extra)
+          )
+            cast.hit.push(a.id);
+      }
+      if (f === 8 && cast.hit.length) p.focus = 0;
+    },
+    /** Guardians in reach leave the others alone for four seconds. */
+    taunt(range) {
+      for (const a of foes)
+        if (distance(p, a) < range + a.radius && visible(m, p, a))
+          a.taunt = { id: p.id, until: m.roundTick + Math.round(4 / DT) };
+    },
+    pull(range) {
+      for (const a of foes) {
+        const d = distance(a, p);
+        if (!a.boss && d > 1.6 && d < range && visible(m, p, a))
+          moveBody(a, m.map, (p.x - a.x) * 0.08, (p.z - a.z) * 0.08);
+      }
+    },
+  };
+  const move = moves[p.kit][cast.skill - 1];
+  move.step(c, cast.frame);
+  if (++cast.frame >= move.time) p.cast = null;
 }
 
 function blade(m, p, i, press) {
@@ -912,19 +1174,43 @@ function blade(m, p, i, press) {
     p.pose = pose;
     emit(m, pose, p);
   }
+  function chain(hops, reach, power) {
+    const left = [...foes];
+    const boost = m.mode === "hunt" && p.focus > 0 ? 1.35 : 1;
+    let next = p;
+    for (let n = 0; n < hops; n++) {
+      const origin = next;
+      next = left
+        .filter((a) => distance(origin, a) < (n ? 7 : reach) && visible(m, origin, a))
+        .sort((a, b) => distance(origin, a) - distance(origin, b))[0];
+      if (!next) break;
+      left.splice(left.indexOf(next), 1);
+      if (hurt(m, p, next, Math.round(power * boost))) {
+        if (boost > 1) p.focus = 0;
+        infuse(m, p, next);
+      }
+      emit(m, "bolt", p, next.x, 1, next.z);
+    }
+  }
+  // Remember a skill for a moment, so pressing it during a cut, a dodge or another skill still counts.
+  const asked = [3, 1, 2].find((k) => press[skillKeys[k]] && p["cd" + k] <= BUFFER);
+  if (asked) {
+    p.want = asked;
+    p.wantT = BUFFER;
+  }
   if (p.cast) {
-    if (press.dash && p.dash > 0) {
+    // Many casts dash by themselves. A full timer means the player dodged on this step.
+    if (press.dash && p.moveCD === 1.25) {
       p.cast = null;
       p.pose = "";
-      p.swing = 0;
+      p.swing = p.wantT = 0;
       p.attack = p.dash;
-    } else {
-      const skill = p.cast.skill;
-      const power = dungeonCast(m, p, foes, sweep);
-      if (power) release(skill, power);
-    }
+    } else dungeonCast(m, p, foes, sweep, chain);
     return;
   }
+  const skill = p.wantT > 0 && p["cd" + p.want] <= 0 ? p.want : 0;
+  // A skill outranks a plain cut: drop the swing and cast at once.
+  if (skill && cuts[p.pose]) p.attack = p.strike = 0;
   // A dodge drops the current swing, so it is always a way out.
   if (p.dash > 0 && !p.pose.startsWith("skill")) {
     p.strike = p.charge = p.swing = 0;
@@ -941,14 +1227,6 @@ function blade(m, p, i, press) {
   }
   if (press.fire) p.queued = 0.3;
   if (p.attack > 0 || p.parry > 0) return;
-  const skill =
-    press.ultimate && p.cd3 <= 0
-      ? 3
-      : press.one && p.cd1 <= 0
-        ? 1
-        : press.two && p.cd2 <= 0
-          ? 2
-          : 0;
   if (!skill) {
     if (p.charge > 0) {
       if (i.fire && p.charge < 1.7) p.charge += DT;
@@ -956,18 +1234,18 @@ function blade(m, p, i, press) {
       else p.charge = 0;
     } else if (p.queued > 0) {
       p.combo = p.comboT > 0 ? (p.combo + 1) % 3 : 0;
-      swing(chain[p.combo]);
+      swing(combo[p.combo]);
       p.comboT = p.attack + 0.45;
     } else if (i.fire && p.dash <= 0) p.charge = DT;
     return;
   }
-  p.strike = p.charge = p.comboT = p.queued = 0;
+  p.strike = p.charge = p.comboT = p.queued = p.wantT = 0;
   p["cd" + skill] = swordCooldown[skill - 1];
   p.immune = 0;
   if (m.mode === "hunt") {
-    p.cast = { skill, frame: 0, yaw: p.yaw };
-    p.attack = [23, 33, 47][skill - 1] * DT;
-    dungeonCast(m, p, foes, sweep);
+    p.cast = { skill, frame: 0, yaw: p.yaw, x: p.x, z: p.z };
+    p.attack = moves[p.kit][skill - 1].time * DT;
+    dungeonCast(m, p, foes, sweep, chain);
     return;
   }
   p.attack = p.swing = p.swingMax = skill === 3 ? 1 : skill === 2 ? 0.72 : 0.58;
@@ -976,7 +1254,6 @@ function blade(m, p, i, press) {
   release(skill, swords[p.kit].damage[skill - 1]);
   function release(skill, power) {
     const sword = swords[p.kit];
-    const hunt = m.mode === "hunt";
     if (skill === 3) {
       sweep(
         sword.radius,
@@ -1014,36 +1291,22 @@ function blade(m, p, i, press) {
       }
     } else {
       if (p.kit === 0) {
-        sweep(hunt ? 4 : 2.6, power, -1.1);
+        sweep(2.6, power, -1.1);
         p.trail = 2.6;
       }
-      if (p.kit === 1) {
-        let next = p;
-        for (let n = 0; n < 3; n++) {
-          const origin = next;
-          next = foes
-            .filter((a) => distance(origin, a) < 7 && visible(m, origin, a))
-            .sort((a, b) => distance(origin, a) - distance(origin, b))[0];
-          if (!next) break;
-          foes.splice(foes.indexOf(next), 1);
-          if (hurt(m, p, next, power)) infuse(m, p, next);
-          emit(m, "bolt", p, next.x, 1, next.z);
-        }
-      }
+      if (p.kit === 1) chain(3, 7, power);
       if (p.kit === 2) {
         protect(m, p, 3, 0, 35);
-        sweep(hunt ? 4 : 3, power, -1.1);
+        sweep(3, power, -1.1);
       }
       if (p.kit === 3) {
-        if (hunt) return sweep(4, power, -1.1);
         sweep(6, power, 0.8);
         p.dash = 0.28;
         p.dx = fx;
         p.dz = fz;
       }
       if (p.kit === 4)
-        sweep(hunt ? 4 : 5.5, power, -1.1, (a) => {
-          if (hunt && a.boss) return;
+        sweep(5.5, power, -1.1, (a) => {
           for (let n = 0; n < 8; n++)
             moveBody(
               a,
@@ -1125,8 +1388,14 @@ function monster(m, b, heroes) {
     if (!b.down) b.stagger = 0;
     return;
   }
+  if (b.frozen > 0) {
+    b.frozen = Math.max(0, b.frozen - DT);
+    return;
+  }
   b.stagger = Math.max(0, b.stagger - 3 * DT);
-  const a = heroes.reduce((t, v) => (distance(v, b) < distance(t, b) ? v : t));
+  const a =
+    (b.taunt?.until > m.roundTick && heroes.find((v) => v.id === b.taunt.id && v.hp > 0)) ||
+    heroes.reduce((t, v) => (distance(v, b) < distance(t, b) ? v : t));
   if (m.map.trail.phase === "guards" && !b.awake) {
     if (b.hp === b.max && distance(a, b) > 10) return;
     b.awake = true;
@@ -1302,6 +1571,8 @@ export function tick(m, inputs) {
       "nadeCD",
     ])
       p[k] = Math.max(0, p[k] - DT);
+    // A skill pressed during a cast waits for it to end.
+    if (!p.cast) p.wantT = Math.max(0, p.wantT - DT);
     const i = inputs.get(p.id);
     const active = i && i.ticks-- > 0;
     let cmd = active ? i : { x: 0, z: 0 },
@@ -1351,11 +1622,24 @@ export function tick(m, inputs) {
     }
   }
   if (m.phase === "play" && m.breakTime <= 0) timeUp(m, alive);
-  if (m.roundTick % 12 === 0)
+  if (m.roundTick % 12 === 0) {
+    // Zones with a radius are sanctuaries. The rest is fire.
+    for (const a of alive) {
+      const z = m.zones.find((z) => z.r && distance(a, z) < z.r);
+      // The same step may just have killed this hero.
+      const amount = z && a.hp > 0 ? Math.min(3, a.max - a.hp) : 0;
+      if (amount <= 0) continue;
+      a.hp += amount;
+      const owner = m.players.find((p) => p.id === z.owner);
+      if (owner && owner !== a) owner.healed = (owner.healed ?? 0) + amount;
+      emit(m, "heal", a, a.x, 1.7, a.z);
+      Object.assign(m.effects.at(-1), { amount, big: false });
+    }
     for (const a of [...m.bots, ...alive]) {
-      const z = m.zones.find((z) => z.owner !== a.id && distance(a, z) < 1.55);
+      const z = m.zones.find((z) => !z.r && z.owner !== a.id && distance(a, z) < 1.55);
       const owner = z && m.players.find((p) => p.id === z.owner);
       if (owner && owner.team !== a.team && m.phase === "play" && !m.breakTime)
         if (hurt(m, owner, a, 10, 0)) infuse(m, owner, a);
     }
+  }
 }

@@ -86,6 +86,8 @@ export type Mob = Pick<
   type: number;
   boss: boolean;
   rise: number;
+  /** Seconds left locked in ice. */
+  frozen: number;
   recoilYaw?: number;
   /** The round tick each element mark lasts until, in sword order. */
   brand?: number[];
@@ -155,7 +157,8 @@ export type Match = {
   pickups?: { x: number; z: number }[];
   players: Fighter[];
   bots: Mob[];
-  zones: { x: number; z: number; ttl: number }[];
+  /** Fire, or a healing sanctuary when it has a radius. */
+  zones: { x: number; z: number; ttl: number; r?: number }[];
   effects: Effect[];
   score: number[];
   winner: number;

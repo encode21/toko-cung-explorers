@@ -1,4 +1,4 @@
-import { blends, DT, riseTicks } from "../../../relay/arena-world.mjs";
+import { blends, DT, riseTicks, swords } from "../../../relay/arena-world.mjs";
 import { useEffect, useRef } from "react";
 import type { Camera } from "three";
 import { ensureAudioContext } from "../audio/audio-context";
@@ -130,16 +130,21 @@ function cavern() {
         play(4, 0.43 * near, 1.34, pan);
       } else if (
         hero &&
-        (e.kind === "rush" || e.kind === "vault" || e.kind === "windcut" || e.kind === "plunge")
+        (e.kind === "rush" || e.kind === "vault" || e.kind === "vanish" || e.kind === "plunge")
       ) {
         play(strike, 0.22 * near, e.kind === "plunge" ? 0.74 : 1.65, pan);
       } else if (hero && (e.kind === "whirl" || e.kind === "skycut" || e.kind === "launch")) {
         play(strike, 0.42 * near, e.kind === "skycut" ? 1.42 : 0.94, pan);
+      } else if (hero && e.kind === "chant") {
+        // The element gathers, quieter and higher than the release.
+        play(hero.kit, 0.24 * near, 1.62, pan);
+      } else if (hero && e.kind === "brace") {
+        play(clash, 0.4 * near, 0.62, pan);
       } else if (hero && e.kind === "rift") {
         play(ROCK, 0.19 * near, 1.38, pan);
       } else if (hero && e.kind === "skill3") {
         play(hero.kit, 0.66 * near, 0.72, pan);
-        if (clips.slam) play(clips.slam, 0.46 * near, 1.27, pan);
+        if (clips.slam && !swords[hero.kit]!.mend) play(clips.slam, 0.46 * near, 1.27, pan);
       } else if (hero && (e.kind === "skill1" || e.kind === "skill2")) {
         const second = e.kind === "skill2";
         play(hero.kit, 0.56 * near, second ? 0.83 : 1.03, pan);

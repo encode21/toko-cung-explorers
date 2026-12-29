@@ -1395,6 +1395,15 @@
   display: grid;
   grid-template-columns: 72px 1fr auto;
 }
+.battle-options .kaldera-skills small {
+  display: block;
+  padding: 0;
+  background: none;
+  color: inherit;
+  font-size: 11px;
+  font-weight: 500;
+  opacity: 0.75;
+}
 .kaldera-skills > div:last-of-type {
   color: #ffe6aa;
 }
