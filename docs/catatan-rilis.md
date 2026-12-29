@@ -87,6 +87,7 @@ Salju di jalan, pepohonan, dan atap sudah mencair. Boneka salju juga sudah pergi
 
 - Game-Fix: Bus yang keluar dari Halte Toko Cung kini menunggu mobil di samping dan di depan lewat agar simpang tidak terkunci.
 - Game-Fix: Mobil NPC di iPad kini memakai model yang lebih ringan saat jalan ramai.
+- Game-Fix: Gerakan mobil NPC dan bus kota lebih mulus dan selaras saat bermain bersama.
 - Game-Fix: Mobil NPC dan jip wisata di Bromo bergerak lebih mulus saat mengantre atau saat koneksi terlambat.
 - Game-Fix: Bus kota menjaga jarak saat mengantre dan mendapat giliran lebih cepat di persimpangan.
 - Game-Fix: Mobil NPC memberi ruang di pintu masuk tol Bromo dan lebih sedikit mobil baru yang masuk saat macet.

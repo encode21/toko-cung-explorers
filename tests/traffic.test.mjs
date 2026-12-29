@@ -1,5 +1,6 @@
 import { test } from "node:test";
 import { queuedLane } from "../src/game/traffic/route-safety.ts";
+import { circuitTarget, reconcileProgress } from "../src/game/traffic/traffic-protocol.ts";
 import assert from "node:assert/strict";
 import {
   atTrafficHeight,
@@ -11,6 +12,25 @@ import {
   driverClearance,
   trafficDelay,
 } from "../src/game/traffic/traffic-math.ts";
+
+test("a moving city car crosses the lap boundary without waiting for the next phone packet", () => {
+  let distance = 99;
+  for (let i = 1; i <= 16; i++) {
+    const target = 99 + i * 0.25;
+    const remote = i < 10 ? target : target % 100;
+    const next = reconcileProgress(
+      distance,
+      circuitTarget(distance, remote, 100),
+      Infinity,
+      1 / 30,
+      7.5,
+    );
+    assert.ok(Math.abs(next - distance - 0.25) < 1e-6);
+    distance = next % 100;
+  }
+  assert.equal(reconcileProgress(99.9, 101, 100, 1 / 30, 7.5), 100);
+  assert.equal(reconcileProgress(24, 24, 100, 1 / 30, 0), 24);
+});
 
 test("NPC waits for a driver backing away after contact, including a pause to steer", () => {
   const npc = { x: 0, z: 0, dx: 0, dz: 1, speed: 0, halfLength: 2.6 };

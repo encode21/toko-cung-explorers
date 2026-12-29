@@ -81,7 +81,7 @@ export function BusRide({ service = null }: { service?: BusServiceScene }) {
   useFrame((_, dt) => {
     const player = useGame.getState().playerPos;
     if (useBusRide.getState().scheduled != null) tickBusRide(dt);
-    else if (!followNetworkBus(service)) {
+    else if (!followNetworkBus(service, dt)) {
       const blocked: BusObstacle = (point) => busCollision.blocked?.(point) ?? true;
       tickBusRide(dt, blocked, busCollision.speedLimit);
       tickBusService(

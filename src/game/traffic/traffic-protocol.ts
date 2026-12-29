@@ -44,6 +44,7 @@ export function validTrafficSnapshot(s: TrafficSnap) {
     typeof s.epoch === "string" &&
     Number.isSafeInteger(s.seq) &&
     s.seq > 0 &&
+    Number.isFinite(s.at) &&
     ["away", "incoming", "loading", "leaving"].includes(s.truck) &&
     (s.packingBusy === undefined || typeof s.packingBusy === "boolean") &&
     (s.fallen === undefined ||
@@ -90,9 +91,24 @@ export function validTrafficSnapshot(s: TrafficSnap) {
     )
   );
 }
-export function reconcileProgress(current: number, target: number, total: number, dt: number) {
+/** Compare the same lap even if only one peer has crossed the start of a circuit. */
+export function circuitTarget(current: number, target: number, total: number) {
+  if (Math.abs(target + total - current) < 12) return target + total;
+  if (Math.abs(target - total - current) < 12) return target - total;
+  return target;
+}
+export function reconcileProgress(
+  current: number,
+  target: number,
+  total: number,
+  dt: number,
+  speed = 0,
+) {
   const bounded = Math.max(0, Math.min(total, target));
-  return Math.abs(bounded - current) > 12
-    ? bounded
-    : current + (bounded - current) * Math.min(1, dt * 10);
+  if (Math.abs(bounded - current) > 12) return bounded;
+  if (!speed) return current + (bounded - current) * Math.min(1, dt * 10);
+  // Advance every frame. A late packet may change the pace, never reverse a moving car.
+  const predicted = current + speed * dt;
+  const correction = Math.max(-speed * 0.5, Math.min(speed * 0.25, (bounded - predicted) * 6));
+  return Math.min(total, predicted + correction * dt);
 }

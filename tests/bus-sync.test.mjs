@@ -90,7 +90,7 @@ function room() {
       for (const [id, p] of peers) if (id !== m.peer) p.sync.handleBusMessage(structuredClone(m));
     }
   }
-  async function tick(frames = 1, obstacle = () => false) {
+  async function tick(frames = 1, obstacle = () => false, receive = true) {
     for (let i = 0; i < frames; i++) {
       clock += 1000 / 60;
       for (const p of peers.values()) {
@@ -100,7 +100,7 @@ function room() {
           p.sync.publishBus();
         }
       }
-      deliver();
+      if (receive) deliver();
       await Promise.resolve();
     }
   }
@@ -123,6 +123,25 @@ function near(a, b) {
     "observer follows the physical bus",
   );
 }
+test("a spectator sees continuous motion through a late bus packet and stops predicting during an outage", async () => {
+  const r = room(),
+    a = r.add("a"),
+    b = r.add("b");
+  await r.tick(60 * 26);
+  const pose = b.ride.busPose;
+  assert.ok(pose.speed > 1);
+  for (let i = 0; i < 12; i++) {
+    const { x, z } = pose;
+    await r.tick(1, undefined, false);
+    const step = Math.hypot(pose.x - x, pose.z - z);
+    assert.ok(step > 0.01 && step < 0.2);
+  }
+  r.deliver();
+  await r.tick(6);
+  near(a, b);
+  await r.tick(60, undefined, false);
+  assert.equal(pose.speed, 0);
+});
 test("two pedestrians share boarding deadline, missed departure and traffic stops; late join catches up", async () => {
   const r = room(),
     a = r.add("a"),
@@ -219,6 +238,7 @@ test("snapshot boundary rejects malformed geometry, NaN, excessive arrays and in
   const sample = r.history.find((m) => m.type === "snapshot");
   assert(validBusSnapshot(sample));
   for (const mutate of [
+    (s) => (s.sentAt = NaN),
     (s) => (s.pose.x = NaN),
     (s) => (s.pose.speed = -1),
     (s) => (s.state.queues = Array(100).fill({})),

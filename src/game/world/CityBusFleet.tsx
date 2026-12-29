@@ -17,7 +17,7 @@ import { LrtFleet } from "./LrtFleet";
 import { busNow, busTimetable, useBusService } from "./bus-service";
 import { BRT_FLEET, brtLineOf, brtPose } from "./transjakarta";
 import { useBusRide } from "./bus-ride";
-import { CITY_FLEET, fleetPose, fleetVehicle, stepFleetDelay } from "./bus-fleet";
+import { CITY_FLEET, fleetPose, fleetVehicle, followFleetClock, stepFleetDelay } from "./bus-fleet";
 
 /** Phones draw a fleet bus only near the player; its collider and traffic pose stay live. */
 const DRAW_RANGE = LOW_QUALITY ? 70 : 160;
@@ -26,6 +26,7 @@ function FleetBus({ id, shift }: { id: string; shift: number }) {
   const group = useRef<Group>(null);
   const body = useRef<RapierRigidBody>(null);
   const delay = useRef({ at: 0, lag: 0 });
+  const playback = useRef<number | undefined>(undefined);
   const wheels = useRef({ wheelAngle: 0, steer: 0, door: 0 });
   useEffect(
     () => () => {
@@ -34,12 +35,13 @@ function FleetBus({ id, shift }: { id: string; shift: number }) {
     },
     [id],
   );
-  useFrame(() => {
+  useFrame((_, dt) => {
     const brt = id.startsWith("tj-");
     const host = !brt && isTrafficHost();
     const remote = brt || (host && delay.current.at) ? undefined : fleetHandoff(id);
     const rb = body.current;
     const hide = () => {
+      playback.current = undefined;
       if (rb?.isValid()) setSolid(rb, false);
       if (group.current) group.current.visible = false;
       trafficVehicles.delete(id);
@@ -73,8 +75,12 @@ function FleetBus({ id, shift }: { id: string; shift: number }) {
         Math.min(signal, junction),
       );
       time = now - delay.current.lag;
-    } else delay.current.at = 0;
-    const pose = brt ? brtPose(shift, now) : fleetPose(shift, time, timetable);
+    } else {
+      delay.current.at = 0;
+      time = followFleetClock(playback.current, time, pace, dt);
+    }
+    playback.current = time;
+    const pose = brt ? brtPose(shift, time) : fleetPose(shift, time, timetable);
     const vehicle = fleetVehicle(pose);
     if (
       host &&

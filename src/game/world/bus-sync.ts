@@ -5,6 +5,7 @@ import { busPose, useBusRide, cancelBusRide } from "./bus-ride";
 import { angleDelta } from "./bus-motion";
 import {
   busBoarding,
+  busNow,
   busSceneKey,
   busServiceCheckpoint,
   followBusService,
@@ -27,7 +28,7 @@ let request: {
   resolve: (ok: boolean) => void;
   timer: ReturnType<typeof setTimeout>;
 } | null = null;
-const snapshots = new Map<string, { snap: BusSnapshot; previous: BusSnapshot; at: number }>();
+const snapshots = new Map<string, { snap: BusSnapshot; at: number; transit: number }>();
 const retired = new Set<string>();
 const ended = new Set<string>();
 let applied: BusSnapshot | null = null;
@@ -103,7 +104,8 @@ export function handleBusMessage(payload: unknown) {
     const previous = snapshots.get(m["scene"]);
     if (previous?.snap.epoch === m["epoch"] && m["seq"] <= previous.snap.seq) return;
     if (previous && previous.snap.epoch !== m["epoch"]) retired.add(previous.snap.epoch);
-    snapshots.set(m["scene"], { snap: m, previous: previous?.snap ?? m, at: performance.now() });
+    const transit = m.sentAt === undefined ? 0 : Math.max(0, Math.min(350, busNow() - m.sentAt));
+    snapshots.set(m["scene"], { snap: m, at: performance.now(), transit });
     if (claim?.peer === m["peer"]) claim.at = performance.now();
     return;
   }
@@ -196,7 +198,7 @@ export function resetBusSync() {
   useBusService.setState({ occupied: false });
 }
 /** Only the elected peer advances motion. Observers interpolate the same pose without re-simulating collisions. */
-export function followNetworkBus(service: BusServiceScene) {
+export function followNetworkBus(service: BusServiceScene, dt = 1 / 60) {
   const key = busSceneKey(service) || (useBusRide.getState().riding ? scene : "");
   if (scene !== key) {
     scene = key;
@@ -228,19 +230,33 @@ export function followNetworkBus(service: BusServiceScene) {
     useBusService.setState({ stop: null, boardingToken: "" });
     return true;
   }
-  const { snap, previous } = frame;
-  const t = Math.min(1, (performance.now() - frame.at) / 100);
-  const interpolate =
-    previous.pose.serial === snap.pose.serial &&
-    Math.hypot(previous.pose.x - snap.pose.x, previous.pose.z - snap.pose.z) < 20;
-  Object.assign(busPose, snap.pose);
-  if (interpolate) {
-    busPose.x = previous.pose.x + (snap.pose.x - previous.pose.x) * t;
-    busPose.z = previous.pose.z + (snap.pose.z - previous.pose.z) * t;
-    busPose.yaw = previous.pose.yaw + angleDelta(previous.pose.yaw, snap.pose.yaw) * t;
-    busPose.wheelAngle =
-      previous.pose.wheelAngle + (snap.pose.wheelAngle - previous.pose.wheelAngle) * t;
-  }
+  const { snap } = frame;
+  const { pose } = snap;
+  const age = Math.max(0, performance.now() - frame.at);
+  const speed = age >= 350 ? 0 : pose.speed;
+  // Advance between broadcasts, then ease only the residual error. Packets rarely
+  // arrive exactly 100 ms apart, especially when a phone is sending the bus.
+  const continuous =
+    applied?.epoch === snap.epoch &&
+    applied.scene === scene &&
+    busPose.serial === pose.serial &&
+    Math.hypot(busPose.x - pose.x, busPose.z - pose.z) < 10 &&
+    dt < 0.25;
+  const retain = continuous ? Math.exp(-10 * dt) : 0;
+  const ahead = (pose.speed * (frame.transit + Math.min(age, 350))) / 1000;
+  const step = speed * dt;
+  Object.assign(busPose, pose, {
+    speed,
+    x:
+      (busPose.x + step * Math.sin(busPose.yaw)) * retain +
+      (pose.x + ahead * Math.sin(pose.yaw)) * (1 - retain),
+    z:
+      (busPose.z + step * Math.cos(busPose.yaw)) * retain +
+      (pose.z + ahead * Math.cos(pose.yaw)) * (1 - retain),
+    yaw: pose.yaw + angleDelta(pose.yaw, busPose.yaw) * retain,
+    wheelAngle:
+      (busPose.wheelAngle + step / 0.55) * retain + (pose.wheelAngle + ahead / 0.55) * (1 - retain),
+  });
   if (applied !== snap) {
     applied = snap;
     useBusRide.setState({ ...snap.state, riding: false, fade: 0 });
@@ -265,10 +281,11 @@ export function publishBus(force = false) {
     scene,
     epoch,
     seq: ++sequence,
+    sentAt: busNow(),
     pose: { ...busPose },
     state,
     service: busServiceCheckpoint(),
   };
-  snapshots.set(scene, { snap, previous: snap, at: now });
+  snapshots.set(scene, { snap, at: now, transit: 0 });
   send(snap);
 }

@@ -18,6 +18,7 @@ import type { VehicleKind } from "./traffic-math";
 import { queuedLane, clearanceAt, validRoadPose, stalled } from "./route-safety";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useFrame } from "@react-three/fiber";
+import type { Group } from "three";
 import {
   CuboidCollider,
   RigidBody,
@@ -59,6 +60,7 @@ import {
   trafficDistances,
 } from "./traffic-sync";
 import { VehicleModel } from "./VehicleModel";
+import { circuitTarget } from "./traffic-protocol";
 
 import { useOps } from "@/state/ops-store";
 import { useGame } from "@/state/game-store";
@@ -115,6 +117,7 @@ function VehicleController({
   const half = VEHICLE_DEFINITIONS[delivery ? "van" : (variant ?? kind)].collision.half;
   const footprint = { halfWidth: half[0], halfLength: half[2] };
   const body = useRef<RapierRigidBody>(null);
+  const visual = useRef<Group>(null);
   const patrol = useMemo(() => (isPatrol(id) ? new Patrol() : null), [id]);
   const wasHost = useRef(false);
   const previousRemoteRoute = useRef("");
@@ -180,8 +183,13 @@ function VehicleController({
           state,
         });
     };
-    const show = (x: number, z: number) => {
+    const show = (x: number, z: number, y = 0) => {
       const near = meshInRange(x, z);
+      // Render at the sampled road position even on frames between Rapier steps.
+      if (near && visual.current) {
+        visual.current.position.set(x, y, z);
+        visual.current.rotation.y = lastYaw.current;
+      }
       if (near !== draw) setDraw(near);
       setSolid(rb, true);
     };
@@ -244,11 +252,11 @@ function VehicleController({
           y: bodyPos.y + (chase.y - bodyPos.y) * blend,
           z: bodyPos.z + (chase.z - bodyPos.z) * blend,
         };
-        show(position.x, position.z);
         if (snap) rb.setTranslation(position, true);
         else rb.setNextKinematicTranslation(position);
         const yaw = host || snap ? chase.yaw : smoothVehicleYaw(lastYaw.current, chase.yaw, dt);
         lastYaw.current = yaw;
+        show(position.x, position.z, position.y);
         rb.setNextKinematicRotation({ x: 0, y: Math.sin(yaw / 2), z: 0, w: Math.cos(yaw / 2) });
         trafficVehicles.set(id, {
           ...patrolPose({ ...chase, ...position, yaw }, speed.current),
@@ -287,7 +295,12 @@ function VehicleController({
         hide();
         return;
       }
-      if (previousRemoteRoute.current !== route.id || synced.distance < distance.current - 12) {
+      const total = pathLength(route.points);
+      const target =
+        circuit && previousRemoteRoute.current === route.id
+          ? circuitTarget(distance.current, synced.distance, total)
+          : synced.distance;
+      if (previousRemoteRoute.current !== route.id || target < distance.current - 12) {
         // Recycling is a new spawn, not a sweep across the whole town from the old endpoint.
         // An existing wreck is already beside the other car when an observer joins.
         if (!useDents.getState()[id] && !clear(samplePath(route.points, synced.distance))) {
@@ -305,10 +318,16 @@ function VehicleController({
         speed.current = 0;
         return;
       }
-      const total = pathLength(route.points);
       const previousDistance = distance.current;
-      distance.current = followDistance(distance.current, synced.distance, total, dt);
-      speed.current = synced.speed;
+      const progress = followDistance(
+        previousDistance,
+        target,
+        circuit ? Infinity : total,
+        dt,
+        synced.speed,
+      );
+      distance.current = circuit ? progress % total : progress;
+      speed.current = !circuit && progress >= total ? 0 : synced.speed;
       const from = {
         ...samplePath(route.points, previousDistance),
         speed: speed.current,
@@ -321,7 +340,7 @@ function VehicleController({
         player ? pedestrianStopGap(from, player) : Infinity,
       );
       if (
-        distance.current - previousDistance > room ||
+        progress - previousDistance > room ||
         solidTrafficBlocked(
           from,
           { ...samplePath(route.points, distance.current), speed: speed.current, ...footprint },
@@ -332,7 +351,6 @@ function VehicleController({
         speed.current = 0;
       }
       const next = { ...samplePath(route.points, distance.current), speed: speed.current };
-      show(next.x, next.z);
       if (Math.hypot(next.x - rb.translation().x, next.z - rb.translation().z) > 10)
         rb.setTranslation({ x: next.x, y: 0, z: next.z }, true);
       else rb.setNextKinematicTranslation({ x: next.x, y: 0, z: next.z });
@@ -340,6 +358,7 @@ function VehicleController({
       previousPhase.current = phase;
       if (Math.hypot(next.dx, next.dz) > 0.01)
         lastYaw.current = smoothVehicleYaw(lastYaw.current, vehicleYaw(next.dx, next.dz), dt);
+      show(next.x, next.z);
       const yaw = lastYaw.current;
       rb.setNextKinematicRotation({ x: 0, y: Math.sin(yaw / 2), z: 0, w: Math.cos(yaw / 2) });
       trafficVehicles.set(id, {
@@ -586,13 +605,13 @@ function VehicleController({
       }
     }
     const next = { ...samplePath(route.points, distance.current), speed: speed.current };
-    show(next.x, next.z);
     if (Math.hypot(next.x - pose.x, next.z - pose.z) > 10)
       rb.setTranslation({ x: next.x, y: 0, z: next.z }, true);
     else rb.setNextKinematicTranslation({ x: next.x, y: 0, z: next.z });
     // Model +Z = depan; simpan yaw saat diam agar tidak spin di ujung jalur.
     if (Math.hypot(next.dx, next.dz) > 0.01)
       lastYaw.current = smoothVehicleYaw(lastYaw.current, vehicleYaw(next.dx, next.dz), dt);
+    show(next.x, next.z);
     const yaw = lastYaw.current;
     rb.setNextKinematicRotation({ x: 0, y: Math.sin(yaw / 2), z: 0, w: Math.cos(yaw / 2) });
     trafficVehicles.set(id, {
@@ -613,34 +632,37 @@ function VehicleController({
       });
   });
   return (
-    <RigidBody
-      ref={body}
-      name={`vehicle-${id}`}
-      userData={{ trafficId: id }}
-      type="kinematicPosition"
-      colliders={false}
-      position={[initial.x, 0, initial.z]}
-      rotation={[0, lastYaw.current, 0]}
-    >
-      <CuboidCollider
-        args={VEHICLE_DEFINITIONS[delivery ? "van" : (variant ?? kind)].collision.half}
-        position={[
-          0,
-          VEHICLE_DEFINITIONS[delivery ? "van" : (variant ?? kind)].collision.centerY,
-          0,
-        ]}
-        collisionGroups={interactionGroups(2, [1])}
-      />
-      {draw && (
-        <VehicleModel
-          trafficId={id}
-          patrol={!!patrol}
-          color={color}
-          kind={delivery ? "van" : (variant ?? kind)}
-          rider
+    <>
+      <RigidBody
+        ref={body}
+        userData={{ trafficId: id }}
+        type="kinematicPosition"
+        colliders={false}
+        position={[initial.x, 0, initial.z]}
+        rotation={[0, lastYaw.current, 0]}
+      >
+        <CuboidCollider
+          args={VEHICLE_DEFINITIONS[delivery ? "van" : (variant ?? kind)].collision.half}
+          position={[
+            0,
+            VEHICLE_DEFINITIONS[delivery ? "van" : (variant ?? kind)].collision.centerY,
+            0,
+          ]}
+          collisionGroups={interactionGroups(2, [1])}
         />
-      )}
-    </RigidBody>
+      </RigidBody>
+      <group ref={visual} name={`vehicle-${id}`}>
+        {draw && (
+          <VehicleModel
+            trafficId={id}
+            patrol={!!patrol}
+            color={color}
+            kind={delivery ? "van" : (variant ?? kind)}
+            rider
+          />
+        )}
+      </group>
+    </>
   );
 }
 
@@ -699,7 +721,6 @@ function TrafficPublisher() {
 export function TrafficSystem() {
   return (
     <>
-      <TrafficPublisher />
       <StreetPolice />
       <PoliceCheckpoint />
       <PatrolOfficers />
@@ -708,6 +729,7 @@ export function TrafficSystem() {
         <VehicleController key={car.id} {...car} lane={TRAFFIC_LANES[lane]!} />
       ))}
       <VehicleController id="delivery" lane={DELIVERY_IN} color="#5f7a66" delivery />
+      <TrafficPublisher />
     </>
   );
 }
