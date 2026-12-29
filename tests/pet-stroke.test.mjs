@@ -5,13 +5,13 @@ import { Vector3 } from "three";
 import { companionRig } from "../src/game/pets/companion.ts";
 
 const pose = { speed: 7, sit: 0, roll: 0, happy: Infinity };
-const mounts = ["naga", "feniks", "pegasus", "naga_mecha", "naga_merah"];
+const mounts = ["naga", "feniks", "pegasus", "naga_mecha", "naga_merah", "celestial"];
 for (const kind of mounts) {
   test(kind + " matches its beat to movement through boost, dive, climb and landing", async (t) => {
     const rig = companionRig(kind, 3, 1, true);
     t.after(() => rig.dispose());
     await rig.ready;
-    const blue = kind === "naga";
+    const blue = kind === "naga" || kind === "celestial";
     const serpentine = kind === "naga_merah";
     const left = rig.root.getObjectByName(blue ? "WingL" : "WingLeft");
     const right = rig.root.getObjectByName(blue ? "WingR" : "WingRight");
@@ -127,11 +127,11 @@ test("flight input leaves a walking mount and a free companion unchanged", async
 });
 
 test("all four legs fold smoothly at speed and open again when slowing down", async () => {
-  for (const kind of ["pegasus", "naga", "naga_mecha", "naga_merah"]) {
+  for (const kind of ["pegasus", "naga", "naga_mecha", "naga_merah", "celestial"]) {
     const rig = companionRig(kind, 3, 3, true);
     try {
       await rig.ready;
-      const dragon = kind === "naga";
+      const dragon = kind === "naga" || kind === "celestial";
       const joints = ["FrontLeft", "FrontRight", "RearLeft", "RearRight"].map((side, i) => {
         if (dragon)
           return rig.root.getObjectByName(["ForePawL", "ForePawR", "HindPawL", "HindPawR"][i]);

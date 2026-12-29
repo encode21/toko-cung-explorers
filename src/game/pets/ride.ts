@@ -13,6 +13,7 @@ export function mountType(kind: PetKind) {
   switch (kind) {
     case "pegasus":
     case "feniks":
+    case "celestial":
     case "naga":
     case "naga_merah":
     case "naga_mecha":

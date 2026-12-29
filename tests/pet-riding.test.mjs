@@ -51,7 +51,9 @@ test("only adopted, hatched adults of rideable species can be mounted locally an
     assert.equal(isGorillaCarry(invalid), false);
   }
   for (const kind of kinds) {
-    const flies = ["naga", "pegasus", "feniks", "naga_merah", "naga_mecha"].includes(kind);
+    const flies = ["naga", "pegasus", "feniks", "naga_merah", "naga_mecha", "celestial"].includes(
+      kind,
+    );
     const canRide = flies || groundMounts.includes(kind);
     assert.equal(canRidePet({ kind, adopted: true, egg: false, bond: 435 }), canRide, kind);
     for (const stage of [0, 1, 2, 3, 4]) {
@@ -72,7 +74,7 @@ test("only adopted, hatched adults of rideable species can be mounted locally an
 });
 
 test("Bromo riders show their own mount to other players, including ground pets", () => {
-  for (const kind of ["kirana", "gorila", "raptor", "pegasus"]) {
+  for (const kind of ["kirana", "gorila", "raptor", "pegasus", "celestial"]) {
     const look = appearance(kind, 3);
     assert.equal(remoteMount(look, true), look);
     assert.equal(remoteMount(look, false), look);
@@ -120,6 +122,7 @@ test("flying pets rise, hold altitude and land before F releases the rider", () 
     "feniks",
     "naga_merah",
     "naga_mecha",
+    "celestial",
   ]);
   for (const dt of [1 / 20, 1 / 60, 1 / 144]) {
     mountPet(appearance("naga", 3));

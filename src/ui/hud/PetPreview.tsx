@@ -30,6 +30,7 @@ const previewPose: Record<
   kirana: { scale: 0.97, angle: -0.58, width: 1.04 },
   naga_mecha: { scale: 0.52, angle: -1.014, width: 1.22, offset: -0.14 },
   naga: { scale: 0.91, angle: -0.55, width: 1.31, offset: -0.06 },
+  celestial: { scale: 0.51, angle: -0.51, width: 1.11, y: -0.57 },
 };
 // Leave room for a full turn at the widest point of the adult wingbeat.
 const adultPhoenix = { ...previewPose.feniks, scale: 0.515, offset: 0.014, y: -0.61 };
@@ -68,7 +69,7 @@ function Model({
     return () => rig.dispose();
   }, [rig]);
   const displayTime = useRef(0);
-  const holdFront = isCat(kind) || kind === "kirana" || kind === "naga";
+  const holdFront = isCat(kind) || kind === "kirana" || kind === "naga" || kind === "celestial";
   useEffect(() => {
     // Start face-on when switching coats or revealing a hatchling.
     displayTime.current = 0;
@@ -78,6 +79,8 @@ function Model({
   const flight = rotate && kind === "naga_mecha" && stage === 3 && moving;
   const platform = useRef<Group>(null);
   const aspect = useThree(({ size }) => size.width / Math.max(1, size.height));
+  // Both dragons use the same upright proportions until Remaja.
+  const profile = kind === "celestial" && stage < 2 ? "naga" : kind;
   const {
     width = 1,
     angle = -0.48,
@@ -90,10 +93,11 @@ function Model({
       ? { scale: 0.409, angle: -0.9, width: 1.24, y: -0.55 }
       : kind === "feniks" && stage === 3
         ? adultPhoenix
-        : previewPose[kind];
+        : previewPose[profile];
   const fit = Math.min(1, aspect / width);
-  const hatchling = kind === "naga" ? 3.55 : 2.54;
-  const framing = (stage === 0 ? hatchling : stage === 1 ? scale * 1.18 : scale) * fit;
+  const hatchling = profile === "naga" ? 3.55 : 2.54;
+  const adolescent = kind === "celestial" && stage === 2 ? 0.65 : scale;
+  const framing = (stage === 0 ? hatchling : stage === 1 ? scale * 1.18 : adolescent) * fit;
   useFrame(({ clock }, dt) => {
     const t = clock.elapsedTime;
     const frame = trickFrame(trick, performance.now());

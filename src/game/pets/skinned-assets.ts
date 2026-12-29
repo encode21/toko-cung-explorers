@@ -12,10 +12,11 @@ import {
 import { GLTFLoader, type GLTF } from "three/addons/loaders/GLTFLoader.js";
 import { clone } from "three/addons/utils/SkeletonUtils.js";
 
-type Level = 0 | 1 | 2;
-function detail(distance: number, previous?: Level): Level {
+type Level = 0 | 1 | 2 | 3;
+function detail(distance: number, previous?: Level, last: Level = 2): Level {
+  if (last === 3 && distance >= (previous === 3 ? 31 : 35)) return 3;
   // Separate the in/out thresholds so the chase camera can't thrash at a boundary.
-  if (distance >= (previous === 2 ? 20 : 23)) return 2;
+  if (distance >= (previous !== undefined && previous >= 2 ? 20 : 23)) return 2;
   if (distance >= (previous === 0 ? 10 : 8)) return 1;
   return 0;
 }
@@ -49,7 +50,7 @@ function template({ scene, animations }: GLTF, grow?: Growth) {
 
 export type Template = ReturnType<typeof template>;
 // Cache the geometry and clips per file, never the live player skeleton.
-export function petLibrary(folder: string, grow?: Growth, revision?: number) {
+export function petLibrary(folder: string, grow?: Growth, revision?: number, last: 2 | 3 = 2) {
   const suffix = revision ? `?v=${revision}` : "";
   const cache = new Map<Level, Template>();
   const loading = new Map<Level, Promise<Template>>();
@@ -68,7 +69,7 @@ export function petLibrary(folder: string, grow?: Growth, revision?: number) {
     }
     return request;
   }
-  return { folder, cache, load };
+  return { folder, cache, load, last };
 }
 
 // A fixed roll radius buries pointed ears and floats the paws.
@@ -146,7 +147,7 @@ export function createSkin(asset: Template, center: number, radius: number) {
       parts.forEach((part, i) => {
         part.geometry = geometry[i]!;
         part.material = next.parts[i]!.material;
-        part.castShadow = level !== 2;
+        part.castShadow = level < 2;
         if (part.boundingBox) part.computeBoundingBox();
       });
     },
@@ -164,7 +165,7 @@ type Skin = Pick<ReturnType<typeof createSkin>, "model" | "swap" | "dispose">;
 export function petLod<T extends Skin>(
   root: Group,
   pivot: Group,
-  { folder, cache, load }: ReturnType<typeof petLibrary>,
+  { folder, cache, load, last }: ReturnType<typeof petLibrary>,
   stage: number,
   instantiate: (asset: Template) => T,
   lightweightFirst = false,
@@ -179,7 +180,7 @@ export function petLod<T extends Skin>(
       model = instantiate(asset);
       pivot.add(model.model);
     }
-    // The three files share a bind pose and joint order. Swapping geometry
+    // The files share a bind pose and joint order. Swapping geometry
     // in place keeps the mixer, skeleton, rider and pending crossfade intact.
     model.swap(asset, stage, level);
     shown = level;
@@ -197,7 +198,7 @@ export function petLod<T extends Skin>(
     // On remount or growth, show the closest cached mesh while the
     // requested file is in flight. A first distant spawn stays lazy.
     if (!model) {
-      for (const other of [1, 0, 2] as const) {
+      for (const other of [1, 0, 2, 3] as const) {
         const available = cache.get(other);
         if (available) {
           show(other, available);
@@ -208,12 +209,12 @@ export function petLod<T extends Skin>(
     // On a cold mount, put the lightweight mesh under the rider first.
     // If it fails, continue to the requested file. A cached rider or
     // distant spawn never needs an additional request.
-    const preview = lightweightFirst && !model && level !== 2;
+    const preview = lightweightFirst && !model && level !== last;
     async function fetchDetail() {
       if (preview) {
-        const small = await load(2).catch(() => null);
+        const small = await load(last).catch(() => null);
         if (pending !== job) return;
-        if (small) show(2, small);
+        if (small) show(last, small);
       }
       const asset = cache.get(level) ?? (await load(level));
       if (pending === job) show(level, asset);
@@ -224,7 +225,7 @@ export function petLod<T extends Skin>(
         console.warn(folder, "LOD", level, error);
         retryAt = performance.now() + 10000;
         if (model) return;
-        const fallback = level === 2 ? 1 : preview ? (level === 1 ? 0 : 1) : 2;
+        const fallback = level === last ? 1 : preview ? (level === 1 ? 0 : 1) : last;
         const asset = cache.get(fallback) ?? (await load(fallback).catch(() => null));
         if (asset && pending === job) show(fallback, asset);
       })
@@ -240,7 +241,7 @@ export function petLod<T extends Skin>(
       return pending ?? Promise.resolve();
     },
     at(distance: number) {
-      request(detail(distance, desired));
+      request(detail(distance, desired, last));
       return model;
     },
     dispose() {

@@ -146,6 +146,7 @@ export function PetCatalog({
             isCat(kind) ||
             isBreed(kind) ||
             kind === "naga_mecha" ||
+            kind === "celestial" ||
             kind === "kirana" ||
             kind === "naga"
           }

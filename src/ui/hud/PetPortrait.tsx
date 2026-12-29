@@ -216,6 +216,51 @@ function RedDragon() {
   );
 }
 
+function CelestialDragon() {
+  return (
+    <>
+      <g fill="none" stroke="#d18b33" strokeWidth="1.8">
+        <circle cx="32" cy="30" r="22" />
+        <ellipse cx="32" cy="20" rx="29" ry="4" />
+      </g>
+      <path fill="#fff3aa" stroke="#d18b33" d="M32 2L34 9L38 11L34 13L32 19L30 13L26 11L30 9Z" />
+      <Pair>
+        <path stroke="#d18b33" strokeWidth="1.7" d="M6 22V31" />
+        <circle fill="#3c68de" stroke="#ffe09a" cx="6" cy="32" r="4" />
+        <circle fill="white" stroke="none" cx="5" cy="31" r="1.3" />
+        <path fill="#dcd6fa" d="M26 52Q12 56 9 49L15 46Q6 44 5 39Q18 38 9 25L24 30Z" />
+        <path fill="#fff6ff" stroke="#bf8745" d="M23 28C24 18 1 17 21 2C12 17 34 11 29 26Z" />
+        <path fill="#e9af53" d="M24 25Q7 20 7 8Q10 15 20 15L28 26Z" />
+      </Pair>
+      <path
+        fill="#fff9fe"
+        d="M13 36Q12 19 32 19T51 36C50 46 42 48 39 55Q32 63 25 55C22 48 14 46 13 36Z"
+      />
+      <Pair>
+        <path
+          fill="#424095"
+          stroke="#da993e"
+          strokeWidth="1.8"
+          d="M11 19Q24 19 28 32Q15 28 11 19Z"
+        />
+        <path fill="#21baff" stroke="#222c85" strokeWidth="2" d="M16 33Q24 32 28 42Q18 42 16 33Z" />
+        <ellipse
+          fill="#fafbff"
+          stroke="none"
+          cx="22"
+          cy="37"
+          rx="2.6"
+          ry="1.5"
+          transform="rotate(40 22 37)"
+        />
+      </Pair>
+      <path fill="#2458ce" stroke="#e2a044" strokeWidth="2" d="M32 16L38 25L32 35L26 25Z" />
+      <path fill="#79f1ff" stroke="none" d="M32 20L35 25L32 30L30 25Z" />
+      <path fill="#c47d79" d="M28 50Q32 48 36 50Q32 56 28 50Z" />
+    </>
+  );
+}
+
 function MechaDragon() {
   return (
     <>
@@ -284,6 +329,7 @@ const portraits = {
   naga: <BlueDragon />,
   naga_merah: <RedDragon />,
   naga_mecha: <MechaDragon />,
+  celestial: <CelestialDragon />,
   feniks: <Phoenix />,
   raptor: <Raptor />,
 } satisfies Record<FixedCoat, ReactNode>;

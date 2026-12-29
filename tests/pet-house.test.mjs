@@ -24,7 +24,7 @@ import {
   zoneDepth,
   zones,
 } from "../src/game/pets/layout.ts";
-import { habitatBase, puppyPark } from "../src/game/pets/pet-habitats.ts";
+import { habitatBase, puppyPark, skyPlinth, skyRadius } from "../src/game/pets/pet-habitats.ts";
 import { safariGarden } from "../src/game/pets/pet-plants.ts";
 import { boutique, sampleModels, foodPacks } from "../src/game/pets/shop-display.ts";
 
@@ -44,14 +44,22 @@ test("all pet eggs can be selected from the open aisle, including paired eggs", 
   assert.deepEqual(seen.sort(), [...kinds].sort());
 });
 
-test("the mecha dragon is centred in Langit Ajaib and all five displays clear the railing", () => {
+test("Celestial and Mecha share the centre of Langit Ajaib with separate plinths and eggs", () => {
   const sky = zones.find(({ id }) => id === "sky");
   const { pets } = sky;
-  assert.equal(pets[Math.floor(pets.length / 2)], "naga_mecha");
+  assert.deepEqual(pets.slice(2, 4), ["celestial", "naga_mecha"]);
   for (const [i, kind] of pets.entries()) {
     const x = eggX(pets.length, i);
     assert.ok(Math.abs(x) + 1 < frontWidth / 2, kind);
-    if (i) assert.ok(x - eggX(pets.length, i - 1) > 2, kind);
+    const base = skyPlinth(pets.length, i);
+    const clearance =
+      (zoneDepth - base.z) * Math.sin(sectorAngle / 2) -
+      Math.abs(base.x) * Math.cos(sectorAngle / 2);
+    assert.ok(clearance > skyRadius, kind);
+    if (i) {
+      assert.ok(x - eggX(pets.length, i - 1) > 1.3, kind);
+      assert.ok(base.x - skyPlinth(pets.length, i - 1).x > skyRadius * 2, kind);
+    }
     const b = new Pieces();
     eggShell(b, kind);
     const { geometry } = b.mesh();

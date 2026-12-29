@@ -40,9 +40,17 @@ Coba **Lompat**, **Dor!**, dan **Berguling**, lalu pilih **Trik** → **Lainnya*
 
 ## 6. Terbang dengan tunggangan dewasa
 
-Di kota atau gang, periksa aksi **Tunggangi** setelah pet menetas dan mencapai level 30. Pegasus, Feniks Emas, Naga Biru, Naga Merah, dan Naga Mecha bisa terbang. Velociraptor dan Kirana bisa ditunggangi di darat. Gorila punya aksi khusus **Digendong** di darat. Jenis lain tetap menjadi pendamping. Gunakan aturan di [ride.ts](../src/game/pets/ride.ts) untuk katalog, aksi pemain, dan tampilan pemain lain.
+Di kota atau gang, periksa aksi **Tunggangi** setelah pet menetas dan mencapai level 30. Pegasus, Feniks Emas, Naga Biru, Naga Merah, Naga Mecha, dan Celestial Dragon bisa terbang. Velociraptor dan Kirana bisa ditunggangi di darat. Gorila punya aksi khusus **Digendong** di darat. Jenis lain tetap menjadi pendamping. Gunakan aturan di [ride.ts](../src/game/pets/ride.ts) untuk katalog, aksi pemain, dan tampilan pemain lain.
 
 Bandingkan pet saat mengikuti, ditunggangi, dan setelah turun. Gunakan skala dewasa yang sama untuk ketiganya. Periksa juga aksesorinya. Kalung toska harus mengikuti leher saat pet menunduk. Saat hadiah syal terbuka, pastikan kalung merah tidak muncul di katalog, pada pendamping, atau saat ditunggangi.
+
+### Celestial Dragon
+
+Bandingkan Bayi dan Junior dengan Naga Biru dari samping. Tinggi puncak saat diam sekitar 31 cm dan 108 cm. Kedua tangan terangkat saat berjalan dan mengejar. Kedua tahap ini memakai GLB tersendiri di `public/assets/pets/celestial/0` dan `public/assets/pets/celestial/1`. Pertahankan tanduk emas, safir dahi, sayap kecil, dan ekor membulat. Lingkaran kepala dan zirah baru muncul mulai Remaja.
+
+Remaja dan Dewasa memakai empat kaki dan berbagi aset di `public/assets/pets/celestial`. Uji [pijakan](../src/game/pets/celestial-feet.ts) pada 1,2 sampai 9 m/s, termasuk saat berbelok dan berhenti. Saat Dewasa, periksa pelana di sendi `Mount` saat berlari, lepas landas, melayang, meluncur cepat, menukik dan mendarat.
+
+Uji empat LOD dari jarak 3, 14, 26, dan 40 meter lalu kembali mendekat. Pastikan [rig](../src/game/pets/celestial.ts) mempertahankan posisi penunggang serta fase gerak kaki dan sayap. Jalankan `node --import tsx --test tests/pet-celestial*.test.mjs tests/pet-riding.test.mjs tests/pet-stroke.test.mjs`.
 
 ### Naga Biru
 
@@ -73,7 +81,7 @@ Uji kontrol penerbangan berikut dengan layar mendatar untuk pet bersayap.
 - Ketuk **Terbang** atau tekan Spasi sekali untuk naik 1,25 m. Tahan Spasi dan pastikan pet berhenti naik. Ketuk **Naik** atau tekan Spasi lagi untuk naik satu langkah lagi. Batas ketinggian dunia tetap 22 m.
 - Saat maju, arahkan kamera ke bawah untuk menukik lalu ke atas untuk menanjak. Saat berhenti, putar kamera dan pastikan ketinggian tetap stabil.
 - Dorong joystick penuh ke depan atau tahan Shift sambil maju. Saat meluncur cepat, sayap membentang dan angin berdesir. Saat menukik, sayap merapat. Perhatikan posisi pelana saat berbelok.
-- Lihat dari samping. Kaki depan Pegasus menekuk saat melayang dan terangkat lebih tinggi saat menanjak. Saat meluncur cepat, keempat kaki Pegasus dan ketiga jenis naga merapat ke badan. Lepaskan kontrol lari untuk melihat kaki kembali rileks. Periksa kaki menapak kembali setelah mendarat.
+- Lihat dari samping. Kaki depan Pegasus menekuk saat melayang dan terangkat lebih tinggi saat menanjak. Saat meluncur cepat, keempat kaki Pegasus dan keempat jenis naga merapat ke badan. Lepaskan kontrol lari untuk melihat kaki kembali rileks. Periksa kaki menapak kembali setelah mendarat.
 - Ketuk **Mendarat** atau tekan F. Ketuk **Naik** untuk membatalkan pendaratan atau tunggu hingga menyentuh tanah, lalu tekan F lagi untuk turun dari pelana.
 - Ulangi dengan suara efek dimatikan dan pengaturan kurangi gerakan aktif. Periksa juga dari pemain kedua saat pet naik dari jembatan atau mendarat di atap.
 

@@ -17,6 +17,7 @@ export const petPalette = {
   raptor: "#abe4c7",
   kirana: "#a1ebde",
   naga_mecha: "#9cccfb",
+  celestial: "#afb8f5",
   doberman: "#cec4ee",
   samoyed: "#a4e3ec",
   poodle: "#ffb6c1",

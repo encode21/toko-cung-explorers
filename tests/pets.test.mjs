@@ -44,7 +44,9 @@ test("pet looks round-trip across the network at every growth stage", () => {
   assert.equal(appearance("kirana", 4, 3), 1248);
   assert.equal(appearance("nila", 0), 1249);
   assert.equal(appearance("nila", 4, 3), 1263);
-  for (const invalid of [NaN, 0, -1, 1.5, 1264, {}, "3"]) assert.equal(isPetLook(invalid), false);
+  assert.equal(appearance("celestial", 0), 1264);
+  assert.equal(appearance("celestial", 4, 3), 1278);
+  for (const invalid of [NaN, 0, -1, 1.5, 1279, {}, "3"]) assert.equal(isPetLook(invalid), false);
   assert.deepEqual([0, 74, 75, 224, 225, 434, 435, 9999].map(stageFor), [0, 0, 1, 1, 2, 2, 3, 3]);
   assert.equal(levelFor(99999), 30);
 });
@@ -282,6 +284,7 @@ test("saddling an adult keeps the size it had while following", async () => {
   for (const kind of [
     "pegasus",
     "naga",
+    "celestial",
     "naga_mecha",
     "naga_merah",
     "feniks",
@@ -424,7 +427,15 @@ test("Velociraptor breathes at rest, takes alternating steps and keeps planted f
 });
 
 test("new companions stop clear of the owner while still within pet care reach", () => {
-  for (const kind of ["raptor", "naga_merah", "naga_mecha", "gorila", "kirana", "feniks"]) {
+  for (const kind of [
+    "raptor",
+    "naga_merah",
+    "naga_mecha",
+    "gorila",
+    "kirana",
+    "feniks",
+    "celestial",
+  ]) {
     const pet = createFollower([0, 0, 0], 0);
     for (let i = 0; i < 300; i++) follow(pet, [0, 0, 7], 0, 1 / 60, followStop(kind, 3));
     const distance = Math.hypot(pet.position[0], 7 - pet.position[2]);

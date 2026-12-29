@@ -10,7 +10,7 @@ const wings = [
     id: "sky",
     label: "Langit Ajaib",
     color: "#7c60ba",
-    pets: ["feniks", "naga", "naga_mecha", "pegasus", "naga_merah"],
+    pets: ["feniks", "naga", "celestial", "naga_mecha", "pegasus", "naga_merah"],
   },
   {
     id: "cat",

@@ -661,7 +661,7 @@ Tata tanaman tropis berlapis di depan dan kedua sisi gedung. Sisakan ruang untuk
 
 Sisakan satu sektor untuk pintu keluar berbingkai kayu dengan jejak kaki dan siluet anjing. Pintu geser membuka otomatis. Jaga agar pemain bisa melihat ke atas di bawah plafon, termasuk saat kamera dekat dinding atau rak. Gunakan ilustrasi `/assets/pets/cung-bites.svg` yang sama pada kemasan di rak, pratinjau dan konfirmasi.
 
-Hanya Pegasus, Feniks Emas, Naga Biru, Naga Merah, Naga Mecha, Velociraptor, dan Kirana yang bisa ditunggangi mulai level 30. Kirana dan Velociraptor hanya bisa ditunggangi di darat. Di Info Pet, tampilkan jenis tunggangan dan syarat level untuk ketujuh pet tersebut. Gorila dewasa punya aksi khusus **Digendong** di darat. Tampilkan aksi itu di Info Pet dan pada tombol interaksi di dekat Gorila. Beri pet lain peran **Pendamping**. Pertahankan ukuran pet dan pemain ketika naik atau turun dari pelana.
+Hanya Pegasus, Feniks Emas, Naga Biru, Naga Merah, Naga Mecha, Celestial Dragon, Velociraptor, dan Kirana yang bisa ditunggangi mulai level 30. Kirana dan Velociraptor hanya bisa ditunggangi di darat. Di Info Pet, tampilkan jenis tunggangan dan syarat level untuk kedelapan pet tersebut. Gorila dewasa punya aksi khusus **Digendong** di darat. Tampilkan aksi itu di Info Pet dan pada tombol interaksi di dekat Gorila. Beri pet lain peran **Pendamping**. Pertahankan ukuran pet dan pemain ketika naik atau turun dari pelana.
 
 Gunakan [potret pet](src/ui/hud/PetBadge.tsx) yang sama untuk Petku, Cung Pet House, dan bilah chat. Sesuaikan ciri wajah dan warna bulu dengan model. Beri penanda telur kecil pada potret pet yang belum menetas.
 

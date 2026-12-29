@@ -52,6 +52,8 @@ const bios: Partial<Record<PetKind, string>> = {
   oyen: "Si belang oranye yang dulu suka mampir ke depan rumahmu.",
   persia: "Bulunya lebat sampai ke ekor. Coba lihat mata birunya!",
   naga: "Naga air ini berjalan dengan dua kaki saat kecil. Lihat sayapnya mengembang saat lepas landas!",
+  celestial:
+    "Saat kecil, ia berjalan dengan dua kaki belakang. Saat dewasa, ia bisa membawamu terbang!",
   nila: "Kucing biru dengan liontin C. Coba lihat ujung ekornya saat ia melayang!",
   kirana: "Si penjaga bertanduk emas. Coba cari bintang kecil di punggungnya!",
   doberman: "Langkahnya gesit dan tatapannya waspada. Teman setia untuk menjelajah kota.",
@@ -77,9 +79,15 @@ function catBio(coat: CatCoat) {
 
 function PetName({ name, busy }: { name: string; busy: boolean }) {
   const [draft, edit] = useState<string | null>(null);
+  // Catalog names can be longer than the server's nickname limit.
+  const nicknameLimit = 14;
   if (draft === null)
     return (
-      <GameIconButton label="Ganti nama" className="game-button-soft" onClick={() => edit(name)}>
+      <GameIconButton
+        label="Ganti nama"
+        className="game-button-soft"
+        onClick={() => edit(name.length > nicknameLimit ? "" : name)}
+      >
         <Pencil />
       </GameIconButton>
     );
@@ -94,7 +102,8 @@ function PetName({ name, busy }: { name: string; busy: boolean }) {
       <input
         aria-label="Nama pet"
         value={draft}
-        maxLength={14}
+        placeholder={name}
+        maxLength={nicknameLimit}
         autoFocus
         onChange={(e) => edit(e.target.value)}
       />

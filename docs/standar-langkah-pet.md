@@ -39,7 +39,7 @@ Untuk setiap kaki, urutkan **sentuh → tumpu → tolak → ayun**. Ratakan tela
 
 **Contoh Naga Biru.** Remaja dan Dewasa memakai [klip lari yang diatur ulang](../src/game/pets/dragon-gallop.ts). Klip sumber memiliki 16 interval. Kaki pemimpin maju satu interval dan pasangannya mundur satu interval. Jeda kiri dan kanan menjadi sekitar 18,4% siklus. Posisi bahu dan pinggul diperhitungkan agar telapak yang menumpu tidak ikut terseret. Bila mengekspor ulang model, cocokkan waktu keyframe dan urutan tulang dengan klip baru.
 
-Bayi dan Junior Naga Biru masih memakai dua kaki belakang. Pertahankan tangan terangkat, tumpuan kiri dan kanan terpisah setengah siklus, dan pantulan rendah ketika mengejar. Aturan ini khusus tahap yang berjalan tegak.
+Bayi dan Junior Naga Biru serta Celestial Dragon masih memakai dua kaki belakang. Pertahankan tangan terangkat, tumpuan kiri dan kanan terpisah setengah siklus, dan pantulan rendah ketika mengejar. Aturan ini khusus tahap yang berjalan tegak.
 
 ## Pemeriksaan sebelum pet dipakai
 

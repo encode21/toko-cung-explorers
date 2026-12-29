@@ -350,7 +350,13 @@ function instantiate(
   };
 }
 
-export function dragonRig(stage: number, wearsCollar: boolean, mounted: boolean, size: number) {
+export function dragonRig(
+  stage: number,
+  wearsCollar: boolean,
+  mounted: boolean,
+  size: number,
+  library = ages[stage]!,
+) {
   const root = new Group(),
     pivot = new Group(),
     body = new Group();
@@ -362,7 +368,7 @@ export function dragonRig(stage: number, wearsCollar: boolean, mounted: boolean,
   const lod = petLod(
     root,
     pivot,
-    ages[stage]!,
+    library,
     stage,
     (asset) => instantiate(asset, stage, wearsCollar, mounted, body),
     mounted,

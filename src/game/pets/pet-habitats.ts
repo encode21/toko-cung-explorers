@@ -32,6 +32,14 @@ export const nilaSpot = {
   z: perch.z + 0.24,
 };
 
+// The wedge is wider behind the eggs. Give the wings room on the back row
+// while keeping the front row and its interaction points on the same arc.
+export const skyRadius = 0.93;
+export function skyPlinth(count: number, index: number) {
+  const offset = index - (count - 1) / 2;
+  return { x: offset * 1.96, y: Math.abs(offset) < 1 ? 0.818 : 0.44, z: 0.68 };
+}
+
 // Keep the raptor on the bridge and Kirana on the stepping stone to its left.
 export const safariSpots = {
   panda: { x: -2.42, y: 0.09, z: 1.226 },

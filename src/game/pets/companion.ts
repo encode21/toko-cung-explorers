@@ -6,6 +6,7 @@ import { dogRig } from "./dog";
 import { eggShell } from "./egg";
 import { quadrupedRig } from "./quadruped";
 import { mechaRig } from "./mecha";
+import { celestialRig } from "./celestial";
 import { dragonRig } from "./dragon";
 import { redDragonRig } from "./red-dragon";
 import { skinnedPetRig } from "./skinned-pet";
@@ -27,6 +28,7 @@ const babyHeight: Record<PetKind, number> = {
   panda: 0.917,
   gorila: 1.117,
   naga: 1.397,
+  celestial: 1.387,
   pegasus: 1.3,
   feniks: 1.355,
   naga_merah: 1.48,
@@ -40,6 +42,12 @@ const babyHeight: Record<PetKind, number> = {
 };
 export function petScale(stage: number, kind: PetKind = "oyen") {
   if (stage === 0) return 1.554 / 5 / babyHeight[kind];
+  // Same peak heights as the upright blue dragon until the four-legged stage.
+  if (kind === "celestial") {
+    if (stage === 1) return 1.084 / 1.558;
+    if (stage === 2) return 0.66;
+    if (stage === 3) return 0.9;
+  }
   if (kind === "naga" && stage === 1) return 0.707;
   if (kind === "feniks" && stage === 3) return 1.25;
   const scale = [1, 0.73, 0.88, 1, 0.84][stage] ?? 1;
@@ -63,6 +71,8 @@ export function companionRig(kind: PetKind, stage = 3, accessory = 1, mounted = 
       return dogRig(kind, stage, wearsCollar, mounted, size, coat);
     case "naga_mecha":
       return mechaRig(stage, wearsCollar, mounted, size);
+    case "celestial":
+      return celestialRig(stage, wearsCollar, mounted && stage === 3, size);
     case "naga":
       return dragonRig(stage, wearsCollar, mounted && stage === 3, size);
     case "naga_merah":

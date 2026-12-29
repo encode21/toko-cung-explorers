@@ -57,6 +57,7 @@ export const kinds = [
   ...breeds,
   "kirana",
   "nila",
+  "celestial",
 ] as const;
 export type PetKind = (typeof kinds)[number];
 export type PetItem = {
@@ -86,6 +87,7 @@ const looks = [
   ...catCoats.map((_, coat) => ({ kind: "kucing" as const, coat })),
   { kind: "kirana" as const, coat: 0 },
   { kind: "nila" as const, coat: 0 },
+  { kind: "celestial" as const, coat: 0 },
 ];
 const rows = new Map<PetKind, number[]>();
 looks.forEach(({ kind, coat }, index) => {
@@ -174,6 +176,7 @@ export function followStop(kind: PetKind, stage: number) {
   if (kind === "naga_merah") return 1.52 + 0.215 * stage;
   if (kind === "naga_mecha") return [FOLLOW_STOP, 1.38, 1.61, 1.86][stage] ?? FOLLOW_STOP;
   if (kind === "gorila" && stage >= 2) return stage === 3 ? 2.19 : 1.67;
+  if (kind === "celestial" && stage >= 2) return stage === 3 ? 1.87 : 1.49;
   if (kind === "kirana" && stage === 3) return 1.75;
   if (kind === "raptor" && stage === 3) return 1.55;
   if (kind === "feniks" && stage === 3) return 1.65;

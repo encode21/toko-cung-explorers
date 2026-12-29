@@ -134,7 +134,7 @@ export function Pets() {
           let greeting = yaw;
           let resetYaw = yaw;
           if (
-            (pet.kind === "kirana" || pet.kind === "feniks") &&
+            (pet.kind === "kirana" || pet.kind === "feniks" || pet.kind === "celestial") &&
             !pet.egg &&
             stageFor(pet.bond) === 3
           ) {

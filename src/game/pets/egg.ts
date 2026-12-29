@@ -21,6 +21,7 @@ const palette: Record<PetKind, [shell: string, print: string, accent: string]> =
   raptor: ["#425978", "#ffdd87", "#182f49"],
   kirana: ["#64d6c6", cream, "#f6ae39"],
   naga_mecha: [ink, ivory, ice],
+  celestial: ["#fff6ff", "#4057c6", "#e5a849"],
   doberman: ["#47404f", "#facdad", "#29222f"],
   poodle: ["#fff2e9", "#ef8cad", "#ffbcd1"],
   samoyed: ["#697894", cream, "#354767"],
@@ -136,6 +137,16 @@ export function eggShell(b: Pieces, kind: PetKind): void {
   b.geometry(curve(new SphereGeometry(1, 32, 20)), shell);
   if (kind === "naga_mecha") return mechaEgg(b, print, accent);
   if (kind === "nila") nilaMark(b, accent);
+  if (kind === "celestial") {
+    // The guardian's gold halo, pair of sapphire drops and forehead jewel.
+    b.ring(accent, [0, 0.365, 0], 0.366, 0.016);
+    for (const side of [-1, 1]) {
+      b.tube(accent, [side * 0.366, 0.293, 0], 0.009, 0.009, 0.15);
+      b.ball(print, [side * 0.366, 0.205, 0], [0.05, 0.054, 0.05]);
+    }
+    b.box(accent, [0, 0.253, 0.276], [0.127, 0.127, 0.03], 0.008, [-0.56, 0, Math.PI / 4]);
+    b.box("#429ffe", [0, 0.267, 0.297], [0.092, 0.092, 0.025], 0.006, [-0.56, 0, Math.PI / 4]);
+  }
   printPaw(b, print, 0, -0.055, 0.86, 0.09);
   printPaw(b, print, Math.PI, 0.04, 0.74, -0.23);
   for (const i of [-1, 1]) {
@@ -231,7 +242,7 @@ export function eggShell(b: Pieces, kind: PetKind): void {
           0.04,
         );
       }
-    } else if (kind === "naga" || kind === "naga_merah") {
+    } else if (kind === "naga" || kind === "naga_merah" || kind === "celestial") {
       if (kind === "naga_merah") {
         b.plume(
           accent,

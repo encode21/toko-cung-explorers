@@ -40,7 +40,15 @@ import { PetExit } from "./PetExit";
 import { FoodPouches } from "./FoodPouches";
 import { safariGarden } from "./pet-plants";
 import { boutique, sampleModels } from "./shop-display";
-import { catTree, habitatBase, nilaSpot, puppyPark, safariSpots } from "./pet-habitats";
+import {
+  catTree,
+  habitatBase,
+  nilaSpot,
+  puppyPark,
+  safariSpots,
+  skyPlinth,
+  skyRadius,
+} from "./pet-habitats";
 
 const cream = "#fff3de",
   honey = "#ffb750",
@@ -296,11 +304,10 @@ function playArea(zone: PetZone) {
         [0, 0, 0.786],
       );
     b.ring(honey, [0, 1.742, -1.568], 1.175, 0.104, [0, 0, 0]);
-    zone.pets.forEach((kind, i) => {
-      const x = eggX(zone.pets.length, i);
-      const height = skyPlatform(kind);
-      b.tube("#ad97ef", [x, (height + 0.088) / 2, 0.68], 0.874, 0.996, height - 0.088);
-      b.ring(honey, [x, height - 0.026, 0.68], 0.881, 0.024);
+    zone.pets.forEach((_, i) => {
+      const { x, y, z } = skyPlinth(zone.pets.length, i);
+      b.tube("#ad97ef", [x, (y + 0.088) / 2, z], 0.82, skyRadius, y - 0.088);
+      b.ring(honey, [x, y - 0.026, z], 0.827, 0.024);
     });
   }
   return b.mesh();
@@ -326,14 +333,14 @@ function EggStand({ kind, x }: { kind: PetKind; x: number }) {
   );
 }
 
-// The centre plinth lifts the mecha above its egg. Turn the outer dragons inwards.
-function skyPlatform(kind: PetKind) {
-  return kind === "naga_mecha" ? 0.818 : 0.44;
-}
+// Turn the outer mounts inward and keep the two centre dragons' tails apart.
 const displayPose: Partial<Record<PetKind, { scale: number; yaw: number }>> = {
-  feniks: { scale: 0.638, yaw: 0.9 },
-  naga_merah: { scale: 0.606, yaw: -0.962 },
-  naga_mecha: { scale: 0.7, yaw: -0.603 },
+  feniks: { scale: 0.56, yaw: 1.13 },
+  naga: { scale: 0.9, yaw: 0 },
+  celestial: { scale: 0.56, yaw: 0.2 },
+  naga_mecha: { scale: 0.7, yaw: -0.38 },
+  pegasus: { scale: 0.925, yaw: 0 },
+  naga_merah: { scale: 0.565, yaw: -0.962 },
   raptor: { scale: 0.94, yaw: 0.32 },
   kirana: { scale: 0.94, yaw: 0.32 },
   nila: { scale: 1, yaw: -0.38 },
@@ -427,8 +434,6 @@ function Area({ zone }: { zone: PetZone }) {
     }
   }, [zone]);
   const { angle, pets, id } = zone;
-  const runner = id === "cat" || id === "dog" || id === "puppy";
-  const ground = runner ? 0.12 : 0.09;
   return (
     <group rotation-y={angle}>
       <group position-z={-zoneDepth}>
@@ -456,20 +461,15 @@ function Area({ zone }: { zone: PetZone }) {
         )}
         {id === "safari"
           ? pets.map((kind) => <Mascot key={kind} kind={kind} {...safariSpots[kind]} />)
-          : pets.map((kind, j) =>
-              kind === "nila" ? (
-                <Mascot key={kind} kind={kind} {...nilaSpot} />
-              ) : (
-                <Mascot
-                  key={kind}
-                  kind={kind}
-                  x={runner ? 0 : eggX(pets.length, j)}
-                  y={id === "sky" ? skyPlatform(kind) : ground}
-                  z={id === "cat" ? 0.71 : runner ? 1.051 : 0.68}
-                  runner={runner ? j : -1}
-                />
-              ),
-            )}
+          : pets.map((kind, j) => {
+              const spot =
+                id === "sky"
+                  ? skyPlinth(pets.length, j)
+                  : kind === "nila"
+                    ? nilaSpot
+                    : { x: 0, y: 0.12, z: id === "cat" ? 0.71 : 1.051, runner: j };
+              return <Mascot key={kind} kind={kind} {...spot} />;
+            })}
         {pets.map((kind, j) => (
           <EggStand key={"egg" + kind} kind={kind} x={eggX(pets.length, j)} />
         ))}

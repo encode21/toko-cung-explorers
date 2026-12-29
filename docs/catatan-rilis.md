@@ -2,6 +2,14 @@
 
 ## 29 Desember 2026
 
+### Celestial Dragon
+
+- Game-New: Celestial Dragon berjalan dengan dua kaki saat kecil dan bisa membawamu terbang saat dewasa.
+
+Temukan telurnya di area Langit Ajaib di Cung Pet House seharga 3.500.000 Kas usaha. Saat Bayi dan Junior, kedua kaki depannya terangkat. Mulai Remaja, ia berjalan dengan empat kaki.
+
+Setelah mencapai level 30, panggil Celestial Dragon di luar ruangan dan pilih **Tunggangi**. Ketuk **Terbang** atau tekan Spasi untuk lepas landas. Dorong joystick penuh ke depan atau tahan Shift sambil maju untuk terbang cepat.
+
 ### Potret dan tombol pet
 
 - Game-Fix: Petku, Cung Pet House, dan bilah chat kini menampilkan wajah setiap pet.
