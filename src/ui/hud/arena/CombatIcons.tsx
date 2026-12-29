@@ -32,8 +32,7 @@ import {
   Zap,
 } from "lucide-react";
 import { useProfile } from "@/identity/profile-store";
-import { avatarFromSeed } from "@/identity/avatar";
-import { AvatarPortrait } from "@/ui/profile/AvatarPortrait";
+import { ProfilePhotoPortrait } from "@/ui/profile/ProfilePhotoPortrait";
 import { GameButton } from "@/ui/game-ui/GamePanel";
 import { action, controls, sprinting, touchLook } from "@/game/arena/input";
 import type { Fighter, Match } from "@/game/arena/store";
@@ -221,12 +220,14 @@ export function RifleIcon({ kit }: { kit: number }) {
 }
 
 export function Vitals({ p, gun, team }: { p: Fighter; gun: boolean; team: string }) {
-  const own = useProfile((s) => s.appearanceDraft ?? s.profile?.avatar);
+  const profile = useProfile((s) => s.profile);
   const kit = p.slot ? 4 : p.kit;
   return (
     <>
       <div className="battle-vitals">
-        <AvatarPortrait size="sm" avatar={own ?? avatarFromSeed(p.id)} />
+        <div className="battle-face">
+          <ProfilePhotoPortrait character={profile?.equippedCharacter} photo={profile?.photo} />
+        </div>
         <div>
           <div>
             <b>{p.hp}</b> <small>HP {p.shield > 0 ? " +" + p.shield : ""}</small> <em>{team}</em>

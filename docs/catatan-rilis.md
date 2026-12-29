@@ -13,6 +13,7 @@
 - Game-Fix: Sensitivitas kamera kini berlaku di arena Gun dan Sword.
 - Game-Fix: Lava dan jalur api tidak bisa lagi ditangkis.
 - Game-Fix: Papan skor kini memisahkan Tim kamu dan Lawan, dengan sisa waktu di tengah.
+- Game-Fix: Kartu HP di arena kini memakai foto profilmu.
 - Game-Fix: Di mode Gun, bar HP di atas kepala kini hanya untuk lawan, dan rekan setim cukup dengan nama.
 
 Saat waktu habis di Capture Point atau Deathmatch, skor tertinggi menang. Di Elimination, tim dengan pemain terbanyak memenangkan ronde, lalu dihitung dari sisa HP. Hasilnya bisa seri, dan Elimination berakhir paling lama setelah tujuh ronde.
