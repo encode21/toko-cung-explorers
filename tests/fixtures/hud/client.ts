@@ -4,6 +4,8 @@ export { WorldApiError };
 export function onAccountExpired() {}
 export async function worldRequest(operation: string, data: any) {
   const w = window as any;
+  if (w.dockTransport && ["pets", "garasi", "mobility"].includes(operation))
+    return w.dockTransport(operation, data);
   if (operation === "community" && w.communityTransport) return w.communityTransport(data);
   if (["adventure", "mobility"].includes(operation) && w.adventureTransport)
     return w.adventureTransport(operation, data);

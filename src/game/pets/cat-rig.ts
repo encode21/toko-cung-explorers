@@ -46,17 +46,14 @@ export type CatPose = {
 const paint = (color: string) => new MeshStandardMaterial({ color, roughness: 0.8 });
 const teal = paint("#1f8f94"),
   gold = paint("#ffd34d"),
-  red = paint("#d8372f"),
   pink = paint("#ef4a5f");
-// Shared by every cat, so they are never disposed. The rings lean like the neck.
+// Shared by every cat, so they are never disposed. The ring leans like the neck.
 const LEAN = Math.PI / 2 + 0.45;
 const ring = (tube: number) =>
   new TorusGeometry(0.122, tube, 6, 20).scale(1, 0.88, 1).rotateX(LEAN);
 const shapes = {
   collar: ring(0.012),
   bell: new SphereGeometry(0.024, 10, 8),
-  scarf: ring(0.027),
-  tail: new ConeGeometry(0.04, 0.14, 8).scale(1, 1, 0.45).rotateX(0.35),
   lobe: new SphereGeometry(0.045, 10, 8).scale(1, 1, 0.6),
   point: new ConeGeometry(0.072, 0.1, 12).scale(1, 1, 0.4).rotateX(Math.PI),
 };
@@ -98,15 +95,13 @@ export function catRig(source: Object3D, low: boolean) {
     parent.add(mesh);
   };
   const collar = new Group(),
-    scarf = new Group(),
     heart = new Group();
-  body.add(collar, scarf);
+  body.add(collar);
   root.add(heart);
-  for (const g of [collar, scarf]) g.position.set(0, 0.066, 0.272);
+  collar.visible = false;
+  collar.position.set(0, 0.066, 0.272);
   add(collar, shapes.collar, teal, [0, 0, 0]);
   add(collar, shapes.bell, gold, [0, -0.07, 0.106]);
-  add(scarf, shapes.scarf, red, [0, 0, 0]);
-  add(scarf, shapes.tail, red, [0.045, -0.105, 0.078]);
   for (const s of [-1, 1]) add(heart, shapes.lobe, pink, [s * 0.034, 0.03, 0]);
   add(heart, shapes.point, pink, [0, -0.03, 0]);
 
@@ -115,7 +110,6 @@ export function catRig(source: Object3D, low: boolean) {
     root,
     setLook(look: PetLook) {
       collar.visible = look === 2;
-      scarf.visible = look === 3;
     },
     animate(t: number, delta: number, { speed, sit, roll, happy }: CatPose) {
       const moving = speed > 0;

@@ -127,14 +127,19 @@ export function Pets() {
       const home = useHome.getState();
       if (pet.adopted) {
         if (home.inside ? !home.guest : out && localOnFoot()) {
-          // Greet from screen right so adult Kirana doesn't hide the player.
+          // Greet from the side so a large pet doesn't hide the player.
+          // Angle the phoenix away from the camera to keep its long tail in frame.
           // A teleport places the pet beside the owner, a quarter turn from
           // the normal greeting. Use the destination yaw even during recentering.
           let greeting = yaw;
           let resetYaw = yaw;
-          if (pet.kind === "kirana" && !pet.egg && stageFor(pet.bond) === 3) {
+          if (
+            (pet.kind === "kirana" || pet.kind === "feniks") &&
+            !pet.egg &&
+            stageFor(pet.bond) === 3
+          ) {
             resetYaw = player.userData["orbitYaw"]?.current ?? yaw;
-            greeting = resetYaw + Math.PI / 2;
+            greeting = resetYaw + (pet.kind === "feniks" ? 0.7 * Math.PI : Math.PI / 2);
           }
           own = show("own", petLook(pet), (stop) =>
             createFollower(feet, greeting, home.inside ? 2 : 4, stop),

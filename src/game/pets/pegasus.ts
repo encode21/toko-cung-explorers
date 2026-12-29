@@ -23,7 +23,7 @@ const growth = [
   { height: 0.895, rump: 1, neck: 1, face: 0.94, mane: 1, pinions: 8, tip: 1 },
 ];
 
-function barrel(stage: number, accessory: number) {
+function barrel(stage: number, wearsCollar: boolean) {
   const { rump } = growth[stage]!;
   const chest = [0.211, 0.202, 0.218, 0.242][stage]!;
   const b = new Pieces();
@@ -46,7 +46,7 @@ function barrel(stage: number, accessory: number) {
     (_x, y) => ["#deced2", 0.44 * (1 - smoothstep(y, -0.273, -0.015))],
     { subdivisions: 3 },
   );
-  if (stage === 3) barding(b, accessory);
+  if (stage === 3) barding(b, wearsCollar);
   return b;
 }
 
@@ -250,7 +250,7 @@ function face(pivot: Group, stage: number) {
   return { eyes, ears, fringe, slope };
 }
 
-function crest(body: Group, stage: number, accessory: number) {
+function crest(body: Group, stage: number, wearsCollar: boolean) {
   const { neck: stature, mane: flow } = growth[stage]!;
   const n = new Pieces();
   n.loft(
@@ -284,25 +284,8 @@ function crest(body: Group, stage: number, accessory: number) {
   neck.position.copy(skin.position);
   neck.scale.y = stature;
   body.add(neck);
-  if (stage !== 3 && accessory > 1) {
-    const scarf = accessory === 3;
-    n.ring(
-      scarf ? "#f6535d" : "#23c0b8",
-      [0, 0.306, 0.066],
-      0.182,
-      scarf ? 0.039 : 0.025,
-      [1.38, 0, 0],
-    );
-    if (scarf)
-      n.plume(
-        "#e83e57",
-        [0, 0.25, 0.244],
-        [0, 0.156, 0.296],
-        [0.055, 0.042, 0.232],
-        0.089,
-        0.42,
-        [1, 0, 0],
-      );
+  if (stage !== 3 && wearsCollar) {
+    n.ring("#23c0b8", [0, 0.306, 0.066], 0.182, 0.025, [1.38, 0, 0]);
     n.ball("#ffc652", [0, 0.28, 0.255], [0.031, 0.039, 0.019]);
     neck.add(n.mesh());
   }
@@ -480,17 +463,17 @@ function leg(body: Group, i: number, front: boolean, stage: number) {
   return { i, front, z, length, thigh, shin, foot, fit, skeleton: skin.skeleton };
 }
 
-export function pegasusRig(stage: number, accessory: number, mounted: boolean, size: number) {
+export function pegasusRig(stage: number, wearsCollar: boolean, mounted: boolean, size: number) {
   const root = new Group(),
     pivot = new Group();
   root.scale.setScalar(size);
   root.add(pivot);
   const { height } = growth[stage]!;
-  const body = barrel(stage, accessory).attach(pivot, [0, height, 0]);
+  const body = barrel(stage, wearsCollar).attach(pivot, [0, height, 0]);
   const { head, neck, eyes, ears, mane, fringe, slope, flex, skeleton } = crest(
     body,
     stage,
-    accessory,
+    wearsCollar,
   );
   const { tail, mid, tip, bend: bendTail, skeleton: tailSkin } = flowingTail(body, stage);
   const wings = sides.map((i) => featherWing(body, i, stage, growth[stage]!.pinions));

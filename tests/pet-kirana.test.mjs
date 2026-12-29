@@ -6,7 +6,7 @@ import { positionRider, worldPetRig } from "../src/game/pets/companion.ts";
 import { animatePet, tricksFor } from "../src/game/pets/tricks.ts";
 
 const base = { speed: 0, sit: 0, happy: Infinity, roll: 0, distance: 3 };
-const counts = [23164, 11130, 4676];
+const counts = [22300, 10266, 4328];
 const levels = [3, 14, 40];
 const dt = 1 / 60;
 const skins = (root) => root.getObjectsByProperty("isSkinnedMesh", true);
@@ -60,7 +60,7 @@ test("first sight loads only the requested detail, shares in-flight work and ign
   for (const rig of [far, leaving, approaching]) advance(rig, 1, { distance: 40 });
   assert.deepEqual(
     petLoader.mock.calls.map((call) => call.arguments[0]),
-    ["/assets/pets/kirana/LOD2.glb"],
+    ["/assets/pets/kirana/LOD2.glb?v=2"],
   );
   const old = [far.ready, leaving.ready, approaching.ready];
   leaving.dispose();

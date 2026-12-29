@@ -13,7 +13,7 @@ export const fog = "#4c5572",
 const sides = [-1, 1];
 const { smoothstep } = MathUtils;
 
-export function huskyBody(b: Pieces, stage: number, accessory: number) {
+export function huskyBody(b: Pieces, stage: number, wearsCollar: boolean) {
   const chest = [0.244, 0.232, 0.225, 0.253][stage]!,
     waist = [0.211, 0.195, 0.168, 0.189][stage]!;
   b.loft(
@@ -91,9 +91,8 @@ export function huskyBody(b: Pieces, stage: number, accessory: number) {
       [1, 0, 0],
     );
   }
-  if (accessory < 2) return;
-  // The collar follows the sloping nape. Display the blue medal with both rewards.
-  const band = accessory === 3 ? "#df3046" : "#1eabb2";
+  if (!wearsCollar) return;
+  // The collar follows the sloping nape.
   const loop = new CatmullRomCurve3(
     [
       new Vector3(0, 0.079, 0.581),
@@ -107,27 +106,7 @@ export function huskyBody(b: Pieces, stage: number, accessory: number) {
     ],
     true,
   );
-  b.geometry(new TubeGeometry(loop, 36, accessory === 3 ? 0.028 : 0.019, 8, true), band);
-  if (accessory === 3) {
-    b.plume(
-      band,
-      [-0.021, 0.081, 0.585],
-      [-0.14, 0.005, 0.603],
-      [-0.168, -0.124, 0.534],
-      0.057,
-      0.44,
-      [1, 0, 0],
-    );
-    b.plume(
-      "#ff5362",
-      [-0.025, 0.086, 0.586],
-      [-0.096, 0.019, 0.631],
-      [-0.096, -0.136, 0.543],
-      0.049,
-      0.46,
-      [1, 0, 0],
-    );
-  }
+  b.geometry(new TubeGeometry(loop, 36, 0.019, 8, true), "#1eabb2");
   b.ring("#ffd684", [0, 0.052, 0.612], 0.017, 0.006, [0, Math.PI / 2, 0]);
   b.ball("#233c64", [0, -0.009, 0.618], [0.057, 0.057, 0.022]);
   b.ring("#ffc66b", [0, -0.009, 0.631], 0.046, 0.006, [0, 0, 0]);

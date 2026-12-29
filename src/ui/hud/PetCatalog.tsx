@@ -1,23 +1,9 @@
 import { useState } from "react";
-import {
-  Check,
-  ChevronRight,
-  Grid2x2,
-  Info,
-  Heart,
-  Egg,
-  Cat,
-  Dog,
-  PawPrint,
-  Bird,
-  Footprints,
-  Cpu,
-  Flame,
-  Star,
-  Sparkles,
-} from "lucide-react";
+import { Check, ChevronRight, Grid2x2, Info, Heart } from "lucide-react";
 import { catCoat, catCoats, isCat } from "@/game/pets/catCoats";
 import { dogCoats, isBreed } from "@/game/pets/dogCoats";
+import { PetBadge } from "./PetBadge";
+import { petDisplayName, petPalette } from "./pet-display";
 import { PetDetails } from "./PetDetails";
 import { PetPreview } from "./PetPreview";
 import { CatPortrait } from "./CatPortrait";
@@ -31,63 +17,6 @@ import { PurchaseAmount } from "@/ui/game-ui/PurchaseAmount";
 import { PetShopHeader } from "./PetGoods";
 import "./warung-kas-balance.css";
 import "./pet.css";
-
-const icons = {
-  kucing: Cat,
-  oyen: Cat,
-  persia: Cat,
-  nila: Cat,
-  shiba: Dog,
-  husky: Dog,
-  panda: PawPrint,
-  gorila: PawPrint,
-  naga: Flame,
-  pegasus: Star,
-  feniks: Bird,
-  naga_merah: Flame,
-  raptor: Footprints,
-  kirana: Sparkles,
-  naga_mecha: Cpu,
-  doberman: Dog,
-  samoyed: Dog,
-  poodle: Dog,
-};
-const palette = {
-  kucing: "#9dd9b5",
-  oyen: "#ffdb9f",
-  persia: "#fbd6df",
-  nila: "#aedeea",
-  shiba: "#ffd6b0",
-  husky: "#bee0f9",
-  panda: "#b2eacb",
-  gorila: "#e6c9fd",
-  naga: "#88e3ed",
-  pegasus: "#dfcfff",
-  feniks: "#ffde89",
-  naga_merah: "#ffbc98",
-  raptor: "#abe4c7",
-  kirana: "#a1ebde",
-  naga_mecha: "#9cccfb",
-  doberman: "#cec4ee",
-  samoyed: "#a4e3ec",
-  poodle: "#ffb6c1",
-};
-
-// Keep the shared cat silhouette at catalog size, including Nila's white paws.
-// Add the white tail tip, forehead markings and the little C pendant.
-function NilaPortrait() {
-  return (
-    <svg viewBox="0 0 64 64" aria-hidden="true">
-      <CatPortrait coat={catCoat("nila")} />
-      <path d="M58 6Q58 10 57 13" stroke="#fffdf7" strokeWidth="6" strokeLinecap="round" />
-      <path fill="#b6a8ea" d="M8 21L7 7Q12 10 16 17ZM29 17L41 9L39 23Z" />
-      <path fill="#ffda78" d="M15 14L20 19L26 13Q24 19 20 23Q16 20 15 14" />
-      <path fill="#49eedc" d="M9 18Q15 18 16 23Q11 23 9 18M26 23Q27 18 32 17Q30 22 26 23" />
-      <circle cx="26" cy="48" r="4.2" fill="#0c93a0" stroke="#ffd374" strokeWidth="1.5" />
-      <path d="M27 46A2.2 2.2 0 1 0 27 50" stroke="#fff7ac" strokeWidth="1.3" fill="none" />
-    </svg>
-  );
-}
 
 export function PetCatalog({
   pet,
@@ -191,7 +120,7 @@ export function PetCatalog({
           background:
             kind === "feniks" && shown !== 4
               ? "radial-gradient(ellipse at 50% 46%, #a8c6eb, #eff6ff 76%)"
-              : "radial-gradient(ellipse at 50% 40%, #fffcf6, " + palette[kind] + " 132%)",
+              : "radial-gradient(ellipse at 50% 40%, #fffcf6, " + petPalette[kind] + " 132%)",
         }}
       >
         <div className="pet-show-title">
@@ -213,7 +142,13 @@ export function PetCatalog({
           stage={shown}
           bond={item.bond}
           coat={coat}
-          rotate={isCat(kind) || isBreed(kind) || kind === "naga_mecha" || kind === "kirana"}
+          rotate={
+            isCat(kind) ||
+            isBreed(kind) ||
+            kind === "naga_mecha" ||
+            kind === "kirana" ||
+            kind === "naga"
+          }
           hatched={hatched === kind}
         />
         <div className="pet-ages" aria-label="Pratinjau pertumbuhan">
@@ -272,8 +207,7 @@ export function PetCatalog({
           {kinds
             .filter((k) => pet.catalog[k] && (shop || pet.catalog[k].owned || k === "oyen"))
             .map((k) => {
-              const info = pet.catalog[k],
-                Icon = info.egg ? Egg : icons[k];
+              const info = pet.catalog[k];
               return (
                 <button
                   key={k}
@@ -293,25 +227,9 @@ export function PetCatalog({
                     usePets.setState({ error: null });
                   }}
                 >
-                  <span style={{ background: palette[k] }}>
-                    {k === "nila" && !info.egg ? (
-                      <NilaPortrait />
-                    ) : isCat(k) && !info.egg ? (
-                      <CatPortrait coat={catCoat(k, info.coat)} />
-                    ) : isBreed(k) && !info.egg ? (
-                      <DogPortrait kind={k} index={info.coat ?? 0} />
-                    ) : (
-                      <Icon size={21} />
-                    )}
-                  </span>
+                  <PetBadge kind={k} info={info} />
                   <div>
-                    <strong>
-                      {k === "kucing" &&
-                      info.owned &&
-                      (!info.nickname || info.nickname === info.name)
-                        ? catCoat(k, info.coat).name
-                        : (info.nickname ?? info.name)}
-                    </strong>
+                    <strong>{petDisplayName(k, info)}</strong>
                     <small>
                       {info.owned
                         ? info.egg

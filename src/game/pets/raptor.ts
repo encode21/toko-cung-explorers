@@ -148,7 +148,7 @@ function torso(body: Group, mounted: boolean, stage: number) {
   return { skin, tail: bones[0]!, neckJoint: bones[2]! };
 }
 
-function neckRig(joint: Bone, accessory: number, stage: number) {
+function neckRig(joint: Bone, wearsCollar: boolean, stage: number) {
   const b = new Pieces();
   if (stage === 3) {
     for (let j = 0; j < 3; j++) {
@@ -164,27 +164,13 @@ function neckRig(joint: Bone, accessory: number, stage: number) {
       );
     }
   }
-  if (accessory > 1) {
-    b.ring(
-      accessory === 3 ? "#df4149" : "#18b5a4",
-      [0, 0.245, 0.169],
-      0.135,
-      accessory === 3 ? 0.034 : 0.017,
-      [1.77, 0, 0],
-    );
+  if (wearsCollar) {
+    b.ring("#18b5a4", [0, 0.245, 0.169], 0.135, 0.017, [1.77, 0, 0]);
     b.ball(amber, [0, 0.172, 0.32], [0.04, 0.043, 0.031]);
-    if (accessory === 3)
-      b.plume(
-        "#d6303b",
-        [0.12, 0.248, 0.108],
-        [0.196, 0.204, 0.049],
-        [0.215, 0.111, -0.059],
-        0.057,
-      );
   }
   const neck = new Group();
   joint.add(neck);
-  if (stage === 3 || accessory > 1) neck.add(b.mesh());
+  if (stage === 3 || wearsCollar) neck.add(b.mesh());
   neck.scale.y = growth[stage]!.neck;
   neck.name = "Neck";
   return neck;
@@ -499,7 +485,7 @@ function shimmer(body: Group, index: number) {
   return star;
 }
 
-export function raptorRig(stage: number, accessory: number, mounted: boolean, size: number) {
+export function raptorRig(stage: number, wearsCollar: boolean, mounted: boolean, size: number) {
   const root = new Group(),
     pivot = new Group();
   root.scale.setScalar(size);
@@ -510,7 +496,7 @@ export function raptorRig(stage: number, accessory: number, mounted: boolean, si
   body.position.y = hip;
   pivot.add(body);
   const { skin, tail, neckJoint } = torso(body, mounted, stage);
-  const neck = neckRig(neckJoint, accessory, stage);
+  const neck = neckRig(neckJoint, wearsCollar, stage);
   const { head, gaze, jaw } = face(neck, stage);
   const legs = sides.map((i) => hindlimb(pivot, i, shape.legs)),
     arms = sides.map((i) => forelimb(body, i, stage));

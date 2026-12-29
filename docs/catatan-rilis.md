@@ -2,6 +2,45 @@
 
 ## 29 Desember 2026
 
+### Potret dan tombol pet
+
+- Game-Fix: Petku, Cung Pet House, dan bilah chat kini menampilkan wajah setiap pet.
+- Game-Fix: Tombol naik dan turun dari pet kini memakai ikon tanpa label di HUD.
+
+Ketuk ikon penunggang dengan panah naik untuk naik dan panah turun untuk turun. Saat terbang, ketuk ikon sayap dengan panah ke bawah untuk mendarat. Di desktop, tekan F untuk aksi yang sama.
+
+### Pet dan Garasi di bilah chat
+
+- Game-New: Kamu bisa memanggil pet dan kendaraan milikmu langsung dari bilah chat.
+- Game-Fix: Kolom chat di HP lebih besar dan daftar geser kini memakai seluruh ruang tanpa tombol panah.
+
+Ketuk ikon **Pet** atau **Garasi** di samping chat. Geser daftar ke kiri atau kanan, lalu ketuk gambar untuk memanggilnya. Saat berjalan di luar, ketuk lagi pet yang bertanda centang untuk menyuruhnya pulang.
+
+### Gerakan Naga Biru
+
+- Game-Fix: Naga Biru bayi kini mengejar pemain dengan langkah pendek dan pantulan ringan agar kakinya tidak selip.
+- Game-Fix: Kaki kiri dan kanan Naga Biru remaja dan dewasa kini menapak bergantian dengan jeda yang lebih jelas saat berlari.
+- Game-Fix: Langkah Naga Biru kini lebih panjang saat berjalan dan telapaknya lebih mantap saat berlari.
+- Game-Fix: Naga Biru sedikit menekuk kakinya saat terbang, lalu menjulurkan kepala dan merapatkan keempat kaki saat melesat.
+
+Ajak Naga Biru menemani, lalu berlari dan lihat dari samping. Naga kecil menumpu bergantian pada kaki belakang, sedangkan naga yang sudah remaja berlari dengan empat kaki.
+
+Saat menunggangi Naga Biru dewasa, ketuk **Terbang** atau tekan Spasi. Dorong joystick penuh ke depan atau tahan Shift sambil maju untuk melesat. Saat melambat, kepala kembali terangkat dan kaki perlahan rileks.
+
+### Tampilan pet dan Feniks Emas
+
+- Game-Fix: Kalung merah kini dilepas dari semua pet.
+- Game-Fix: Feniks Emas dewasa kini 25% lebih besar saat menemani dan membawa pemain.
+
+Pilih **Dewasa** di katalog Feniks Emas untuk melihat ukuran barunya. Ukuran telur, bayi, junior, dan remaja tetap sama. Semua pet tetap menyimpan level dan hadiah ikatannya.
+
+### Pertumbuhan Naga Biru
+
+- Game-Fix: Naga Biru kini berjalan dengan dua kaki saat kecil dan bertumpu pada empat kaki sejak remaja.
+- Game-Fix: Sayap Naga Biru membuka saat lepas landas dan merapat saat menukik.
+
+Buka **Info Pet** untuk melihat perubahan bentuk Naga Biru dari bayi hingga dewasa. Saat Naga Biru mencapai level 30, pilih **Tunggangi** di luar ruangan lalu ketuk **Terbang**. Naga Biru yang sudah kamu miliki tetap menyimpan level dan aksesorinya.
+
 ### Nila, kucing biru
 
 - Game-New: Nila hadir di Taman Kucing dengan kalung kecil Toko Cung dan dua trik khas.

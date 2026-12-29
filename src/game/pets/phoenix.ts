@@ -102,7 +102,7 @@ function neckHeight(stage: number, mounted: boolean) {
   return flightPlumage[stage]!.neck - (mounted ? 0.091 : 0);
 }
 
-function breast(stage: number, accessory: number, mounted: boolean) {
+function breast(stage: number, wearsCollar: boolean, mounted: boolean) {
   const feathers = new Plumage(),
     b = feathers.dark;
   const growth = stage / 3;
@@ -177,27 +177,18 @@ function breast(stage: number, accessory: number, mounted: boolean) {
       );
     }
   }
-  if (accessory > 1) {
-    const red = accessory === 3;
-    b.ring(
-      red ? "#b62844" : "#22b6bb",
-      [0, neck * 0.545, front - 0.106],
-      0.239,
-      red ? 0.026 : 0.02,
-      [1.31, 0, 0],
-    );
+  if (wearsCollar) {
+    b.ring("#22b6bb", [0, neck * 0.545, front - 0.106], 0.239, 0.02, [1.31, 0, 0]);
     b.box("#ad651d", [0, neck * 0.545 - 0.077, front + 0.171], [0.09, 0.09, 0.024], 0.008, [
       0,
       0,
       Math.PI / 4,
     ]);
-    feathers.bright.box(
-      red ? gold : white,
-      [0, neck * 0.545 - 0.077, front + 0.187],
-      [0.065, 0.065, 0.013],
+    feathers.bright.box(white, [0, neck * 0.545 - 0.077, front + 0.187], [0.065, 0.065, 0.013], 0, [
       0,
-      [0, 0, Math.PI / 4],
-    );
+      0,
+      Math.PI / 4,
+    ]);
   }
   if (mounted) {
     // The seat follows the rounded back. The top meets PetMount's rider anchor.
@@ -553,12 +544,12 @@ function talon(body: Group, i: number, stage: number) {
   return { leg, toes, i };
 }
 
-export function phoenixRig(stage: number, accessory: number, mounted: boolean, size: number) {
+export function phoenixRig(stage: number, wearsCollar: boolean, mounted: boolean, size: number) {
   const root = new Group(),
     pivot = new Group();
   root.scale.setScalar(size);
   root.add(pivot);
-  const body = breast(stage, accessory, mounted).attach(pivot, [0, 0.5, 0]);
+  const body = breast(stage, wearsCollar, mounted).attach(pivot, [0, 0.5, 0]);
   const { head, eyes, crest } = crown(body, stage, mounted);
   if (mounted) {
     // Leave the rider room to lean without crossing the trailing crest.

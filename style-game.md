@@ -162,7 +162,8 @@ Untuk dialog terang, Pengaturan dan jurnal, pakai kepala panel biru bersama deng
 
 **HUD Lama dan aturan bersama**
 
-- Bilah chat kedua HUD memakai latar gelap transparan setinggi 32 px dan lebar 256–344 px saat diam. Beri ruang tambahan saat mengetik atau membuka chat cepat dan emote. Di layar sentuh, pertahankan area tekan setinggi 44 px.
+- [Bilah chat](src/ui/hud/ChatPreview.tsx) kedua HUD memakai latar gelap transparan. Saat diam di HP, gunakan lebar bilah 388–520 px dengan kolom pesan setinggi 40 px. Di desktop, pertahankan lebar 324–344 px dan tinggi 32 px. Sediakan ruang tambahan untuk mikrofon saat aktif. Letakkan **Pet** dan **Quick chat** di kiri kolom pesan serta **Emote** dan **Garasi** di kanan. Gunakan ilustrasi Pet dan Garasi dari Handphone dan area sentuh 44 px.
+- Buka satu daftar geser di bawah kolom pesan. Pertahankan draf ketika pemain berganti daftar. Tampilkan gambar dan nama koleksi milik pemain, dengan centang pada pet yang menemani. Gunakan seluruh lebar daftar tanpa tombol panah. Geser dengan jari, seret dengan mouse, gulir dengan roda mouse atau gunakan tombol arah keyboard. Ketuk pilihan untuk memanggilnya. Ketuk di luar atau tekan Esc untuk menutup.
 - Tampilkan meter energi ketika server mengirim data energi yang valid. Biarkan meter tersembunyi selama data belum tersedia atau fitur dinonaktifkan.
 
 - Kiri atas: kartu profil krem, avatar cyan, badge level orange. Kartu lokasi (`mmo-location`) tidak ditampilkan. Saldo uang menyatu dengan profil dalam satu kartu. Pisahkan saldo dari identitas dengan garis tipis dan gunakan ikon uang kertas.
@@ -662,7 +663,9 @@ Sisakan satu sektor untuk pintu keluar berbingkai kayu dengan jejak kaki dan sil
 
 Hanya Pegasus, Feniks Emas, Naga Biru, Naga Merah, Naga Mecha, Velociraptor, dan Kirana yang bisa ditunggangi mulai level 30. Kirana dan Velociraptor hanya bisa ditunggangi di darat. Di Info Pet, tampilkan jenis tunggangan dan syarat level untuk ketujuh pet tersebut. Gorila dewasa punya aksi khusus **Digendong** di darat. Tampilkan aksi itu di Info Pet dan pada tombol interaksi di dekat Gorila. Beri pet lain peran **Pendamping**. Pertahankan ukuran pet dan pemain ketika naik atau turun dari pelana.
 
-Saat tunggangan dewasa mengikuti pemain dari dekat di luar ruangan, tampilkan Tunggangi di slot aksi kendaraan dengan pintasan F di desktop dan ikon telapak kaki berlabel di layar sentuh. Dahulukan interaksi kendaraan dan objek sekitar. Pertahankan Rawat sebagai aksi terpisah di atas pet.
+Gunakan [potret pet](src/ui/hud/PetBadge.tsx) yang sama untuk Petku, Cung Pet House, dan bilah chat. Sesuaikan ciri wajah dan warna bulu dengan model. Beri penanda telur kecil pada potret pet yang belum menetas.
+
+Saat tunggangan dewasa mengikuti pemain dari dekat di luar ruangan, tampilkan [ikon penunggang](src/ui/hud/PetRideIcon.tsx) di slot aksi kendaraan. Gunakan panah naik untuk Tunggangi atau Digendong, panah turun untuk Turun, dan sayap dengan panah ke tanah untuk Mendarat. Hilangkan teks visual pada tombol aksi pet di HUD. Pertahankan nama aksesibel dan pintasan F di desktop. Dahulukan interaksi kendaraan dan objek sekitar. Pertahankan Rawat sebagai aksi terpisah di atas pet.
 
 Panel detail pet menempatkan pratinjau yang bisa diputar di kiri, dengan tab **Info Pet** dan **Trik** di kanan. Susun tombol trik dalam dua kolom. Ketuk untuk melihat gerakan tanpa menutup panel. Gunakan **Peragakan** untuk memainkannya saat pet menemani pemain. Sisakan ruang di atas kepala saat melompat. Tampilkan warna bulu pilihan pada ilustrasi, model, dan nama sebelum konfirmasi pembelian telur.
 

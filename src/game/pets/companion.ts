@@ -6,6 +6,7 @@ import { dogRig } from "./dog";
 import { eggShell } from "./egg";
 import { quadrupedRig } from "./quadruped";
 import { mechaRig } from "./mecha";
+import { dragonRig } from "./dragon";
 import { redDragonRig } from "./red-dragon";
 import { skinnedPetRig } from "./skinned-pet";
 import { raptorRig } from "./raptor";
@@ -25,7 +26,7 @@ const babyHeight: Record<PetKind, number> = {
   husky: 1.179,
   panda: 0.917,
   gorila: 1.117,
-  naga: 1.42,
+  naga: 1.397,
   pegasus: 1.3,
   feniks: 1.355,
   naga_merah: 1.48,
@@ -39,6 +40,8 @@ const babyHeight: Record<PetKind, number> = {
 };
 export function petScale(stage: number, kind: PetKind = "oyen") {
   if (stage === 0) return 1.554 / 5 / babyHeight[kind];
+  if (kind === "naga" && stage === 1) return 0.707;
+  if (kind === "feniks" && stage === 3) return 1.25;
   const scale = [1, 0.73, 0.88, 1, 0.84][stage] ?? 1;
   // Match the cats' peak idle heights before their shared world reduction.
   return kind === "nila" ? scale * ([1, 0.776, 0.79, 0.77][stage] ?? 1) : scale;
@@ -47,33 +50,37 @@ export function petScale(stage: number, kind: PetKind = "oyen") {
 export function companionRig(kind: PetKind, stage = 3, accessory = 1, mounted = false, coat = 0) {
   const size = petScale(stage, kind);
   if (stage === 4) return eggRig(kind, size);
+  // Scarf rewards keep their network ID, but use the plain neck in every view.
+  const wearsCollar = accessory === 2;
   switch (kind) {
     case "kucing":
     case "oyen":
     case "persia":
-      return felineRig(kind, stage, accessory, mounted, size, coat);
+      return felineRig(kind, stage, wearsCollar, mounted, size, coat);
     case "doberman":
     case "samoyed":
     case "poodle":
-      return dogRig(kind, stage, accessory, mounted, size, coat);
+      return dogRig(kind, stage, wearsCollar, mounted, size, coat);
     case "naga_mecha":
-      return mechaRig(stage, accessory, mounted, size);
+      return mechaRig(stage, wearsCollar, mounted, size);
+    case "naga":
+      return dragonRig(stage, wearsCollar, mounted && stage === 3, size);
     case "naga_merah":
-      return redDragonRig(stage, accessory, mounted, size);
+      return redDragonRig(stage, wearsCollar, mounted, size);
     case "kirana":
     case "nila":
-      return skinnedPetRig(kind, stage, accessory, kind === "kirana" && mounted, size);
+      return skinnedPetRig(kind, stage, wearsCollar, kind === "kirana" && mounted, size);
     case "raptor":
-      return raptorRig(stage, accessory, mounted, size);
+      return raptorRig(stage, wearsCollar, mounted, size);
     case "feniks":
-      return phoenixRig(stage, accessory, mounted, size);
+      return phoenixRig(stage, wearsCollar, mounted, size);
     case "pegasus":
-      return pegasusRig(stage, accessory, mounted, size);
+      return pegasusRig(stage, wearsCollar, mounted, size);
     case "panda":
     case "gorila":
-      return safariRig(kind, stage, accessory, mounted, size);
+      return safariRig(kind, stage, wearsCollar, mounted, size);
     default:
-      return quadrupedRig(kind, stage, accessory, mounted, size);
+      return quadrupedRig(kind, stage, wearsCollar, mounted, size);
   }
 }
 
@@ -103,6 +110,7 @@ export function positionRider(
     mountPoint?: Object3D;
     grip?: Object3D | undefined;
     saddleHeight: number;
+    saddleDepth?: number;
   },
 ) {
   if (rig.grip) {
@@ -117,7 +125,7 @@ export function positionRider(
   }
   const support = rig.mountPoint ?? rig.body;
   seat.position
-    .set(0, rig.saddleHeight * support.scale.y, -0.072)
+    .set(0, rig.saddleHeight * support.scale.y, rig.saddleDepth ?? -0.072)
     .applyQuaternion(support.quaternion)
     .add(support.position)
     .multiply(rig.root.scale);

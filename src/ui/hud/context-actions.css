@@ -291,7 +291,11 @@
   font-size: 20px;
   font-weight: 900;
 }
-.context-action[data-keyboard] .context-action-button > svg,
+.context-action-button > svg[data-pet-ride] {
+  width: 32px;
+  height: 32px;
+}
+.context-action[data-keyboard] .context-action-button > svg:not([data-pet-ride]),
 .world-action-button:has(.context-key) > :first-child {
   display: none;
 }

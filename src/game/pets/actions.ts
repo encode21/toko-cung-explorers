@@ -12,6 +12,8 @@ import { closePet, feedPet, openPet, petScene, setPetOut, usePets } from "./stor
 const REACH = 2.6;
 // Top of Kirana's horns in the world at each age, with clearance for the hand.
 const kiranaMarker = [0.37, 1.11, 1.56, 2.19] as const;
+// Keep the hand clear of the dragon’s crest at every age.
+const dragonMarker = [0.38, 1.17, 1.52, 1.89] as const;
 // Ear tips in metres before the world reduction, independent of the waving tail.
 const catEarHeight = [0.31, 0.78, 0.91, 1] as const;
 function shopAction(p: readonly [number, number, number]): ContextAction | null {
@@ -87,7 +89,11 @@ export function petContextActions(): ContextAction[] {
       ? catEarHeight[stage] * CAT_WORLD_SCALE + 0.055
       : data.kind === "kirana" && !data.egg
         ? kiranaMarker[stage]
-        : 0.85;
+        : data.kind === "naga" && !data.egg
+          ? dragonMarker[stage]
+          : data.kind === "feniks" && stage === 3 && !data.egg
+            ? 2.32
+            : 0.85;
   const anchor = () => {
     const at = petScene.position;
     if (!at) return null;

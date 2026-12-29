@@ -128,7 +128,7 @@ function torso(
   );
 }
 
-function collar(body: Group, coat: DogCoat, stage: number, spine: number, accessory: number) {
+function collar(body: Group, coat: DogCoat, stage: number, spine: number, wearsCollar: boolean) {
   const { mark, kind } = coat;
   const sam = kind === "samoyed",
     dob = kind === "doberman";
@@ -161,25 +161,14 @@ function collar(body: Group, coat: DogCoat, stage: number, spine: number, access
       );
     }
   }
-  if (dob || accessory > 1) {
-    const scarf = accessory === 3,
-      chain = accessory === 1;
-    const color = scarf ? "#ed304c" : chain ? "#211c2a" : "#0baf9e",
+  if (dob || wearsCollar) {
+    const chain = !wearsCollar;
+    const color = chain ? "#211c2a" : "#0baf9e",
       metal = chain ? "#e5e7f2" : "#ffcf47";
     const y = h * 0.513,
       z = y * 0.56,
       r = w + 0.011;
-    b.ring(color, [0, y, z], r, scarf ? 0.034 : chain ? 0.011 : 0.021, [Math.PI - 1.07, 0, 0]);
-    if (scarf)
-      b.plume(
-        color,
-        [0, y - 0.465 * r, z + 0.805 * r],
-        [0, y - 0.11 - 0.434 * r, z + 1.04 * r],
-        [0.069, y - 0.22 - 0.42 * r, z + 0.83 * r],
-        0.085,
-        0.35,
-        [1, 0, 0],
-      );
+    b.ring(color, [0, y, z], r, chain ? 0.011 : 0.021, [Math.PI - 1.07, 0, 0]);
     b.ball(metal, [0, y - 0.49 * r, z + 0.89 * r], [0.024, 0.024, 0.021]);
     b.ring(
       metal,
@@ -191,7 +180,7 @@ function collar(body: Group, coat: DogCoat, stage: number, spine: number, access
     );
   }
   const neck = new Group();
-  if (dob || accessory > 1 || sam) neck.add(b.mesh());
+  if (dob || wearsCollar || sam) neck.add(b.mesh());
   body.add(neck);
   neck.position.set(0, 0.016, 0.299 * spine);
   neck.name = "Neck";
@@ -296,7 +285,7 @@ const colour = (c: number) => "#" + c.toString(16).padStart(6, "0");
 export function dogRig(
   kind: DogCoat["kind"],
   stage: number,
-  accessory: number,
+  wearsCollar: boolean,
   mounted: boolean,
   size: number,
   index = 0,
@@ -327,7 +316,7 @@ export function dogRig(
     coat,
     stage,
     spine,
-    accessory,
+    wearsCollar,
   );
   const flexNeck = torso(body, coat, stage, spine, mounted, neck, h, w);
   const { tail, end, flexTail } = tailRig(body, coat, stage, spine);

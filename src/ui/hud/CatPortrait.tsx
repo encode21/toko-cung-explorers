@@ -1,9 +1,9 @@
-import type { CatCoat } from "../../game/pets/catCoats";
+import type { CatCoat, CatKind } from "../../game/pets/catCoats";
 
 const hex = (n: number) => "#" + n.toString(16).padStart(6, "0");
 
-// Keep the colour picker legible at thumbnail size without extra WebGL scenes.
-export function CatPortrait({ coat }: { coat: CatCoat }) {
+// Show the whole coat for the colour picker, just the face in compact lists.
+export function CatPortrait({ coat, badge }: { coat: CatCoat; badge?: CatKind }) {
   const { pattern } = coat;
   const fur = hex(coat.base),
     mark = hex(coat.mark),
@@ -16,53 +16,59 @@ export function CatPortrait({ coat }: { coat: CatCoat }) {
   const points = siam || calico || pattern === "persia" ? mark : fur;
   return (
     <svg
-      viewBox="0 0 64 64"
+      viewBox={badge ? "-3 -3 54 54" : "0 0 64 64"}
       aria-hidden="true"
       fill={fur}
       stroke="#41293842"
       strokeWidth="1"
       strokeLinejoin="round"
     >
-      <g fill="none" strokeLinecap="round">
-        <path strokeWidth="7.5" d="M46 28Q60 23 58 6" />
-        <path stroke={points} strokeWidth="6" d="M46 28Q60 23 58 6" />
-        {striped && (
-          <path
-            stroke={mark}
-            strokeWidth="6"
-            strokeDasharray="4 3"
-            strokeLinecap="butt"
-            d="M58 6Q60 23 46 28"
-          />
-        )}
-        {calico && <path stroke={white} strokeWidth="6" strokeLinecap="butt" d="M58 10L57 16" />}
-      </g>
-      <path d="M15 34C19 22 36 20 44 21C57 22 60 34 55 43L54 50Q54 55 48 54L46 49L40 53L39 59C38 63 31 63 31 59L30 53H25L24 57C23 61 16 61 16 56Z" />
-      <g stroke="none">
-        {bicolor && (
-          <path
-            fill={white}
-            d="M16 38L35 39Q48 48 56 40L54 50Q54 55 48 54L46 49L40 53L39 59Q35 64 31 59L30 53H25L24 57Q20 62 16 57Z"
-          />
-        )}
-        {calico && <path fill={accent} d="M40 21C53 19 59 28 56 40Q47 42 44 35Z" />}
-        {striped && (
-          <path fill={mark} d="M44 21Q53 28 49 35L40 22ZM52 24Q57 33 54 37L50 30L46 22Z" />
-        )}
-        {!siam && (
-          <path
-            fill={white}
-            d="M17 38Q22 62 36 41L27 37ZM16 54L24 55Q24 61 19 59Q16 59 16 54ZM31 56H39Q40 62 35 62Q30 62 31 56ZM47 49L54 48Q55 55 49 54Z"
-          />
-        )}
-        {siam && (
-          <path
-            fill={mark}
-            d="M16 46L25 50L24 57Q23 60 19 59Q16 59 16 56ZM30 51L41 47L39 59Q39 62 35 62Q31 62 31 59ZM46 47L55 42L54 50Q54 55 48 54Z"
-          />
-        )}
-        <path fill="#38213f20" d="M16 40L48 33Q41 48 25 48L24 57Q23 61 16 58Z" />
-      </g>
+      {!badge && (
+        <>
+          <g fill="none" strokeLinecap="round">
+            <path strokeWidth="7.5" d="M46 28Q60 23 58 6" />
+            <path stroke={points} strokeWidth="6" d="M46 28Q60 23 58 6" />
+            {striped && (
+              <path
+                stroke={mark}
+                strokeWidth="6"
+                strokeDasharray="4 3"
+                strokeLinecap="butt"
+                d="M58 6Q60 23 46 28"
+              />
+            )}
+            {calico && (
+              <path stroke={white} strokeWidth="6" strokeLinecap="butt" d="M58 10L57 16" />
+            )}
+          </g>
+          <path d="M15 34C19 22 36 20 44 21C57 22 60 34 55 43L54 50Q54 55 48 54L46 49L40 53L39 59C38 63 31 63 31 59L30 53H25L24 57C23 61 16 61 16 56Z" />
+          <g stroke="none">
+            {bicolor && (
+              <path
+                fill={white}
+                d="M16 38L35 39Q48 48 56 40L54 50Q54 55 48 54L46 49L40 53L39 59Q35 64 31 59L30 53H25L24 57Q20 62 16 57Z"
+              />
+            )}
+            {calico && <path fill={accent} d="M40 21C53 19 59 28 56 40Q47 42 44 35Z" />}
+            {striped && (
+              <path fill={mark} d="M44 21Q53 28 49 35L40 22ZM52 24Q57 33 54 37L50 30L46 22Z" />
+            )}
+            {!siam && (
+              <path
+                fill={white}
+                d="M17 38Q22 62 36 41L27 37ZM16 54L24 55Q24 61 19 59Q16 59 16 54ZM31 56H39Q40 62 35 62Q30 62 31 56ZM47 49L54 48Q55 55 49 54Z"
+              />
+            )}
+            {siam && (
+              <path
+                fill={mark}
+                d="M16 46L25 50L24 57Q23 60 19 59Q16 59 16 56ZM30 51L41 47L39 59Q39 62 35 62Q31 62 31 59ZM46 47L55 42L54 50Q54 55 48 54Z"
+              />
+            )}
+            <path fill="#38213f20" d="M16 40L48 33Q41 48 25 48L24 57Q23 61 16 58Z" />
+          </g>
+        </>
+      )}
       <path fill={points} d="M5 25Q3 8 6 3Q10 3 21 16Z" />
       <path fill={calico ? accent : points} d="M25 17Q36 5 43 5Q45 14 41 26Z" />
       <path stroke="none" fill="#ffafbc" d="M8 21L7 7Q12 10 16 17ZM29 17L41 9L39 23Z" />
@@ -103,6 +109,15 @@ export function CatPortrait({ coat }: { coat: CatCoat }) {
         />
         <path fill="#ef8391" d="M17 37Q16 35 20 35Q24 35 23 37Q20 41 17 37" />
       </g>
+      {badge === "nila" && (
+        <g stroke="none">
+          <path fill="#b6a8ea" d="M8 21L7 7Q12 10 16 17ZM29 17L41 9L39 23Z" />
+          <path fill="#ffda78" d="M15 14L20 19L26 13Q24 19 20 23Q16 20 15 14" />
+          <path fill="#49eedc" d="M9 18Q15 18 16 23Q11 23 9 18M26 23Q27 18 32 17Q30 22 26 23" />
+          <circle cx="25" cy="46" r="4" fill="#0c93a0" stroke="#ffd374" strokeWidth="1.5" />
+          <path d="M26 44A2.2 2.2 0 1 0 26 48" stroke="#fff7ac" strokeWidth="1.3" fill="none" />
+        </g>
+      )}
     </svg>
   );
 }

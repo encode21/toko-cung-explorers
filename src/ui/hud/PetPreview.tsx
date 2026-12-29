@@ -29,8 +29,10 @@ const previewPose: Record<
   raptor: { scale: 0.83, angle: 1.04, width: 1.42, offset: 0.1 },
   kirana: { scale: 0.97, angle: -0.58, width: 1.04 },
   naga_mecha: { scale: 0.52, angle: -1.014, width: 1.22, offset: -0.14 },
-  naga: { scale: 0.88, angle: 1, width: 1.44, offset: 0.32 },
+  naga: { scale: 0.91, angle: -0.55, width: 1.31, offset: -0.06 },
 };
+// Leave room for a full turn at the widest point of the adult wingbeat.
+const adultPhoenix = { ...previewPose.feniks, scale: 0.515, offset: 0.014, y: -0.61 };
 type Show = {
   kind: PetKind;
   stage: number;
@@ -66,7 +68,7 @@ function Model({
     return () => rig.dispose();
   }, [rig]);
   const displayTime = useRef(0);
-  const holdFront = isCat(kind) || kind === "kirana";
+  const holdFront = isCat(kind) || kind === "kirana" || kind === "naga";
   useEffect(() => {
     // Start face-on when switching coats or revealing a hatchling.
     displayTime.current = 0;
@@ -86,9 +88,12 @@ function Model({
     ? { scale: 1.22 }
     : flight
       ? { scale: 0.409, angle: -0.9, width: 1.24, y: -0.55 }
-      : previewPose[kind];
+      : kind === "feniks" && stage === 3
+        ? adultPhoenix
+        : previewPose[kind];
   const fit = Math.min(1, aspect / width);
-  const framing = (stage === 0 ? 2.54 : stage === 1 ? scale * 1.18 : scale) * fit;
+  const hatchling = kind === "naga" ? 3.55 : 2.54;
+  const framing = (stage === 0 ? hatchling : stage === 1 ? scale * 1.18 : scale) * fit;
   useFrame(({ clock }, dt) => {
     const t = clock.elapsedTime;
     const frame = trickFrame(trick, performance.now());

@@ -64,8 +64,7 @@ export function PetMount({
       : 0;
     flight.beat = false;
     const yaw = bank.current?.parent?.parent?.rotation.y ?? 0;
-    const distance =
-      kind === "kirana" ? rig.root.getWorldPosition(at).distanceTo(camera.position) : 0;
+    const distance = "ready" in rig ? rig.root.getWorldPosition(at).distanceTo(camera.position) : 0;
     rig.animate(
       clock.elapsedTime,
       dt,

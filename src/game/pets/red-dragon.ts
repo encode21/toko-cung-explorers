@@ -24,7 +24,7 @@ const segments = 40,
 
 // The bind pose is a straight spine along +Z. Weights also deform the raised
 // scales and the crest, so the silhouette stays continuous through tight turns.
-function dragonSpine(length: number, mounted: boolean, accessory: number, stage: number) {
+function dragonSpine(length: number, mounted: boolean, wearsCollar: boolean, stage: number) {
   const b = new Pieces();
   const radius = (u: number) =>
     0.222 -
@@ -85,9 +85,9 @@ function dragonSpine(length: number, mounted: boolean, accessory: number, stage:
         );
       }
   }
-  if (accessory >= 2) {
+  if (wearsCollar) {
     const z = zAt(0.16);
-    b.ring(accessory === 3 ? "#e93b45" : "#263852", [0, 0, z], 0.222, 0.036, [0, 0, 0]);
+    b.ring("#263852", [0, 0, z], 0.222, 0.036, [0, 0, 0]);
     b.ring(gold, [0, 0, z + 0.032], 0.224, 0.011, [0, 0, 0]);
     b.ball(gold, [0, -0.271, z], [0.066, 0.071, 0.057]);
   }
@@ -214,12 +214,12 @@ function claw(parent: Group, side: number, front: boolean, stage: number) {
   return { skin, arm, elbow, socket: bones[0]!, side, index: front ? 11 : 25 };
 }
 
-export function redDragonRig(stage: number, accessory: number, mounted: boolean, size: number) {
+export function redDragonRig(stage: number, wearsCollar: boolean, mounted: boolean, size: number) {
   const root = new Group(),
     body = new Group();
   root.scale.setScalar(size);
   const length = [2.12, 2.88, 3.65, 4.215][stage]!;
-  const { skin, bones } = dragonSpine(length, mounted, accessory, stage);
+  const { skin, bones } = dragonSpine(length, mounted, wearsCollar, stage);
   root.add(skin, body);
   const face = redDragonHead(root, stage, mounted);
   face.head.name = "DragonHead";

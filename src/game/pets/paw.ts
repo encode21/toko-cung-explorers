@@ -117,8 +117,6 @@ export function pawChain(thigh: Group, paw: Mesh, front: boolean, side: number, 
     down: number,
     forward: number,
     toe: number,
-    air = 0,
-    tuck = 0,
     trickBend = 0,
   ) {
     const { stride: travel, lift, roll } = gait.paw(front, side);
@@ -127,34 +125,25 @@ export function pawChain(thigh: Group, paw: Mesh, front: boolean, side: number, 
     // Scapula glides with the reaching forefoot. Opposite sides of the
     // chest and pelvis rotate in counterpoint, then the head and tail follow.
     const glide =
-      (1 - air) *
-      (stride * (front ? 0.29 : 0.23) - thigh.position.x * (front ? gait.shoulders : gait.hips));
+      stride * (front ? 0.29 : 0.23) - thigh.position.x * (front ? gait.shoulders : gait.hips);
     thigh.position.z = z + glide;
     down -= glide * Math.sin(pitch);
-    forward += stride * (1 - air) + z - (z + glide) * Math.cos(pitch);
+    forward += stride + z - (z + glide) * Math.cos(pitch);
     const distance = Math.hypot(forward, down);
     const bend = softKnee(distance, length);
     const angle = MathUtils.lerp(bend, 0.325 + 0.52 * lift, gait.moving * 0.33) * (front ? 1 : -1);
-    const scale = MathUtils.lerp(distance / (2 * length * Math.cos(angle)), 1, air);
+    const scale = distance / (2 * length * Math.cos(angle));
     // The hock closes in recovery and opens under load (92–146 degrees).
-    const flex =
-      (front
-        ? -0.071 - 0.355 * lift
-        : 0.3 + 0.16 * (1 - gait.run) + (0.3 + 0.16 * gait.run) * lift) *
-      (1 - air);
+    const flex = front
+      ? -0.071 - 0.355 * lift
+      : 0.3 + 0.16 * (1 - gait.run) + (0.3 + 0.16 * gait.run) * lift;
     const upperAngle = -Math.atan2(forward, down) + angle - pitch;
-    const hip = front ? 0.236 - 0.74 * tuck : 1.18 + 0.61 * tuck;
-    const knee = front ? 0.857 + 1.17 * tuck : -0.506 - 0.97 * tuck;
-    thigh.rotation.x = MathUtils.lerp(upperAngle, hip, air);
-    shin.rotation.x = MathUtils.lerp(-2 * angle + flex, knee, air) + trickBend;
+    thigh.rotation.x = upperAngle;
+    shin.rotation.x = -2 * angle + flex + trickBend;
     hock.rotation.x = -2 * flex;
     shin.position.y = -length * scale;
     hock.position.y = paw.position.y = (-0.5 * length * scale) / Math.cos(flex);
-    paw.rotation.x = MathUtils.lerp(
-      toe + roll - pitch - upperAngle + 2 * angle + flex,
-      -0.44 + (front ? 0.39 : 0.93) * tuck,
-      air,
-    );
+    paw.rotation.x = toe + roll - pitch - upperAngle + 2 * angle + flex;
     deform(shin.rotation.x, flex, scale);
   }
   return { thigh, paw, front, side, z, place };

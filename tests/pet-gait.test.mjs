@@ -4,17 +4,8 @@ import { Box3, Vector3 } from "three";
 import { companionRig } from "../src/game/pets/companion.ts";
 import { GroundGait } from "../src/game/pets/gait.ts";
 
-const animals = [
-  "doberman",
-  "poodle",
-  "samoyed",
-  "shiba",
-  "husky",
-  "oyen",
-  "persia",
-  "kucing",
-  "naga",
-];
+// Skinned strides and biped hatchlings are covered in pet-dragon.test.mjs.
+const animals = ["doberman", "poodle", "samoyed", "shiba", "husky", "oyen", "persia", "kucing"];
 const names = ["FrontLeft", "RearLeft", "FrontRight", "RearRight"];
 
 test("the gait clock keeps its cadence at different frame rates and blends into a sprint", () => {
@@ -75,14 +66,10 @@ test("paw tracks stay separate across all ages, and hocks bend in the anatomical
     }
 });
 
-test("a planted paw holds its world position while moving or carrying a rider", () => {
+test("a planted paw holds its world position from walking to sprinting", () => {
   for (const kind of animals)
-    for (const [speed, mounted] of [
-      [1.2, false],
-      [3.9, false],
-      [7, true],
-    ]) {
-      const rig = companionRig(kind, 3, 1, mounted && kind === "naga");
+    for (const speed of [1.2, 3.9, 7]) {
+      const rig = companionRig(kind, 3);
       try {
         const legs = names.map((name) => ({
           paw: rig.root.getObjectByName(name + "Paw"),

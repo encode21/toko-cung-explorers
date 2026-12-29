@@ -1,10 +1,9 @@
+import { PetRideIcon } from "./PetRideIcon";
 import { ParcelArt } from "./ParcelArt";
 import { PurchaseAmount } from "@/ui/game-ui/PurchaseAmount";
 import { useGameSettings, useModernHud } from "@/state/game-settings";
 import { useEasyJobs, fruitSaleValue, fishSaleValue } from "@/game/easyjobs/store";
 import {
-  PawPrint,
-  PlaneLanding,
   LogOut,
   Anchor,
   Ship,
@@ -67,8 +66,10 @@ import { useTouchControls } from "@/hooks/use-touch";
 import { HOME_COMPUTER_SEAT } from "@/game/home/seats";
 import "./context-actions.css";
 
-function isPetRideAction(id: string) {
-  return id === "pet:mount" || id === "pet:dismount";
+function petRideAction({ id, label }: ContextAction) {
+  if (id === "pet:mount") return "mount";
+  if (id === "pet:dismount") return label === "Mendarat" ? "land" : "dismount";
+  return null;
 }
 
 function isShowroomVehicleAction(action: ContextAction) {
@@ -246,8 +247,6 @@ function ContextObjectIcon({ id, label, title, vehicleIcon, homeDoor }: ContextA
       </svg>
     );
   }
-  if (isPetRideAction(id))
-    return label === "Mendarat" ? <PlaneLanding aria-hidden /> : <PawPrint aria-hidden />;
   if (id === "pulang:window") {
     const opening = label === "Buka";
     return (
@@ -322,7 +321,7 @@ export function ContextActionButton() {
     : action?.id.startsWith("delivery-take:") || action?.id.startsWith("delivery-piles:")
       ? action.label
       : null;
-  const petRide = action && isPetRideAction(action.id);
+  const petRide = action && petRideAction(action);
   const shopping =
     modern && action?.id.startsWith("pasar:") && !action.id.startsWith("pasar:talk:");
   const hook = actions.find((a) => a.id === "world:fishing:coast" && a !== action);
@@ -394,6 +393,8 @@ export function ContextActionButton() {
             >
               {busy ? (
                 <LoaderCircle className="animate-spin" aria-hidden />
+              ) : petRide ? (
+                <PetRideIcon action={petRide} />
               ) : parcel ? (
                 <ParcelArt />
               ) : sale ? (
@@ -401,9 +402,15 @@ export function ContextActionButton() {
               ) : (
                 <ContextObjectIcon {...action} />
               )}
-              {(shopping || parcel || petRide) && touch ? (
+              {petRide ? (
+                !touch && (
+                  <span className="context-key" aria-hidden>
+                    <kbd>F</kbd>
+                  </span>
+                )
+              ) : (shopping || parcel) && touch ? (
                 <span className="hud-action-caption" aria-hidden>
-                  {petRide ? label : (parcel ?? "Belanja")}
+                  {parcel ?? "Belanja"}
                 </span>
               ) : (
                 !touch &&
