@@ -435,7 +435,7 @@ export function GameCanvas() {
                     </StoreInteriorVisibility>
                   )}
                   <RemotePlayers />
-                  {(city || gang || home || petHouse) && <Pets />}
+                  {(city || gang || home || petHouse || bromo) && <Pets />}
                   {(city || bromo) && <BarnFind bromo={bromo} />}
                 </Physics>
               </Suspense>

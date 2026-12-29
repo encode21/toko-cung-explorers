@@ -365,6 +365,7 @@ function Plume() {
       (m as T.Sprite).material.opacity = 0.68 * Math.min(1, a * 14) * (1 - a) ** 1.65;
     });
     const car = ownVehicle();
+    const trail = car?.model === "sport-bike";
     const p = car && canExploreBromo(car) && renderedVehicles.get(car.id);
     const onGround = p && touchingSand(p) && !reducedMotion();
     if (chips.current) {
@@ -378,9 +379,9 @@ function Plume() {
           const a = (t * 2.1 + i * 0.137) % 1;
           m.visible = i < 3 + 7 * stony;
           m.position.set(
-            (i % 2 ? 1 : -1) * (0.85 + a * (0.3 + (i % 3) * 0.5)),
+            (i % 2 ? 1 : -1) * ((trail ? 0.06 : 0.85) + a * (0.3 + (i % 3) * 0.5)),
             0.12 + 4 * a * (1 - a) * (0.25 + (i % 4) * 0.16) * force,
-            (i % 4 < 2 ? -1.4 : 1.2) - a * (1.5 + (i % 5) * 0.5) * force,
+            (trail ? -0.82 : i % 4 < 2 ? -1.4 : 1.2) - a * (1.5 + (i % 5) * 0.5) * force,
           );
           m.rotation.set(t * 9 + i, t * 7, i);
         });
@@ -394,8 +395,12 @@ function Plume() {
     dust.current.rotation.y = p.yaw;
     dust.current.children.forEach((m, i) => {
       const a = (t * 1.4 + i / 10) % 1;
-      m.position.set((i % 2 ? 1 : -1) * (0.84 + a * 0.65), a * 0.92, -1.52 - a * p.speed * 0.48);
-      m.scale.setScalar(1 + a * 3.4);
+      m.position.set(
+        (i % 2 ? 1 : -1) * ((trail ? 0 : 0.84) + a * 0.65),
+        a * 0.92,
+        (trail ? -0.82 : -1.52) - a * p.speed * 0.48,
+      );
+      m.scale.setScalar((1 + a * 3.4) * (trail ? 0.56 : 1));
       (m as T.Sprite).material.opacity = dry * 0.4 * (1 - a);
     });
   });
@@ -555,7 +560,7 @@ export default function BromoScene() {
         x={-8452}
         z={-1844}
         yaw={2.18}
-        label={"Khusus jip & Fulus Reptil\nMobil lain parkir di pos"}
+        label={"Jip, Reptil & Trail MX\nLainnya parkir di pos"}
       />
       {signed.map(([label, x, z]) =>
         label === "Gua Kaldera" ? (

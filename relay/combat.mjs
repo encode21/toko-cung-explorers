@@ -10,6 +10,10 @@ import {
   moveBody,
   rayMap,
   swords,
+  guardians,
+  riseTicks,
+  huntLevels,
+  swordCooldown,
   weapons,
   spreadOf,
   eyeHeight,
@@ -57,7 +61,7 @@ function spawn(m, p) {
     ammo: [weapons[p.kit]?.ammo ?? 0, 12],
     fuel: 100,
     ack: -1,
-    shield: 0,
+    shield: m.mode === "hunt" && p.kit === 2 ? 25 : 0,
     reload: 0,
     attack: 0,
     slide: 0,
@@ -73,6 +77,8 @@ function spawn(m, p) {
     moveCD: 0,
     cd1: 0,
     cd2: 0,
+    cd3: 0,
+    cast: null,
     respawn: 0,
     immune: 1,
     slow: 0,
@@ -102,7 +108,8 @@ function emit(m, kind, p, x = p.x, y = p.y, z = p.z) {
 function round(m) {
   m.round++;
   m.roundTick = 0;
-  m.map = bounds(m.gun, m.size, m.stage, m.mode === "hunt");
+  // The two optional challenges start directly in the throne room.
+  m.map = bounds(m.gun, m.size, Math.min(m.stage, 3), m.mode === "hunt");
   m.nades = [];
   m.bomb = null;
   // Teams take turns to attack.
@@ -126,6 +133,12 @@ function round(m) {
   for (const p of m.players) if (p.team >= 0 && !p.waiting) spawn(m, p);
   if (m.mode !== "hunt") return;
   const { depth, trail } = m.map;
+  if (m.stage >= 4) {
+    trail.phase = "fight";
+    for (const p of m.players) p.z = 8;
+    m.pickups = [-8, 8].map((x) => ({ x, z: 0 }));
+    return encounter(m);
+  }
   m.pickups = [0.55, 0.085].map((t, i) => {
     const z = depth + trail.length * t;
     return { x: trailX(m.map, z) + (i ? -1.9 : 2.3), z };
@@ -138,7 +151,7 @@ function encounter(m) {
   const n = m.players.filter((p) => !p.waiting).length;
   function enemy(type, x, z, power, boss = false) {
     const id = (guards ? "guard-" : "mob-") + m.stage + "-" + m.bots.length;
-    const hp = Math.round(power * (1 + 0.42 * (n - 1)));
+    const hp = Math.round(power * (1 + 0.42 * (n - 1)) * huntLevels[m.level ?? 1].health);
     const radius = boss ? 1.35 : type === 1 ? 0.85 : 0.62;
     m.bots.push({
       id,
@@ -149,8 +162,9 @@ function encounter(m) {
       hp,
       max: hp,
       boss,
+      rise: riseTicks(boss),
       radius,
-      name: ["Genderuwo", "Buto Ijo", "Raksasa Kaldera"][type],
+      name: guardians[type],
       team: 1,
       slow: 0,
       flash: 0,
@@ -164,7 +178,7 @@ function encounter(m) {
       side: m.bots.length % 2 ? -1 : 1,
       turn: 0,
       stagger: 0,
-      poise: Math.round((boss ? (type === 2 ? 230 : 160) : 48) * (1 + 0.42 * (n - 1))),
+      poise: Math.round((boss ? 90 + 70 * type : 48) * (1 + 0.42 * (n - 1))),
       down: 0,
       swing: 0,
       pose: "",
@@ -178,6 +192,7 @@ function encounter(m) {
     }
     return;
   }
+  if (m.stage >= 4) return enemy(m.stage - 1, 0, -3, m.stage === 4 ? 1120 : 1400, true);
   if (m.stage === 3) enemy(2, 0, -5, 900, true);
   if (m.stage === 2) enemy(1, 0, -5, 520, true);
   const count = [2, 2, 1, 0][m.stage] + n - 1;
@@ -190,6 +205,7 @@ function encounter(m) {
     );
 }
 export function retry(m) {
+  m.score[0] = m.stage;
   for (const p of m.players) p.waiting = false;
   m.winner = null;
   m.reason = "";
@@ -262,7 +278,7 @@ function infuse(m, p, b) {
   }
 }
 function hurt(m, p, a, amount, weight = 1, head = false, kit = p.slot ? 4 : p.kit) {
-  if (!a || a.hp <= 0 || a.immune > 0 || a.offline) return 0;
+  if (!a || a.hp <= 0 || a.rise > 0 || a.immune > 0 || a.offline) return 0;
   if (a.dash > 0) {
     // Slipping a real blow at the last moment opens a counter. Hazards do not count.
     if (!m.gun && weight && p.id && !a.focus) {
@@ -563,6 +579,120 @@ function visible(m, p, a) {
     ) >= dist
   );
 }
+function protect(m, p, radius, heal, shield) {
+  for (const ally of m.players) {
+    if (
+      ally.team !== p.team ||
+      ally.hp <= 0 ||
+      ally.waiting ||
+      ally.offline ||
+      distance(ally, p) > radius
+    )
+      continue;
+    ally.shield = Math.max(ally.shield, shield);
+    const amount = Math.min(ally.max - ally.hp, heal);
+    if (amount <= 0) continue;
+    ally.hp += amount;
+    emit(m, "heal", ally, ally.x, 1.7, ally.z);
+    m.effects.at(-1).amount = amount;
+  }
+}
+
+// Each hit is resolved against the current positions, on a fixed 30 Hz timeline.
+function dungeonCast(m, p, foes, sweep) {
+  const cast = p.cast;
+  const { skill, yaw } = cast;
+  const frame = cast.frame++;
+  const sword = swords[p.kit];
+  const power = sword.damage[skill - 1];
+  const fx = Math.sin(yaw),
+    fz = -Math.cos(yaw);
+  function pose(name, frames) {
+    p.pose = name;
+    p.swing = p.swingMax = frames * DT;
+    emit(m, name, p);
+  }
+  if (frame === 0) {
+    pose(["vault", "windcut", "rush"][skill - 1], [12, 6, 6][skill - 1]);
+    if (skill === 1) p.vy = 6.4;
+    if (skill === 3 || (skill === 1 && p.kit === 1) || (skill === 2 && p.kit === 3)) {
+      let travel = skill === 3 ? 4.1 : 3;
+      for (const a of foes) {
+        const d = distance(a, p);
+        if ((a.x - p.x) * fx + (a.z - p.z) * fz >= d * 0.72)
+          travel = Math.min(travel, d - a.radius - 1);
+      }
+      p.dx = fx;
+      p.dz = fz;
+      p.dash = Math.max(0, travel) / 22;
+    }
+    return;
+  }
+  if (skill === 1) {
+    if (![12, 16, 20].includes(frame)) return;
+    if (frame === 12) {
+      pose("skill1", 11);
+      cast.x = p.x;
+      cast.z = p.z;
+      cast.hit = [];
+      if (p.kit === 4) protect(m, p, 4, 28, 0);
+    }
+    // The wave keeps its original bearing even when the camera turns.
+    const reach = 1.45 + (frame - 12) * 0.72;
+    const center = { x: cast.x + fx * reach, z: cast.z + fz * reach };
+    if (visible(m, cast, center)) {
+      emit(m, "rift", p, center.x, 0, center.z);
+      for (const a of foes) {
+        if (
+          cast.hit.includes(a.id) ||
+          distance(center, a) > 2.05 + a.radius ||
+          !visible(m, cast, a)
+        )
+          continue;
+        const dealt = hurt(m, p, a, Math.round(power * (p.focus > 0 ? 1.35 : 1)));
+        if (!dealt) continue;
+        cast.hit.push(a.id);
+        if (p.kit === 1) emit(m, "bolt", p, a.x, 1, a.z);
+        if (p.kit === 2) a.slow = 2.4;
+        if (p.kit === 3) p.hp = Math.min(p.max, p.hp + Math.min(12, dealt));
+        infuse(m, p, a);
+      }
+    }
+    if (frame === 20) {
+      if (cast.hit.length) p.focus = 0;
+      p.cast = null;
+    }
+    return;
+  }
+  const ultimate = skill === 3;
+  const range = ultimate ? sword.radius : 4;
+  const slice = Math.floor(power / (ultimate ? 6 : 3));
+  if (ultimate && frame === 6) {
+    pose("whirl", 8);
+    sweep(range, slice, -1.1);
+  }
+  if (frame === (ultimate ? 14 : 6)) {
+    const duration = ultimate ? 24 : 18;
+    pose("launch", ultimate ? 11 : 10);
+    p.vy = 16 * duration * DT;
+    sweep(range, slice, -1.1, (a) => {
+      if (a.boss || !a.hp) return;
+      a.wind = a.speed = a.swing = a.vx = a.vz = 0;
+      a.air = duration;
+      a.vy = p.vy;
+    });
+  }
+  if (ultimate && frame === 25) {
+    pose("skycut", 7);
+    sweep(range, slice, -1.1);
+  }
+  if (frame === (ultimate ? 32 : 16)) pose("plunge", ultimate ? 6 : 8);
+  if (frame !== (ultimate ? 38 : 24)) return;
+  p.cast = null;
+  pose("skill" + skill, 9);
+  return power - slice * (ultimate ? 3 : 1);
+}
+
 function blade(m, p, i, press) {
   if (press.parry && p.guardCD <= 0) {
     p.parry = 0.46;
@@ -571,7 +701,7 @@ function blade(m, p, i, press) {
     emit(m, "parry", p);
   }
   const foes = (m.mode === "hunt" ? m.bots : m.players).filter(
-    (a) => a.hp > 0 && a.team !== p.team && a.team >= 0 && !a.waiting,
+    (a) => a.hp > 0 && !a.rise && a.team !== p.team && a.team >= 0 && !a.waiting,
   );
   const fx = Math.sin(p.yaw),
     fz = -Math.cos(p.yaw);
@@ -588,8 +718,8 @@ function blade(m, p, i, press) {
       const amount = hurt(m, p, a, Math.round(power * boost), weight);
       if (!amount) continue;
       p.focus = 0;
+      if (p.pose.startsWith("skill")) infuse(m, p, a);
       extra?.(a, amount);
-      if (p.pose === "skill1" || p.pose === "skill2") infuse(m, p, a);
     }
   }
   function swing(pose) {
@@ -607,8 +737,21 @@ function blade(m, p, i, press) {
     p.pose = pose;
     emit(m, pose, p);
   }
+  if (p.cast) {
+    if (press.dash && p.dash > 0) {
+      p.cast = null;
+      p.pose = "";
+      p.swing = 0;
+      p.attack = p.dash;
+    } else {
+      const skill = p.cast.skill;
+      const power = dungeonCast(m, p, foes, sweep);
+      if (power) release(skill, power);
+    }
+    return;
+  }
   // A dodge drops the current swing, so it is always a way out.
-  if (p.dash > 0 && p.pose !== "skill1" && p.pose !== "skill2") {
+  if (p.dash > 0 && !p.pose.startsWith("skill")) {
     p.strike = p.charge = p.swing = 0;
     p.attack = Math.min(p.attack, p.dash);
   }
@@ -623,7 +766,14 @@ function blade(m, p, i, press) {
   }
   if (press.fire) p.queued = 0.3;
   if (p.attack > 0 || p.parry > 0) return;
-  const skill = press.one && p.cd1 <= 0 ? 1 : press.two && p.cd2 <= 0 ? 2 : 0;
+  const skill =
+    press.ultimate && p.cd3 <= 0
+      ? 3
+      : press.one && p.cd1 <= 0
+        ? 1
+        : press.two && p.cd2 <= 0
+          ? 2
+          : 0;
   if (!skill) {
     if (p.charge > 0) {
       if (i.fire && p.charge < 1.7) p.charge += DT;
@@ -637,55 +787,97 @@ function blade(m, p, i, press) {
     return;
   }
   p.strike = p.charge = p.comboT = p.queued = 0;
-  if (skill === 1) p.cd1 = 5;
-  if (skill === 2) p.cd2 = 8;
-  p.attack = p.swing = p.swingMax = 0.66;
+  p["cd" + skill] = swordCooldown[skill - 1];
   p.immune = 0;
+  if (m.mode === "hunt") {
+    p.cast = { skill, frame: 0, yaw: p.yaw };
+    p.attack = [23, 33, 47][skill - 1] * DT;
+    dungeonCast(m, p, foes, sweep);
+    return;
+  }
+  p.attack = p.swing = p.swingMax = skill === 3 ? 1 : skill === 2 ? 0.72 : 0.58;
   p.pose = "skill" + skill;
   emit(m, p.pose, p);
-  if (skill === 1) {
-    if (p.kit === 0) sweep(4, 40, -0.4);
-    if (p.kit === 1) {
-      sweep(5, 33, 0.65);
-      p.dash = 0.18;
-      p.dx = fx;
-      p.dz = fz;
-    }
-    if (p.kit === 2) sweep(4.2, 28, 0.16, (a) => (a.slow = 2.4));
-    if (p.kit === 3)
-      sweep(3.6, 26, 0.25, (_, amt) => (p.hp = Math.min(100, p.hp + Math.min(12, amt))));
-    if (p.kit === 4) p.hp = Math.min(100, p.hp + 28);
-  } else {
-    if (p.kit === 0) p.trail = 2.6;
-    if (p.kit === 1) {
-      let next = p;
-      for (let n = 0; n < 3; n++) {
-        const origin = next;
-        next = foes
-          .filter((a) => distance(origin, a) < 7 && visible(m, origin, a))
-          .sort((a, b) => distance(origin, a) - distance(origin, b))[0];
-        if (!next) break;
-        foes.splice(foes.indexOf(next), 1);
-        if (hurt(m, p, next, 30)) infuse(m, p, next);
-        emit(m, "bolt", p, next.x, 1, next.z);
+  release(skill, swords[p.kit].damage[skill - 1]);
+  function release(skill, power) {
+    const sword = swords[p.kit];
+    const hunt = m.mode === "hunt";
+    if (skill === 3) {
+      sweep(
+        sword.radius,
+        power,
+        -1.1,
+        (a, dealt) => {
+          if (p.kit === 1) emit(m, "bolt", p, a.x, 1, a.z);
+          if (p.kit === 2) a.slow = 4;
+          if (p.kit === 3) {
+            p.hp = Math.min(p.max, p.hp + Math.min(14, dealt));
+            if (!a.boss)
+              for (let n = 0; n < 8 && distance(a, p) > 1.6; n++)
+                moveBody(a, m.map, (p.x - a.x) * 0.15, (p.z - a.z) * 0.15);
+          }
+        },
+        2,
+      );
+      if (p.kit === 0) p.trail = 4;
+      if (p.kit === 2) protect(m, p, sword.radius, 0, 50);
+      if (p.kit === 4) protect(m, p, sword.radius, 45, 0);
+    } else if (skill === 1) {
+      if (p.kit === 0) sweep(4, power, -0.4);
+      if (p.kit === 1) {
+        sweep(5, power, 0.65);
+        p.dash = 0.18;
+        p.dx = fx;
+        p.dz = fz;
       }
+      if (p.kit === 2) sweep(4.2, power, 0.16, (a) => (a.slow = 2.4));
+      if (p.kit === 3)
+        sweep(3.6, power, 0.25, (_, amt) => (p.hp = Math.min(100, p.hp + Math.min(12, amt))));
+      if (p.kit === 4) {
+        protect(m, p, 4, 28, 0);
+        sweep(3, power, -1.1);
+      }
+    } else {
+      if (p.kit === 0) {
+        sweep(hunt ? 4 : 2.6, power, -1.1);
+        p.trail = 2.6;
+      }
+      if (p.kit === 1) {
+        let next = p;
+        for (let n = 0; n < 3; n++) {
+          const origin = next;
+          next = foes
+            .filter((a) => distance(origin, a) < 7 && visible(m, origin, a))
+            .sort((a, b) => distance(origin, a) - distance(origin, b))[0];
+          if (!next) break;
+          foes.splice(foes.indexOf(next), 1);
+          if (hurt(m, p, next, power)) infuse(m, p, next);
+          emit(m, "bolt", p, next.x, 1, next.z);
+        }
+      }
+      if (p.kit === 2) {
+        protect(m, p, 3, 0, 35);
+        sweep(hunt ? 4 : 3, power, -1.1);
+      }
+      if (p.kit === 3) {
+        if (hunt) return sweep(4, power, -1.1);
+        sweep(6, power, 0.8);
+        p.dash = 0.28;
+        p.dx = fx;
+        p.dz = fz;
+      }
+      if (p.kit === 4)
+        sweep(hunt ? 4 : 5.5, power, -1.1, (a) => {
+          if (hunt && a.boss) return;
+          for (let n = 0; n < 8; n++)
+            moveBody(
+              a,
+              m.map,
+              ((a.x - p.x) / Math.max(0.1, distance(a, p))) * 0.45,
+              ((a.z - p.z) / Math.max(0.1, distance(a, p))) * 0.45,
+            );
+        });
     }
-    if (p.kit === 2) p.shield = 35;
-    if (p.kit === 3) {
-      p.dash = 0.28;
-      p.dx = fx;
-      p.dz = fz;
-    }
-    if (p.kit === 4)
-      sweep(5.5, 25, -1.1, (a) => {
-        for (let n = 0; n < 8; n++)
-          moveBody(
-            a,
-            m.map,
-            ((a.x - p.x) / Math.max(0.1, distance(a, p))) * 0.45,
-            ((a.z - p.z) / Math.max(0.1, distance(a, p))) * 0.45,
-          );
-      });
   }
 }
 // Additional impact centers are locked with the first mark, even if the target dodges.
@@ -697,6 +889,17 @@ function windup(b, target, rage, d, fx, fz) {
   if (b.type === 0) {
     b.pose = "claw";
     b.windMax = 0.8;
+  } else if (b.type === 3 || (b.type === 4 && b.turn % 2 === 1)) {
+    // Ice closes a ring around the target. The eclipse leaves diagonal escape lanes.
+    const ice = b.type === 3;
+    b.pose = ice ? "throw" : "slam";
+    b.windMax = rage ? 0.96 : 1.24;
+    b.area = ice ? 1.7 : 2;
+    const count = ice ? 6 : 4;
+    for (let i = 0; i < count; i++) {
+      const angle = (i * 2 * Math.PI) / count + (ice ? b.turn * 0.48 : 0);
+      b.marks.push({ x: target.x + Math.cos(angle) * 4, z: target.z + Math.sin(angle) * 4 });
+    }
   } else if (b.type === 1) {
     b.pose = "throw";
     b.windMax = rage ? 0.8 : 0.96;
@@ -726,8 +929,22 @@ function windup(b, target, rage, d, fx, fz) {
   b.wind = b.windMax;
 }
 function monster(m, b, heroes) {
-  for (const k of ["attack", "slow", "flash", "swing"]) b[k] = Math.max(0, b[k] - DT);
   if (b.hp <= 0 || !heroes.length) return;
+  if (b.rise > 0) {
+    if (b.rise === riseTicks(b.boss)) {
+      if (m.map.trail.phase === "guards" && heroes.every((p) => distance(p, b) > 18)) return;
+      emit(m, "emerge", b);
+    }
+    b.rise--;
+    return;
+  }
+  for (const k of ["attack", "slow", "flash", "swing"]) b[k] = Math.max(0, b[k] - DT);
+  if (b.air > 0) {
+    b.y += (b.vy - 16 * DT) * DT;
+    b.vy -= 32 * DT;
+    if (--b.air === 0) b.y = b.vy = 0;
+    return;
+  }
   if (b.down > 0) {
     b.down = Math.max(0, b.down - DT);
     if (!b.down) b.stagger = 0;
@@ -740,8 +957,8 @@ function monster(m, b, heroes) {
     b.awake = true;
   }
   const rage = b.boss && b.hp < b.max / 2;
-  const ranged = b.type === 1;
-  const reach = ranged ? 10 : b.type === 2 ? 12 : b.radius + 2.6;
+  const ranged = b.type === 1 || b.type === 3;
+  const reach = ranged ? 10 : b.type >= 2 ? 12 : b.radius + 2.6;
   const target = b.wind > 0 ? b.aim : a;
   const d = distance(target, b) || 0.01;
   const fx = (target.x - b.x) / d,
@@ -764,7 +981,14 @@ function monster(m, b, heroes) {
       const centers = [b.aim, ...b.marks];
       for (const t of heroes)
         if (clear && centers.some((v) => distance(v, t) < b.area) && visible(m, b, t))
-          hurt(m, b, t, b.boss ? 29 : 14);
+          hurt(
+            m,
+            b,
+            t,
+            Math.round(
+              (b.boss ? 29 + Math.max(0, b.type - 2) * 4 : 14) * huntLevels[m.level ?? 1].damage,
+            ),
+          );
       emit(m, "slam", b, b.aim.x, 0, b.aim.z);
     }
   } else if (d <= reach && clear && b.attack <= 0) {
@@ -781,7 +1005,7 @@ function monster(m, b, heroes) {
   let vx = fx * forward - fz * strafe,
     vz = fz * forward + fx * strafe;
   for (const other of m.bots) {
-    if (other === b || other.hp <= 0) continue;
+    if (other === b || other.hp <= 0 || other.rise) continue;
     const gap = distance(b, other);
     const overlap = b.radius + other.radius + 0.36 - gap;
     if (overlap > 0) {
@@ -880,6 +1104,7 @@ export function tick(m, inputs) {
       "swing",
       "cd1",
       "cd2",
+      "cd3",
       "comboT",
       "queued",
       "focus",

@@ -206,6 +206,7 @@ import { companionPose } from "@/game/club/performers";
 import { clubSeatById } from "@/game/club/venue-layout";
 import { connectionId } from "@/net/channel-store";
 import { HeldCarton } from "@/game/avatar/HeldCarton";
+import { KalderaBlade } from "@/game/arena/KalderaBlade";
 import { BaseAvatarV2 } from "@/game/avatar/BaseAvatarV2";
 import type { AvatarAnimation } from "@/game/avatar/avatar-source";
 import { INTERACTABLES } from "@/game/interactions/interactables";
@@ -2303,11 +2304,13 @@ export function Player() {
     if (recovering && usePetRide.getState().look) stopRide();
     const ridingLook = usePetRide.getState().look;
     const onPet = !!ridingLook;
+    // Pet flight targets are measured from the terrain, even above the high caldera.
+    const petHeight = onPet && inBromo(wp.x, wp.z) ? wp.y - elevation(wp.x, wp.z) : wp.y;
     if (ridingLook && hasWings(decodePet(ridingLook).kind)) {
-      if (useControls.getState().consumeJump() && !locked) liftPet(wp.y);
+      if (useControls.getState().consumeJump() && !locked) liftPet(petHeight);
       jump.current.anticipation = 0;
     }
-    const petVy = onPet ? flightSpeed(wp.y, vel.y, grounded, delta) : null;
+    const petVy = onPet ? flightSpeed(petHeight, vel.y, grounded, delta) : null;
     if (onPet) speed = (petVy !== null ? 10 : running ? 8 : 6.4) * Math.max(0.25, analog);
     const previousSwim = swim.current;
     const controls = useControls.getState();
@@ -3336,6 +3339,9 @@ export function Player() {
         <group ref={visual} position={[0, -0.83, 0]}>
           <DungeonParcel />
           <group name="CharacterVisual" ref={avatarVisual} scale={1}>
+            {!jetSki && !petMount && !onHorse && !inTransit && !cameraOpen && (
+              <KalderaBlade id={connectionId} />
+            )}
             {jetSki ? (
               <JetSkiMount index={jetSki.index}>
                 <BaseAvatarV2

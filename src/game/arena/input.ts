@@ -71,7 +71,15 @@ export function bindCombat(
         KeyG: "nade",
         KeyX: "use",
       }
-    : { Space: "dash", KeyQ: "one", KeyE: "two", KeyF: "lock", ShiftLeft: "run", KeyR: "parry" };
+    : {
+        Space: "dash",
+        KeyQ: "one",
+        KeyE: "two",
+        KeyX: "ultimate",
+        KeyF: "lock",
+        ShiftLeft: "run",
+        KeyR: "parry",
+      };
   const key = (e: KeyboardEvent) => {
     if (e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
     const down = e.type === "keydown";
@@ -94,15 +102,20 @@ export function bindCombat(
     }
   };
   const mouse = (e: MouseEvent) => {
-    if (document.pointerLockElement) look(e.movementX, e.movementY, m.gun);
+    if (m.gun && document.pointerLockElement) look(e.movementX, e.movementY, m.gun);
   };
   const up = (e: MouseEvent) => action(e.button === 2 ? (m.gun ? "aim" : "parry") : "fire", false);
   const release = () => {
     resetInput();
     held.clear();
+    if (!m.gun) {
+      useArena.setState({ locked: false });
+      if (document.pointerLockElement) document.exitPointerLock?.();
+    }
   };
   const unlock = () => {
-    if (!document.pointerLockElement) useArena.setState({ menu: true });
+    if (!document.pointerLockElement && (m.gun || useArena.getState().locked))
+      useArena.setState({ menu: true, locked: false });
   };
   document.addEventListener("pointerlockchange", unlock);
   let last = -Infinity;
@@ -129,6 +142,6 @@ export function bindCombat(
     window.removeEventListener("keyup", key, true);
     window.removeEventListener("blur", release);
     document.removeEventListener("pointerlockchange", unlock);
-    if (document.pointerLockElement) document.exitPointerLock();
+    if (m.gun && document.pointerLockElement) document.exitPointerLock();
   };
 }

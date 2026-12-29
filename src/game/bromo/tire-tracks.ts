@@ -20,9 +20,13 @@ function wheelContacts(car: Car) {
     side,
     axle,
     width:
-      car.model === "bromo-jeep"
-        ? 0.327
-        : 0.463 * (1 + widths[axle > 0 ? "front" : "rear"].width / 100),
+      car.model === "sport-bike"
+        ? axle > 0
+          ? 0.09
+          : 0.13
+        : car.model === "bromo-jeep"
+          ? 0.327
+          : 0.463 * (1 + widths[axle > 0 ? "front" : "rear"].width / 100),
     left: new T.Vector3(),
     right: new T.Vector3(),
     along: axle,
@@ -38,7 +42,7 @@ type Stroke = {
   wheels: ReturnType<typeof wheelContacts>;
 };
 
-/** Four contact patches in one bounded ribbon buffer. Each quad owns both ends, so
+/** All contact patches in one bounded ribbon buffer. Each quad owns both ends, so
  * wrapping, changing vehicles and skipping air time can never join unrelated ruts. */
 export function createTireTracks(capacity = 2048) {
   const geometry = new T.BufferGeometry();

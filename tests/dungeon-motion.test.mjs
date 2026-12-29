@@ -4,7 +4,21 @@ import test from "node:test";
 import { AnimationMixer, Euler, MathUtils, Quaternion, Vector3 } from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
-import { dungeonStride, dungeonStroke } from "../src/game/arena/dungeon-motion.ts";
+import { dungeonStride, dungeonStroke, guardianRise } from "../src/game/arena/dungeon-motion.ts";
+import { riseTicks } from "../relay/arena-world.mjs";
+
+test("dormant guardians stay buried and interpolate only one relay packet when surfacing", () => {
+  for (const boss of [false, true]) {
+    const total = riseTicks(boss);
+    const b = { boss, rise: total };
+    assert.equal(guardianRise(b, 1), 0);
+    b.rise--;
+    assert.ok(guardianRise(b, 1 / 60) > guardianRise(b, 0));
+    assert.equal(guardianRise(b, 2), 3 / total);
+    b.rise = 0;
+    assert.equal(guardianRise(b, 0), 1);
+  }
+});
 
 test("a dungeon overhead stroke winds up and settles at the same angle across frame rates", () => {
   const peaks = [30, 60, 120].map((fps) => {

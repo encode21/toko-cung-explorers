@@ -1,4 +1,5 @@
 import { useJetSki } from "../seribu/jet-ski-ride";
+import { useBromoTrip } from "@/game/bromo/trip";
 import { isSwimAnimation } from "@/game/avatar/swim-clips";
 import { miniParticipant } from "@/game/minigames/store";
 import { useTruckRoom } from "@/game/missions/truck-state";
@@ -19,7 +20,7 @@ export function petOutdoors() {
   const game = useGame.getState(),
     art = useTravelScene.getState().mounted?.art;
   return (
-    (art === "kota" || art === "gang") &&
+    (art === "kota" || art === "gang" || art === "bromo") &&
     !game.inside &&
     !game.sitting &&
     !game.pendingTeleport &&
@@ -49,6 +50,7 @@ export const localOnFoot = () =>
   !useJetSki.getState().ride &&
   !localLrtRider() &&
   !useBusRide.getState().riding &&
+  !useBromoTrip.getState().horse &&
   !useMountain.getState().flight &&
   !miniParticipant() &&
   !isSwimAnimation(getLocalNetAnim());

@@ -4,7 +4,8 @@ import { useFrame } from "@react-three/fiber";
 import { AdditiveBlending, DoubleSide, Vector3, type Group, type Mesh } from "three";
 
 // One tapered strip, sampled after the avatar has placed the hilt in both hands.
-const samples = 16;
+const samples = 20;
+const lifetime = 0.19;
 const indices = new Uint16Array(
   Array.from({ length: samples - 1 }, (_, i) => {
     const j = i * 2;
@@ -37,22 +38,22 @@ export function BladeTrail({
     const blade = weapon.current,
       strip = mesh.current!;
     strip.visible = false;
-    if (!blade || (!active && history[0]!.age > 0.12)) return;
+    if (!blade || (!active && history[0]!.age > lifetime)) return;
     for (const sample of history) sample.age += dt;
     if (active) {
       const latest = history.pop()!;
-      blade.localToWorld(latest.tip.set(0, 1.56, 0));
-      blade.localToWorld(latest.inner.set(0, 0.81, 0));
+      blade.localToWorld(latest.tip.set(0, 1.76, 0));
+      blade.localToWorld(latest.inner.set(0, 0.53, 0));
       latest.age = 0;
       history.unshift(latest);
     }
     let count = 0;
     for (const { inner, tip, age } of history) {
-      if (age > 0.12) break;
+      if (age > lifetime) break;
       inner.toArray(positions, count * 6);
       tip.toArray(positions, count * 6 + 3);
       colors[count * 8 + 3] = 0;
-      colors[count * 8 + 7] = 0.85 * (1 - age / 0.12);
+      colors[count * 8 + 7] = 1 - age / lifetime;
       count++;
     }
     if (count < 2) return;

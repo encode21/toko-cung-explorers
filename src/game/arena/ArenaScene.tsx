@@ -17,6 +17,7 @@ import {
   ground,
   motion,
   rayMap,
+  riseTicks,
   swords,
   usable,
   wallNear,
@@ -63,7 +64,23 @@ function EffectView({
     const sampled =
       dungeon &&
       (e.kind.startsWith("skill") ||
-        ["bolt", "heal", "damage", "wound", "block", "deflect", "blend"].includes(e.kind) ||
+        [
+          "bolt",
+          "heal",
+          "damage",
+          "wound",
+          "block",
+          "deflect",
+          "blend",
+          "vault",
+          "rush",
+          "windcut",
+          "rift",
+          "whirl",
+          "launch",
+          "skycut",
+          "plunge",
+        ].includes(e.kind) ||
         !p);
     if (e.blade) {
       sound(e.big ? "steelBig" : "steel", kit, own, offsetFrom(camera, e));
@@ -250,15 +267,26 @@ function Battle({ m, id, view }: { m: Match; id: string; view?: string | undefin
   const still = useMemo(calm, []);
   const age = useRef(0);
   const foes =
-    p && !m.gun && locked
+    self && p && p.hp > 0 && !m.gun && locked
       ? (m.mode === "hunt" ? m.bots : m.players).filter(
-          (t) => t.team >= 0 && t.team !== p.team && t.hp > 0,
+          (t) =>
+            t.team >= 0 &&
+            t.team !== p.team &&
+            t.hp > 0 &&
+            !("rise" in t && t.rise === riseTicks(t.boss)) &&
+            !("waiting" in t && (t.waiting || t.offline)),
         )
       : [];
   const dist = (a: { x: number; z: number }) => Math.hypot(a.x - p!.x, a.z - p!.z);
   const [focus, setFocus] = useState("");
-  const target = foes.find((v) => v.id === focus) ?? foes.sort((a, b) => dist(a) - dist(b))[0];
-  useEffect(() => setFocus(target?.id ?? ""), [target?.id]);
+  const target = focus
+    ? foes.find((v) => v.id === focus)
+    : foes.sort((a, b) => dist(a) - dist(b))[0];
+  const targetId = target?.id ?? "";
+  useEffect(() => {
+    setFocus(targetId);
+    if (!m.gun && locked && !targetId) useArena.setState({ locked: false });
+  }, [targetId, locked, m.gun]);
   const initial = useRef("");
   const key = [m.id, m.game, m.round, p?.id].join("/");
 
@@ -287,6 +315,10 @@ function Battle({ m, id, view }: { m: Match; id: string; view?: string | undefin
     if (!p || p.team < 0 || p.waiting) return;
     const sim = predicted.current;
     if (self && target) {
+      // Look down over the sword at the hands, then follow the head as it rises.
+      const buried =
+        !still && "rise" in target ? Math.min(1, (2 * target.rise) / riseTicks(target.boss)) : 0;
+      controls.pitch += (-0.12 - 0.24 * buried - controls.pitch) * (1 - Math.exp(-dt * 9));
       const yaw = Math.atan2(target.x - position.x, position.z - target.z);
       controls.yaw +=
         Math.atan2(Math.sin(yaw - controls.yaw), Math.cos(yaw - controls.yaw)) *
@@ -312,6 +344,7 @@ function Battle({ m, id, view }: { m: Match; id: string; view?: string | undefin
       self &&
       p.hp > 0 &&
       !m.pause &&
+      m.phase === "play" &&
       m.intro <= 0 &&
       m.breakTime <= 0 &&
       age.current < 0.22 &&
@@ -406,24 +439,27 @@ function Battle({ m, id, view }: { m: Match; id: string; view?: string | undefin
     }
     cam.rotation.set(pitch + recoil * 0.4, -yaw, rig.roll, "YXZ");
     if (!m.gun) {
+      const orbit = !rig.reach || still ? 1 : 1 - Math.exp(-dt * 21);
+      rig.yaw += Math.atan2(Math.sin(yaw - rig.yaw), Math.cos(yaw - rig.yaw)) * orbit;
+      rig.pitch += (pitch - rig.pitch) * orbit;
+      cam.rotation.set(rig.pitch, -rig.yaw, 0, "YXZ");
       const dir = offset;
-      const boss = m.bots.find((b) => b.boss && b.hp > 0);
+      const boss = m.bots.find((b) => b.boss && (b.hp > 0 || m.phase === "done"));
       const hunt = m.mode === "hunt";
       if (hunt) {
         const ease = rig.reach ? 1 - Math.exp(-dt * 7) : 1;
         const close = boss ? Math.max(0, 1 - Math.hypot(p.x - boss.x, p.z - boss.z) / 10) : 0;
         rig.boss += (Number(!!boss) - rig.boss) * ease;
         rig.close += (close - rig.close) * ease;
-        cam.position.y += 0.17 + 0.72 * rig.boss + rig.close * 0.54;
+        // Follow the apex more gently than the fighter. Keep the landing spot in view.
+        cam.position.y += 0.17 + 0.72 * rig.boss + rig.close * 0.54 - position.y * 0.44;
         cam.rotation.x -= 0.11 + 0.03 * rig.boss - rig.close * 0.2;
       } else cam.position.y -= 0.15;
-      const follow = hunt ? 3.95 + 0.63 * rig.boss + rig.close * 1.56 : 3.32;
-      const side = offset.set(Math.cos(yaw), 0, Math.sin(yaw));
-      const shoulder = Math.max(
-        0,
-        Math.min(1.21 + 0.19 * rig.boss, rayMap(m.map, cam.position, side) - 0.2),
-      );
-      rig.shoulder = Math.min(shoulder, rig.shoulder + (shoulder - rig.shoulder) * blend);
+      const follow = hunt ? 3.95 + 0.63 * rig.boss + rig.close * 1.56 + position.y * 0.68 : 3.32;
+      const side = offset.set(Math.cos(rig.yaw), 0, Math.sin(rig.yaw));
+      const shoulder = target ? 0.62 : 1.21 + 0.19 * rig.boss;
+      rig.shoulder += (shoulder - rig.shoulder) * blend;
+      rig.shoulder = Math.min(rig.shoulder, Math.max(0, rayMap(m.map, cam.position, side) - 0.2));
       cam.position.addScaledVector(side, rig.shoulder);
       cam.getWorldDirection(dir).negate();
       // Ease back in after a dodge. Only an obstruction should shorten the boom instantly.
@@ -596,7 +632,8 @@ export default function ArenaScene({ gun, id }: { gun: boolean; id: string }) {
   }, [gun]);
   const room = useArena((s) => s.data?.room);
   const huntPreview = useArena((s) => s.huntPreview);
-  const m = room?.phase === "play" ? room : null;
+  const finale = useArena((s) => s.finale);
+  const m = room && (room.phase === "play" || finale) ? room : null;
   const fitting = !gun && huntPreview && !m && room?.phase !== "done";
   const { clip, fallen, end } = useReplay(m, id);
   const camera = useThree((s) => s.camera) as PerspectiveCamera;
@@ -629,7 +666,7 @@ export default function ArenaScene({ gun, id }: { gun: boolean; id: string }) {
       <Battleground
         gun={gun}
         size={m?.size ?? 2}
-        stage={m?.stage ?? 0}
+        stage={Math.min(m?.stage ?? 0, 3)}
         dungeon={fitting || m?.mode === "hunt"}
       />
       {fitting && <directionalLight intensity={2.6} position={[4, 6, 9]} />}

@@ -30,7 +30,7 @@ export function rideActivePet() {
   if (!petOutdoors()) {
     if (panel)
       usePets.setState({
-        error: "Berdiri di luar ruangan di Jakarta atau Kampung untuk menunggangi pet.",
+        error: "Berdiri di luar ruangan di Jakarta, Kampung, atau Bromo untuk menunggangi pet.",
       });
     return;
   }

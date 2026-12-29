@@ -1,7 +1,15 @@
-import { MathUtils, MeshStandardMaterial, SkinnedMesh, type Object3D } from "three";
+import {
+  MathUtils,
+  MeshStandardMaterial,
+  Quaternion,
+  SkinnedMesh,
+  Vector3,
+  type Object3D,
+} from "three";
 import { clone } from "three/addons/utils/SkeletonUtils.js";
 import type { Mob } from "./store";
 import { noise } from "./dungeon-shaders";
+import { guardianRise, palmDelay, palmWidth } from "./dungeon-motion";
 
 const { damp, smoothstep, clamp } = MathUtils;
 const { sin, cos, atan2, acos, hypot, PI } = Math;
@@ -12,11 +20,13 @@ function hide(
   mesh: SkinnedMesh,
   kind: number,
   heat: { value: number },
+  dissolve: { value: number },
 ) {
   mesh.geometry.computeBoundingBox();
   const { min, max } = mesh.geometry.boundingBox!;
   material.onBeforeCompile = (shader) => {
     shader.uniforms["heat"] = heat;
+    shader.uniforms["dissolve"] = dissolve;
     shader.uniforms["species"] = { value: kind };
     shader.uniforms["rest"] = { value: [min.y, 1 / (max.y - min.y)] };
     shader.vertexShader =
@@ -27,14 +37,19 @@ function hide(
       );
     shader.fragmentShader =
       noise +
-      "varying vec3 hidePos; uniform float heat, species;\n" +
+      "varying vec3 hidePos; uniform float heat, species, dissolve;\n" +
       shader.fragmentShader.replace(
         "#include <map_fragment>",
         /* glsl */ `
       #include <map_fragment>
       vec3 q = hidePos;
+      if (dissolve > 0.) {
+        float edge = noise((q.xy+q.z*.52)*15.) - dissolve;
+        if (edge<0.) discard;
+        totalEmissiveRadiance += (1.-smoothstep(.0,.15,edge))*vec3(2.,1.6,.94);
+      }
       float mask = smoothstep(.138,.203,abs(q.x)) * smoothstep(.29,.43,q.y) * (1.-smoothstep(.78,.89,q.y));
-      if (species == 1.) {
+      if (species == 1. || species == 3.) {
         // Project weathered skin in the rest pose so the grain follows the changing silhouette.
         vec2 uv = (q.xy + vec2(.52,-.34)*q.z)*39.;
         float mottling = noise(uv);
@@ -44,7 +59,7 @@ function hide(
         diffuseColor.rgb *= .44 + .72*mottling + .56*grain - .32*crease;
         diffuseColor.rgb += vec3(.075,.071,.036)*smoothstep(.63,.87,grain)*mottling;
         mask = 0.;
-      } else if (species == 2.) {
+      } else if (species == 2. || species == 4.) {
         // Leave the eye sockets dark. Magma wells up through the mantle and fists.
         mask = 1. - .71 * smoothstep(.69,.78,q.y) * (1.-smoothstep(.085,.17,abs(q.x))) * smoothstep(.09,.19,q.z);
       } else {
@@ -53,7 +68,7 @@ function hide(
       if (mask>.001) {
           vec2 p;
           float lava = 0.;
-          if (species == 2.) {
+          if (species == 2. || species == 4.) {
             p = (q.xy + vec2(.56,-.41)*q.z)*8.73;
             vec2 uv = (q.xy - vec2(.61,.44)*q.z)*16.;
             float rock = noise(uv);
@@ -79,7 +94,7 @@ function hide(
             best = vec2(min(best.x,a),min(best.y,max(best.x,a)));
           }
           float edge = sqrt(best.y)-sqrt(best.x);
-          if (species == 2.) {
+          if (species == 2. || species == 4.) {
             float width = mix(.007,.058,lava) * (.72+.21*heat);
             float aa = clamp(fwidth(edge)*.36,.009,.057);
             float vein = 1.-smoothstep(width-aa,width+aa,edge);
@@ -92,6 +107,11 @@ function hide(
             totalEmissiveRadiance += mask*heat*(glow*vec3(.84,.05,.001) + vein*vec3(1.6,.47,.02));
           }
       }
+      if (species == 3.) {
+        diffuseColor.rgb = diffuseColor.g * vec3(.25,.81,1.75);
+        totalEmissiveRadiance += vec3(.005,.032,.086)*heat;
+      }
+      if (species == 4.) totalEmissiveRadiance = totalEmissiveRadiance.r * vec3(.65,.13,1.4);
       `,
       );
   };
@@ -117,7 +137,8 @@ function legChain(thigh: Object3D, shin: Object3D, foot: Object3D) {
   };
 }
 
-export function guardianRig(source: Object3D, type: number, still = false) {
+export function guardianRig(source: Object3D, species: number, still = false) {
+  const type = species >= 3 ? species - 2 : species;
   const model = clone(source);
   const joint = (name: string) => model.getObjectByName(name)!;
   const hips = joint("Hips"),
@@ -125,6 +146,7 @@ export function guardianRig(source: Object3D, type: number, still = false) {
     head = joint("Head"),
     jaw = joint("Jaw");
   const restY = hips.position.y;
+  const halo = model.getObjectByName("Halo");
   const sides = ["L", "R"].map((s, i) => ({
     sign: i ? -1 : 1,
     leg: legChain(joint("Thigh" + s), joint("Shin" + s), joint("Foot" + s)),
@@ -134,21 +156,82 @@ export function guardianRig(source: Object3D, type: number, still = false) {
     hand: joint("Hand" + s),
   }));
   const skins: SkinnedMesh[] = [];
+  // Two-bone reach in the guardian's local coordinates. Keep each palm planted while
+  // the shoulder rises and the elbow swings out, without stretching the arm.
+  const base = new Vector3(),
+    reach = new Vector3(),
+    bend = new Vector3(),
+    bone = new Vector3();
+  const parent = new Quaternion(),
+    upper = new Quaternion(),
+    lower = new Quaternion(),
+    palm = new Quaternion(),
+    inverse = new Quaternion();
+  function brace({ sign, shoulder, arm, elbow, hand }: (typeof sides)[number], t: number) {
+    const u = t - palmDelay(sign);
+    const lift = smoothstep(u, 0.06, 0.21);
+    const plant = smoothstep(u, 0.21, 0.35);
+    const weight = 1 - smoothstep(t, 0.7, 0.94);
+    base
+      .copy(arm.position)
+      .applyQuaternion(shoulder.quaternion)
+      .add(shoulder.position)
+      .applyQuaternion(chest.quaternion)
+      .add(chest.position)
+      .applyQuaternion(hips.quaternion)
+      .add(hips.position)
+      .add(model.position);
+    const width = palmWidth(species);
+    reach.set(sign * width, -0.68 + lift * 1.04 - plant * 0.19, 0.64 + 0.35 * plant).sub(base);
+    const a = elbow.position.length(),
+      b = hand.position.length();
+    const d = clamp(reach.length(), Math.abs(a - b) + 0.001, a + b - 0.001);
+    const along = (d * d + a * a - b * b) / (2 * d);
+    reach.normalize();
+    bend.set(sign, 0.05, -0.64);
+    bend
+      .addScaledVector(reach, -bend.dot(reach))
+      .setLength(Math.sqrt(Math.max(0, a * a - along * along)))
+      .addScaledVector(reach, along);
+    upper.setFromUnitVectors(bone.copy(elbow.position).normalize(), bend.normalize());
+    lower.setFromUnitVectors(
+      bone.copy(hand.position).normalize(),
+      reach.multiplyScalar(d).addScaledVector(bend, -a).normalize(),
+    );
+    palm.setFromAxisAngle(bone.set(1, 0, 0), -2.84 + 1.74 * plant);
+    parent.copy(hips.quaternion).multiply(chest.quaternion).multiply(shoulder.quaternion);
+    hand.quaternion.slerp(palm.premultiply(inverse.copy(lower).invert()), weight);
+    elbow.quaternion.slerp(lower.premultiply(inverse.copy(upper).invert()), weight);
+    arm.quaternion.slerp(upper.premultiply(parent.invert()), weight);
+  }
   const materials: MeshStandardMaterial[] = [];
   const heat = { value: 1 };
+  const dissolve = { value: 0 };
+  const ascended = species >= 3;
   model.traverse((mesh) => {
     if (!(mesh instanceof SkinnedMesh)) return;
     mesh.frustumCulled = false;
     skins.push(mesh);
     const mat: MeshStandardMaterial = mesh.material;
-    if (mat.name === "Stone") return;
+    if (mat.name === "Stone" && !ascended) return;
     mesh.material = mat.clone();
     materials.push(mesh.material);
     mesh.material.emissive.setRGB(1, 0.49, 0.22);
+    if (ascended) {
+      mesh.material.emissive.set(species === 3 ? "#82efff" : "#c873ff");
+      if (mat.name === "Regalia" || (species === 3 && mat.name === "Stone")) {
+        mesh.material.roughness = 0.35;
+        mesh.material.metalness = 0.36;
+      }
+      if (mat.name === "Embers" && species === 4) {
+        mesh.material.vertexColors = false;
+        mesh.material.color.copy(mesh.material.emissive);
+      }
+    }
     mesh.material.emissiveIntensity = 0;
     if (mat.name === "Hide" || mat.name === "Basalt" || mat.name === "Jade")
-      hide(mesh.material, mesh, type, heat);
-    else if (mat.name === "Embers")
+      hide(mesh.material, mesh, species, heat, dissolve);
+    else if (mat.name === "Embers" || mat.name === "Gems")
       mesh.material.onBeforeCompile = (shader: { fragmentShader: string }) => {
         shader.fragmentShader = shader.fragmentShader.replace(
           "#include <color_fragment>",
@@ -198,6 +281,8 @@ export function guardianRig(source: Object3D, type: number, still = false) {
         .multiplyScalar(kickStrength);
       const swingTime = Math.max(0, p.swing - elapsed);
       const windTime = Math.max(0, p.wind - elapsed);
+      const rise = guardianRise(p, elapsed);
+      const emerging = rise < 1 && !still;
       elapsed = Math.min(elapsed + dt, 1 / 15);
       speed = damp(speed, Math.min(6, p.speed / scale), 14, dt);
       pace = damp(pace, Math.min(1, speed / 3), 12, dt);
@@ -228,7 +313,18 @@ export function guardianRig(source: Object3D, type: number, still = false) {
         dt,
       );
       hit = damp(hit, release, 28, dt);
-      crouch = damp(crouch, Number(p.down > 0 || p.hp <= 0), 9, dt);
+      crouch = emerging
+        ? 1 - smoothstep(rise, 0.66, 0.97)
+        : damp(crouch, Number(p.down > 0 || p.hp <= 0), 9, dt);
+      halo?.scale.setScalar(0.001 + 0.999 * smoothstep(rise, 0.58, 0.91));
+      if (emerging) {
+        const depth = type === 2 ? 2.86 : species === 1 ? 2.27 : species === 3 ? 2.09 : 2.24;
+        model.position.y =
+          -depth -
+          1.15 * (1 - smoothstep(rise, 0, 0.2)) +
+          depth * (0.69 * smoothstep(rise, 0.45, 0.75) + 0.31 * smoothstep(rise, 0.73, 0.97));
+      } else if (still && p.rise) model.position.y = -4.4 * (1 - smoothstep(rise, 0.15, 0.9));
+      dissolve.value = p.hp > 0 || still ? 0 : Math.min(1, dissolve.value + dt * 3.3);
       const flash = Math.max(0, (p.flash - elapsed) / 0.16);
       recoil = damp(recoil, flash, 28, dt);
       for (const mat of materials) mat.emissiveIntensity = flash * flash * 1.6;
@@ -277,7 +373,12 @@ export function guardianRig(source: Object3D, type: number, still = false) {
         -0.055 * stride,
       );
       jaw.rotation.x = (0.035 + 0.03 * air + 0.36 * wind + 0.22 * hit) * (type === 1 ? 0.62 : 1);
-      for (const { sign, leg, shoulder, arm, elbow, hand } of sides) {
+      if (emerging) {
+        head.rotation.x -= 0.46 * sin(PI * smoothstep(rise, 0.48, 0.97));
+        jaw.rotation.x += 0.43 * sin(PI * smoothstep(rise, 0.57, 1));
+      }
+      for (const side of sides) {
+        const { sign, leg, shoulder, arm, elbow, hand } = side;
         const swing = sign * stride;
         const lift = Math.max(0, cos(phase) * sign) * pace;
         leg(
@@ -313,13 +414,17 @@ export function guardianRig(source: Object3D, type: number, still = false) {
           sign * (0.09 + 0.14 * wind),
           sign * (0.04 + 0.09 * pace + 0.1 * wind + spread - (pounding ? 0.33 * hit : 0)),
         );
-        elbow.rotation.x =
-          0.12 + 0.21 * swing - 0.48 * wind + 0.29 * hit - 0.26 * crouch + 0.07 * air;
+        elbow.rotation.set(
+          0.12 + 0.21 * swing - 0.48 * wind + 0.29 * hit - 0.26 * crouch + 0.07 * air,
+          0,
+          0,
+        );
         hand.rotation.set(
           -0.12 + 0.16 * sin(breathe + 0.43 * sign) - 0.33 * hit,
           0.18 * sign,
           0.1 * sign * swing,
         );
+        if (emerging) brace(side, rise);
       }
     },
     dispose() {

@@ -288,6 +288,8 @@ Server memeriksa sesi channel, pengemudi, mobil dan posisi pada setiap pembaruan
 
 ## Berkendara di Bromo
 
+- Setelah tiba di Bromo, pemilik bisa memanggil Trail MX (`touring`, model `sport-bike`) lewat Garasi hingga Lautan Pasir dan Penanjakan. Kunjungan harus aktif tanpa rombongan sewa. Akses masuk Tol Cawang tetap untuk mobil pribadi. Motor bisa keluar lewat Pakis. Kapasitas dua orang, batas laju, cat, dan kepemilikan tetap.
+
 - [Lalu lintas Bromo](../src/game/bromo/toll-flow.ts) memakai satu simulasi per kanal untuk mobil tol dan jip wisata. Pemain aktif yang paling awal bergabung di antara pemain yang memuat Bromo memimpin simulasi. Penerima memakai waktu rute, antrean, petak parkir dan kerusakan yang sama. Batas jumlah model yang digambar tetap mengikuti perangkat.
 - Sisakan ruang kemudi di titik masuk Malang. Lewati kemunculan kendaraan baru jika titik itu terisi atau sudah ada tiga kendaraan berhenti di jalurnya. Benturan pada mobil dan jip wisata yang melintas mengikuti sistem kerusakan kendaraan. Jip pajangan tetap dekoratif. Uji dengan `node --import tsx --test tests/bromo-traffic.test.mjs tests/bromo-parking.test.mjs`.
 
@@ -339,6 +341,8 @@ Saat aset atau kursi berubah, jalankan juga `node --import tsx scripts/check-veh
 
 
 ## Riwayat perubahan
+
+- **29 Desember 2026** — Trail MX memakai dua titik kontak roda di batu, jejak depan 9 cm dan belakang 13 cm di pasir, serta kepulan debu dari roda belakang. Rilis aturan panggil dan akses medan di `WorldBromo.php` bersama klien. Uji dengan `tests/bromo.test.mjs`, `tests/bromo-rock-contact.test.mjs`, `tests/bromo-tire-tracks.test.mjs` dan `WorldMobilityTest`.
 
 - **29 Desember 2026** — [Gerak NPC Bromo](../src/game/bromo/toll-flow.ts) mengikuti waktu tiap frame dengan koreksi jam bertahap. Penerima menyelaraskan posisi di sepanjang rute dan menghentikan prediksi setelah 600 ms tanpa data baru. Antrean menyesuaikan laju dengan kendaraan di depan. [Uji gerak](../tests/bromo-traffic.test.mjs) lulus pada 30 dan 60 FPS dengan jeda 150 ms dan satu pembaruan hilang tiap detik.
 

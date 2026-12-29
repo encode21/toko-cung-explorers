@@ -45,6 +45,7 @@ export type Fighter = Point & {
   moveCD: number;
   cd1: number;
   cd2: number;
+  cd3: number;
   respawn: number;
   bloom: number;
   killer: string;
@@ -74,6 +75,7 @@ export type Mob = Pick<
 > & {
   type: number;
   boss: boolean;
+  rise: number;
   recoilYaw?: number;
   /** The round tick each element mark lasts until, in sword order. */
   brand?: number[];
@@ -149,6 +151,8 @@ export type Snapshot = {
   kit?: number;
   outfit?: number;
   room: Match | null;
+  medals?: { level: number; stage: number; ticks: number }[];
+  leaders?: { name: string; points: number; count: number; ticks: number; mine: boolean }[];
   error?: string;
   available?: { id: string; name: string; invited: boolean }[];
   rooms?: {
@@ -158,6 +162,7 @@ export type Snapshot = {
     mode: string;
     stage: number | null;
     invited: boolean;
+    level: number;
   }[];
 };
 export const useArena = create<{
@@ -167,12 +172,37 @@ export const useArena = create<{
   menu: boolean;
   huntPreview: boolean;
   replay: boolean;
-}>(() => ({ data: null, huntPreview: true, watch: 0, locked: false, menu: false, replay: false }));
-export const arenaMessage = (data: Snapshot | null) =>
+  finale: boolean;
+}>(() => ({
+  data: null,
+  huntPreview: true,
+  watch: 0,
+  locked: false,
+  menu: false,
+  replay: false,
+  finale: false,
+}));
+let finaleTimer: ReturnType<typeof setTimeout> | undefined;
+export function arenaMessage(data: Snapshot | null) {
+  // Save the result immediately, but keep the last battlefield visible for the shatter.
+  const previous = useArena.getState();
+  const before = previous.data?.room;
+  const room = data?.room;
+  const won =
+    room?.mode === "hunt" &&
+    room.phase === "done" &&
+    room.winner === 0 &&
+    before?.id === room.id &&
+    before.game === room.game;
+  const start = won && before.phase === "play" && room.effects.some((e) => e.kind === "out");
+  if (!won || start) clearTimeout(finaleTimer);
+  if (start) finaleTimer = setTimeout(() => useArena.setState({ finale: false }), 1550);
   useArena.setState({
     data,
+    finale: start || (won && previous.finale),
     ...(!data?.room || data.room.phase !== "play" ? { watch: 0, locked: false, menu: false } : {}),
   });
+}
 export type Command = (action: string, args?: Record<string, unknown>) => void;
 export function observer(room: Match, id: string, watch: number) {
   const own = room.players.find((p) => p.id === id);

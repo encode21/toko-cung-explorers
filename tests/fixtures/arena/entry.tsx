@@ -32,7 +32,7 @@ function Stats() {
 }
 export function App() {
   const [active, set] = useState(true);
-  Object.assign(window, { arena: useArena, metrics, scene: set, send });
+  Object.assign(window, { arena: useArena, arenaMessage, metrics, scene: set, send });
   return (
     <main style={{ width: "100vw", height: "100vh" }}>
       <Canvas shadows dpr={1} gl={{ preserveDrawingBuffer: true }}>

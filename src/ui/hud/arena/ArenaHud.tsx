@@ -18,6 +18,7 @@ import {
   Menu,
   Skull,
   Swords,
+  Trophy,
   Users,
   X,
 } from "lucide-react";
@@ -43,12 +44,16 @@ import {
   outfits,
   dungeonOutfits,
   botLevels,
+  huntLevels,
+  kalderaAwards,
+  guardians,
   bombTimes,
   usable,
   duelModes,
 } from "../../../../relay/arena-world.mjs";
 import { ConnectionStatus } from "../ConnectionStatus";
 import { Ability, MiniRadar, Vitals, RifleIcon } from "./CombatIcons";
+import { KalderaBoard } from "./KalderaBoard";
 import "./arena.css";
 
 const details: Record<string, string> = {
@@ -60,7 +65,7 @@ const details: Record<string, string> = {
   best: "Menangkan dua ronde. HP dan jurus pulih setiap ronde.",
   life: "Duel satu lawan satu. Sekali tumbang, duel selesai.",
   duel: "Raih lima eliminasi untuk menang. Kamu bisa hidup kembali.",
-  hunt: "Lewati empat tahap di kaldera dan kalahkan para penjaga bersama 1–4 pemain.",
+  hunt: "Lewati empat tahap bersama 1–5 pemain. Kalahkan Raksasa Kaldera untuk membuka dua tantangan bos.",
 };
 const team = (n: number) => (n === 0 ? "Biru" : n === 1 ? "Merah" : "Penonton");
 const sendArena: Command = (action, args) => {
@@ -133,6 +138,7 @@ function Loadout({
   hunt: boolean;
   pick: (kit: number) => void;
 }) {
+  const sword = swords[kit]!;
   const partners = blends
     .filter((b) => b.kits.includes(kit))
     .map((b) => swords[b.kits.find((k) => k !== kit)!]!.name + " → " + b.name);
@@ -143,32 +149,104 @@ function Loadout({
       </strong>
       <div className="battle-choices">
         {(gun ? weapons.slice(0, 4) : swords).map((w, i) => (
-          <Button key={w.name} aria-pressed={i === kit} onClick={() => pick(i)}>
+          <Button key={w.name} aria-label={w.name} aria-pressed={i === kit} onClick={() => pick(i)}>
             {gun ? <RifleIcon kit={i} /> : <Swords size={19} style={{ color: swords[i]!.color }} />}
             {w.name}
+            {!gun && <span>{swords[i]!.role}</span>}
           </Button>
         ))}
       </div>
-      <p>
-        {gun
-          ? weapons[kit]!.ammo + " peluru · Jangkauan " + weapons[kit]!.range + " m"
-          : swords[kit]!.detail + " · Ketuk serang untuk kombo, tahan untuk tebasan kuat"}
-      </p>
-      {!gun && hunt && <p>Paduan bersama teman: {partners.join(" · ")}</p>}
+      {gun ? (
+        <p>
+          {weapons[kit]!.ammo} peluru · Jangkauan {weapons[kit]!.range} m
+        </p>
+      ) : (
+        <div className="kaldera-skills">
+          <strong>
+            {sword.role} · {sword.name}
+          </strong>
+          {sword.skills.map((skill, i) => (
+            <div key={skill}>
+              <b>{i === 2 ? "Ultimate" : "Jurus " + (i + 1)}</b>
+              <span>{skill}</span>
+              <b>{sword.damage[i]} DMG</b>
+            </div>
+          ))}
+          <p>
+            {sword.detail} · {sword.ultimate}
+          </p>
+        </div>
+      )}
+      {!gun && hunt && (
+        <>
+          <p>
+            Jurus 1 memecah tanah ke depan. Jurus 2 mengangkat musuh lalu membantingnya. Ultimate
+            merangkai terjangan, tebasan udara, dan hantaman elemen.
+          </p>
+          <p>Paduan bersama teman · {partners.join(" · ")}</p>
+        </>
+      )}
     </div>
+  );
+}
+function SwordGuide({ mobile, kit }: { mobile: boolean; kit: number }) {
+  if (mobile)
+    return (
+      <p>
+        Gerakkan analog untuk berjalan dan geser layar untuk memutar kamera. Ketuk Serang untuk
+        kombo atau tahan lalu lepas untuk tebasan kuat. Ketuk perisai untuk menangkis dan gembok
+        untuk mengikuti lawan. Tombol mahkota mengaktifkan Ultimate.
+      </p>
+    );
+  const [first, second] = swords[kit]!.skills;
+  return (
+    <>
+      <div className="battle-shortcuts">
+        {[
+          ["WASD", "Bergerak"],
+          ["Shift", "Lari"],
+          ["Klik kiri", "Kombo"],
+          ["Klik kanan / R", "Tangkis"],
+          ["Spasi", "Hindar"],
+          ["F", "Kunci / lepas target"],
+          ["Q", first],
+          ["E", second],
+          ["Seret kanan", "Putar kamera"],
+          ["Esc", "Buka menu"],
+          ["X", "Ultimate · " + swords[kit]!.skills[2]],
+        ].map(([key, label]) => (
+          <div key={key}>
+            <kbd>{key}</kbd>
+            {label}
+          </div>
+        ))}
+      </div>
+      <p>
+        Tahan klik kiri, lalu lepas untuk tebasan kuat. Tekan F untuk mengikuti musuh atau
+        membebaskan kursor.
+      </p>
+    </>
   );
 }
 type PanelProps = { gun: boolean; id: string; send: Command; exit: () => void };
 export function ArenaPanel({ gun, id, send, exit }: PanelProps) {
   useEffect(bindSound, []);
+  // iPad with a trackpad can report a fine pointer even in desktop browsing mode.
+  const mobile =
+    useTouchControls() ||
+    (!gun && typeof navigator !== "undefined" && navigator.maxTouchPoints > 1);
   const data = useArena((s) => s.data),
     menu = useArena((s) => s.menu);
   const [mode, setMode] = useState(gun ? "capture" : "hunt");
+  const [difficulty, setDifficulty] = useState(1);
+  const [board, setBoard] = useState(false);
   const [access, setAccess] = useState("solo");
   const [kit, setKit] = useState(0);
   const room = data?.room,
     p = room?.players.find((v) => v.id === id);
   const host = room?.host === id;
+  const level = room?.level ?? difficulty;
+  const hunt = !gun && (room?.mode ?? mode) === "hunt";
   const outfit = p?.outfit ?? data?.outfit ?? 0;
   const cycle = (step: 1 | -1) => send("outfit", { step });
   const pick = (kit: number) => {
@@ -178,6 +256,22 @@ export function ArenaPanel({ gun, id, send, exit }: PanelProps) {
   const leave = () => send("leave");
   const play = room?.phase === "play";
   const done = room?.phase === "done";
+  const finale = useArena((s) => s.finale);
+  const nextBoss = done && hunt && room.winner === 0 ? guardians[room.stage] : undefined;
+  const levels = hunt && !play && !done && (
+    <div className="battle-choices kaldera-levels" role="group" aria-label="Kesulitan">
+      {huntLevels.map((l, i) => (
+        <Button
+          key={l.name}
+          aria-pressed={i === level}
+          disabled={!!room && !host}
+          onClick={() => (room ? send("level", { level: i }) : setDifficulty(i))}
+        >
+          {l.name}
+        </Button>
+      ))}
+    </div>
+  );
   const fitting = !done && (gun || (room?.mode ?? mode) === "hunt");
   const costumes = gun ? outfits : dungeonOutfits;
   useEffect(() => {
@@ -186,7 +280,9 @@ export function ArenaPanel({ gun, id, send, exit }: PanelProps) {
   const header = done
     ? room.mode === "hunt"
       ? room.winner === 0
-        ? "Kaldera ditaklukkan"
+        ? room.stage >= 4
+          ? kalderaAwards[room.stage]
+          : "Kaldera ditaklukkan"
         : "Kelompok tumbang"
       : p?.team === room.winner
         ? "Kamu menang!"
@@ -201,20 +297,21 @@ export function ArenaPanel({ gun, id, send, exit }: PanelProps) {
       data-hud-control
       onContextMenu={(e) => e.preventDefault()}
     >
-      {play && p && <CombatHud m={room} p={p} send={send} />}
+      {play && p && <CombatHud m={room} p={p} send={send} mobile={mobile} />}
       {play && menu && (
         <div className="battle-backdrop">
           <section className="game-panel battle-panel battle-small">
             <header>Menu arena</header>
             <div className="battle-options">
-              <p>
-                {gun
-                  ? "WASD bergerak · Shift lari · Spasi lompat / jet, pantul di dinding, lepas kait · C slide · Q dash · E kait · F ganti · R isi ulang · G granat · Tahan X pasang / jinakkan bom · Klik kanan bidik"
-                  : "WASD bergerak · Klik untuk kombo, tahan lalu lepas untuk tebasan kuat · R tangkis · F kunci · Spasi hindar · Q " +
-                    swords[p?.kit ?? 0]!.skills[0] +
-                    " · E " +
-                    swords[p?.kit ?? 0]!.skills[1]}
-              </p>
+              {gun ? (
+                <p>
+                  WASD bergerak · Shift lari · Spasi lompat / jet, pantul di dinding, lepas kait · C
+                  slide · Q dash · E kait · F ganti · R isi ulang · G granat · Tahan X pasang /
+                  jinakkan bom · Klik kanan bidik
+                </p>
+              ) : (
+                <SwordGuide mobile={mobile} kit={p?.kit ?? 0} />
+              )}
               <Button className="battle-cta" onClick={() => useArena.setState({ menu: false })}>
                 Lanjut bermain
               </Button>
@@ -224,7 +321,7 @@ export function ArenaPanel({ gun, id, send, exit }: PanelProps) {
           </section>
         </div>
       )}
-      {!play && (
+      {!play && !finale && (
         <div className={"battle-backdrop battle-lobby" + (fitting ? " fitting" : "")}>
           <section className="game-panel battle-panel" data-ui-panel>
             <header>
@@ -233,6 +330,11 @@ export function ArenaPanel({ gun, id, send, exit }: PanelProps) {
                 <small>{gun ? "JAKARTA   /   GUN" : "BROMO   /   SWORD"}</small>
                 {header}
               </div>
+              {hunt && data && (
+                <Button onClick={() => setBoard(true)}>
+                  <Trophy size={16} /> Prestasi
+                </Button>
+              )}
               <Button onClick={exit}>
                 <ArrowLeft size={17} /> World
               </Button>
@@ -286,10 +388,26 @@ export function ArenaPanel({ gun, id, send, exit }: PanelProps) {
                     <>
                       <h2>
                         {room.mode === "hunt"
-                          ? room.score[0] + " / 4 tahap"
+                          ? room.stage >= 4
+                            ? "Tantangan " + (room.stage - 3) + " · " + guardians[room.stage - 1]
+                            : room.score[0] + " / 4 tahap"
                           : room.score.join("   –   ")}
                       </h2>
-                      <p>{room.reason || "Pertandingan selesai."}</p>
+                      <p>
+                        {nextBoss
+                          ? "Tantangan berikutnya · " + nextBoss
+                          : room.reason || "Pertandingan selesai."}
+                      </p>
+                      {hunt && (
+                        <p>
+                          {huntLevels[level]!.name} ·{" "}
+                          {room.winner === 0
+                            ? "Pedang " +
+                              ["emas", "embun", "gerhana"][room.stage - 3] +
+                              " bisa kamu pamerkan di World."
+                            : "Pencapaian tahap yang tuntas tetap tersimpan. Pilih Ulang tahap untuk mencoba lagi."}
+                        </p>
+                      )}
                     </>
                   ) : (
                     <>
@@ -321,9 +439,21 @@ export function ArenaPanel({ gun, id, send, exit }: PanelProps) {
               )}
               {data && (
                 <div className="battle-options battle-roster">
+                  {hunt && !done && (
+                    <>
+                      <strong>Kesulitan · {huntLevels[level]!.name}</strong>
+                      {room && levels}
+                      <p>
+                        HP musuh {Math.round(huntLevels[level]!.health * 100)}% · Serangan{" "}
+                        {Math.round(huntLevels[level]!.damage * 100)}% · Poin ×{level + 1}
+                      </p>
+                    </>
+                  )}
                   <strong>
                     <Users size={17} />
-                    {room ? "Peserta · " + room.players.length : "Ruang tersedia"}
+                    {room
+                      ? "Peserta · " + room.players.length + (hunt ? "/5" : "")
+                      : "Ruang tersedia"}
                   </strong>
                   {!room ? (
                     data.rooms?.length ? (
@@ -331,6 +461,7 @@ export function ArenaPanel({ gun, id, send, exit }: PanelProps) {
                         <Button key={v.id} onClick={() => send("join", { id: v.id })}>
                           {v.invited ? "Undangan · " : ""}
                           {v.host} · {modes[v.mode]} · {v.count}
+                          {v.mode === "hunt" && "/5 · " + huntLevels[v.level ?? 1]!.name}
                           {v.stage !== null ? " · Susul tahap " + (v.stage + 2) : ""}
                         </Button>
                       ))
@@ -367,7 +498,7 @@ export function ArenaPanel({ gun, id, send, exit }: PanelProps) {
                                 ))}
                               </select>
                             ) : (
-                              <b>{room.mode === "hunt" ? swords[v.kit]!.name : team(v.team)}</b>
+                              <b>{room.mode === "hunt" ? swords[v.kit]!.role : team(v.team)}</b>
                             )}
                             {host && v.bot && (
                               <Button
@@ -415,19 +546,28 @@ export function ArenaPanel({ gun, id, send, exit }: PanelProps) {
               <footer>
                 {room ? (
                   <Button onClick={leave}>Tinggalkan ruang</Button>
+                ) : hunt ? (
+                  levels
                 ) : (
                   <span>{gun ? "PvP · 1v1 / 2v2 / 3v3" : "Orang ketiga · PvE / PvP"}</span>
                 )}
                 {host && done && room.mode === "hunt" && room.winner === 1 && (
                   <Button onClick={() => send("retry")}>Ulang tahap</Button>
                 )}
+                {host && nextBoss && <Button onClick={() => send("rematch")}>Main lagi</Button>}
                 {!room ? (
-                  <Button className="battle-cta" onClick={() => send("create", { mode, access })}>
+                  <Button
+                    className="battle-cta"
+                    onClick={() => send("create", { mode, access, ...(hunt && { level }) })}
+                  >
                     Buat ruang
                   </Button>
                 ) : host ? (
-                  <Button className="battle-cta" onClick={() => send(done ? "rematch" : "start")}>
-                    {done ? "Main lagi" : "Mulai"}
+                  <Button
+                    className="battle-cta"
+                    onClick={() => send(nextBoss ? "challenge" : done ? "rematch" : "start")}
+                  >
+                    {nextBoss ? "Tantang bos" : done ? "Main lagi" : "Mulai"}
                   </Button>
                 ) : (
                   !done && (
@@ -457,19 +597,30 @@ export function ArenaPanel({ gun, id, send, exit }: PanelProps) {
           )}
         </div>
       )}
+      {!play && hunt && board && data && <KalderaBoard data={data} close={() => setBoard(false)} />}
     </div>
   );
 }
 
-function CombatHud({ m, p, send }: { m: Match; p: Fighter; send: Command }) {
-  const mobile = useTouchControls();
+function CombatHud({
+  m,
+  p,
+  send,
+  mobile,
+}: {
+  m: Match;
+  p: Fighter;
+  send: Command;
+  mobile: boolean;
+}) {
   const menu = useArena((s) => s.menu),
     watch = useArena((s) => s.watch),
     locked = useArena((s) => s.locked);
   const current = observer(m, p.id, watch);
   const spectating = current?.id !== p.id || p.waiting || p.team < 0;
   const enabled = !menu && !spectating && !m.pause && p.hp > 0 && m.breakTime <= 0;
-  const drag = useRef({ x: 0, y: 0, id: -1 });
+  const drag = useRef({ x: 0, y: 0, id: -1, orbit: false, moved: false });
+  const lookArea = useRef<HTMLDivElement>(null);
   const { gun } = m;
   const hunt = m.mode === "hunt";
   const blade = swords[p.kit]!;
@@ -506,6 +657,24 @@ function CombatHud({ m, p, send }: { m: Match; p: Fighter; send: Command }) {
   useEffect(() => {
     return bound && !inviting ? bindCombat({ id: room, round, game, gun }, p.id, send) : undefined;
   }, [bound, inviting, room, round, game, gun, p.id, send]);
+  useEffect(() => {
+    const area = lookArea.current;
+    if (!area || gun || mobile || !bound || inviting || !locked) return;
+    let cancelled = false;
+    const free = () => {
+      if (document.pointerLockElement === area) document.exitPointerLock?.();
+    };
+    void area
+      .requestPointerLock?.()
+      ?.then(() => {
+        if (cancelled) free();
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+      free();
+    };
+  }, [gun, mobile, bound, inviting, locked]);
   const spawnYaw = useRef(0);
   spawnYaw.current = p.yaw;
   useEffect(() => {
@@ -523,22 +692,28 @@ function CombatHud({ m, p, send }: { m: Match; p: Fighter; send: Command }) {
     return () => window.removeEventListener("keydown", skip);
   }, [canSkip, send]);
   function down(e: PointerEvent<HTMLDivElement>) {
-    if (!enabled) return;
-    if (e.pointerType === "mouse") return;
-    // Stops the browser from adding a mouse click, which would fire a shot.
+    if (!enabled || inviting) return;
+    const mouse = e.pointerType === "mouse";
+    const orbit = !gun && !locked && mouse && e.button === 2;
+    if (mouse && !orbit && (gun || !mobile || e.button !== 0)) return;
+    // A right tap parries. Holding and dragging orbits without firing a shot.
     e.preventDefault();
     e.currentTarget.setPointerCapture(e.pointerId);
-    drag.current = { x: e.clientX, y: e.clientY, id: e.pointerId };
+    drag.current = { x: e.clientX, y: e.clientY, id: e.pointerId, orbit, moved: false };
   }
   // pointerdown only reports the first button, so firing while aiming needs mousedown.
   function press(e: MouseEvent<HTMLDivElement>) {
-    if (!enabled) return;
-    if (!document.pointerLockElement) void e.currentTarget.requestPointerLock?.()?.catch(() => {});
+    if (!enabled || inviting || (e.button !== 0 && e.button !== 2)) return;
+    if (!gun && ((mobile && e.button === 0) || (e.button === 2 && drag.current.orbit))) return;
+    if (gun && !document.pointerLockElement)
+      void e.currentTarget.requestPointerLock?.()?.catch(() => {});
     action(e.button === 2 ? (gun ? "aim" : "parry") : "fire", true);
   }
   function move(e: PointerEvent<HTMLDivElement>) {
     const d = drag.current;
-    if (e.pointerId !== d.id || !enabled) return;
+    if (e.pointerId !== d.id || !enabled || (!gun && locked)) return;
+    if (d.orbit && !d.moved && Math.hypot(e.clientX - d.x, e.clientY - d.y) < 5) return;
+    d.moved = true;
     touchLook(e.clientX - d.x, e.clientY - d.y, gun);
     d.x = e.clientX;
     d.y = e.clientY;
@@ -550,11 +725,21 @@ function CombatHud({ m, p, send }: { m: Match; p: Fighter; send: Command }) {
   return (
     <>
       <div
-        className="battle-look"
+        ref={lookArea}
+        className={"battle-look" + (!gun && !locked ? " free" : "")}
         onPointerDown={down}
         onMouseDown={press}
         onPointerMove={move}
-        onLostPointerCapture={() => (drag.current.id = -1)}
+        onPointerUp={(e) => {
+          const d = drag.current;
+          if (enabled && d.id === e.pointerId && d.orbit && !d.moved) action("parry", true);
+        }}
+        onLostPointerCapture={(e) => {
+          if (e.pointerId === drag.current.id) {
+            drag.current.id = -1;
+            drag.current.orbit = false;
+          }
+        }}
       />
       <Button
         className="battle-menu"
@@ -562,6 +747,7 @@ function CombatHud({ m, p, send }: { m: Match; p: Fighter; send: Command }) {
         onClick={() => useArena.setState({ menu: true })}
       >
         <Menu />
+        {!gun && !mobile && <kbd>Esc</kbd>}
       </Button>
       {available && m.stage < 3 && (
         <Button className="battle-invite" onClick={() => setInviting(!inviting)}>
@@ -584,7 +770,7 @@ function CombatHud({ m, p, send }: { m: Match; p: Fighter; send: Command }) {
           <>
             <strong>
               <Skull size={15} />
-              {boss.name}
+              Tk. {m.stage + 1} · {boss.name}
               <small>
                 {boss.hp} / {boss.max}
               </small>
@@ -596,6 +782,7 @@ function CombatHud({ m, p, send }: { m: Match; p: Fighter; send: Command }) {
               <i style={{ width: (boss.down > 0 ? 1 : boss.stagger / boss.poise) * 100 + "%" }} />
             </div>
             {boss.down > 0 && <span>Tumbang! Serang sekarang</span>}
+            {boss.rise > 0 && <span>Bangkit dari tanah</span>}
           </>
         ) : (
           <>
@@ -603,7 +790,8 @@ function CombatHud({ m, p, send }: { m: Match; p: Fighter; send: Command }) {
               {hunt ? (
                 <>
                   <Flag size={16} />
-                  {m.stage + 1} / 4 · {stages[m.stage]}
+                  {m.stage < 4 ? m.stage + 1 + " / 4" : "Tantangan " + (m.stage - 3)} ·{" "}
+                  {stages[m.stage]} · {huntLevels[m.level ?? 1]!.name}
                 </>
               ) : (
                 <>
@@ -619,7 +807,7 @@ function CombatHud({ m, p, send }: { m: Match; p: Fighter; send: Command }) {
               <span className={m.bomb ? "battle-armed" : ""}>
                 {hunt
                   ? trail?.phase === "exit"
-                    ? "Lewati gerbang emas"
+                    ? kalderaAwards[m.stage] + " · Lewati gerbang emas"
                     : trail?.phase === "open"
                       ? "Masuki arena"
                       : trail?.phase === "guards"
@@ -754,6 +942,7 @@ function CombatHud({ m, p, send }: { m: Match; p: Fighter; send: Command }) {
               <>
                 {touch("one", blade.skills[0]!, p.cd1)}
                 {touch("two", blade.skills[1]!, p.cd2)}
+                {touch("ultimate", "Ultimate · " + blade.skills[2], p.cd3)}
                 {touch("parry", "Tangkis", p.guardCD)}
                 {touch("lock", locked ? "Lepas" : "Kunci")}
               </>

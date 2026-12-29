@@ -1,9 +1,10 @@
-import { blends } from "../../../relay/arena-world.mjs";
+import { blends, DT, riseTicks } from "../../../relay/arena-world.mjs";
 import { useEffect, useRef } from "react";
 import type { Camera } from "three";
 import { ensureAudioContext } from "../audio/audio-context";
 import { audioBus, worldAudioAudible } from "../audio/audio-manager";
 import { isCalderaImpact, type Effect, type Fighter, type Mob } from "./store";
+import { palmDelay } from "./dungeon-motion";
 
 // The first five two-second samples follow the sword loadout order.
 const ROCK = 5,
@@ -74,7 +75,7 @@ function cavern() {
       .catch(() => undefined);
   }
 
-  function play(index: number | AudioBuffer, level: number, rate: number, pan: number) {
+  function play(index: number | AudioBuffer, level: number, rate: number, pan: number, delay = 0) {
     const buffer = typeof index === "number" ? clips.spells : index;
     if (!buffer || voices.size >= 16 || !worldAudioAudible()) return;
     const source = ctx.createBufferSource(),
@@ -87,8 +88,9 @@ function cavern() {
     source.connect(gain).connect(stereo).connect(mix);
     voices.add(source);
     source.onended = () => voices.delete(source);
-    if (typeof index === "number") source.start(0, index * 2, 1.99);
-    else source.start();
+    const when = ctx.currentTime + delay;
+    if (typeof index === "number") source.start(when, index * 2, 1.99);
+    else source.start(when);
   }
   return {
     cue(e: Effect, hero: Fighter | undefined, mob: Mob | undefined, camera: Camera, own: boolean) {
@@ -110,13 +112,40 @@ function cavern() {
         if (clips.slam) play(clips.slam, 0.55 * near, 1.3, pan);
       } else if (e.kind === "heal") {
         play(4, 0.43 * near, 1.34, pan);
+      } else if (
+        hero &&
+        (e.kind === "rush" || e.kind === "vault" || e.kind === "windcut" || e.kind === "plunge")
+      ) {
+        play(strike, 0.22 * near, e.kind === "plunge" ? 0.74 : 1.65, pan);
+      } else if (hero && (e.kind === "whirl" || e.kind === "skycut" || e.kind === "launch")) {
+        play(strike, 0.42 * near, e.kind === "skycut" ? 1.42 : 0.94, pan);
+      } else if (hero && e.kind === "rift") {
+        play(ROCK, 0.19 * near, 1.38, pan);
+      } else if (hero && e.kind === "skill3") {
+        play(hero.kit, 0.66 * near, 0.72, pan);
+        if (clips.slam) play(clips.slam, 0.46 * near, 1.27, pan);
       } else if (hero && (e.kind === "skill1" || e.kind === "skill2")) {
         const second = e.kind === "skill2";
         play(hero.kit, 0.56 * near, second ? 0.83 : 1.03, pan);
         if (second) play(hero.kit === 3 ? 1 : 3, 0.19 * near, 1.45, pan);
       } else if (mob) {
         const large = mob.boss;
-        if (e.kind === "wind") {
+        if (e.kind === "emerge") {
+          play(ROCK, (large ? 0.62 : 0.34) * near, large ? 0.58 : 0.89, pan);
+          if (large) {
+            const duration = DT * riseTicks(large);
+            for (const side of [-1, 1]) {
+              play(
+                clips.slam ?? strike,
+                0.46 * near,
+                1.1 - side * 0.1,
+                pan,
+                (0.33 + palmDelay(side)) * duration,
+              );
+            }
+            play(ROAR, 0.25 * near, 0.74, pan, 0.64 * duration);
+          }
+        } else if (e.kind === "wind") {
           play(3, 0.31 * near, 0.62 / mob.windMax, pan);
           if (large || mob.type === 0)
             play(ROAR, (large ? 0.24 : 0.105) * near, large ? 0.58 : 1.26, pan);
@@ -136,7 +165,8 @@ function cavern() {
           play(ROCK, (large ? 0.81 : 0.48) * near, mob.type === 2 ? 0.74 : 1.13, pan);
           if (large) play(mob.type === 2 ? 0 : 2, 0.45 * near, 0.72, pan);
         } else if (e.kind === "stagger" || e.kind === "out") {
-          play(ROCK, 0.38 * near, 0.84, pan);
+          play(ROCK, (e.kind === "out" ? 0.65 : 0.38) * near, 0.84, pan);
+          if (e.kind === "out") play(mob.type === 3 ? 2 : 0, 0.33 * near, 1.34, pan);
           if (large) play(ROAR, 0.3 * near, 0.48, pan);
         }
       }

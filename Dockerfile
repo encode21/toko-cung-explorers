@@ -14,6 +14,7 @@ FROM node:22-alpine AS realtime
 WORKDIR /app
 COPY --from=deps /app/node_modules/ws ./node_modules/ws
 COPY relay ./relay
+RUN mkdir /app/kaldera && chown node:node /app/kaldera
 USER node
 CMD ["node", "relay/server.mjs"]
 

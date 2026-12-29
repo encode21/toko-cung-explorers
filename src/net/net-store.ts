@@ -41,6 +41,7 @@ export interface ChatMessage {
 }
 
 export interface RosterEntry {
+  kalderaTier?: number;
   inArena?: boolean;
   busScene?: string;
   tollTraffic?: boolean;

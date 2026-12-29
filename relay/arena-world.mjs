@@ -80,35 +80,77 @@ export function spreadOf(w, bloom, aim, slide = 0) {
 /** Thrown from the hand, bounces, then bursts. Walls shield. */
 export const grenade = { fuse: 1.7, radius: 5.5, damage: 90, cooldown: 9 };
 export const botLevels = ["Mudah", "Normal", "Sulit"];
+export const huntLevels = [
+  { name: "Mudah", health: 0.8, damage: 0.75 },
+  { name: "Normal", health: 1, damage: 1 },
+  { name: "Sulit", health: 1.4, damage: 1.3 },
+];
+export const swordCooldown = [5, 8, 24];
+export const riseTicks = (boss) => (boss ? 75 : 48);
+export const guardians = [
+  "Genderuwo",
+  "Buto Ijo",
+  "Raksasa Kaldera",
+  "Resi Embun",
+  "Batara Gerhana",
+];
+export const kalderaAwards = [
+  "Penjaga Gerbang",
+  "Pelintas Lava",
+  "Penakluk Buto Ijo",
+  "Penakluk Raksasa Kaldera",
+  "Penakluk Resi Embun",
+  "Penakluk Batara Gerhana",
+];
 export const swords = [
   {
     name: "Inferno",
+    role: "Fighter",
+    damage: [40, 18, 78],
+    radius: 6,
+    ultimate: "Letusan api dan jalur bara",
     color: "#ff6833",
-    skills: ["Flame Slash", "Burning Trail"],
+    skills: ["Flame Slash", "Burning Trail", "Caldera Nova"],
     detail: "Tebasan lebar · Jalur api",
   },
   {
     name: "Thunder",
+    role: "Mage",
+    damage: [33, 24, 72],
+    radius: 8,
+    ultimate: "Badai petir menyambar semua lawan",
     color: "#ffcf32",
-    skills: ["Lightning Dash", "Chain Lightning"],
+    skills: ["Lightning Dash", "Chain Lightning", "Tempest Crown"],
     detail: "Terjang · Petir berantai",
   },
   {
     name: "Frost",
+    role: "Tanker",
+    damage: [28, 14, 62],
+    radius: 6,
+    ultimate: "Duri es memperlambat lawan dan melindungi tim",
     color: "#49e8ff",
-    skills: ["Frozen Strike", "Ice Shield"],
+    skills: ["Frozen Strike", "Ice Shield", "Glacier Bastion"],
     detail: "Perlambat · Perisai es",
   },
   {
     name: "Abyss",
+    role: "Assassin",
+    damage: [26, 19, 66],
+    radius: 5.5,
+    ultimate: "Pusaran menarik lawan dan menyerap HP",
     color: "#bb77ff",
-    skills: ["Life Steal", "Shadow Step"],
+    skills: ["Life Steal", "Shadow Step", "Midnight Vortex"],
     detail: "Serap HP · Langkah bayangan",
   },
   {
     name: "Celestial",
+    role: "Support",
+    damage: [12, 25, 54],
+    radius: 7,
+    ultimate: "Cahaya melukai lawan dan memulihkan tim",
     color: "#fff3ac",
-    skills: ["Healing Light", "Holy Wave"],
+    skills: ["Healing Light", "Holy Wave", "Solar Sanctuary"],
     detail: "Pulihkan HP · Dorong musuh",
   },
 ];
@@ -128,7 +170,14 @@ export const modes = {
   duel: "Deathmatch",
   hunt: "Dungeon",
 };
-export const stages = ["Gerbang Kuno", "Jembatan Lava", "Balairung Buto Ijo", "Singgasana Kaldera"];
+export const stages = [
+  "Gerbang Kuno",
+  "Jembatan Lava",
+  "Balairung Buto Ijo",
+  "Singgasana Kaldera",
+  "Takhta Embun",
+  "Takhta Gerhana",
+];
 export const goal = {
   capture: 100,
   deathmatch: 20,
@@ -260,7 +309,7 @@ export function moveBody(a, map, dx, dz) {
       }
     }
     for (const b of map.boxes) {
-      if (a.y >= b.h - 0.001) continue;
+      if (!trail && a.y >= b.h - 0.001) continue;
       if (Math.abs(a.x - b.x) < b.w / 2 + r && Math.abs(a.z - b.z) < b.d / 2 + r) {
         a[axis] = old;
         break;
@@ -416,6 +465,11 @@ export function motion(p, i, map, gun, dt) {
     dx += sn * step;
     dz -= cs * step;
     p.lunge = Math.max(0, p.lunge - dt);
+  }
+  // Dungeon leaps use the same ballistic arc in prediction and on the relay.
+  if (map.trail && (p.vy || p.y > 0)) {
+    dy = (p.vy - 16 * dt) * dt;
+    p.vy -= 32 * dt;
   }
   const ox = p.x,
     oz = p.z;

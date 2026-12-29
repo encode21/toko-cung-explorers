@@ -71,6 +71,12 @@ Jika chat tersambung tetapi lapangan terus menunggu, periksa `curl -fsS http://1
 
 ## Battle Arena Cawang dan Gua Kaldera
 
+Gua Kaldera menyimpan pencapaian di SQLite pada satu layanan relay Node 22.13 atau lebih baru. Docker Compose memasang volume `kaldera` di `/app/kaldera` dan mengatur `KALDERA_DB=/app/kaldera/records.sqlite`. Di luar Compose, lokasi bawaan adalah `~/.kaldera.sqlite`. Pertahankan volume ketika mengganti kontainer dan sertakan basis data dalam cadangan. Rilis web dan relay bersamaan agar pilihan kesulitan, Ultimate dan hadiah terbaca di kedua sisi.
+
+Dungeon menampung satu hingga lima pemain. Setelah empat tahap utama, hanya ketua tim pemenang yang dapat mengirim `challenge` untuk menghadapi Resi Embun lalu Batara Gerhana. Dua tantangan ini memakai arena singgasana dan catatan tahap kelima serta keenam. Relay menahan gerakan, serangan dan kerusakan monster sampai hitungan `rise` selesai.
+
+Relay mencatat waktu terbaik per akun, kesulitan dan tahap saat semua musuh arena tahap itu kalah. Pemain yang masih menunggu atau sedang terputus tidak memperoleh hadiah tahap tersebut. Papan peringkat lintas channel menjumlahkan 100 × nomor tahap × pengali kesulitan (1, 2, 3), lalu membandingkan total waktu terbaik. Tingkat pedang di World mengikuti tahap tertinggi. Hanya relay yang memberi nilai `kalderaTier` di presence.
+
 Selama kunjungan arena aktif, relay menandai pemain dengan `inArena` di daftar pemain online, menghapus posisi dunia dan menghentikan siaran `state` pemain itu. Klien melepas avatar dan penanda peta di luar arena. Saat keluar, posisi dunia muncul lagi dari pembaruan pemain berikutnya. Rilis relay dan web bersama agar pemain di luar menerima perubahan ini.
 
 Laravel mengesahkan pintu melalui `POST /api/world/venues` lalu memasukkan `visit.venue` bernilai `gun` atau `sword`, `visitId` dan `courts: 0` ke lease World. Biaya keduanya nol. Pintu Sword memerlukan kunjungan Bromo aktif di channel yang sama. Gunakan tabel kunjungan yang sudah ada. Tidak ada migrasi baru.
@@ -86,4 +92,4 @@ Kostum Gun hanya berlaku selama kunjungan di Cawang. Perintah `outfit` menerima 
 3. Di staging, pakai dua akun World untuk masuk dari Markas Cawang, selesaikan pertandingan, ulangi dari Gua Kaldera untuk duel dan dungeon, putuskan koneksi satu klien, lalu periksa titik pulang serta saldo. Ulangi pada HP fisik dalam landscape dan ukur memori setelah tiga kunjungan.
 4. Jika perlu pemulihan, hentikan pembuatan kunjungan arena baru di backend sambil mempertahankan keluar dan perpanjangan kunjungan. Tunggu ruang aktif selesai, kembalikan versi web dan relay yang cocok, lalu tutup sisa kunjungan arena sebelum menurunkan versi Laravel. Restart relay mengakhiri pertandingan tanpa menentukan pemenang.
 
-Model pedang dan senjata api dibuat khusus untuk World. Buto Ijo dan Raksasa Kaldera dibuat di Blender melalui `art/arena/giants.py`. Genderuwo diolah dari `art/arena/genderuwo.glb` karya alterego.visual ([sumber dan lisensi CC BY 4.0](../public/assets/arena/LICENSE.md)). Bangun ulang dengan `sh art/arena/build.sh` dan arahkan `BLENDER` ke executable Blender bila diperlukan. Tekstur batu memakai kembali [Rock Face 03 berlisensi CC0](../public/assets/mountain/LICENSE.md).
+Model pedang dan senjata api dibuat khusus untuk World. Buto Ijo, Raksasa Kaldera, Resi Embun dan Batara Gerhana dibuat di Blender melalui `art/arena/giants.py`. Genderuwo diolah dari `art/arena/genderuwo.glb` karya alterego.visual ([sumber dan lisensi CC BY 4.0](../public/assets/arena/LICENSE.md)). Bangun ulang dengan `sh art/arena/build.sh` dan arahkan `BLENDER` ke executable Blender bila diperlukan. Tekstur batu memakai kembali [Rock Face 03 berlisensi CC0](../public/assets/mountain/LICENSE.md).

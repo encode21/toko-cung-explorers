@@ -1,6 +1,22 @@
 import { MathUtils, Quaternion, Vector3, type Object3D } from "three";
+import { DT, riseTicks } from "../../../relay/arena-world.mjs";
+import type { Mob } from "./store";
 
 const { clamp, smoothstep } = MathUtils;
+
+export function guardianScale(p: Pick<Mob, "boss" | "type">) {
+  return p.boss ? [1, 1.29, 1.58, 1.53, 1.72][p.type]! : 0.86;
+}
+
+export const palmWidth = (species: number) => (species === 2 || species === 4 ? 1.36 : 1.04);
+export const palmDelay = (side: number) => (side > 0 ? 0.15 : 0);
+
+export function guardianRise(p: Pick<Mob, "boss" | "rise">, age: number) {
+  if (!p.rise) return 1;
+  const total = riseTicks(p.boss);
+  if (p.rise === total) return 0;
+  return Math.min(1, (total - p.rise + Math.min(age, 1 / 15) / DT) / total);
+}
 
 // Contact falls about a quarter of the way through each server swing.
 export function dungeonStroke(t: number) {
@@ -38,7 +54,7 @@ export function dungeonStride(scene: Object3D) {
       joints.forEach((joint, i) => joint.quaternion.copy(rest[i]!));
       applied = false;
     },
-    apply(turn: Quaternion, travel: Vector3, crouch: number, plant: number) {
+    apply(turn: Quaternion, travel: Vector3, crouch: number, plant: number, airborne = 0) {
       applied = true;
       origin.copy(body.position);
       joints.forEach((joint, i) => rest[i]!.copy(joint.quaternion));
@@ -68,6 +84,8 @@ export function dungeonStride(scene: Object3D) {
         const sign = Math.sign(leg.position.x);
         ankle.x += sign * (Math.max(-0.095, sign * ankle.z * side * 0.68) + 0.07 * Math.abs(plant));
         ankle.z = ankle.z * forward + sign * plant * 0.18;
+        ankle.y += airborne * (sign > 0 ? 0.32 : 0.16);
+        ankle.z += airborne * sign * 0.21;
         hip.copy(leg.position).applyQuaternion(body.quaternion);
         ankle.add(hip).add(origin);
         ankle.sub(hip.add(body.position).applyQuaternion(turn));

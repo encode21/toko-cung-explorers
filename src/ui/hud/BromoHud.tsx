@@ -221,9 +221,7 @@ function CheckpointPicker({ room }: { room: string }) {
   const [passed, setPassed] = useState<string[]>();
   const pos = useGame((s) => s.playerPos);
   const vehicleId = useBromoTrip((s) => s.vehicleId);
-  const raptor = useMobility((s) =>
-    s.vehicles?.some((v) => v.id === vehicleId && v.model === "cung-raptor"),
-  );
+  const model = useMobility((s) => s.vehicles?.find((v) => v.id === vehicleId)?.model);
   useEffect(() => {
     let live = true;
     worldRequest<{ passed?: string[] }>("bromo", { action: "saved", room, connectionId })
@@ -260,7 +258,8 @@ function CheckpointPicker({ room }: { room: string }) {
               void returnToSpawn();
             }}
           >
-            <CarFront size={18} aria-hidden /> Di samping {raptor ? "Reptil" : "jip"}
+            <CarFront size={18} aria-hidden /> Di samping{" "}
+            {model === "sport-bike" ? "Trail MX" : model === "cung-raptor" ? "Reptil" : "jip"}
           </GameButton>
         )}
         {!passed ? (
@@ -405,7 +404,7 @@ function BromoRental({ room }: { room: string }) {
     (s) =>
       s.vehicles?.find(
         (v) =>
-          // A Raptor called from the garage is ours before the next visit refresh.
+          // A personal ride can appear before the next visit refresh.
           (v.id === (r?.paid ? r.trip : r?.carId) || (!r?.paid && v.mine && v.personal)) &&
           canExploreBromo(v) &&
           inBromo(v.pose.x, v.pose.z),
@@ -543,8 +542,8 @@ function BromoRental({ room }: { room: string }) {
         ? "Kembalikan jip"
         : "Jip Bromo";
   const location =
-    here && ride?.model === "cung-raptor" && ride.personal
-      ? "Reptil • Lanjut tanpa sewa"
+    here && ride?.personal && canExploreBromo(ride)
+      ? (ride.model === "sport-bike" ? "Trail MX" : "Reptil") + " • Lanjut tanpa sewa"
       : pos[2] > 2380
         ? "Tol • Malang"
         : target[0];
@@ -820,9 +819,7 @@ function BromoRental({ room }: { room: string }) {
               </div>
             ))}
           </div>
-          <p>
-            Jalur pasir khusus jip dan Fulus Reptil. Tetap di lajur kiri, jip wisata juga lewat.
-          </p>
+          <p>Jalur pasir khusus jip, Reptil, dan Trail MX. Tetap di kiri, jip wisata juga lewat.</p>
           <GameButton onClick={home}>
             <House size={18} aria-hidden /> Pulang ke Jakarta
           </GameButton>

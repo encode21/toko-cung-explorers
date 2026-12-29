@@ -2,6 +2,8 @@
 // HS256 lease token Laravel already signs (WorldChannels::signRealtimeToken).
 // Also serves POST /realtime/v1/api/broadcast so Laravel's GM chat works unchanged.
 import { createArena } from "./arena.mjs";
+import { createKalderaBook } from "./kaldera.mjs";
+import { homedir } from "node:os";
 import { createSports } from "./sports.mjs";
 import crypto from "node:crypto";
 import http from "node:http";
@@ -90,6 +92,7 @@ export function createRelay({
   burst = 100,
   sweepMs = 5000,
   joinTimeoutMs = 10000,
+  kalderaPath,
 } = {}) {
   if (!secret) throw new Error("WORLD_REALTIME_JWT_SECRET is required");
   /** topic -> Set<ws> */
@@ -99,7 +102,8 @@ export function createRelay({
 
   const send = (ws, msg) => ws.readyState === 1 && ws.send(JSON.stringify(msg));
   const sports = createSports(send);
-  const arena = createArena(send);
+  const book = createKalderaBook(kalderaPath);
+  const arena = createArena(send, book);
   const filterFishingPose = (pose, session) => {
     if (pose?.rod != null) pose.rod = publicRod(pose, session);
     // Inventory signs a species record for this connection. Never forward the proof.
@@ -154,6 +158,12 @@ export function createRelay({
   // Arena poses belong to the match. Keep the player online without a world avatar.
   const applyArenaPresence = (ws, meta) => {
     meta.inArena = !!ws.arena;
+    // The relay alone awards the visible blade. Ignore client-supplied tiers.
+    delete meta.kalderaTier;
+    if (!meta.inArena && ws.session.player) {
+      const tier = book.tier(ws.session.player);
+      if (tier) meta.kalderaTier = tier;
+    }
     if (meta.inArena) {
       delete meta.pose;
       meta.available = false;
@@ -351,14 +361,20 @@ export function createRelay({
         arena.close();
         clearInterval(sweeper);
         for (const ws of wss.clients) ws.terminate();
-        wss.close(() => server.close(() => resolve()));
+        wss.close(() => {
+          book.close();
+          server.close(() => resolve());
+        });
       }),
   };
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
   const port = Number(process.env.REALTIME_PORT ?? 8091);
-  const relay = createRelay({ secret: process.env.WORLD_REALTIME_JWT_SECRET });
+  const relay = createRelay({
+    secret: process.env.WORLD_REALTIME_JWT_SECRET,
+    kalderaPath: process.env.KALDERA_DB ?? homedir() + "/.kaldera.sqlite",
+  });
   relay.server.listen(port, () => console.log(`[relay] listening on :${port}`));
   const stop = () => relay.close().then(() => process.exit(0));
   process.on("SIGTERM", stop);

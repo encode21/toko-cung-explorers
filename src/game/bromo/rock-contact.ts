@@ -64,10 +64,10 @@ for (let i = 0; i < vertices.count; i++) {
   if (m[1] >= 0) crown.set(m.join(), m);
 }
 
-/** Solve the four tyre supports in vehicle space. The rounded contact rolls onto a
+/** Solve the tyre supports in vehicle space. The rounded contact rolls onto a
  * vertex before the hub reaches it. This includes reverse travel and diagonal lines. */
 export function rockContact(
-  model: "bromo-jeep" | "cung-raptor",
+  model: "bromo-jeep" | "cung-raptor" | "sport-bike",
   p: Pick<RidePose, "x" | "z" | "yaw">,
 ) {
   const nearby = cells.get(cell(p.x, p.z));
@@ -75,7 +75,8 @@ export function rockContact(
   const { wheels, collision } = VEHICLE_DEFINITIONS[model];
   const s = Math.sin(p.yaw),
     c = Math.cos(p.yaw);
-  const halfTread = model === "bromo-jeep" ? 0.17 : 0.28;
+  const bike = model === "sport-bike";
+  const halfTread = bike ? 0.07 : model === "bromo-jeep" ? 0.17 : 0.28;
   const clearance = collision.centerY - collision.half[1];
   let weight = 0;
   let ground: number[] | undefined;
@@ -119,10 +120,12 @@ export function rockContact(
   if (!supports || !ground) return null;
   const back = wheels[0]![2],
     nose = wheels[1]![2];
-  const rear = (supports[0]! + supports[2]!) / 2,
-    front = (supports[1]! + supports[3]!) / 2;
+  const rear = bike ? supports[0]! : (supports[0]! + supports[2]!) / 2,
+    front = bike ? supports[1]! : (supports[1]! + supports[3]!) / 2;
   const rise = (front - rear) / (nose - back);
-  const bank = (supports[2]! + supports[3]! - supports[0]! - supports[1]!) / (4 * wheels[2]![0]);
+  const bank = bike
+    ? 0
+    : (supports[2]! + supports[3]! - supports[0]! - supports[1]!) / (4 * wheels[2]![0]);
   const pitch = -Math.atan(rise),
     roll = Math.atan(bank * Math.cos(pitch));
   let y = rear - rise * back;

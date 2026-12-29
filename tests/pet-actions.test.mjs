@@ -52,6 +52,7 @@ test("a nearby adult follower can be ridden without opening the pet panel", asyn
   const { usePetRide, leaveSaddle } = await load("game/pets/ride");
   const { petLook } = await load("game/pets/model");
   const { useTravelScene } = await load("ui/hud/travel-loader");
+  const { useBromoTrip } = await load("game/bromo/trip");
   const pet = {
     name: "Langit",
     kind: "pegasus",
@@ -89,6 +90,7 @@ test("a nearby adult follower can be ridden without opening the pet panel", asyn
     [usePets, { panel: true }],
     [useGame, { sitting: true }],
     [useGame, { inside: true }],
+    [useBromoTrip, { horse: true }],
     [useTravelScene, { mounted: { art: "rumah" } }],
   ]) {
     const before = store.getState();
@@ -104,7 +106,7 @@ test("a nearby adult follower can be ridden without opening the pet panel", asyn
   usePets.setState({ busy: true });
   assert.equal(mount().busy, true);
   usePets.setState({ busy: false });
-  for (const art of ["kota", "gang"]) {
+  for (const art of ["kota", "gang", "bromo"]) {
     useTravelScene.setState({ mounted: { art } });
     for (const fedToday of [false, true]) {
       usePets.setState({ data: { ...pet, fedToday } });

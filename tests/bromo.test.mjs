@@ -16,6 +16,7 @@ import {
   routes,
   elevation,
   drivable,
+  canSummon,
   tollCrossing,
   setHeightData,
   landmarks,
@@ -362,6 +363,22 @@ test("toll traffic keeps its lanes from Jakarta to Jemplang and back", async () 
     }
   const times = tollCars.map((c) => tollTravel(c, 4321)).sort((a, b) => a - b);
   times.forEach((t, i) => i && assert.ok(t - times[i - 1] > 5, "cars bunched together"));
+});
+
+test("personal Trail MX can be called on sand and ride to the summit after arrival", () => {
+  const bike = { model: "sport-bike", personal: true };
+  for (const [x, z] of [
+    [-8500, -1800],
+    [-4930, -6410],
+  ]) {
+    assert.ok(canSummon(x, z, bike.model));
+    assert.ok(drivable(x, z, bike));
+  }
+  assert.ok(!canSummon(-4930, -6410, "scooter"));
+  assert.ok(!drivable(-4930, -6410, { ...bike, personal: false }));
+  assert.ok(!drivable(-5400, -5400, bike));
+  assert.ok(!tollCar(bike));
+  assert.ok(tollCar(bike, true));
 });
 
 test("every car stops at the Cawang reader, taps once and then drives through", () => {

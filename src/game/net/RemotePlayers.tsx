@@ -93,6 +93,7 @@ import {
 } from "@/net/useWorldChannel";
 import { useMountain } from "@/game/mountain/store";
 import { useGame } from "@/state/game-store";
+import { KalderaBlade } from "@/game/arena/KalderaBlade";
 import { BaseAvatarV2 } from "@/game/avatar/BaseAvatarV2";
 import { AVATAR_ANIMATIONS, type AvatarAnimation } from "@/game/avatar/avatar-source";
 import { avatarFromSeed, type AvatarConfig } from "@/identity/avatar";
@@ -254,6 +255,7 @@ function RemoteAvatar({
       >
         {userId && <DungeonParcel playerId={userId} />}
         <group name="CharacterVisual">
+          {ski === null && !petMount && !mounted && !vehicleId && <KalderaBlade id={id} />}
           {ski !== null ? (
             <JetSkiMount index={ski}>
               <BaseAvatarV2

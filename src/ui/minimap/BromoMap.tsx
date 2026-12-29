@@ -173,8 +173,8 @@ export function BromoMap({ current }: { current: string }) {
       footer={
         <div className="region-foot">
           <p>
-            Fulus Reptil pribadi bisa langsung ke Lautan Pasir dan Penanjakan tanpa sewa. Mobil lain
-            parkir di Jemplang untuk berganti jip. Dari parkiran kawah, lanjut jalan kaki.
+            Panggil Trail MX atau Fulus Reptil dari Garasi untuk lanjut ke Lautan Pasir dan
+            Penanjakan. Kamu juga bisa menunggangi pet dewasa atau menyewa jip di Jemplang.
           </p>
 
           <a href="/assets/bromo/LICENSE.md" target="_blank" rel="noreferrer">

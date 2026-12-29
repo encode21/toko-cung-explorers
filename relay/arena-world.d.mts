@@ -1,3 +1,6 @@
+export const DT: number;
+export function riseTicks(boss: boolean): number;
+export const guardians: string[];
 export const weapons: {
   name: string;
   ammo: number;
@@ -28,7 +31,19 @@ export function usable(
   m: { mode: string; attack: number; bomb: Point | null; points: { x: number; z: number }[] },
   p: Point & { hp: number; team: number },
 ): "plant" | "defuse" | null;
-export const swords: { name: string; color: string; skills: string[]; detail: string }[];
+export const huntLevels: { name: string; health: number; damage: number }[];
+export const swordCooldown: [number, number, number];
+export const kalderaAwards: string[];
+export const swords: {
+  name: string;
+  role: string;
+  color: string;
+  skills: [string, string, string];
+  damage: [number, number, number];
+  radius: number;
+  detail: string;
+  ultimate: string;
+}[];
 export const blends: { name: string; kits: number[]; detail: string }[];
 export const modes: Record<string, string>,
   goal: Record<string, number>,

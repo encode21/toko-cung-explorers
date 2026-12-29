@@ -7,13 +7,13 @@ import { DungeonOutfit } from "./DungeonOutfit";
 import { Gunner } from "./Gunner";
 import { useSceneryModel } from "../engine/model-memory";
 import { guardianRig } from "./guardian-rig";
-import { dungeonStride, dungeonStroke } from "./dungeon-motion";
+import { dungeonStride, dungeonStroke, guardianScale } from "./dungeon-motion";
 import { BladeTrail } from "./BladeTrail";
 import { gripBlade } from "./two-hands";
 import { avatarFromSeed } from "@/identity/avatar";
 import { useProfile } from "@/identity/profile-store";
 import { useNet } from "@/net/net-store";
-import { swords } from "../../../relay/arena-world.mjs";
+import { riseTicks, swords } from "../../../relay/arena-world.mjs";
 import { impact, type Fighter, type Mob } from "./store";
 import { Sword } from "./Weapons";
 import { controls } from "./input";
@@ -24,6 +24,7 @@ function Health({ p, y }: { p: Mob | Fighter; y: number }) {
   return (
     <Billboard position-y={y}>
       <Text fontSize={0.19} position-y={0.217} outlineWidth={0.023} outlineColor="#261b31">
+        {"poise" in p ? "Tk. " + (p.type + 1) + " · " : ""}
         {p.name}
       </Text>
       <mesh>
@@ -43,9 +44,14 @@ function Health({ p, y }: { p: Mob | Fighter; y: number }) {
     </Billboard>
   );
 }
-function Shadow({ r }: { r: number }) {
+function Shadow({ r, grounded = false }: { r: number; grounded?: boolean }) {
+  const mesh = useRef<Mesh>(null);
+  useFrame(() => {
+    const root = mesh.current?.parent;
+    if (grounded && root) mesh.current!.position.y = (0.068 - root.position.y) / root.scale.y;
+  });
   return (
-    <mesh position-y={0.068} rotation-x={-Math.PI / 2}>
+    <mesh ref={mesh} position-y={0.068} rotation-x={-Math.PI / 2}>
       <circleGeometry args={[r, 18]} />
       <meshBasicMaterial transparent opacity={0.4} color="#180d23" depthWrite={false} />
     </mesh>
@@ -187,18 +193,27 @@ export function Hero({
   const dodge = useRef(0);
   const fall = useFall(p.hp);
   const weapon = useRef<Group>(null),
+    spin = useRef<Group>(null),
     body = useRef<Group>(null);
   const hand = useMemo(() => new Vector3(), []);
   const arc = useRef<Mesh>(null),
     streak = useRef<MeshBasicMaterial>(null);
   const swing = useRef(0),
+    lastPose = useRef(""),
     lastSwing = useRef(0),
     guard = useRef(0),
     raise = useRef(0);
-  const overhead = p.pose === "cut3" || p.pose.startsWith("heavy");
-  const mirror = p.pose === "cut2" ? -1 : 1;
+  const overhead =
+    p.pose === "cut3" ||
+    p.pose === "skill3" ||
+    p.pose.startsWith("heavy") ||
+    (dungeon && ["vault", "plunge", "launch", "skill1", "skill2"].includes(p.pose));
+  const mirror = p.pose === "cut2" || p.pose === "skycut" ? -1 : 1;
   const slashing =
-    !gun && p.swing > 0 && (!p.pose.startsWith("skill") || (p.pose === "skill1" && p.kit !== 4));
+    !gun &&
+    p.swing > 0 &&
+    !["skill2", "vault", "rush", "plunge"].includes(p.pose) &&
+    !(p.pose === "skill1" && p.kit === 4);
   // Wind up, cut fast, then recover: 0 at rest, 1 at the end of the stroke.
   const stroke = () => {
     const t = swing.current > 0 ? 1 - swing.current / p.swingMax : 1;
@@ -231,7 +246,8 @@ export function Hero({
     if (!self || performance.now() > impact.until) swing.current = Math.max(0, swing.current - dt);
     if (dungeon) {
       // A repeated snapshot must not rewind the wrist or restart a finished cut.
-      if (p.swing > lastSwing.current) swing.current = p.swing;
+      if (p.swing > lastSwing.current || p.pose !== lastPose.current) swing.current = p.swing;
+      lastPose.current = p.pose;
       lastSwing.current = p.swing;
     }
     if (!gun) {
@@ -239,8 +255,15 @@ export function Hero({
       const twist = swing.current > 0 && !overhead ? (0.65 - cut * 1.5) * (1 - rest) : 0;
       const turn = twist * mirror - raise.current * 0.5;
       if (dungeon) {
+        const t = swing.current > 0 ? 1 - swing.current / p.swingMax : 1;
+        const rotate = p.pose === "whirl" || p.pose === "skycut";
+        spin.current!.rotation.y = rotate
+          ? mirror * 2 * Math.PI * MathUtils.smoothstep(t, 0, 0.94)
+          : 0;
         const lean = travel.z * (0.006 + dodge.current * 0.018) - p.flash * 1.35;
-        g.rotation.x = MathUtils.damp(g.rotation.x, lean + (overhead ? pitch : 0), 24, dt);
+        const dive =
+          p.pose === "plunge" ? 0.44 : p.pose === "vault" || p.pose === "launch" ? -0.22 : 0;
+        g.rotation.x = MathUtils.damp(g.rotation.x, lean + dive + (overhead ? pitch : 0), 24, dt);
         g.rotation.y = MathUtils.damp(g.rotation.y, turn + travel.x * 0.026, 30, dt);
         g.rotation.z = MathUtils.damp(
           g.rotation.z,
@@ -289,12 +312,14 @@ export function Hero({
           travel,
           drop + plant * (overhead ? 0.14 : 0.085),
           plant * mirror,
+          MathUtils.smoothstep(group.current!.position.y, 0, 1.1),
         );
       }
       // Overhead blows fall from behind the head. The others sweep level, along the drawn arc.
-      const high = Math.max(raise.current, overhead ? active : 0);
+      const lifted = dungeon && (p.pose === "vault" || p.pose === "plunge");
+      const high = Math.max(raise.current, lifted ? 1 : overhead ? active : 0);
       const level = overhead ? 0 : active;
-      const drop = swing.current > 0 ? cut : 0;
+      const drop = lifted ? 0 : p.pose === "launch" ? 1 - cut : swing.current > 0 ? cut : 0;
       const side = mirror * (cut * 2.6 - 1.3);
       const carry = dungeon ? (travel.length() * 0.036 + dodge.current * 0.29) * (1 - level) : 0;
       const { lerp } = MathUtils;
@@ -315,31 +340,33 @@ export function Hero({
   const aura = swords[p.kit]!.color;
   return (
     <group ref={group}>
-      <Shadow r={0.55} />
-      <group ref={body}>
-        {gun ? (
-          <Suspense fallback={null}>
-            <Gunner
-              player={p}
-              avatar={avatar}
-              speed={speed}
-              kit={p.slot ? 4 : p.kit}
-              outfit={p.outfit ?? 0}
-            />
-          </Suspense>
-        ) : (
-          <>
-            <DungeonOutfit
-              avatar={avatar}
-              outfit={dungeon ? p.outfit : undefined}
-              speed={speed}
-              sportPose={pose}
-            />
-            <group ref={weapon}>
-              <Sword kit={p.kit} />
-            </group>
-          </>
-        )}
+      <Shadow r={0.55} grounded={dungeon} />
+      <group ref={spin}>
+        <group ref={body}>
+          {gun ? (
+            <Suspense fallback={null}>
+              <Gunner
+                player={p}
+                avatar={avatar}
+                speed={speed}
+                kit={p.slot ? 4 : p.kit}
+                outfit={p.outfit ?? 0}
+              />
+            </Suspense>
+          ) : (
+            <>
+              <DungeonOutfit
+                avatar={avatar}
+                outfit={dungeon ? p.outfit : undefined}
+                speed={speed}
+                sportPose={pose}
+              />
+              <group ref={weapon}>
+                <Sword kit={p.kit} />
+              </group>
+            </>
+          )}
+        </group>
       </group>
       {fall.fresh && p.hp <= 0 && <Shards color={teamColors[p.team]!} />}
       {!self && p.hp > 0 && <Health p={p} y={2} />}
@@ -366,31 +393,45 @@ export function Hero({
           />
         </mesh>
       )}
-      {dungeon ? (
+      {dungeon && (
         <BladeTrail
           weapon={weapon}
           color={aura}
-          active={p.hp > 0 && (p.dash > 0 || (slashing && p.swing > p.swingMax * 0.43))}
+          active={
+            p.hp > 0 && (p.dash > 0 || (slashing && (p.y > 0 || p.swing > p.swingMax * 0.43)))
+          }
         />
-      ) : (
-        slashing && (
-          <mesh
-            ref={arc}
-            rotation={overhead ? [0, Math.PI / 2, 0] : [Math.PI / 2, 0.22 * mirror, 0]}
-            scale-x={overhead ? 1 : mirror}
-            position={[0, 1.06, 0.24]}
-          >
-            <ringGeometry
-              args={[p.pose === "cut" || p.pose === "cut2" ? 1.88 : 1.6, 2.12, 30, 1, 0.32, 1.96]}
-            />
-            <meshBasicMaterial ref={streak} color={aura} transparent depthWrite={false} side={2} />
-          </mesh>
-        )
+      )}
+      {slashing && (
+        <mesh
+          ref={arc}
+          rotation={overhead ? [0, Math.PI / 2, 0] : [Math.PI / 2, 0.22 * mirror, 0]}
+          scale-x={overhead ? 1 : mirror}
+          position={[0, 1.06, 0.24]}
+        >
+          <ringGeometry
+            args={[p.pose === "cut" || p.pose === "cut2" ? 1.88 : 1.6, 2.12, 30, 1, 0.32, 1.96]}
+          />
+          <meshBasicMaterial
+            toneMapped={false}
+            ref={streak}
+            color={aura}
+            transparent
+            depthWrite={false}
+            side={2}
+          />
+        </mesh>
       )}
     </group>
   );
 }
-const models = ["genderuwo.glb?v=giants3", "buto-ijo.glb?v=wild4", "raksasa-kaldera.glb?v=crater5"];
+const models = [
+  "genderuwo.glb?v=giants3",
+  "buto-ijo.glb?v=wild4",
+  "raksasa-kaldera.glb?v=crater5",
+  "resi-embun.glb",
+  "batara-gerhana.glb",
+];
 function GuardianModel({ p, scale, still }: { p: Mob; scale: number; still: boolean }) {
   const { scene } = useSceneryModel("/assets/arena/" + models[p.type]);
   const rig = useMemo(() => guardianRig(scene, p.type, still), [scene, p.type, still]);
@@ -402,36 +443,42 @@ export function Guardian({ p, locked, still }: { p: Mob; locked: boolean; still:
   const { group: ref } = useActor(p);
   const fall = useFall(p.hp);
   const trunk = useRef<Group>(null);
-  const scale = p.boss ? (p.type === 2 ? 1.58 : 1.29) : 0.86;
+  const scale = guardianScale(p);
   useFrame(({ camera }, dt) => {
-    if (p.hp > 0)
-      ref.current!.visible = camera.position.distanceToSquared(ref.current!.position) < 66 * 66;
+    if (p.hp > 0) {
+      if (fall.rise()) trunk.current!.scale.setScalar(1);
+      ref.current!.visible =
+        p.rise !== riseTicks(p.boss) &&
+        camera.position.distanceToSquared(ref.current!.position) < 66 * 66;
+      trunk.current!.rotation.x = still ? 0 : -Math.min(0.86, ref.current!.position.y * 0.42);
+    }
     if (p.hp <= 0) {
-      const { t, tip, gone } = fall.step(dt);
-      trunk.current!.rotation.x = -1.42 * tip;
-      trunk.current!.scale.setScalar(1 - gone);
-      ref.current!.visible = t < FALLEN;
+      const { t } = fall.step(dt);
+      ref.current!.position.y = Math.max(0, p.y - 11 * t * t);
+      trunk.current!.scale.setScalar(1 - MathUtils.smoothstep(t, 0.12, 0.39));
+      ref.current!.visible = t < 0.39;
     }
   });
   return (
     <>
       <group ref={ref} scale={scale}>
-        <Shadow r={0.91} />
-        {fall.fresh && p.hp <= 0 && <Shards color="#ff8a2b" size={2.1} />}
+        <Shadow r={0.91} grounded />
         <group ref={trunk}>
           <Suspense
             fallback={
-              <mesh position-y={1.5}>
-                <icosahedronGeometry args={[1.1]} />
-                <meshStandardMaterial color="#8a5440" />
-              </mesh>
+              p.rise ? null : (
+                <mesh position-y={1.5}>
+                  <icosahedronGeometry args={[1.1]} />
+                  <meshStandardMaterial color="#8a5440" />
+                </mesh>
+              )
             }
           >
             <GuardianModel p={p} scale={scale} still={still} />
           </Suspense>
         </group>
-        {!p.boss && p.hp > 0 && <Health p={p} y={3.48} />}
-        {locked && p.hp > 0 && (
+        {!p.boss && !p.rise && p.hp > 0 && <Health p={p} y={3.48} />}
+        {locked && !p.rise && p.hp > 0 && (
           <mesh rotation-x={-Math.PI / 2} position-y={0.105}>
             <ringGeometry args={[1.26, 1.35, 32]} />
             <meshBasicMaterial color="#53fbff" />

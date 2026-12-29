@@ -1,12 +1,18 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { createKalderaBook } from "./kaldera.mjs";
 import { createArena } from "./arena.mjs";
 import { fighter, start, tick } from "./combat.mjs";
 import {
   DT,
+  riseTicks,
   eyeHeight,
   spreadOf,
   weapons,
+  swords,
+  swordCooldown,
   beginMove,
   motion,
   moveBody,
@@ -19,8 +25,8 @@ import {
   wallNear,
 } from "./arena-world.mjs";
 
-function setup(venue, n) {
-  const arena = createArena((ws, msg) => (ws.data = structuredClone(msg.payload)));
+function setup(venue, n, book) {
+  const arena = createArena((ws, msg) => (ws.data = structuredClone(msg.payload)), book);
   arena.close();
   const connect = (i, connection = "c" + i) => {
     const ws = { session: { channel: "local", player: "p" + i, name: "User" + i, connection } };
@@ -46,6 +52,8 @@ function match(mode, size = 1) {
     ),
   };
   start(m);
+  // Isolated combat fixtures place the fighters in contact on their first tick.
+  for (const b of m.bots) b.rise = 0;
   m.intro = 0;
   return m;
 }
@@ -61,7 +69,25 @@ function enterArena(m) {
   m.players[0].z = m.map.depth - 2;
   tick(m, new Map());
   assert.equal(m.map.trail.phase, "fight");
+  steps(m, Math.max(...m.bots.map((b) => b.rise)));
 }
+test("guards surface once on approach and cannot deal or take damage underground", () => {
+  const m = match("hunt", 2);
+  start(m);
+  const b = m.bots.at(-1);
+  steps(m, 90);
+  assert.equal(b.rise, riseTicks(false));
+  const p = m.players[0];
+  Object.assign(p, { x: b.x, z: b.z + 2 });
+  b.attack = 0;
+  tick(m, input({ one: true }));
+  assert.equal(m.effects.filter((e) => e.kind === "emerge" && e.actor === b.id).length, 1);
+  steps(m, riseTicks(false) - 1);
+  assert.deepEqual([b.rise, b.wind, b.hp, b.stagger], [0, 0, b.max, 0]);
+  tick(m, new Map());
+  assert.ok(b.wind > 0);
+  assert.ok(!m.effects.some((e) => e.kind === "emerge"));
+});
 function reachExit(m) {
   m.bots.forEach((b) => (b.hp = 0));
   steps(m, 130);
@@ -151,9 +177,10 @@ test("private invitation, public last slot, late kit selection and boss lock", (
   send(0, "leave");
   send(0, "create", { mode: "hunt", access: "public" });
   send(0, "start");
-  for (let i = 1; i <= 4; i++) join(i);
+  for (let i = 1; i <= 5; i++) join(i);
   const m = room();
-  assert.equal(m.players.length, 4);
+  assert.equal(m.players.length, 5);
+  assert.equal(users[5].data.room, null);
   assert.equal(m.players[2].waiting, true);
   send(2, "kit", { kit: 4 });
   assert.equal(m.players[2].kit, 4);
@@ -163,14 +190,14 @@ test("private invitation, public last slot, late kit selection and boss lock", (
   reachExit(m);
   assert.equal(m.stage, 1);
   assert.ok(m.players.every((v) => v.hp === 100 && !v.waiting));
-  assert.equal(m.bots[0].max, 147);
+  assert.equal(m.bots[0].max, 174);
   arena.disconnect(users[2]);
   assert.equal(m.pause, 0);
   arena.step(m.players[2].offline + 1);
-  assert.equal(m.players.length, 3);
+  assert.equal(m.players.length, 4);
   m.stage = 3;
   join(5);
-  assert.equal(m.players.length, 3);
+  assert.equal(m.players.length, 4);
 });
 for (const size of [1, 2, 3])
   for (const mode of gunModes)
@@ -388,8 +415,57 @@ test("four encounters, telegraphed attack and full wipe retry", () => {
   assert.equal(hunt.bots[0].type, 1);
   assert.equal(hunt.players[0].hp, 100);
 });
+test("only the host can advance past Kaldera and retry keeps earned tiers", (t) => {
+  const book = createKalderaBook();
+  t.after(() => book.close());
+  const { send, join, room, arena } = setup("sword", 2, book);
+  send(0, "create", { mode: "hunt", access: "public" });
+  join(1);
+  send(0, "start");
+  const m = room();
+  send(0, "challenge");
+  assert.equal(m.stage, 0);
+  m.stage = m.score[0] = 3;
+  enterArena(m);
+  const clear = () => {
+    for (const b of m.bots) b.hp = 0;
+    arena.step();
+    assert.equal(m.winner, 0);
+  };
+  clear();
+  send(1, "challenge");
+  assert.equal(m.stage, 3);
+  let hp = m.bots[0].max;
+  for (const stage of [4, 5]) {
+    send(0, "challenge", { stage: 99 });
+    assert.equal(m.stage, stage);
+    assert.equal(m.map.trail.phase, "fight");
+    assert.equal(m.bots[0].rise, riseTicks(true));
+    for (const p of m.players) p.hp = 0;
+    arena.step();
+    send(0, "challenge");
+    assert.equal(m.winner, 1);
+    assert.equal(book.tier("p1"), stage);
+    send(0, "retry");
+    const b = m.bots[0];
+    assert.ok(b.max > hp);
+    hp = b.max;
+    assert.equal(b.type, stage - 1);
+    steps(m, riseTicks(true) + 20);
+    assert.equal(b.marks.length, stage === 4 ? 6 : 4);
+    clear();
+    assert.equal(book.tier("p0"), stage + 1);
+    assert.equal(book.tier("p1"), stage + 1);
+  }
+  send(0, "challenge");
+  assert.equal(m.phase, "done");
+  send(0, "rematch");
+  send(1, "ready");
+  send(0, "start");
+  assert.equal(m.stage, 0);
+});
 
-for (const size of [1, 4])
+for (const size of [1, 4, 5])
   test("clear all four encounters with only Frost player inputs, party of " + size, () => {
     const m = {
       mode: "hunt",
@@ -1223,8 +1299,10 @@ test("two elements blend on one guardian, use up both marks, and never blend alo
     q.kit = b;
     return { m, p, q, near: m.bots[0], far: m.bots[1] };
   };
-  const cast = (m, id, key) =>
+  const cast = (m, id, key) => {
     tick(m, new Map([[id, { press: { [key]: true }, ticks: 1, x: 0, z: 0, yaw: 0, pitch: 0 }]]));
+    steps(m, key === "one" ? 12 : 24);
+  };
   const blended = (m) => m.effects.filter((e) => e.kind === "blend");
   {
     const { m, near, far } = setupPair(2, 0);
@@ -1304,4 +1382,189 @@ test("Dungeon outfits follow each hunter independently of their blade and never 
   send(0, "outfit", { step: 1 });
   assert.equal(room().players[0].outfit, undefined);
   assert.equal(users[0].data.outfit, 0);
+});
+
+test("five sword roles have distinct base damage, effects and independent ultimate cooldowns", () => {
+  assert.equal(new Set(swords.map((s) => s.role)).size, 5);
+  assert.equal(new Set(swords.map((s) => s.skills[2])).size, 5);
+  for (const [kit, sword] of swords.entries()) {
+    assert.equal(new Set(sword.damage).size, 3);
+    for (const [index, key] of ["one", "two", "ultimate"].entries()) {
+      const m = match("hunt", 2);
+      enterArena(m);
+      const [p, ally] = m.players;
+      // Start the Abyss finisher beyond dash range so it has room to pull the target.
+      Object.assign(p, { kit, hp: 45, x: 0, z: kit === 3 && index === 2 ? 6.5 : 2 });
+      Object.assign(ally, { hp: 45, x: 1, z: 2 });
+      const b = m.bots[0];
+      Object.assign(b, { hp: 1000, max: 1000, x: 0, z: 0, swing: 5, attack: 5 });
+      m.bots = [b];
+      tick(m, input({ [key]: true }));
+      assert.equal(p["cd" + (index + 1)], swordCooldown[index]);
+      assert.equal(b.hp, 1000, "wind-up does not deal damage");
+      steps(m, [20, 24, 38][index]);
+      assert.equal(1000 - b.hp, sword.damage[index], sword.name + " " + key);
+      assert.ok(m.effects.some((e) => e.kind === "skill" + (index + 1)));
+      if (index !== 2) continue;
+      assert.equal(p.cd1 + p.cd2, 0);
+      if (kit === 0) assert.ok(p.trail > 0);
+      if (kit === 1) assert.ok(m.effects.some((e) => e.kind === "bolt"));
+      if (kit === 2) assert.ok(ally.shield === 50 && b.slow > 0);
+      if (kit === 3) assert.ok(p.hp > 45 && b.z > 0);
+      if (kit === 4) assert.equal(ally.hp, 90);
+      steps(m, 32);
+      tick(m, input({ ultimate: true }));
+      assert.ok(p.cd3 < 24 && p.cd3 > 20);
+      assert.equal(
+        m.effects.some((e) => e.kind === "skill3"),
+        false,
+      );
+    }
+  }
+});
+
+test("the fissure travels along the original aim, hits once and stops at a wall", () => {
+  const m = match("hunt");
+  enterArena(m);
+  const p = m.players[0];
+  Object.assign(p, { x: 0, z: 5 });
+  const b = m.bots[0];
+  m.bots = [3.7, 0, -2.5].map((z, i) => ({
+    ...b,
+    id: "g" + i,
+    z,
+    x: 0,
+    hp: 120,
+    down: 0,
+    attack: 5,
+    slow: 3,
+  }));
+  m.map.boxes = [{ x: 0, z: -1.5, w: 3, d: 0.1, h: 4 }];
+  tick(m, input({ one: true }));
+  steps(m, 6);
+  assert.ok(p.y > 0.5);
+  steps(m, 6, input({}, { yaw: Math.PI }));
+  assert.deepEqual(
+    m.bots.map((b) => b.hp),
+    [80, 120, 120],
+  );
+  steps(m, 10);
+  assert.deepEqual(
+    m.bots.map((b) => b.hp),
+    [80, 80, 120],
+  );
+  assert.equal(p.y, 0);
+});
+
+test("Ultimate closes distance, lifts regular guards, strikes in the air, then lands", () => {
+  const m = match("hunt");
+  enterArena(m);
+  m.map.boxes = [];
+  const p = m.players[0];
+  Object.assign(p, { x: 0, z: 7 });
+  const guard = m.bots[0];
+  Object.assign(guard, { x: 0, z: 0, hp: 500, poise: 999, attack: 5 });
+  const boss = { ...guard, id: "boss", x: 1, boss: true };
+  m.bots = [guard, boss];
+  tick(m, input({ ultimate: true }));
+  steps(m, 6);
+  assert.ok(p.z < 4 && guard.hp < 500);
+  steps(m, 19);
+  assert.ok(p.y > 2 && guard.y > 2);
+  assert.equal(boss.y, 0);
+  assert.equal(p.pose, "skycut");
+  const hp = guard.hp;
+  steps(m, 13);
+  assert.equal(p.y, 0);
+  assert.equal(guard.y, 0);
+  assert.ok(guard.hp < hp);
+  assert.equal(guard.hp, 500 - swords[0].damage[2]);
+  assert.equal(boss.hp, guard.hp);
+});
+
+test("dodging out of a dungeon cast cancels its remaining strikes without refunding cooldown", () => {
+  const m = match("hunt");
+  enterArena(m);
+  const p = m.players[0];
+  tick(m, input({ two: true }));
+  steps(m, 8);
+  tick(m, input({ dash: true }));
+  steps(m, 16);
+  assert.equal(p.cast, null);
+  assert.equal(p.y, 0);
+  assert.ok(p.cd2 > 0);
+  assert.equal(p.trail, 0);
+});
+
+test("difficulty is chosen by the host before play and changes guardian health", () => {
+  const health = [];
+  for (const level of [0, 1, 2]) {
+    const { room, send, join } = setup("sword", 2);
+    send(0, "create", { mode: "hunt", access: "public" });
+    join(1);
+    send(0, "level", { level });
+    send(1, "level", { level: (level + 1) % 3 });
+    send(0, "start");
+    send(0, "level", { level: (level + 1) % 3 });
+    assert.equal(room().level, level);
+    health.push(room().bots[0].max);
+  }
+  assert.ok(health[0] < health[1] && health[1] < health[2]);
+});
+
+test("a clear grants each participating account one medal, survives a wipe, retry and relay restart", (t) => {
+  const dir = mkdtempSync(tmpdir() + "/kaldera-");
+  const path = dir + "/records.sqlite";
+  let book = createKalderaBook(path);
+  t.after(() => {
+    book.close();
+    rmSync(dir, { recursive: true, force: true });
+  });
+  const { arena, room, send, users, join } = setup("sword", 3, book);
+  send(0, "create", { mode: "hunt", access: "public", level: 2 });
+  join(1);
+  send(0, "start");
+  const m = room();
+  join(2);
+  send(0, "clear", { stage: 3, level: 2 });
+  assert.equal(book.tier("p0"), 0);
+  function clear() {
+    enterArena(m);
+    m.bots.forEach((b) => (b.hp = 0));
+    arena.step();
+  }
+  clear();
+  assert.equal(book.tier("p0"), 1);
+  assert.equal(book.tier("p1"), 1);
+  assert.equal(book.tier("p2"), 0);
+  m.players[0].x = 0;
+  m.players[0].z = -m.map.depth + 1;
+  for (let i = 0; i < 36; i++) arena.step();
+  assert.equal(m.stage, 1);
+  m.players.forEach((p) => (p.hp = 0));
+  arena.step();
+  assert.equal(m.winner, 1);
+  assert.equal(users[0].data.medals.length, 1);
+  send(0, "retry");
+  assert.equal(m.stage, 1);
+  for (let stage = 1; stage <= 3; stage++) {
+    clear();
+    assert.equal(book.tier("p0"), stage + 1);
+    if (stage === 3) break;
+    m.players[0].x = 0;
+    m.players[0].z = -m.map.depth + 1;
+    for (let i = 0; i < 36; i++) arena.step();
+  }
+  assert.equal(m.winner, 0);
+  assert.equal(users[0].data.medals.length, 4);
+  assert.equal(users[0].data.leaders[0].points, 3000);
+  book.close();
+  book = createKalderaBook(path);
+  assert.equal(book.tier("p0"), 4);
+  book.clear(m.players[0], 2, 3, 9999);
+  assert.equal(book.records("p0").length, 4);
+  assert.ok(book.records("p0")[3].ticks < 9999);
+  assert.equal(book.leaders("p0").filter((r) => r.mine).length, 1);
+  book.clear(m.players[0], 1, 0, 1300);
+  assert.equal(book.leaders("p0")[0].points, 3200);
 });

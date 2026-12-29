@@ -2,6 +2,31 @@
 
 ## 29 Desember 2026
 
+### Gua Kaldera
+
+- Game-New: Lima pedang kini punya peran dan Ultimate masing-masing.
+- Game-New: Jurus pedang kini bisa memecah tanah, melontarkan lawan, dan menyambung tebasan di udara.
+- Game-New: Pilih tingkat Mudah, Normal, atau Sulit bersama kelompokmu.
+- Game-New: Setiap tahap membuka pencapaian dan meningkatkan Pedang Kaldera yang terlihat di World.
+- Game-New: Buka Prestasi di lobi untuk melihat waktu terbaik dan papan peringkat.
+- Game-New: Sekarang kamu bisa menjelajahi Gua Kaldera bersama tim berisi hingga lima pemain.
+- Game-New: Resi Embun dan Batara Gerhana menunggu setelah Raksasa Kaldera tumbang.
+- Game-Fix: Monster kini menapak dengan kedua tangan sebelum bangkit dari tanah dan pecah menjadi serpihan bercahaya saat kalah.
+- Game-Fix: Tebasan, jurus, dan gerak kamera kini lebih jelas saat bertarung.
+- Game-Fix: Kursor bebas saat menjelajah dan tetap bebas di tablet.
+
+Pilih Inferno untuk Fighter, Thunder untuk Mage, Frost untuk Tanker, Abyss untuk Assassin, atau Celestial untuk Support. Ketua kelompok memilih kesulitan sebelum mulai.
+Di dungeon, arahkan Jurus 1 ke barisan penjaga. Jurus 2 mengangkat musuh di sekitar lalu membantingnya. Ultimate menerjang dan menyambung tebasan udara dengan hantaman elemen. Bos tidak bisa dilontarkan. Kamu bisa menghindar di tengah kombo, tetapi waktu tunggu jurus tetap berjalan.
+Di komputer, seret dengan tombol kanan untuk memutar kamera. Klik kanan singkat atau tekan R untuk menangkis. Tekan F untuk mengunci atau melepas target, Q dan E untuk jurus, serta X untuk Ultimate. Di layar sentuh, geser untuk melihat sekitar dan ketuk mahkota untuk Ultimate.
+Pencapaian tetap tersimpan jika tim tumbang. Setiap tahap memberi poin sekali per tingkat kesulitan. Kalahkan Raksasa Kaldera untuk memamerkan pedang emas di punggungmu saat kembali ke World.
+Tunggu sampai monster selesai bangkit sebelum menyerang. Setelah empat tahap utama, ketua tim bisa memilih **Tantang bos** untuk melawan Resi Embun, lalu Batara Gerhana. Setiap kemenangan membuka medali dan meningkatkan pedangmu. Jika tim tumbang, pilih **Ulang tahap** untuk menghadapi bos itu lagi.
+
+### Tunggangan di Bromo
+
+- Game-New: Pet dewasa dan motor Trail MX pribadi kini bisa kamu tunggangi di Bromo.
+
+Setelah tiba di Bromo, dekati pet level 30 dan pilih **Tunggangi**. Pet bersayap bisa terbang mengikuti ketinggian pegunungan. Untuk naik motor, buka Garasi dan panggil Trail MX milikmu di tempat lapang. Selesaikan sewa jip atau batalkan rombongan dulu. Motor bisa melintasi Lautan Pasir dan naik ke Penanjakan.
+
 ### Kucing dan trik baru
 
 - Game-New: Telur Kucing hadir di Taman Kucing dengan 10 pilihan, termasuk Anggora Turki dan Tabby Oranye.
