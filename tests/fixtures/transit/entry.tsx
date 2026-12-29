@@ -78,6 +78,9 @@ function Probe() {
   const blocker = useRef<ReturnType<typeof world.createRigidBody> | null>(null);
   const collisions = useRef(new Set<string>());
   qa.blocker = (x: number, z: number) => {
+    const target = { x, z, dx: 0, dz: 1, speed: 0, halfWidth: 0.92, halfLength: 2.05 };
+    for (const [id, vehicle] of trafficVehicles)
+      if (id !== "ride-junction-regression" && vehiclesOverlap(target, vehicle)) return false;
     if (!blocker.current) {
       blocker.current = world.createRigidBody(rapier.RigidBodyDesc.kinematicPositionBased());
       blocker.current.userData = { rideId: "junction-regression" };
@@ -88,15 +91,8 @@ function Probe() {
     }
     blocker.current.setTranslation({ x, y: 0, z }, true);
     blocker.current.setNextKinematicTranslation({ x, y: 0, z });
-    trafficVehicles.set("ride-junction-regression", {
-      x,
-      z,
-      dx: 0,
-      dz: 1,
-      speed: 0,
-      halfWidth: 0.92,
-      halfLength: 2.05,
-    });
+    trafficVehicles.set("ride-junction-regression", target);
+    return true;
   };
   useFrame(() => {
     qa.frames++;

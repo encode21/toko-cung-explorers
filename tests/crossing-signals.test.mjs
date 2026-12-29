@@ -53,6 +53,19 @@ test("stop gaps follow the light facing the vehicle and amber allows safe cleara
   assert(Number.isFinite(crossingStopGap({ ...east, x: 80 }, 7_000)));
 });
 
+test("vehicles clear an exit zebra after entering on green but still yield to the walk phase", () => {
+  const east = { x: -32, z: 18.4, dx: 1, dz: 0, speed: 3.5 };
+  const turningNorth = { x: -31.6, z: 19, dx: 0, dz: -1, speed: 3 };
+  assert.ok(crossingStopGap(east, 11_000) > 40, "the next signal still applies");
+  assert.equal(crossingStopGap(turningNorth, 0), Infinity);
+  assert.ok(crossingStopGap({ ...east, x: -43 }, 11_000) < 20);
+  assert.ok(Number.isFinite(crossingStopGap({ ...turningNorth, z: 36 }, 0)));
+  for (const ms of [76_500, 89_000]) {
+    assert.ok(crossingStopGap(east, ms) < 10);
+    assert.ok(Number.isFinite(crossingStopGap(turningNorth, ms)));
+  }
+});
+
 test("shorter turns keep ordinary reds to 10 and 12 seconds without shortening pedestrian clearance", () => {
   for (const axis of ["x", "z"]) {
     const red = axis === "x" ? 10_000 : 12_000;

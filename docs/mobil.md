@@ -344,6 +344,8 @@ Saat aset atau kursi berubah, jalankan juga `node --import tsx scripts/check-veh
 
 - **29 Desember 2026** — [Terowongan Tol Trans Jawa](../src/ui/hud/TollTunnel.tsx) menganimasikan lengkung pada satu lapisan dan menampilkan jalan bertahap setelah aset dan posisi tujuan siap. Uji perjalanan pengemudi dan penumpang dua arah dengan `node scripts/check-gang-drive-browser.mjs --bromo --toll` lulus. Spawn dari peta hanya untuk pemain yang sudah turun dari kendaraan.
 
+- **29 Desember 2026** — [Antrean saat hijau](../src/game/traffic/junctions.ts) mengizinkan kendaraan searah mengikuti kendaraan depan yang sudah melaju di simpang. Lampu di sisi keluar tidak menghentikan kendaraan di tengah simpang selama fase kendaraan. Waktu penyeberangan, jarak pengereman dan batas laju tetap. Uji dengan `tests/bus-junction.test.mjs` dan `tests/crossing-signals.test.mjs`.
+
 - **29 Desember 2026** — [NitroTrails](../src/game/vehicles/NitroTrails.tsx) juga menampilkan garis angin saat menunggangi pet yang meluncur cepat. Efek pet mengikuti laju terbang dan hanya aktif saat NOS kendaraan tidak digunakan. Pengaturan kurangi gerakan berlaku untuk keduanya. Kecepatan, muatan NOS dan kontrol mobil tetap sama.
 
 - **29 Desember 2026** — [Antrean simpang](../src/game/traffic/junctions.ts) menyimpan urutan kedatangan bus dan mobil NPC selama lampu merah. Kendaraan yang belum boleh maju tetap memberi jalan ke arah hijau dan kendaraan di dalam simpang. Uji pergantian lampu dengan urutan pembaruan terbalik di `tests/bus-junction.test.mjs`.

@@ -50,6 +50,50 @@ test("a bus waiting to turn from Kampung leaves the opposite lane open for an MP
   assert.equal(junction.clearance(BUS_TRAFFIC_ID, bus, vehicles), Infinity);
 });
 
+test("a passenger bus leaves turning room for an oncoming bus from the bay", () => {
+  const junction = createJunctionAdmission();
+  const turn = pose({ x: -26.83, z: 24.24, yaw: -0.93 }, 2.4, 5.5);
+  const bus = pose({ x: -31.6, z: 45, yaw: Math.PI }, 5.5, 5.5);
+  const vehicles = new Map([
+    ["transcung-2", turn],
+    [BUS_TRAFFIC_ID, bus],
+  ]);
+  assert.equal(junction.clearance("transcung-2", turn, vehicles), Infinity);
+  const gap = junction.clearance(BUS_TRAFFIC_ID, bus, vehicles);
+  assert.ok(bus.z - gap > 40, "keep the nose clear of the other bus's turn");
+  vehicles.delete("transcung-2");
+  assert.equal(junction.clearance(BUS_TRAFFIC_ID, bus, vehicles), Infinity);
+});
+
+test("a blocked approach waits behind the zebra until the next green", () => {
+  const junction = createJunctionAdmission();
+  const mpv = pose({ x: -28.4, z: 4, yaw: 0 }, 4, 2.85);
+  const blocker = pose({ x: -30, z: 20, yaw: 0 }, 0, 2.05);
+  const vehicles = new Map([
+    ["mpv", mpv],
+    ["ride-player", blocker],
+  ]);
+  const gap = junction.clearance("mpv", mpv, vehicles);
+  assert.ok(mpv.z + gap + mpv.halfLength <= 10.5 - 0.8);
+  vehicles.delete("ride-player");
+  const stopped = { ...mpv, z: mpv.z + gap, speed: 0 };
+  vehicles.set("mpv", stopped);
+  assert.ok(Number.isFinite(junction.clearance("mpv", stopped, vehicles, 0)));
+  assert.equal(junction.clearance("mpv", stopped, vehicles), Infinity);
+});
+
+test("a car turning north is not the leader of a northbound bus coming from Kampung", () => {
+  const junction = createJunctionAdmission();
+  const car = pose({ x: -31.6, z: 17, yaw: Math.PI }, 3.5, 2.05);
+  const bus = pose({ x: -31.6, z: 42.8, yaw: Math.PI }, 0, 5.5);
+  const vehicles = new Map([
+    ["city-north", car],
+    ["transcung-3", bus],
+  ]);
+  junction.clearance("city-north", car, vehicles);
+  assert.ok(junction.clearance("transcung-3", bus, vehicles) < 3);
+});
+
 test("a bus carrying the player never stops for a red light on an empty road", () => {
   const path = cityBusReturn(200),
     length = pathLength(path);
@@ -121,6 +165,29 @@ test("an arrival on green cannot pass an older vehicle still processing the ligh
   assert.equal(junction.clearance("car", car, vehicles), Infinity);
 });
 
+test("a green queue can follow a moving leader while conflicting traffic waits", () => {
+  for (const leader of ["car", "transcung-2"]) {
+    const junction = createJunctionAdmission();
+    const front = pose({ x: -34, z: 18.4, yaw: Math.PI / 2 }, 3, leader === "car" ? 2.05 : 5.5);
+    const rear = pose({ x: -43, z: 18.4, yaw: Math.PI / 2 }, 0, 2.05);
+    const cross = pose({ x: -28.4, z: 7.8, yaw: 0 }, 0, 2.05);
+    const vehicles = new Map([
+      [leader, front],
+      ["rear", rear],
+      ["cross", cross],
+    ]);
+    assert.equal(junction.clearance(leader, front, vehicles), Infinity);
+    assert.ok(Number.isFinite(junction.clearance("rear", rear, vehicles, 1)));
+    assert.equal(junction.clearance("rear", rear, vehicles), Infinity);
+    assert.ok(Number.isFinite(junction.clearance("cross", cross, vehicles)));
+    vehicles.set("rear", { ...rear, x: -33, speed: 3 });
+    vehicles.set(leader, { ...front, x: -14 });
+    assert.ok(Number.isFinite(junction.clearance("cross", cross, vehicles)));
+    vehicles.set("rear", { ...rear, x: -24, speed: 3 });
+    assert.equal(junction.clearance("cross", cross, vehicles), Infinity);
+  }
+});
+
 test("the first bus or car keeps its place across red lights regardless of frame order", () => {
   for (const first of ["city-east", "transcung-2"]) {
     const junction = createJunctionAdmission();
@@ -162,6 +229,24 @@ test("a vehicle merging ahead of the reservation owner clears before the car beh
   assert(Number.isFinite(junction.clearance("car", vehicles.get("car"), vehicles)));
   vehicles.set("bus", { ...bus, z: 50 });
   assert.equal(junction.clearance("car", vehicles.get("car"), vehicles), Infinity);
+});
+
+test("a bus braking outside the Pasar approach cannot block the car ahead of it", () => {
+  const junction = createJunctionAdmission();
+  const bus = pose({ x: 73.6, z: -2.46, yaw: 0 }, 6, 5.5);
+  const car = pose({ x: 73.6, z: 8.73, yaw: 0 }, 0, 1.885);
+  const vehicles = new Map([
+    ["transcung-3", bus],
+    ["city-ring", car],
+    ["ride-player", pose({ x: 72, z: 20, yaw: 0 }, 0, 2.05)],
+  ]);
+  assert.ok(Number.isFinite(junction.clearance("transcung-3", bus, vehicles)));
+  assert.ok(Number.isFinite(junction.clearance("city-ring", car, vehicles)));
+  const stopped = { ...bus, speed: 0 };
+  vehicles.set("transcung-3", stopped);
+  junction.clearance("transcung-3", stopped, vehicles);
+  vehicles.delete("ride-player");
+  assert.equal(junction.clearance("city-ring", car, vehicles), Infinity);
 });
 test("an early reservation is released when red stops its owner outside the approach", () => {
   const junction = createJunctionAdmission();
@@ -349,4 +434,16 @@ test("a bus waits in the bay before swinging into an MPV beside its rear wheels"
   assert.equal(junction.clearance("mpv", mpv, vehicles), Infinity);
   vehicles.set("mpv", { ...mpv, x: -46 });
   assert.equal(junction.clearance("transcung-2", bus, vehicles), Infinity);
+});
+
+test("a sedan braking behind the rear bumper cannot pin the bus in its bay", () => {
+  const junction = createJunctionAdmission();
+  const bus = pose({ x: -14.37, z: 24.52, yaw: -Math.PI / 2 - 0.062 }, 0, 5.5);
+  const car = { ...pose({ x: -5.2, z: 21.6, yaw: -Math.PI / 2 }, 0, 2.76), halfWidth: 1.1475 };
+  const vehicles = new Map([
+    [BUS_TRAFFIC_ID, bus],
+    ["city-north", car],
+  ]);
+  assert.ok(vehicleGapAhead(car, bus) < 1);
+  assert.equal(junction.clearance(BUS_TRAFFIC_ID, bus, vehicles), Infinity);
 });

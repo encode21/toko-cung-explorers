@@ -12,6 +12,9 @@ const round = 19_000,
   walkAt = 4 * round,
   cycle = walkAt + 15_000;
 
+/** Includes the time for the last pedestrian to reach the far curb. */
+export const pedestrianClearance = (nowMs: number) => nowMs % cycle >= walkAt;
+
 /** Adjacent crossings share a clock; perpendicular roads never receive green together.
  * Pedestrians get every fourth round, so ordinary reds stay short. */
 export function crossingPhase(nowMs: number, axis: "x" | "z" = "x"): CrossingPhase {

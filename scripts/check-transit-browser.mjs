@@ -168,7 +168,7 @@ try {
     await page.goto(`http://127.0.0.1:${port}?area=city&bus`);
     await page.waitForFunction(() => window.transitQA?.ready);
     await page.evaluate(async () => {
-      window.transitQA.blocker(-30, 20);
+      if (!window.transitQA.blocker(-30, 20)) throw new Error("junction already occupied");
       await window.transitQA.advance(2);
       window.transitQA.startBus();
       await window.transitQA.advance(1800);
@@ -181,7 +181,19 @@ try {
       Math.hypot(still.x - held.x, still.z - held.z) < 0.1,
       "bus does not pass through the blocker",
     );
-    await page.evaluate(({ x, z }) => window.transitQA.blocker(x, z), { x, z });
+    // The fixture teleports the blocker. Let a passing NPC clear the target
+    // first so the test only measures collisions caused by actual driving.
+    const moved = await page.evaluate(
+      async ({ x, z }) => {
+        for (let i = 0; i < 10; i++) {
+          if (window.transitQA.blocker(x, z)) return true;
+          await window.transitQA.advance(30);
+        }
+        return false;
+      },
+      { x, z },
+    );
+    assert(moved, `${scenario}: blocker must move to an empty spot`);
     let resumed = held;
     for (let step = 0; step < 4; step++) {
       await page.evaluate(() => window.transitQA.advance(600));

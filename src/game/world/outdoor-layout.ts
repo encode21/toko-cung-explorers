@@ -71,6 +71,7 @@ export const ROAD_SEGMENTS: RoadSegment[] = [
   { id: "mampang-timur-stub", axis: "z", x: 136, z: -28.6, length: 9.6, width: 6.4 },
 ];
 export const CORE_ROAD_SEGMENTS = ROAD_SEGMENTS.slice(0, 4);
+export const JUNCTION_RADIUS = 9;
 export const INTERSECTIONS = [
   { x: -30, z: 20, type: "cross" },
   { x: 22, z: 20, type: "tee" },

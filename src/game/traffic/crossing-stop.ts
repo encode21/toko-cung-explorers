@@ -1,4 +1,4 @@
-import { CROSSWALKS } from "../world/outdoor-layout.ts";
+import { CROSSWALKS, INTERSECTIONS, JUNCTION_RADIUS } from "../world/outdoor-layout.ts";
 import {
   atTrafficHeight,
   projectedExtent,
@@ -8,7 +8,14 @@ import {
   type TrafficPoint,
   type VehiclePose,
 } from "./traffic-math.ts";
-import { crossingPhase } from "./crossing-signals.ts";
+import { crossingPhase, pedestrianClearance } from "./crossing-signals.ts";
+
+const signals = CROSSWALKS.map((cross) => {
+  const x = (cross.minX + cross.maxX) / 2;
+  const z = (cross.minZ + cross.maxZ) / 2;
+  const junction = INTERSECTIONS.find((p) => Math.hypot(x - p.x, z - p.z) < JUNCTION_RADIUS);
+  return { cross, junction };
+});
 
 /** Free travel from the bumper. Give pedestrians on a zebra extra room to cross either lane. */
 export function pedestrianStopGap(pose: VehiclePose, p: TrafficPoint) {
@@ -25,7 +32,7 @@ export function pedestrianStopGap(pose: VehiclePose, p: TrafficPoint) {
 /** Distance along the vehicle's heading until its bumper is 0.8 m before a zebra. */
 export function crossingStopGap(pose: VehiclePose, nowMs?: number, braking = 1.8) {
   let nearest = Infinity;
-  for (const cross of CROSSWALKS) {
+  for (const { cross, junction } of signals) {
     const alongX = cross.maxX - cross.minX < cross.maxZ - cross.minZ;
     const signal = nowMs === undefined ? "red" : crossingPhase(nowMs, alongX ? "x" : "z").vehicle;
     if (signal === "green") continue;
@@ -40,6 +47,16 @@ export function crossingStopGap(pose: VehiclePose, nowMs?: number, braking = 1.8
     const gap = ((edge - center) * Math.sign(forward) - extent - 0.8) / Math.abs(forward);
     // A vehicle already beyond the stop line clears the crossing. Allow rounding at rest.
     if (gap < -0.001 || gap >= nearest) continue;
+    // Once inside, clear the exit instead of stopping for the next approach's
+    // red light. Keep both sides of the zebra protected during pedestrian time.
+    if (
+      junction &&
+      nowMs !== undefined &&
+      !pedestrianClearance(nowMs) &&
+      (edge - (alongX ? junction.x : junction.z)) * forward > 0 &&
+      Math.hypot(pose.x - junction.x, pose.z - junction.z) < JUNCTION_RADIUS
+    )
+      continue;
     // A bumper already too close to brake safely on amber clears the crossing.
     if (signal === "amber" && gap < pose.speed ** 2 / (2 * braking)) continue;
     const lateral = alongX ? pose.z + pose.dz * gap : pose.x + pose.dx * gap;

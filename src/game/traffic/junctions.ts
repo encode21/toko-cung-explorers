@@ -1,24 +1,39 @@
 import { BUS_TRAFFIC_ID } from "../world/bus-collision.ts";
 import { HALTE_BUS } from "../world/halte-jpo.ts";
-import { INTERSECTIONS } from "../world/outdoor-layout.ts";
+import { INTERSECTIONS, JUNCTION_RADIUS } from "../world/outdoor-layout.ts";
+import { crossingStopGap } from "./crossing-stop.ts";
 import { relativeToVehicle, vehicleHalfLength, type VehiclePose } from "./traffic-math.ts";
 
-const JUNCTION_RADIUS = 9;
 const isBus = (id: string) => id === BUS_TRAFFIC_ID || id.startsWith("transcung-");
+
+// The outer waiting line includes room to brake and turn. Release the crossing
+// once the tail clears the inner lanes, except at the combined gate turnaround.
+function leaving(point: { x: number; z: number }, radius: number, id: string, v: VehiclePose) {
+  return (
+    radius === JUNCTION_RADIUS &&
+    !id.startsWith("ride-") &&
+    v.speed > 0.5 &&
+    relativeToVehicle(point, v).along < -vehicleHalfLength(v) - 3
+  );
+}
 
 // Hold the bus straight in the bay while a car is passing its rear wheels.
 // Once the nose swings inward the car can no longer pass it in the inner lane.
-function passingBusRear(bus: VehiclePose, vehicles: ReadonlyMap<string, VehiclePose>) {
+function yieldInBay(
+  bus: VehiclePose,
+  vehicles: ReadonlyMap<string, VehiclePose>,
+  waiting: ReadonlyMap<string, "held" | "ready">,
+) {
   if (bus.dx > -0.9 || bus.x > HALTE_BUS.x || Math.abs(bus.z - HALTE_BUS.z) >= 0.1) return false;
-  for (const v of vehicles.values()) {
-    if (
-      v.dx < -0.9 &&
-      Math.abs((v.y ?? 0) - (bus.y ?? 0)) <= 2 &&
-      Math.abs(v.z - 21.6) < 0.6 &&
-      v.x >= bus.x &&
-      v.x - bus.x < vehicleHalfLength(bus) + vehicleHalfLength(v) + 1
-    )
-      return true;
+  for (const [id, v] of vehicles) {
+    if (v.dx >= -0.9 || Math.abs((v.y ?? 0) - (bus.y ?? 0)) > 2 || Math.abs(v.z - 21.6) >= 0.6)
+      continue;
+    const offset = v.x - bus.x;
+    const length = vehicleHalfLength(bus) + vehicleHalfLength(v);
+    if (Math.abs(offset) >= length + 1) continue;
+    // Yield to a red queue in front or a passing car alongside. A car already
+    // stopped behind the rear bumper is waiting for this bus to leave.
+    if (offset < 0 ? waiting.get(id) === "held" : offset < length || v.speed > 0.5) return true;
   }
   return false;
 }
@@ -58,7 +73,12 @@ export function createJunctionAdmission() {
         // southbound bus halfway through the turn from Halte Toko Cung.
         const halteTurn = j.point.x === -30 && j.point.z === 20;
         const turnSpace =
-          halteTurn && pose.dz < -0.9 && pose.z > 32 && id.startsWith("transcung-") ? 6 : 0;
+          halteTurn &&
+          pose.dz < -0.9 &&
+          pose.z > 32 &&
+          (id.startsWith("transcung-") || (id === BUS_TRAFFIC_ID && isBus(j.owner)))
+            ? 6
+            : 0;
         const boundary = j.radius + (pose.halfLength ?? 2.05) + turnSpace;
         for (const key of j.waiting.keys()) {
           const v = key === id ? pose : vehicles.get(key);
@@ -67,6 +87,7 @@ export function createJunctionAdmission() {
             j.ownerEntered = true;
           if (
             !v ||
+            leaving(j.point, j.radius, key, v) ||
             // Player vehicles can reverse or turn away; clearing the junction releases their turn.
             (distance > j.radius + 1 + (v.halfLength ?? 2.05) &&
               ((key === j.owner && j.ownerEntered) || relativeToVehicle(j.point, v).along < -3))
@@ -78,15 +99,19 @@ export function createJunctionAdmission() {
           j.ownerEntered = false;
         }
         // Do not reserve the junction while yielding in the bay or waiting on red.
-        const yieldLane = halteTurn && isBus(id) && passingBusRear(pose, vehicles);
+        const yieldLane = halteTurn && isBus(id) && yieldInBay(pose, vehicles, j.waiting);
         if (yieldLane) clearance = 0;
-        const held = yieldLane || (distance >= boundary && signalGap < distance + boundary);
+        // A braking bus can fall outside its approach range behind a car. Keep
+        // its place but don't let a stale ready ticket block the car in front.
+        const approaching = distance <= boundary + pose.speed ** 2 / 3.2 + 3;
+        const held =
+          !approaching || yieldLane || (distance >= boundary && signalGap < distance + boundary);
         if (held && j.owner === id) {
           j.owner = "";
           j.ownerEntered = false;
         }
-        if (distance > boundary + pose.speed ** 2 / 3.2 + 3) {
-          if (held && j.waiting.has(id)) j.waiting.set(id, "held");
+        if (!approaching) {
+          if (j.waiting.has(id)) j.waiting.set(id, "held");
           continue;
         }
         if (relativeToVehicle(j.point, pose).along < -3 && j.owner !== id) continue;
@@ -117,8 +142,9 @@ export function createJunctionAdmission() {
         if (!j.owner) {
           // On handoff, clear cars already inside before admitting another approach.
           const resident = [...vehicles].find(
-            ([, v]) =>
-              Math.hypot(v.x - j.point.x, v.z - j.point.z) < j.radius + (v.halfLength ?? 2.05),
+            ([key, v]) =>
+              Math.hypot(v.x - j.point.x, v.z - j.point.z) < j.radius + (v.halfLength ?? 2.05) &&
+              !leaving(j.point, j.radius, key, v),
           );
           if (resident) {
             j.owner = resident[0];
@@ -138,9 +164,30 @@ export function createJunctionAdmission() {
             }
           }
         }
-        // Stop the nose before the junction; a long bus needs its whole turning envelope clear.
+        // Follow the moving queue on green. The vehicle controllers still enforce
+        // bumper distance and check the swept path, including the bus's turn.
+        if (
+          j.ownerEntered &&
+          j.owner !== id &&
+          j.radius === JUNCTION_RADIUS &&
+          !j.owner.startsWith("ride-")
+        ) {
+          const lead = vehicles.get(j.owner);
+          if (
+            lead &&
+            lead.speed > 0.5 &&
+            lead.dx * pose.dx + lead.dz * pose.dz > 0.9 &&
+            relativeToVehicle(j.point, lead).along > 0
+          ) {
+            const ahead = relativeToVehicle(lead, pose);
+            const merge = halteTurn && pose.dx < -0.9 && (isBus(id) || isBus(j.owner));
+            if (ahead.along > 0 && Math.abs(ahead.side) < (merge ? 3.6 : 2)) continue;
+          }
+        }
+        // Even on green a blocked queue must wait behind the stripe. Otherwise
+        // the bumper can pass the stop line and miss the following red.
         if (j.owner !== id && distance >= boundary - 0.5)
-          clearance = Math.min(clearance, Math.max(0, distance - boundary));
+          clearance = Math.min(clearance, Math.max(0, distance - boundary), crossingStopGap(pose));
       }
       return clearance;
     },
