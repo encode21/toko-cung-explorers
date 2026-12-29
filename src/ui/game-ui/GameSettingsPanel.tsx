@@ -399,6 +399,11 @@ export function GameSettingsPanel() {
             checked={settings.showQuest}
             onChange={() => settings.update({ showQuest: !settings.showQuest })}
           />
+          <SettingsSwitch
+            label="Efek Celestial Dragon pemain lain"
+            checked={settings.showOtherPetVfx}
+            onChange={() => settings.update({ showOtherPetVfx: !settings.showOtherPetVfx })}
+          />
           {profile && (!!bladeTier || hideBlade) && (
             <SettingsSwitch
               label="Tampilkan Pedang Kaldera"

@@ -2,6 +2,14 @@
 
 ## 29 Desember 2026
 
+### Bintang Celestial Dragon
+
+- Game-New: Celestial Dragon bisa melayang di atas lingkaran emas dan menghadiahkan mahkota cahaya sementara kepada pemiliknya.
+
+Panggil Celestial Dragon Remaja atau Dewasa dan berdirilah di dekatnya di tempat yang lapang. Saat kalian diam bersama, tunggu sekitar satu menit untuk melihat Celestial Blessing dan lebih lama untuk Divine Awakening. Begitu kamu bergerak, naga kembali mengikutimu. Mahkota hanya hiasan dan tidak mengubah kemampuan pemain.
+
+Untuk mengurangi kilau di tempat ramai, matikan **Efek Celestial Dragon pemain lain** di Pengaturan Game. Efek pet milikmu tetap terlihat.
+
 ### Celestial Dragon
 
 - Game-New: Celestial Dragon berjalan dengan dua kaki saat kecil dan bisa membawamu terbang saat dewasa.

@@ -26,6 +26,7 @@ export type FlightPose = {
 };
 
 export type CatPose = {
+  celestial?: import("./celestial-config").CelestialFrame | undefined;
   /** Facing of the rider's parent. The mount itself has no local yaw. */
   heading?: number;
   flight?: FlightPose | undefined;

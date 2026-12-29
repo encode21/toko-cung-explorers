@@ -1,6 +1,7 @@
 /** @jsxImportSource @/game/jsx */
 import { useMemo, useEffect, useRef, type ReactNode, type RefObject } from "react";
-import { useFrame } from "@react-three/fiber";
+import { celestialMounts } from "./celestial-scene";
+import { useFrame, useThree } from "@react-three/fiber";
 import { Group, MathUtils, Vector3 } from "three";
 import { PLAYER_VISUAL_DROP } from "../world/street-props";
 import { decodePet, type PetLook } from "./model";
@@ -26,6 +27,24 @@ export function PetMount({
   const { kind, accessory, coat } = decodePet(look);
   const rig = useMemo(() => worldPetRig(kind, 3, accessory, true, coat), [kind, accessory, coat]);
   const at = useMemo(() => new Vector3(), []);
+  const scene = useThree((s) => s.scene);
+  const fx = useMemo(
+    () =>
+      kind === "celestial"
+        ? { rig, local: !owner, speed: 0, flying: false, owner: owner?.current ?? null }
+        : null,
+    [rig, kind, owner],
+  );
+  useEffect(() => {
+    if (!fx) return;
+    let all = celestialMounts.get(scene);
+    if (!all) celestialMounts.set(scene, (all = new Set()));
+    all.add(fx);
+    return () => {
+      all.delete(fx);
+      if (!all.size) celestialMounts.delete(scene);
+    };
+  }, [scene, fx]);
   const jumpPose = usesJumpPose(look);
   const seat = useRef<Group>(null);
   const bank = useRef<Group>(null);
@@ -80,6 +99,11 @@ export function PetMount({
       },
       flying,
     );
+    if (fx) {
+      fx.flying = flying;
+      fx.speed = speed.current;
+      fx.owner = owner?.current ?? null;
+    }
     audio?.update(kind, flight.beat, petFlight.wind, flying);
     if (!seat.current || !bank.current) return;
     const turn = Math.sin(yaw - (heading.current ?? yaw)) / step;

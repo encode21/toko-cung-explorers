@@ -8,12 +8,42 @@ import type { HomeItem } from "../home/design";
 import { isPetHouse } from "./layout";
 import { worldRequest, WorldApiError } from "@/services/world/client";
 import { useGame } from "@/state/game-store";
-import { hasReward, stageFor } from "./model";
+import { hasReward, levelFor, stageFor } from "./model";
 import { bark } from "./bark";
 import { tricksFor, type PetTrick, type TrickPlay } from "./tricks";
 import type { PetData, PetSnapshot, PetKind } from "./model";
 
 const OUT_KEY = "tokocung-pet-out";
+export type CelestialCare = {
+  id: number;
+  at: number;
+  action: "feed" | "pet" | null;
+  levelUp: boolean;
+};
+
+// A repeated daily action can return HTTP success with the same bond.
+// Only acknowledge a change for the same hatched companion.
+export function confirmedCelestialCare(
+  before: PetData | null,
+  after: PetData | null,
+  command: string,
+  id: number,
+): CelestialCare | null {
+  if (
+    before?.kind !== "celestial" ||
+    after?.kind !== before.kind ||
+    !before.adopted ||
+    before.egg ||
+    !after.adopted ||
+    after.egg ||
+    !(after.bond > before.bond) ||
+    !["feed", "stroke", "play", "bath", "rest"].includes(command)
+  )
+    return null;
+  const action = command === "feed" ? "feed" : command === "stroke" ? "pet" : null;
+  const levelUp = levelFor(after.bond) > levelFor(before.bond);
+  return action || levelUp ? { id, at: performance.now(), action, levelUp } : null;
+}
 type State = {
   data: PetData | null;
   panel: boolean;
@@ -25,6 +55,7 @@ type State = {
   out: boolean;
   trick: (TrickPlay & { kind: PetKind }) | null;
   happyAt: number;
+  celestialCare: CelestialCare | null;
 };
 export const usePets = create<State>(() => ({
   data: null,
@@ -36,6 +67,7 @@ export const usePets = create<State>(() => ({
   out: typeof window === "undefined" || window.localStorage.getItem(OUT_KEY) !== "0",
   trick: null,
   happyAt: -Infinity,
+  celestialCare: null,
 }));
 
 /** World positions of the local follower only. Hidden while mounted. */
@@ -58,6 +90,7 @@ export function resetPets() {
     error: null,
     trick: null,
     happyAt: -Infinity,
+    celestialCare: null,
   });
 }
 export function openPet(view: State["view"] = "care", focus: PetKind | null = null) {
@@ -130,7 +163,11 @@ async function request(payload: {
     });
     if (!current() || revision !== mutations) return false;
     const data = next.enabled ? next : null;
-    usePets.setState({ data });
+    const care = confirmedCelestialCare(before, data, payload.action, revision);
+    usePets.setState({
+      data,
+      celestialCare: data?.kind === "celestial" ? (care ?? usePets.getState().celestialCare) : null,
+    });
     if (!data) {
       if (usePets.getState().panel) usePets.setState({ error: "Fitur pet belum tersedia." });
       return false;

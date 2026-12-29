@@ -1,6 +1,7 @@
 import { BufferGeometry, Group, MathUtils, Quaternion, Vector3, type Object3D } from "three";
 import type { CatPose } from "./cat-rig";
 import { dragonRig } from "./dragon";
+import { celestialPose } from "./celestial-pose";
 import { celestialFeet } from "./celestial-feet";
 import { FlightStroke } from "./flight-stroke";
 import { collar, saddle } from "./pet-gear";
@@ -39,6 +40,7 @@ function instantiate(asset: Template, wearsCollar: boolean, mounted: boolean, bo
   const { model, actions, mixer } = skin;
   model.updateMatrixWorld(true);
   const feet = celestialFeet(model);
+  const gesture = mounted ? undefined : celestialPose(model, asset.animations);
   const gear: BufferGeometry[] = [];
   function attach(part: Pieces, joint: Object3D, point: Vector3, name: string) {
     const mesh = part.mesh();
@@ -111,6 +113,7 @@ function instantiate(asset: Template, wearsCollar: boolean, mounted: boolean, bo
     clock += dt;
     const trick = p.trick?.id;
     const jump = trick === "jump";
+    const frame = !mounted && !trick && !p.roll && !p.jumping ? p.celestial : undefined;
     const happy = !mounted && !trick && speed < 0.05 && p.happy < 2;
     const rest = !mounted && !happy && !move && !jump ? p.sit : 0;
     const progress = p.trick?.progress ?? 0;
@@ -122,7 +125,9 @@ function instantiate(asset: Template, wearsCollar: boolean, mounted: boolean, bo
     const glide = Math.max(stroke.glide, p.flight ? 0 : smoothstep(p.speed, 10, 13.4));
     const blend = start ? 1 : 1 - Math.exp(-dt * (mounted ? 22 : 16));
     start = false;
-    let walkWeight = 0,
+    let idleWeight = 0,
+      restWeight = 0,
+      walkWeight = 0,
       runWeight = 0;
     for (const action of actions) {
       const { name, duration } = action.getClip();
@@ -145,7 +150,11 @@ function instantiate(asset: Template, wearsCollar: boolean, mounted: boolean, bo
       } else if (name === "Rest") {
         weight = rest;
       } else if (!happy && !jump) {
-        if (name === "Idle") weight = ground * (1 - move) * (1 - rest);
+        if (name === "Idle") {
+          weight = ground * (1 - move) * (1 - rest);
+          // Two breaths per clip. Keep the crystal pulse in phase.
+          if (frame) time = ((frame.time / 8 + frame.phase / (2 * tau)) % 1) * duration;
+        }
         if (name === "Run" || name === "Walk") {
           weight = ground * move * (name === "Run" ? run : 1 - run);
           time = phase * duration;
@@ -154,9 +163,12 @@ function instantiate(asset: Template, wearsCollar: boolean, mounted: boolean, bo
       action.time = time;
       const mixed = lerp(action.weight, weight, blend);
       action.setEffectiveWeight(mixed < 0.0001 ? 0 : mixed > 0.9999 ? 1 : mixed);
+      if (name === "Idle") idleWeight = action.weight;
+      if (name === "Rest") restWeight = action.weight;
       if (name === "Walk") walkWeight = action.weight;
       if (name === "Run") runWeight = action.weight;
     }
+    gesture?.reset();
     feet.reset();
     if (tucked) for (const { part, sampled } of controls) part.quaternion.copy(sampled);
     mixer.update(0);
@@ -170,6 +182,8 @@ function instantiate(asset: Template, wearsCollar: boolean, mounted: boolean, bo
         );
       }
     feet.apply(phase, stride, walkWeight, runWeight, yaw, speed * dt);
+    const lift = (frame?.lift ?? 0) / scale;
+    if (frame) gesture?.apply(frame, idleWeight, restWeight, lift);
     if (seat) {
       body.position.set(0, 0, 0);
       body.quaternion.identity();
@@ -178,6 +192,7 @@ function instantiate(asset: Template, wearsCollar: boolean, mounted: boolean, bo
         body.quaternion.premultiply(joint.quaternion);
       }
     }
+    return lift;
   }
   return {
     ...skin,
@@ -218,7 +233,7 @@ export function celestialRig(stage: number, wearsCollar: boolean, mounted: boole
     animate(t: number, dt: number, p: CatPose, flying = false) {
       const model = lod.at(p.distance ?? 0);
       if (!model) return;
-      model.pose(
+      const lift = model.pose(
         Math.min(dt, 0.08),
         p,
         root.scale.x,
@@ -227,7 +242,7 @@ export function celestialRig(stage: number, wearsCollar: boolean, mounted: boole
       );
       const angle = tau * smoothstep(p.roll, 0, 1);
       pivot.rotation.z = angle;
-      pivot.position.y = angle ? model.rollHeight(angle) : 0;
+      pivot.position.y = angle ? model.rollHeight(angle) : lift;
       heart(t, p.happy);
     },
     dispose() {

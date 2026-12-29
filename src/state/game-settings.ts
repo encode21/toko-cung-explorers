@@ -16,6 +16,7 @@ export interface GameSettings {
   uiSize: "compact" | "comfortable";
   hudStyle: "classic" | "modern";
   showQuest: boolean;
+  showOtherPetVfx: boolean;
   hiddenKalderaBlades: string[];
   showDrivingShortcuts: boolean;
   diagnostics: boolean;
@@ -35,6 +36,7 @@ export const useGameSettings = create<
       uiSize: "compact",
       hudStyle: "modern",
       showQuest: true,
+      showOtherPetVfx: true,
       hiddenKalderaBlades: [],
       showDrivingShortcuts: false,
       diagnostics: false,
