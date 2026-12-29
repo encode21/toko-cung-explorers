@@ -1,5 +1,6 @@
 /** @jsxImportSource @/game/jsx */
-import { StaticVehicleDetail } from "@/game/world/TabletDetail";
+import { OutdoorBatch } from "@/game/world/OutdoorBatch";
+import { StaticVehicleDetail, TabletDetail } from "@/game/world/TabletDetail";
 import { ENGKEL_YELLOW } from "@/game/vehicles/engkel";
 import { useEffect, useMemo } from "react";
 import { OptionalAsset } from "@/game/engine/OptionalAsset";
@@ -319,6 +320,18 @@ function SportWindow() {
 export function ShowroomFacade({ venue = MOTOR_VENUE }: { venue?: ShowroomVenue }) {
   const theme = THEMES[venue.id];
   const panels = useMemo(() => architecturalPanels(theme), [theme]);
+  const facade = useMemo(
+    () => [
+      ...panels,
+      ...standSlots.map(({ x }) =>
+        panel([x, 2.029, front + 0.048], [windowWidth, 3.78, 0.08], "#496474"),
+      ),
+      ...(venue.id === "motor"
+        ? [panel([0, 11.16, front + 0.015], [11.6, 4.4, 0.08], "#556d78")]
+        : []),
+    ],
+    [panels, venue.id],
+  );
   const standCars = useMemo(() => stands(theme), [theme]);
   const { lot } = venue;
   return (
@@ -327,94 +340,97 @@ export function ShowroomFacade({ venue = MOTOR_VENUE }: { venue?: ShowroomVenue 
       position={[lot.x, 0, lot.z]}
       rotation-y={lot.rotation}
     >
-      <StyledBatch items={panels} />
-      {venue.id === "motor" ? (
-        <>
+      <TabletDetail distance={54} far={<OutdoorBatch items={facade} shadows={false} />}>
+        <StyledBatch items={panels} />
+        {venue.id === "motor" ? (
           <SportWindow />
-          <group position={[0, 6.52, front + 0.24]}>
-            <MotorWordmark width={9} />
-          </group>
-        </>
-      ) : (
-        <>
-          <mesh
-            position={[curveCenter, curveTop + 0.055, 0]}
-            scale={[1, 1, curveRadiusZ / curveRadiusX]}
-            castShadow
-          >
-            <cylinderGeometry
-              args={[curveRadiusX + 0.2, curveRadiusX + 0.2, 0.19, curveSegments]}
-            />
-            <meshStandardMaterial color="#293139" roughness={0.47} metalness={0.25} />
-          </mesh>
-          <mesh
-            position={[curveCenter, curveTop + 0.193, 0]}
-            scale={[1, 1, curveRadiusZ / curveRadiusX]}
-          >
-            <cylinderGeometry
-              args={[curveRadiusX + 0.07, curveRadiusX + 0.13, 0.08, curveSegments]}
-            />
-            <meshStandardMaterial color="#c8d1d1" roughness={0.42} metalness={0.24} />
-          </mesh>
+        ) : (
+          <>
+            <mesh
+              position={[curveCenter, curveTop + 0.055, 0]}
+              scale={[1, 1, curveRadiusZ / curveRadiusX]}
+              castShadow
+            >
+              <cylinderGeometry
+                args={[curveRadiusX + 0.2, curveRadiusX + 0.2, 0.19, curveSegments]}
+              />
+              <meshStandardMaterial color="#293139" roughness={0.47} metalness={0.25} />
+            </mesh>
+            <mesh
+              position={[curveCenter, curveTop + 0.193, 0]}
+              scale={[1, 1, curveRadiusZ / curveRadiusX]}
+            >
+              <cylinderGeometry
+                args={[curveRadiusX + 0.07, curveRadiusX + 0.13, 0.08, curveSegments]}
+              />
+              <meshStandardMaterial color="#c8d1d1" roughness={0.42} metalness={0.24} />
+            </mesh>
 
-          <group position={[curveCenter, 12.08, 0.4]} rotation-y={-0.5} scale={0.62}>
-            <OptionalAsset>
-              <StaticVehicleDetail model="truck" color={ENGKEL_YELLOW}>
-                <GlbCar model="truck" color={ENGKEL_YELLOW} showroomDisplay />
+            <group position={[curveCenter, 12.08, 0.4]} rotation-y={-0.5} scale={0.62}>
+              <OptionalAsset>
+                <StaticVehicleDetail model="truck" color={ENGKEL_YELLOW}>
+                  <GlbCar model="truck" color={ENGKEL_YELLOW} showroomDisplay />
+                </StaticVehicleDetail>
+              </OptionalAsset>
+            </group>
+          </>
+        )}
+        {standCars.map(({ x, rotation, car, vehicle: [model, color] }) => (
+          <group key={x}>
+            <mesh position={[x, 2.029, front + 0.048]} renderOrder={3}>
+              <planeGeometry args={[windowWidth - 0.28, 3.69]} />
+              <meshStandardMaterial color="#a0c4cc" transparent opacity={0.17} depthWrite={false} />
+            </mesh>
+            {venue.id === "motor" &&
+              [-1, 1].map((side) => (
+                <mesh key={side} position={[x + side * 1.59, 2.02, -1.1]}>
+                  <boxGeometry args={[0.045, 3.4, 0.05]} />
+                  <meshBasicMaterial color="#ffe6ba" toneMapped={false} />
+                </mesh>
+              ))}
+            <mesh position={[x, 3.51, 2.05]}>
+              <boxGeometry args={[2.54, 0.055, 2.25]} />
+              <meshBasicMaterial color="#fff2cf" />
+            </mesh>
+            <mesh position={[x, 4.064, front + 0.48]}>
+              <boxGeometry args={[2.9, 0.048, 0.11]} />
+              <meshBasicMaterial color="#fff3df" />
+            </mesh>
+            <group
+              position={[x, 0.278, 1.37]}
+              rotation-y={model === "cung-raptor" ? -0.16 : rotation}
+            >
+              <StaticVehicleDetail model={model} color={color}>
+                {isGlbCar(model) ? (
+                  <OptionalAsset>
+                    <group scale={model === "cung-raptor" ? 0.75 : 0.88}>
+                      <GlbCar model={model} color={color} showroomDisplay />
+                    </group>
+                  </OptionalAsset>
+                ) : (
+                  car && <StyledBatch items={car} />
+                )}
+                {hasMotorcycleBody(model) && (
+                  <OptionalAsset>
+                    <MotorcycleBody model={model} color={color} />
+                  </OptionalAsset>
+                )}
               </StaticVehicleDetail>
-            </OptionalAsset>
+            </group>
           </group>
-          <ShowroomSign theme={theme} />
-        </>
-      )}
-      {standCars.map(({ x, rotation, car, vehicle: [model, color] }) => (
-        <group key={x}>
-          <mesh position={[x, 2.029, front + 0.048]} renderOrder={3}>
-            <planeGeometry args={[windowWidth - 0.28, 3.69]} />
-            <meshStandardMaterial color="#a0c4cc" transparent opacity={0.17} depthWrite={false} />
-          </mesh>
-          {venue.id === "motor" &&
-            [-1, 1].map((side) => (
-              <mesh key={side} position={[x + side * 1.59, 2.02, -1.1]}>
-                <boxGeometry args={[0.045, 3.4, 0.05]} />
-                <meshBasicMaterial color="#ffe6ba" toneMapped={false} />
-              </mesh>
-            ))}
-          <mesh position={[x, 3.51, 2.05]}>
-            <boxGeometry args={[2.54, 0.055, 2.25]} />
-            <meshBasicMaterial color="#fff2cf" />
-          </mesh>
-          <mesh position={[x, 4.064, front + 0.48]}>
-            <boxGeometry args={[2.9, 0.048, 0.11]} />
-            <meshBasicMaterial color="#fff3df" />
-          </mesh>
-          <group
-            position={[x, 0.278, 1.37]}
-            rotation-y={model === "cung-raptor" ? -0.16 : rotation}
-          >
-            <StaticVehicleDetail model={model} color={color}>
-              {isGlbCar(model) ? (
-                <OptionalAsset>
-                  <group scale={model === "cung-raptor" ? 0.75 : 0.88}>
-                    <GlbCar model={model} color={color} showroomDisplay />
-                  </group>
-                </OptionalAsset>
-              ) : (
-                car && <StyledBatch items={car} />
-              )}
-              {hasMotorcycleBody(model) && (
-                <OptionalAsset>
-                  <MotorcycleBody model={model} color={color} />
-                </OptionalAsset>
-              )}
-            </StaticVehicleDetail>
-          </group>
+        ))}
+        <mesh position={[0, 4.063, front + 0.46]}>
+          <boxGeometry args={[3.4, 0.05, 0.15]} />
+          <meshBasicMaterial color="#fff3df" />
+        </mesh>
+      </TabletDetail>
+      {venue.id === "motor" ? (
+        <group position={[0, 6.52, front + 0.24]}>
+          <MotorWordmark width={9} />
         </group>
-      ))}
-      <mesh position={[0, 4.063, front + 0.46]}>
-        <boxGeometry args={[3.4, 0.05, 0.15]} />
-        <meshBasicMaterial color="#fff3df" />
-      </mesh>
+      ) : (
+        <ShowroomSign theme={theme} />
+      )}
       <RigidBody name={`${venue.id}-ShowroomFacadeStructure`} type="fixed" colliders={false}>
         {shell.map(({ p, s }, i) => (
           <CuboidCollider key={i} position={p} args={[s[0] / 2, s[1] / 2, s[2] / 2]} />

@@ -1,4 +1,5 @@
 /** @jsxImportSource @/game/jsx */
+import { updateVisible } from "./visual-matrices";
 import { useLayoutEffect, useRef, type ReactNode } from "react";
 import type { Group } from "three";
 import { useWorldEditor } from "@/game/editor/store";
@@ -39,7 +40,7 @@ export function StoreInteriorVisibility({
     };
   }, [outside]);
   return (
-    <group name={name} ref={ref} visible={false}>
+    <group name={name} ref={ref} visible={false} updateMatrixWorld={updateVisible}>
       {children}
     </group>
   );

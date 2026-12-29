@@ -20,7 +20,7 @@ import { mascotClip } from "../avatar/mascot-details";
 import { NPC_AVATARS } from "@/identity/characters";
 import { streetProps } from "./street-props";
 import { avatarSurfaceY } from "@/game/avatar/grounding";
-import { CONSTRAINED } from "@/game/engine/quality";
+import { CONSTRAINED, MOBILE_TABLET } from "@/game/engine/quality";
 
 const URL = "/assets/characters/crowd.glb?v=seribu-crew";
 useGLTF.preload(URL);
@@ -71,9 +71,10 @@ export function CrowdAvatar({
     elapsed.current = 0;
     rig.scene.parent?.getWorldPosition(rig.world);
     const distance = rig.world.distanceToSquared(camera.position);
-    if (CONSTRAINED) rig.scene.visible = distance <= 90 ** 2;
+    if (CONSTRAINED || MOBILE_TABLET)
+      rig.scene.visible = distance <= (MOBILE_TABLET ? 55 : 90) ** 2;
     if (shadow.current) shadow.current.visible = distance < 18 ** 2;
-    if (distance > 90 ** 2) return;
+    if (!rig.scene.visible || distance > 90 ** 2) return;
     const requested = typeof animation === "object" ? animation.current : animation;
     const pace = (typeof speed === "object" ? speed.current : speed) ?? 0;
     const gait = pace > 5 ? "Run" : pace > 0.1 ? "Walk" : "Idle";

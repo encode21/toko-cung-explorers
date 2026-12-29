@@ -2,6 +2,7 @@
 import { useRef, useState, type ReactNode } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
 import type { Group } from "three";
+import { updateVisible } from "./visual-matrices";
 import { CONSTRAINED } from "../engine/quality";
 
 /**
@@ -36,5 +37,9 @@ export function RangeCull({
     if (next !== mounted) setMounted(next);
   });
   if (!mounted) return null;
-  return <group ref={ref}>{children}</group>;
+  return (
+    <group ref={ref} updateMatrixWorld={updateVisible}>
+      {children}
+    </group>
+  );
 }

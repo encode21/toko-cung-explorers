@@ -2,7 +2,15 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
 import { useGLTF } from "@react-three/drei";
-import { Box2, Group, Mesh, MeshStandardMaterial, Texture, type WebGLRenderer } from "three";
+import {
+  Box2,
+  Group,
+  InstancedMesh,
+  Mesh,
+  MeshStandardMaterial,
+  Texture,
+  type WebGLRenderer,
+} from "three";
 import type { GLTFLoader } from "three-stdlib";
 import { vehicleBitmaps } from "./vehicle-bitmaps";
 import { MeshoptDecoder as meshopt } from "three/addons/libs/meshopt_decoder.module.js";
@@ -266,6 +274,8 @@ function Upload({
         const batch = new Group();
         for (const mesh of unique.values()) {
           batch.add(new Mesh(mesh.geometry, mesh.material));
+          if (model === "rim" || model === "brake")
+            batch.add(new InstancedMesh(mesh.geometry, mesh.material, 1));
           if (batch.children.length < PLAYER_BATCH) continue;
           compile(batch);
           batch.clear();

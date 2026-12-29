@@ -1,5 +1,5 @@
 /** @jsxImportSource @/game/jsx */
-import { useEffect, useLayoutEffect, useMemo } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
 import type { Object3D } from "three";
 import type { VehiclePart } from "../vehicles";
@@ -18,6 +18,7 @@ import { FAST_TABLET, LOW_QUALITY, MOBILE_TABLET } from "../../engine/quality";
 import { useRenderBudget } from "../../engine/AdaptiveQuality";
 import { useGameSettings } from "@/state/game-settings";
 import { isVehicleMesh, type WheelSetup } from "./rims";
+import { batchWheels } from "./wheel-batches";
 import { useVehicleAsset } from "./vehicle-memory";
 import { carPath, carDoors, makeCar, trafficCarPath, type Lamps, type GlbCarModel } from "./car";
 
@@ -180,6 +181,16 @@ export function GlbCar({
   useLayoutEffect(() => {
     if (car.occupants) car.occupants.visible = occupants;
   }, [car, occupants]);
+  const batches = useRef<ReturnType<typeof batchWheels> | null>(null);
+  useLayoutEffect(() => {
+    if (!MOBILE_TABLET || !animate) return;
+    const wheels = batchWheels([...car.wheels, ...car.calipers]);
+    batches.current = wheels;
+    return () => {
+      batches.current = null;
+      wheels.dispose();
+    };
+  }, [car, animate, wheelSizes, lift, lightShadows, distant, cabin]);
   const moving = useMemo(() => [...car.doors, ...car.wheels], [car]);
   const beacons = useMemo(() => (patrol ? patrolBeacons(car.root) : null), [car, patrol]);
   useFrame(({ clock }, dt) => {
@@ -203,6 +214,7 @@ export function GlbCar({
       } else if (lift || wheelSizes) car.wheels[i]!.position.y = car.calipers[i]!.position.y;
       car.calipers[i]!.rotation.y = car.wheels[i]!.rotation.y;
     }
+    batches.current?.update();
   });
   useEffect(() => () => car.dispose(), [car]);
   return (

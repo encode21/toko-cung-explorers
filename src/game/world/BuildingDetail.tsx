@@ -1,4 +1,5 @@
 /** @jsxImportSource @/game/jsx */
+import { updateVisible } from "./visual-matrices";
 import { useRef, useState, type ReactNode } from "react";
 import { OptionalAsset } from "@/game/engine/OptionalAsset";
 import { useFrame } from "@react-three/fiber";
@@ -35,13 +36,15 @@ export function BuildingDetail({
   return (
     <>
       {fallback && (
-        <group ref={shell}>
+        <group updateMatrixWorld={updateVisible} ref={shell}>
           <OptionalAsset>{fallback}</OptionalAsset>
         </group>
       )}
       {loaded && (
         <OptionalAsset>
-          <group ref={detail}>{children}</group>
+          <group updateMatrixWorld={updateVisible} ref={detail}>
+            {children}
+          </group>
         </OptionalAsset>
       )}
     </>

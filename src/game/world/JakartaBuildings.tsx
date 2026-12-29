@@ -1,4 +1,5 @@
 /** @jsxImportSource @/game/jsx */
+import { fixedCityBounds } from "./visual-matrices";
 import { Mall } from "../mall/Mall";
 import { MALL } from "../mall/layout";
 import { EntertainmentBuildings } from "../entertainment/EntertainmentBuildings";
@@ -1115,7 +1116,7 @@ export function JakartaBuildings({ trees, lamps }: { trees: OutdoorPart[]; lamps
           )}
         </BuildingDetail>
       ))}
-      <RigidBody type="fixed" colliders={false} name="JakartaBuildingShells">
+      <RigidBody {...fixedCityBounds} name="JakartaBuildingShells">
         {volumes.map(({ id, p, half }) => (
           <CuboidCollider key={id} args={half} position={p} />
         ))}

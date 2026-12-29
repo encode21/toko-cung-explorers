@@ -1,4 +1,6 @@
 /** @jsxImportSource @/game/jsx */
+import { OutdoorBatch } from "@/game/world/OutdoorBatch";
+import { TabletDetail } from "@/game/world/TabletDetail";
 import { Plang } from "@/game/world/Plang";
 import { useRef } from "react";
 import { useFrame } from "@react-three/fiber";
@@ -92,6 +94,8 @@ const NEON: [[number, number, number], [number, number, number], string][] = [
 ];
 
 const SCREEN_VERTEX = `varying vec2 vUv; void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}`;
+const distantClub = [...PARTS, ...NEON.map(([p, s, color]) => ({ p, s, color }))];
+
 /** LED wall: drifting pink-violet-cyan wash, equaliser bars and a visible pixel grid. */
 const SCREEN_FRAGMENT = `varying vec2 vUv; uniform float time;
   float hash(float n){return fract(sin(n)*43758.5453);}
@@ -153,25 +157,27 @@ export function ClubFacade() {
   });
   return (
     <group position={[22, 0, 35]} rotation-y={Math.PI} name="club-facade">
-      <StyledBatch items={PARTS} />
-      {NEON.map(([p, s, color], i) => (
-        <mesh key={i} position={p}>
-          <boxGeometry args={s} />
-          <meshStandardMaterial color={color} emissive={color} emissiveIntensity={1.1} />
+      <TabletDetail distance={48} far={<OutdoorBatch items={distantClub} shadows={false} />}>
+        <StyledBatch items={PARTS} />
+        {NEON.map(([p, s, color], i) => (
+          <mesh key={i} position={p}>
+            <boxGeometry args={s} />
+            <meshStandardMaterial color={color} emissive={color} emissiveIntensity={1.1} />
+          </mesh>
+        ))}
+        <mesh position={[0, 6.75, 3.74]} name="ClubLedWall">
+          <planeGeometry args={[6.6, 3.6]} />
+          <shaderMaterial
+            uniforms={uniforms.current}
+            vertexShader={SCREEN_VERTEX}
+            fragmentShader={SCREEN_FRAGMENT}
+          />
         </mesh>
-      ))}
-      <mesh position={[0, 6.75, 3.74]} name="ClubLedWall">
-        <planeGeometry args={[6.6, 3.6]} />
-        <shaderMaterial
-          uniforms={uniforms.current}
-          vertexShader={SCREEN_VERTEX}
-          fragmentShader={SCREEN_FRAGMENT}
-        />
-      </mesh>
-      <mesh position={[0, 3.72, 4.2]}>
-        <boxGeometry args={[4.2, 0.04, 1.2]} />
-        <meshStandardMaterial color="#ffe2ad" emissive="#ffcf8a" emissiveIntensity={0.9} />
-      </mesh>
+        <mesh position={[0, 3.72, 4.2]}>
+          <boxGeometry args={[4.2, 0.04, 1.2]} />
+          <meshStandardMaterial color="#ffe2ad" emissive="#ffcf8a" emissiveIntensity={0.9} />
+        </mesh>
+      </TabletDetail>
       <Plang
         text="CUNG UNDERGROUND"
         sub="CLUB · LOUNGE"

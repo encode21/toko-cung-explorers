@@ -16,7 +16,7 @@ import {
   Fog,
   Color,
 } from "three";
-import { LOW_QUALITY, shadowMapSize } from "@/game/engine/quality";
+import { LOW_QUALITY, MOBILE_TABLET, shadowMapSize } from "@/game/engine/quality";
 import { selectBudgetLow, selectBudgetTier, useRenderBudget } from "@/game/engine/AdaptiveQuality";
 import { advanceSceneTime, useSceneTime } from "./scene-time";
 import { sceneLighting as light, updateSceneLighting, shadowFocus } from "./lighting";
@@ -66,6 +66,7 @@ export function SceneEnvironment({
   const bounce = useRef<PointLight>(null);
   const nightFill = useRef<DirectionalLight>(null);
   const sun = useRef<DirectionalLight>(null);
+  const shadowAge = useRef(0);
   const hemisphere = useRef<HemisphereLight>(null);
   const ambient = useRef<AmbientLight>(null);
   const low = useRenderBudget(selectBudgetLow);
@@ -115,8 +116,14 @@ export function SceneEnvironment({
     if (inside) target.set(0, 0, 0);
     else target.set(player[0], player[1] - 0.83, player[2]);
     // Keep the sun shader and map allocated, but never redraw shadows for a zero-intensity sun.
-    sun.current.shadow.autoUpdate = !low && light.intensity > 0;
-    if (sun.current.shadow.autoUpdate) shadowFocus(target, light.direction, mapSize);
+    shadowAge.current += delta;
+    const reuseShadow =
+      MOBILE_TABLET && !useRenderBudget.getState().sharp && shadowAge.current < 1 / 20;
+    sun.current.shadow.autoUpdate = !low && light.intensity > 0 && !reuseShadow;
+    if (sun.current.shadow.autoUpdate) {
+      shadowAge.current = 0;
+      shadowFocus(target, light.direction, mapSize);
+    }
     sun.current.target.updateMatrixWorld();
     sun.current.position.copy(light.direction).multiplyScalar(65).add(sun.current.target.position);
     sun.current.color.copy(light.sun);

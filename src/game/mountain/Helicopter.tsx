@@ -4,6 +4,7 @@ import { useFrame } from "@react-three/fiber";
 import { Text, useGLTF } from "@react-three/drei";
 import { CuboidCollider, RigidBody } from "@react-three/rapier";
 import type { Group } from "three";
+import { TabletDetail } from "../world/TabletDetail";
 import { OptionalAsset } from "@/game/engine/OptionalAsset";
 import { helicopterPad, useMountain } from "./store";
 import { mobilityNow, useMobility } from "../mobility/store";
@@ -83,7 +84,9 @@ export function Helicopter({ location }: { location?: WorldLocation }) {
   return (
     <group name={`Helicopter-${location ?? "preview"}`}>
       <group ref={cabin}>
-        <primitive object={model.body} dispose={null} />
+        <TabletDetail distance={location === "city" && !rental && !piloting ? 88 : 0}>
+          <primitive object={model.body} dispose={null} />
+        </TabletDetail>
         {rental?.returnFrom && !piloting && (
           <Suspense fallback={null}>
             <group name="Pilot-Ardi" position={[0.34, 0.42, 1.12]} rotation-y={Math.PI}>
@@ -137,20 +140,22 @@ export function Helipad({
         <boxGeometry args={[2.4, 0.02, 0.65]} />
         <meshStandardMaterial color={WHITE} />
       </mesh>
-      {[-1, 1].flatMap((x) =>
-        [-1, 1].map((z) => (
-          <group key={`${x}-${z}`} position={[x * 5.8, 0, z * 5.8]}>
-            <mesh position={[0, 0.18, 0]}>
-              <cylinderGeometry args={[0.18, 0.22, 0.36, 8]} />
-              <meshStandardMaterial color="#354d4b" />
-            </mesh>
-            <mesh position={[0, 0.4, 0]}>
-              <sphereGeometry args={[0.16, 8, 6]} />
-              <meshStandardMaterial color="#fff4b9" emissive="#ffc76b" emissiveIntensity={0.8} />
-            </mesh>
-          </group>
-        )),
-      )}
+      <TabletDetail distance={location === "city" ? 65 : 0}>
+        {[-1, 1].flatMap((x) =>
+          [-1, 1].map((z) => (
+            <group key={`${x}-${z}`} position={[x * 5.8, 0, z * 5.8]}>
+              <mesh position={[0, 0.18, 0]}>
+                <cylinderGeometry args={[0.18, 0.22, 0.36, 8]} />
+                <meshStandardMaterial color="#354d4b" />
+              </mesh>
+              <mesh position={[0, 0.4, 0]}>
+                <sphereGeometry args={[0.16, 8, 6]} />
+                <meshStandardMaterial color="#fff4b9" emissive="#ffc76b" emissiveIntensity={0.8} />
+              </mesh>
+            </group>
+          )),
+        )}
+      </TabletDetail>
       {!rented && !piloting && (
         <RigidBody type="fixed" colliders={false}>
           <CuboidCollider args={[0.76, 1.15, 2.12]} position={[0, 1.15, 0.6]} />
@@ -159,28 +164,30 @@ export function Helipad({
       <OptionalAsset>
         <Helicopter location={location} />
       </OptionalAsset>
-      <group position={[-5.1, 0, 7.3]}>
-        <mesh position={[0, 0.9, 0]}>
-          <boxGeometry args={[0.16, 1.8, 0.16]} />
-          <meshStandardMaterial color="#79584d" />
-        </mesh>
-        <mesh position={[0, 1.65, 0]}>
-          <boxGeometry args={[4.4, 0.9, 0.14]} />
-          <meshStandardMaterial color="#f6ebca" />
-        </mesh>
-        <Text
-          position={[0, 1.7, 0.085]}
-          fontSize={0.25}
-          color="#3f5b4d"
-          maxWidth={4}
-          textAlign="center"
-        >
-          {location === "city" ? "HELIPAD · PEGUNUNGAN" : "HELIPAD · PUSAT KOTA"}
-        </Text>
-        <Text position={[0, 1.4, 0.085]} fontSize={0.14} color="#79584d">
-          CUNG AIR · EC 135
-        </Text>
-      </group>
+      <TabletDetail distance={location === "city" ? 65 : 0}>
+        <group position={[-5.1, 0, 7.3]}>
+          <mesh position={[0, 0.9, 0]}>
+            <boxGeometry args={[0.16, 1.8, 0.16]} />
+            <meshStandardMaterial color="#79584d" />
+          </mesh>
+          <mesh position={[0, 1.65, 0]}>
+            <boxGeometry args={[4.4, 0.9, 0.14]} />
+            <meshStandardMaterial color="#f6ebca" />
+          </mesh>
+          <Text
+            position={[0, 1.7, 0.085]}
+            fontSize={0.25}
+            color="#3f5b4d"
+            maxWidth={4}
+            textAlign="center"
+          >
+            {location === "city" ? "HELIPAD · PEGUNUNGAN" : "HELIPAD · PUSAT KOTA"}
+          </Text>
+          <Text position={[0, 1.4, 0.085]} fontSize={0.14} color="#79584d">
+            CUNG AIR · EC 135
+          </Text>
+        </group>
+      </TabletDetail>
     </group>
   );
 }

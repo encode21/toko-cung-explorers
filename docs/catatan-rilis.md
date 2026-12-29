@@ -2,6 +2,12 @@
 
 ## 29 Desember 2026
 
+### Berkendara di tablet
+
+- Game-Fix: Tampilan mobil dan jalan di sekitar JPO Toko Cung kini lebih ringan saat berkendara di tablet.
+
+Detail kecil pada gedung dan kendaraan di kejauhan muncul saat kamu mendekat. Pilihan grafis, warna mobil, velg, dan rem yang sudah dipasang tetap tersimpan.
+
 ### Lava, tembakan, dan aturan arena
 
 - Game-New: Lava di Gua Kaldera kini mengalir, bergelombang, bergelembung, dan menyembur di sisi jalur.

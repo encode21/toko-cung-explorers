@@ -1,4 +1,5 @@
 /** @jsxImportSource @/game/jsx */
+import { updateVisible } from "./visual-matrices";
 import { Detailed } from "@react-three/drei";
 import { useMemo, type ReactNode } from "react";
 import { MOBILE_TABLET } from "../engine/quality";
@@ -15,16 +16,16 @@ export function TabletDetail({
   distance: number;
   far?: ReactNode;
 }) {
-  if (!MOBILE_TABLET) return <>{children}</>;
+  if (!MOBILE_TABLET || !distance) return <>{children}</>;
   return (
-    <Detailed distances={[0, distance]} hysteresis={0.12}>
-      <group>{children}</group>
-      <group>{far}</group>
+    <Detailed autoUpdate={false} distances={[0, distance]} hysteresis={0.12}>
+      <group updateMatrixWorld={updateVisible}>{children}</group>
+      <group updateMatrixWorld={updateVisible}>{far}</group>
     </Detailed>
   );
 }
 
-function DistantVehicle({ model, color }: { model: VehicleKind; color: string }) {
+export function DistantVehicle({ model, color }: { model: VehicleKind; color: string }) {
   const parts = useMemo(
     () =>
       vehicleParts(model, color, false, true)

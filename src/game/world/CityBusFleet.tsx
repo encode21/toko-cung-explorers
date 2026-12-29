@@ -1,4 +1,5 @@
 /** @jsxImportSource @/game/jsx */
+import { updateVisible } from "./visual-matrices";
 import { useEffect, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import { CuboidCollider, RigidBody, type RapierRigidBody } from "@react-three/rapier";
@@ -127,7 +128,7 @@ function FleetBus({ id, shift }: { id: string; shift: number }) {
       >
         <CuboidCollider args={[1.25, 1.5, 5.5]} position={[0, 1.8, 0]} />
       </RigidBody>
-      <group ref={group} name={id} visible={false}>
+      <group updateMatrixWorld={updateVisible} ref={group} name={id} visible={false}>
         <BusModel
           riding
           pose={wheels.current}

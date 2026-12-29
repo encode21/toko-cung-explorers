@@ -12,6 +12,7 @@ import {
 } from "@react-three/rapier";
 import { Group, Quaternion, Euler } from "three";
 import { Text } from "@react-three/drei";
+import { DistantVehicle, TabletDetail } from "@/game/world/TabletDetail";
 import { VehicleModel } from "@/game/traffic/VehicleModel";
 import { CONSTRAINED } from "@/game/engine/quality";
 import { NpcLabel } from "@/game/world/NpcLabel";
@@ -137,23 +138,25 @@ export function DeliveryTruck() {
   return (
     <group name="DeliveryMission">
       <group position={[TRUCK_START.x, 0.055, TRUCK_START.z]}>
-        {[-1, 1].flatMap((x) =>
-          [-1, 1].map((z) => (
-            <group
-              key={`${x}:${z}`}
-              position={[x * 1.45, 0, z * (VEHICLE_DEFINITIONS.truck.size[2] / 2 + 0.45)]}
-            >
-              <mesh position={[-x * 0.3, 0, 0]} rotation-x={-Math.PI / 2}>
-                <planeGeometry args={[0.65, 0.07]} />
-                <meshBasicMaterial color="#f6e8b4" depthWrite={false} />
-              </mesh>
-              <mesh position={[0, 0, -z * 0.3]} rotation-x={-Math.PI / 2}>
-                <planeGeometry args={[0.07, 0.65]} />
-                <meshBasicMaterial color="#f6e8b4" depthWrite={false} />
-              </mesh>
-            </group>
-          )),
-        )}
+        <TabletDetail distance={35}>
+          {[-1, 1].flatMap((x) =>
+            [-1, 1].map((z) => (
+              <group
+                key={`${x}:${z}`}
+                position={[x * 1.45, 0, z * (VEHICLE_DEFINITIONS.truck.size[2] / 2 + 0.45)]}
+              >
+                <mesh position={[-x * 0.3, 0, 0]} rotation-x={-Math.PI / 2}>
+                  <planeGeometry args={[0.65, 0.07]} />
+                  <meshBasicMaterial color="#f6e8b4" depthWrite={false} />
+                </mesh>
+                <mesh position={[0, 0, -z * 0.3]} rotation-x={-Math.PI / 2}>
+                  <planeGeometry args={[0.07, 0.65]} />
+                  <meshBasicMaterial color="#f6e8b4" depthWrite={false} />
+                </mesh>
+              </group>
+            )),
+          )}
+        </TabletDetail>
       </group>
       <RigidBody
         ref={body}
@@ -170,14 +173,19 @@ export function DeliveryTruck() {
         />
       </RigidBody>
       <group ref={visual} position={[truck.x, 0, truck.z]} rotation-y={truck.yaw}>
-        <VehicleModel
-          motionKey="delivery-truck"
-          lightsEnabled={!!truck.driver}
-          emptyBed
-          cargoOpen={!!room.mission?.truck && !truck.driver}
-          kind="truck"
-          color={ENGKEL_YELLOW}
-        />
+        <TabletDetail
+          distance={room.mission ? 0 : 32}
+          far={<DistantVehicle model="truck" color={ENGKEL_YELLOW} />}
+        >
+          <VehicleModel
+            motionKey="delivery-truck"
+            lightsEnabled={!!truck.driver}
+            emptyBed
+            cargoOpen={!!room.mission?.truck && !truck.driver}
+            kind="truck"
+            color={ENGKEL_YELLOW}
+          />
+        </TabletDetail>
         <NpcLabel
           height={VEHICLE_DEFINITIONS.truck.size[1] + 0.35}
           text={room.mission ? "Truk Pengiriman" : "Misi Pengiriman"}

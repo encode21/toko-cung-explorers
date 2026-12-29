@@ -14,6 +14,7 @@ import { useCallback, useEffect, useLayoutEffect, useId, useMemo, useRef, useSta
 import { useFrame, useThree } from "@react-three/fiber";
 import { Group, Object3D, Quaternion, Vector3 } from "three";
 import { LegacyCabin } from "../assets/cars/LegacyCabin";
+import { DistantVehicle, TabletDetail } from "../world/TabletDetail";
 import { VehicleBatch } from "../assets/cars/VehicleBatch";
 import { PendingBody } from "../assets/StyledBatch";
 import type { AnimateCar } from "../assets/cars/GlbCar";
@@ -418,82 +419,94 @@ export function VehicleModel({
     />
   );
   const glossy = !!vehicle && !LOW_QUALITY;
+  const body = (
+    <group ref={shell}>
+      {cabin &&
+        !glbCar &&
+        (isMotorcycle(type) ? (
+          <RiderCockpit
+            model={type}
+            jacket={vehicle?.occupants.find((o) => o.seat === 0)?.style?.jacket?.color}
+          />
+        ) : (
+          <LegacyCabin model={type} />
+        ))}
+      {vehicle && tips && <ShiftFlame id={vehicle.id} tips={tips} />}
+      {parts.length > 0 && (
+        <VehicleBatch
+          items={parts}
+          animate={animate}
+          glossy={glossy}
+          setup={glbCar ? undefined : setup}
+        />
+      )}
+      {waiting ? (
+        fallback
+      ) : (
+        <OptionalAsset
+          key={patrol ? "patrol" : `${type}:${setup?.bodyKit ?? 0}`}
+          fallback={fallback}
+        >
+          <group ref={dent ? setLoadedBody : null}>
+            <VehicleLights
+              enabled={lightsEnabled}
+              distant={streamDetails && !near}
+              npcTraffic={npcTraffic}
+              patrol={signal}
+              cabin={cabin}
+              cargoOpen={cargoOpen}
+              occupants={type === "angkot" && rider && near}
+              carMotion={
+                glbCar || setup?.source || hasIntegratedBikeWheels(type) ? animate : undefined
+              }
+              kind={type}
+              color={trafficCar?.color ?? color}
+              stockColor={vehicle?.stockColor}
+              setup={setup}
+              glossy={glossy}
+              rideId={vehicle?.id}
+            />
+            {near && vehicle && (
+              <VehiclePlates
+                model={type}
+                tuning={vehicle.tuning}
+                blueprint={glbCar ? undefined : blueprint}
+              />
+            )}
+          </group>
+        </OptionalAsset>
+      )}
+      {near && !vehicle && blueprint && !glbCar && (
+        <VehiclePlates model={type} blueprint={blueprint} />
+      )}
+      {near &&
+        type === "van" &&
+        [-1, 1].map((side) => (
+          <Text
+            key={side}
+            position={[side * (d.size[0] / 2 + 0.02), 0.92, -0.6]}
+            rotation-y={(side * Math.PI) / 2}
+            fontSize={0.14}
+            color="#fff4df"
+          >
+            TOKO CUNG
+          </Text>
+        ))}
+    </group>
+  );
   return (
     <group ref={root} name={`vehicle-${type}`} userData={{ trafficDriver: rider }}>
       {lightsEnabled && !waiting && <RoadBeams kind={type} headlights={d.headlights} />}
-      <group ref={shell}>
-        {cabin &&
-          !glbCar &&
-          (isMotorcycle(type) ? (
-            <RiderCockpit
-              model={type}
-              jacket={vehicle?.occupants.find((o) => o.seat === 0)?.style?.jacket?.color}
-            />
-          ) : (
-            <LegacyCabin model={type} />
-          ))}
-        {vehicle && tips && <ShiftFlame id={vehicle.id} tips={tips} />}
-        {parts.length > 0 && (
-          <VehicleBatch
-            items={parts}
-            animate={animate}
-            glossy={glossy}
-            setup={glbCar ? undefined : setup}
-          />
-        )}
-        {waiting ? (
-          fallback
-        ) : (
-          <OptionalAsset
-            key={patrol ? "patrol" : `${type}:${setup?.bodyKit ?? 0}`}
-            fallback={fallback}
-          >
-            <group ref={dent ? setLoadedBody : null}>
-              <VehicleLights
-                enabled={lightsEnabled}
-                distant={streamDetails && !near}
-                npcTraffic={npcTraffic}
-                patrol={signal}
-                cabin={cabin}
-                cargoOpen={cargoOpen}
-                occupants={type === "angkot" && rider && near}
-                carMotion={
-                  glbCar || setup?.source || hasIntegratedBikeWheels(type) ? animate : undefined
-                }
-                kind={type}
-                color={trafficCar?.color ?? color}
-                stockColor={vehicle?.stockColor}
-                setup={setup}
-                glossy={glossy}
-                rideId={vehicle?.id}
-              />
-              {near && vehicle && (
-                <VehiclePlates
-                  model={type}
-                  tuning={vehicle.tuning}
-                  blueprint={glbCar ? undefined : blueprint}
-                />
-              )}
-            </group>
-          </OptionalAsset>
-        )}
-        {near && !vehicle && blueprint && !glbCar && (
-          <VehiclePlates model={type} blueprint={blueprint} />
-        )}
-        {near &&
-          type === "van" &&
-          [-1, 1].map((side) => (
-            <Text
-              key={side}
-              position={[side * (d.size[0] / 2 + 0.02), 0.92, -0.6]}
-              rotation-y={(side * Math.PI) / 2}
-              fontSize={0.14}
-              color="#fff4df"
-            >
-              TOKO CUNG
-            </Text>
-          ))}
-      </group>
+      {MOBILE_TABLET && npcTraffic && glbCar && type !== "angkot" ? (
+        <TabletDetail
+          distance={32}
+          far={<DistantVehicle model={type} color={trafficCar?.color ?? color} />}
+        >
+          {body}
+        </TabletDetail>
+      ) : (
+        body
+      )}
     </group>
   );
 }
