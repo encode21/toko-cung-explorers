@@ -475,6 +475,18 @@
   border: 0;
   background: white;
 }
+.world-map-actions {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.world-map-actions .world-map-caption {
+  flex-basis: 100%;
+  text-align: center;
+}
+.game-map-poi-sheet .world-map-spawn,
 .game-map-poi-sheet .world-map-navigate {
   display: flex;
   align-items: center;
@@ -490,6 +502,15 @@
   font-weight: 900;
   box-shadow: 0 6px 0 #d97c2c;
   text-shadow: 0 2px 0 #c57b37;
+}
+.game-map-poi-sheet .world-map-spawn {
+  background: #11847e;
+  box-shadow: 0 6px 0 #0c615d;
+  text-shadow: 0 2px 0 #0c615d;
+}
+.game-map-poi-sheet .world-map-spawn:active {
+  transform: translateY(3px);
+  box-shadow: 0 3px 0 #0c615d;
 }
 .world-map-navigate svg {
   width: 24px;
@@ -513,7 +534,9 @@
   .game-map-poi-sheet > .game-panel-footer {
     padding: 8px 16px 14px;
   }
+  .game-map-poi-sheet .world-map-spawn,
   .game-map-poi-sheet .world-map-navigate {
+    padding: 8px 15px;
     min-height: 44px;
     font-size: 17px;
   }

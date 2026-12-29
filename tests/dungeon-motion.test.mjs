@@ -49,6 +49,45 @@ async function chibi() {
     .parseAsync(glb.buffer.slice(glb.byteOffset, glb.byteOffset + glb.byteLength), "");
 }
 
+test("the shield and both daggers follow the palms through blocks and alternating cuts", async () => {
+  for (const dual of [false, true]) {
+    const { scene } = await chibi();
+    const body = new Group(),
+      right = new Group(),
+      left = new Group();
+    body.add(scene, right, left);
+    scene.scale.setScalar(1.74 / 2.45);
+    body.rotation.set(0.12, 0.51, -0.03);
+    const wield = dungeonSword(scene);
+    for (const pose of ["guard", "cut", "cut2", "cut3"]) {
+      for (let i = 0; i <= 24; i++) {
+        wield(
+          body,
+          right,
+          pose,
+          i / 24,
+          pose === "cut3",
+          Number(pose === "guard"),
+          0,
+          0,
+          1 / 60,
+          left,
+          dual,
+        );
+        for (const [side, item, y] of [
+          ["Right", right, 0.075],
+          ["Left", left, dual ? 0.075 : 0],
+        ]) {
+          const palm = new Vector3();
+          assert.ok(readParachuteGrip(scene, side, body, palm));
+          const hilt = body.worldToLocal(item.localToWorld(new Vector3(0, y, 0)));
+          assert.ok(hilt.distanceTo(palm) < 1e-6, side + " " + pose);
+        }
+      }
+    }
+  }
+});
+
 test("the sword stays in the animated palm through alternating cuts and an overhead finish", async () => {
   const { scene } = await chibi();
   const body = new Group(),

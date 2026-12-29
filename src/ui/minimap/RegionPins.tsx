@@ -6,13 +6,13 @@ export type RegionPlace = {
   y: number;
   icon: ReactNode;
   active: boolean;
+  spawn: readonly [number, number, number];
   select: () => void;
   detail?: string;
   keywords?: string;
   suffix?: ReactNode;
   // Street lots already have their own illustrated, interactive card on the plan.
   card?: boolean;
-  revealInfo?: boolean;
   captionSide?: "left" | "right";
 };
 

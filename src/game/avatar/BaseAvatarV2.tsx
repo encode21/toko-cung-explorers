@@ -41,6 +41,7 @@ import { attachRiderGear, useRiderGear, type RiderStyle } from "@/game/garasi/ri
 import type { MountainOutfitId } from "@/game/mountain/outfits";
 import { WaterSplash } from "./WaterSplash";
 import { JumpPuffs } from "./JumpPuffs";
+import { KalderaBlade } from "../arena/KalderaBlade";
 
 export const BASE_AVATAR_URL = "/assets/characters/base-avatar-v2.glb";
 
@@ -56,6 +57,7 @@ const LOCO_BLEND_LOCK = 0.18;
 
 export interface AvatarV2Props {
   playerAvatar?: boolean;
+  kalderaId?: string | undefined;
   holdingFish?: () => boolean;
   remoteGroup?: { current: T.Group | null };
   /** Apply the active stroke after the locomotion mixer writes the limb transforms. */
@@ -126,6 +128,7 @@ export function BaseAvatarV2(props: AvatarV2Props) {
   );
 }
 function Rig({
+  kalderaId,
   remoteGroup,
   holdingFish,
   mountainOutfit,
@@ -491,6 +494,7 @@ function Rig({
       <group ref={placement}>
         {/* Preserve shared rig assets; the sibling contact shadow owns its resources. */}
         <primitive object={rig.scene} dispose={null} />
+        {kalderaId && <KalderaBlade id={kalderaId} scene={rig.scene} />}
         {contactShadow && (
           <mesh rotation-x={-Math.PI / 2} position-y={0.004} scale={[1, 0.65, 1]}>
             <circleGeometry args={[0.29, 24]} />

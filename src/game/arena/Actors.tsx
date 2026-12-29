@@ -9,13 +9,13 @@ import { useSceneryModel } from "../engine/model-memory";
 import { guardianRig } from "./guardian-rig";
 import { dungeonStride, dungeonStroke, guardianScale } from "./dungeon-motion";
 import { BladeTrail } from "./BladeTrail";
-import { gripBlade } from "./two-hands";
+import { gripBlade, gripPair } from "./two-hands";
 import { avatarFromSeed } from "@/identity/avatar";
 import { useProfile } from "@/identity/profile-store";
 import { useNet } from "@/net/net-store";
 import { riseTicks, swords } from "../../../relay/arena-world.mjs";
-import { impact, type Effect, type Fighter, type Mob } from "./store";
-import { Sword } from "./Weapons";
+import { dungeonRole, impact, type Effect, type Fighter, type Mob } from "./store";
+import { ElementalWeapons } from "./Weapons";
 import { controls } from "./input";
 
 const teamColors = ["#35caff", "#ff614e"];
@@ -198,7 +198,10 @@ export function Hero({
   const dodge = useRef(0);
   const fall = useFall(p.hp);
   const blast = useRef({ id: -1, age: 0 });
+  const role = dungeonRole(p.kit, dungeon);
+  const dual = role === "Assassin";
   const weapon = useRef<Group>(null),
+    offhand = useRef<Group>(null),
     spin = useRef<Group>(null),
     body = useRef<Group>(null);
   const hand = useMemo(() => new Vector3(), []);
@@ -367,10 +370,13 @@ export function Hero({
             raise.current,
             travel.length() * 0.036 + dodge.current * 0.29,
             frameTime.current,
+            offhand.current,
+            dual,
           );
           return;
         }
       }
+      if (offhand.current) return gripPair(scene, g, held, offhand.current, dual);
       // Overhead blows fall from behind the head. The others sweep level, along the drawn arc.
       const lifted = dungeon && (p.pose === "vault" || p.pose === "plunge");
       const high = Math.max(raise.current, lifted ? 1 : overhead ? active : 0);
@@ -394,6 +400,7 @@ export function Hero({
     }
   }
   const aura = swords[p.kit]!.color;
+  const trail = p.hp > 0 && (p.dash > 0 || (slashing && (p.y > 0 || p.swing > p.swingMax * 0.43)));
   return (
     <group ref={group}>
       <Shadow r={0.55} grounded={dungeon} />
@@ -417,9 +424,7 @@ export function Hero({
                 speed={speed}
                 sportPose={pose}
               />
-              <group ref={weapon}>
-                <Sword kit={p.kit} />
-              </group>
+              <ElementalWeapons kit={p.kit} role={role} main={weapon} offhand={offhand} />
             </>
           )}
         </group>
@@ -453,9 +458,16 @@ export function Hero({
         <BladeTrail
           weapon={weapon}
           color={aura}
-          active={
-            p.hp > 0 && (p.dash > 0 || (slashing && (p.y > 0 || p.swing > p.swingMax * 0.43)))
-          }
+          active={trail && (!dual || mirror > 0)}
+          dagger={dual}
+        />
+      )}
+      {dual && (
+        <BladeTrail
+          weapon={offhand}
+          color={aura}
+          active={trail && (mirror < 0 || overhead || p.dash > 0)}
+          dagger
         />
       )}
       {slashing && !dungeon && (

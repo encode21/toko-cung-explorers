@@ -55,7 +55,7 @@ export function TravelLoader() {
   const photo = travelPhoto(loader.art, loader.mode === "scene" ? target : undefined);
   const arenaTip =
     loader.art === "sword"
-      ? "Pilih pedang untuk memakai kostum sesuai peranmu."
+      ? "Pilih peran untuk memakai senjata dan kostum khasnya."
       : loader.art === "gun"
         ? "Pilih senjata utama dan kostum sebelum bertanding."
         : null;
@@ -97,13 +97,7 @@ export function TravelLoader() {
       }}
     >
       {loader.tunnel ? (
-        <TollTunnel
-          key={loader.id}
-          destination={loader.tunnel}
-          since={loader.since}
-          minMs={loader.minMs}
-          ready={loader.phase === "ready"}
-        />
+        <TollTunnel key={loader.id} destination={loader.tunnel} exitAt={loader.tunnelExitAt} />
       ) : home ? (
         <HomeTravelLoader phase={loader.phase} />
       ) : (

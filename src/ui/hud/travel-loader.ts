@@ -22,7 +22,9 @@ export type LoaderArt =
   | "venue"
   | "showroom";
 export type TravelPhase = "cover" | "releasing" | "mounting" | "assets" | "ready";
+export const TUNNEL_EXIT_MS = 450;
 type Loader = {
+  tunnelExitAt?: number | undefined;
   tunnel?: "Malang" | "Jakarta" | undefined;
   id: number;
   title: string;
@@ -141,10 +143,11 @@ function begin(
 }
 function finishAfterMinimum(loader: Loader) {
   clearTimeout(completion);
-  completion = setTimeout(
-    () => dismiss(loader.id),
-    Math.max(loader.tunnel ? 450 : 0, loader.minMs - (Date.now() - loader.since)),
-  );
+  const now = Date.now();
+  const delay = Math.max(loader.tunnel ? TUNNEL_EXIT_MS : 0, loader.since + loader.minMs - now);
+  completion = setTimeout(() => dismiss(loader.id), delay);
+  if (loader.tunnel)
+    useLoader.setState({ loader: { ...loader, tunnelExitAt: now + delay - TUNNEL_EXIT_MS } });
 }
 /** Timed narrative card (sleep/wake). An actual location change adopts it during the same action. */
 export function showLoader(title: string, subtitle: string, art: LoaderArt, minMs = 1400) {
@@ -301,10 +304,10 @@ export function sceneRendered(
   // Physics can land the player while local Suspense boundaries resolve. A late model
   // invalidates an already scheduled dismissal, even during the minimum cover time.
   const phase = assetsPending ? "assets" : "ready";
-  if (loader.phase !== phase) {
+  if (loader.phase !== phase || (teleportPending && completion !== undefined)) {
     clearTimeout(completion);
     completion = undefined;
-    useLoader.setState({ loader: { ...loader, phase } });
+    useLoader.setState({ loader: { ...loader, phase, tunnelExitAt: undefined } });
     return;
   }
   if (!assetsPending && !teleportPending && completion === undefined) finishAfterMinimum(loader);

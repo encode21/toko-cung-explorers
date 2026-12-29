@@ -24,6 +24,7 @@ const GameButton = () => null;
 let parcel, parkedCargo;
 const customerShops = [];
 const mocks = {
+  "./MapSpawnButton": { MapSpawnButton: () => null },
   "@/game/world/customer-shops": { useCustomerShops: store(() => ({ shops: customerShops })) },
   "@/game/delivery/store": {
     useDelivery: store(() => ({ piles: { city: [{ orderId: 1, x: 2, z: 12 }] } })),
@@ -135,7 +136,9 @@ function load(file) {
   );
   return mod.exports;
 }
-const { MAP_DESTINATIONS, mapDestination } = load("src/game/navigation/map-destinations.ts");
+const { MAP_DESTINATIONS, mapDestination, cityMapSpawn } = load(
+  "src/game/navigation/map-destinations.ts",
+);
 const { MOUNTAIN_HELIPAD } = load("src/game/mountain/model.ts");
 const { groupMapPins, projectMapPoint } = load("src/ui/minimap/map-layout.ts");
 const guidance = load("src/game/core/use-world-guidance.ts");
@@ -272,6 +275,15 @@ assert.equal(
   chooser.props.className,
   "Map cards share the same appearance",
 );
+const spawn = tree.find((n) => n.type === mocks["./MapSpawnButton"].MapSpawnButton);
+assert.deepEqual(spawn.props.position, [0, 0.83, 4]);
+for (const entry of MAP_DESTINATIONS) {
+  const point = cityMapSpawn(entry);
+  assert.equal(point.length, 3, entry.id);
+  assert.ok(point.every(Number.isFinite), entry.id);
+  if (entry.id.startsWith("shelf-"))
+    assert.ok(Math.abs(point[0] - entry.position[0]) > 1, entry.id);
+}
 const { mapPalette, MAP_PALETTE, DRIVE_PALETTE } = load("src/ui/minimap/map-palette.ts");
 const maps = tree.filter((n) => n.type === mocks["./Minimap"].Minimap);
 assert.equal(maps.length, 2, "Both the city and its POI preview are mounted");
@@ -387,18 +399,34 @@ game.waypoint = "delivery-target";
 parcel = { id: 1, npcName: "Teh Euis", status: "DISPATCHED", pos: [-61, 0, -18] };
 assert.deepEqual(guidance.useWorldGuidanceTarget().position, [2, 0, 12]);
 parcel.status = "IN_TRANSIT";
-parkedCargo = { ride: { pose: { x: -61, z: 15.2 } }, name: "Viar", riding: false };
+parkedCargo = {
+  ride: { model: "viar", pose: { x: -61, z: 15.2, yaw: 0 } },
+  name: "Viar",
+  riding: false,
+};
 const unload = guidance.useWorldGuidanceTarget();
-assert.deepEqual(unload.position, [-61, 0, 15.2]);
-assert.equal(unload.delivery.take, true);
+assert.deepEqual(unload.position, [-61, 0, 13.45]);
+assert.equal(unload.delivery.take, "bak");
 assert(!unload.delivery.handover, "Paket masih di kendaraan");
 parkedCargo = null;
-for (const [name, pos] of [["Teh Euis", [-61, 0, -18]], ["Mbak Sari", [104, 0, 0.6]]]) {
+for (const [name, pos] of [
+  ["Teh Euis", [-61, 0, -18]],
+  ["Mbak Sari", [104, 0, 0.6]],
+]) {
   parcel = { ...parcel, npcName: name, pos };
   assert.deepEqual(guidance.useWorldGuidanceTarget().position, pos);
-  const pin = render().find((n) => n.props?.["data-active"] && n.props["aria-label"]?.includes(name));
+  assert.deepEqual(cityMapSpawn(mapDestination("delivery-target")), [pos[0], 0.83, pos[2]]);
+  const pin = render().find(
+    (n) => n.props?.["data-active"] && n.props["aria-label"]?.includes(name),
+  );
   assert(pin, "The tracked delivery stays pinned when the customer changes");
-  const point = projectMapPoint(pos[0], pos[2], { width: 844, height: 390, x: 0, z: 8, range: 240 });
+  const point = projectMapPoint(pos[0], pos[2], {
+    width: 844,
+    height: 390,
+    x: 0,
+    z: 8,
+    range: 240,
+  });
   assert.deepEqual(pin.props.style, { left: point.x, top: point.y });
 }
 parcel = null;
@@ -413,7 +441,7 @@ console.log(
   "PASS: map registry, entrance guidance, projection, fixed pins, POI modal/actions, Principal priority, secret quests and player-area filtering",
 );
 
-// The world overview separates travel regions from city POIs and never teleports.
+// Choosing a region or a pin leaves travel to the explicit Spawn action.
 const { WorldMap: WorldLocations } = load("src/ui/minimap/WorldMap.tsx");
 function renderLocations(view = null) {
   hookIndex = 0;
@@ -425,7 +453,7 @@ tree = renderLocations();
 const destinations = tree.filter((n) => n.props?.["data-world-location"]);
 assert.deepEqual(
   destinations.map((n) => n.props["data-world-location"]),
-  ["city", "kampung", "mountain", "bromo", "mandalika", "bandara"],
+  ["city", "kampung", "mountain", "bromo", "seribu", "mandalika", "bandara"],
 );
 assert(
   tree.some((n) => n.type === WorldMap),
@@ -438,6 +466,7 @@ assert.deepEqual(updates, [
   [0, "kampung"],
   [0, "mountain"],
   [0, "bromo"],
+  [0, "seribu"],
   [0, "mandalika"],
   [0, "bandara"],
 ]);
@@ -516,7 +545,7 @@ const cityCurrent = tree.find((n) => n.props?.["data-world-location"] === "city"
 assert(kampungCurrent.props["aria-current"] === "location", "Kampung is marked as current");
 assert(!cityCurrent.props["aria-current"], "City is not marked inside Kampung");
 console.log(
-  "PASS: six world locations, correct current region, local details, physical guidance, no map teleport",
+  "PASS: seven world regions, local details, guidance, explicit spawn locations and no automatic teleport",
 );
 
 reset("map-store");

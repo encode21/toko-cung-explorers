@@ -24,21 +24,40 @@ const places = [
     detail: "Speedboat ke Jakarta",
     x: SERIBU_DOCK.boarding[0] - SX,
     z: SERIBU_DOCK.boarding[2],
+    spawn: SERIBU_DOCK.spawn,
     icon: <Ship />,
   },
   { name: "Vila Laut", detail: "Empat vila di utara", x: 24, z: -83, icon: <BedDouble /> },
-  { name: "Suite Senja", x: VILLAS[0]!.x, z: VILLAS[0]!.z, icon: <BedDouble /> },
-  { name: "Lobi Resor", ...LOBBY, icon: <ConciergeBell /> },
-  { name: "Bar Pantai", ...BAR, icon: <Martini /> },
+  {
+    name: "Suite Senja",
+    x: VILLAS[0]!.x,
+    z: VILLAS[0]!.z,
+    spawn: [SX - 93, 1.08, 24],
+    icon: <BedDouble />,
+  },
+  {
+    name: "Lobi Resor",
+    ...LOBBY,
+    spawn: [SX + LOBBY.x - 5, 1.08, LOBBY.z + 3],
+    icon: <ConciergeBell />,
+  },
+  { name: "Bar Pantai", ...BAR, spawn: [SX + BAR.x, 1.08, BAR.z - 5], icon: <Martini /> },
   {
     name: "Kolam Pancing",
     detail: "Lempar kail dari tepian kolam di timur laut",
     x: LAGOONS[3]![0],
     z: LAGOONS[3]![1],
+    spawn: [SX + 14, 1.08, -22],
     icon: <Fish />,
   },
-  { name: "Kolam Renang", x: -31, z: 23, icon: <Waves /> },
-  { name: "Toko Pancing", detail: "Beli pancing atau jual ikan", ...TACKLE_HUT, icon: <Store /> },
+  { name: "Kolam Renang", x: -31, z: 23, spawn: [SX - 31, 1.08, 35], icon: <Waves /> },
+  {
+    name: "Toko Pancing",
+    detail: "Beli pancing atau jual ikan",
+    ...TACKLE_HUT,
+    spawn: [SX + TACKLE_HUT.x, 1.08, TACKLE_HUT.z + 4],
+    icon: <Store />,
+  },
   {
     name: "Gosong Pasir",
     detail: "Berenang untuk memancing di pulau kecil",
@@ -46,7 +65,7 @@ const places = [
     z: -105,
     icon: <Fish />,
   },
-];
+] as const;
 const bounds = [-165, -170, 320, 320] as const;
 export function SeribuMap({ current }: { current: string }) {
   const here = current === "seribu";
@@ -76,6 +95,7 @@ export function SeribuMap({ current }: { current: string }) {
       places={places.map((p) => ({
         ...p,
         y: p.z,
+        spawn: "spawn" in p ? p.spawn : [SX + p.x, 1.08, p.z],
         active: selected === p.name,
         select: () => select(p.name),
       }))}

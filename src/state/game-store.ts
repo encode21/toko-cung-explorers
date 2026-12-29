@@ -69,6 +69,7 @@ interface GameState {
   sitting: boolean;
   sittingBenchId: string | null;
   /** DEV/world helper: Player rigidbody consumes then clears. */
+  mapSpawn: boolean;
   pendingTeleport: [number, number, number] | null;
 
   setNearby: (t: NearbyTarget | null) => void;
@@ -125,6 +126,7 @@ export const useGame = create<GameState>((set, get) => ({
   inside: false,
   sitting: false,
   sittingBenchId: null,
+  mapSpawn: false,
   pendingTeleport: null,
 
   setNearby: (t) => {

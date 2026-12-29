@@ -6,7 +6,7 @@ import { avatarFromSeed } from "@/identity/avatar";
 import { useProfile } from "@/identity/profile-store";
 import { useNet } from "@/net/net-store";
 import { Gunner } from "./Gunner";
-import { SwordDisplay } from "./DungeonOutfit";
+import { ElementalDisplay } from "./DungeonOutfit";
 import { lobbySquad, podiumX, useArena, type Winner } from "./store";
 import { LoadingAsset } from "../engine/arrival-assets";
 import { Battleground } from "./Battleground";
@@ -81,10 +81,11 @@ function Member({
       {gun ? (
         <Gunner avatar={avatar} kit={player.kit} outfit={player.outfit ?? 0} />
       ) : (
-        <SwordDisplay
+        <ElementalDisplay
           avatar={avatar}
           kit={player.kit}
-          outfit={hunt ? (player.outfit ?? 0) : undefined}
+          dungeon={hunt}
+          outfit={player.outfit ?? 0}
         />
       )}
       <mesh rotation-x={-Math.PI / 2} position-y={-0.003}>

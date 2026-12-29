@@ -3,7 +3,7 @@ import { RegionMap } from "./RegionMap";
 import { MapPoiIcon } from "./MapPoiIcon";
 import { MAP_PALETTE } from "./map-palette";
 import { Flag, Navigation, Ship, Timer } from "lucide-react";
-import { MX, MZ, PIER_X, PIT_BAY } from "@/game/mandalika/model";
+import { MANDALIKA_DOCK, MX, MZ, PIER_X, PIT_BAY } from "@/game/mandalika/model";
 import { access, circuit, coastline } from "@/game/mandalika/track";
 import { racePins } from "@/game/mandalika/racing";
 import { useDungeon } from "@/game/dungeon/store";
@@ -47,6 +47,7 @@ export function MandalikaMap({ current }: { current: string }) {
         x,
         y: z,
         icon,
+        spawn: x === PIER_X ? MANDALIKA_DOCK.spawn : [MX + x, 0.88, MZ + z],
         active: selected === name,
         select: () => select(name),
       }))}

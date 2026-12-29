@@ -1,5 +1,7 @@
+import { AIRPORT_ENTRY } from "../airport/model";
 import { PET_DESTINATION } from "@/game/pets/layout";
 import { MALL_STOP } from "@/game/mall/layout";
+import { ALL_SITES } from "../venues/layout";
 import { HALLS } from "../entertainment/layout";
 import { SPEEDBOAT_DOCKS } from "@/game/seribu/speedboat-docks";
 import { useCommunity } from "@/game/social/community";
@@ -16,6 +18,7 @@ import { BOAT_STOPS } from "@/game/fishing/pier-layout";
 import { FISHING_DESTINATION } from "@/game/fishing/model";
 import {
   SHOWROOM_ENTRY,
+  SHOWROOM_CITY_RETURN,
   SHOWROOM_LOT,
   SHOWROOM_NAME,
   SHOWROOM_WAYPOINT,
@@ -322,6 +325,30 @@ export const MAP_DESTINATIONS: MapDestination[] = [
     };
   }),
 ];
+
+/** Public approaches only. Markers can be inside a building or directly on a shelf. */
+export function cityMapSpawn({
+  id,
+  position,
+}: {
+  id: string;
+  position: MapDestination["position"];
+}): MapDestination["position"] {
+  if (id === "venue-helicopter") return CITY_HELIPAD.spawn;
+  if (id === "venue-yacht") return YACHT_DOCKS.city.spawn;
+  if (id === "venue-speedboat") return SPEEDBOAT_DOCKS.city.spawn;
+  if (id === SHOWROOM_WAYPOINT) return SHOWROOM_CITY_RETURN;
+  if (id === NIAGA_WAYPOINT) return NIAGA_VENUE.cityReturn;
+  if (id === "venue-airport") return AIRPORT_ENTRY;
+  if (id === "venue-bromo") return [668, 0.83, 9];
+  const entrance =
+    ALL_SITES.find((s) => s.id === id)?.returnPoint ?? HALLS.find((h) => h.id === id)?.cityReturn;
+  if (entrance) return entrance;
+  const [x, y, z] = position;
+  const shelf = SHELVES.find((s) => s.id === id);
+  if (shelf) return [x + Math.cos(shelf.rotationY) * 1.35, 0.83, z];
+  return [x, y < 0.83 ? y + 0.83 : y, z];
+}
 
 export function mapDestination(id: string | null | undefined): MapDestination | undefined {
   if (id?.startsWith("customer-shop-"))

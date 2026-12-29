@@ -93,8 +93,8 @@ export function ArenaLobby({
   const field = room?.field ?? draft;
   const fieldName = (id?: string) => gunMaps.find((v) => v.id === id)?.name;
   const costumes = gun ? outfits : dungeonOutfits;
-  const loadoutTab = gun ? "Senjata" : "Pedang";
-  const tabs: [string, LucideIcon][] = [[loadoutTab, gun ? Crosshair : Swords]];
+  const loadoutTab = gun ? "Senjata" : hunt ? "Peran" : "Pedang";
+  const tabs: [string, LucideIcon][] = [[loadoutTab, gun ? Crosshair : hunt ? Users : Swords]];
   if (gun || hunt) tabs.push(["Kostum", Shirt]);
   if (gun) tabs.push(["Map", MapIcon]);
   if (hunt) tabs.push(["Level", Gauge]);

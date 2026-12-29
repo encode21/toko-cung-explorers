@@ -1,5 +1,5 @@
 /** @jsxImportSource @/game/jsx */
-import { memo, Suspense, useMemo, useRef } from "react";
+import { memo, Suspense, useMemo, useRef, type RefObject } from "react";
 import { useFrame } from "@react-three/fiber";
 import { AdditiveBlending, Group, MathUtils } from "three";
 import { useSceneryModel } from "../engine/model-memory";
@@ -33,8 +33,61 @@ export const Gun = memo(function Gun(props: { kit: number; player?: Fighter | un
     </Suspense>
   );
 });
-export const Sword = memo(function Sword({ kit }: { kit: number }) {
+export const ElementalWeapons = memo(function ElementalWeapons({
+  kit,
+  role,
+  main,
+  offhand,
+  scale = 1,
+}: {
+  kit: number;
+  role: string | null;
+  main: RefObject<Group | null>;
+  offhand: RefObject<Group | null>;
+  scale?: number;
+}) {
+  const dual = role === "Assassin";
+  return (
+    <>
+      <group ref={main} scale={scale}>
+        {dual ? <Dagger /> : <ElementalWeapon kit={kit} role={role} />}
+      </group>
+      {(dual || role === "Tanker") && (
+        <group ref={offhand} scale={dual ? [-scale, scale, scale] : scale}>
+          {dual ? (
+            <Dagger />
+          ) : (
+            <Suspense fallback={<LoadingAsset />}>
+              <Forged name="shield-frost" />
+            </Suspense>
+          )}
+        </group>
+      )}
+    </>
+  );
+});
+
+function Dagger() {
+  return (
+    <Suspense fallback={<LoadingAsset />}>
+      <Forged name="dagger-abyss" />
+      <mesh position-y={0.495} scale={[0.118, 0.32, 0.088]}>
+        <octahedronGeometry />
+        <meshBasicMaterial
+          color="#ba52ff"
+          transparent
+          opacity={0.46}
+          blending={AdditiveBlending}
+          depthWrite={false}
+        />
+      </mesh>
+    </Suspense>
+  );
+}
+
+function ElementalWeapon({ kit, role }: { kit: number; role: string | null }) {
   const c = swords[kit]!.color;
+  const staff = role === "Mage" || role === "Support";
   const glow = useRef<Group>(null);
   useFrame(({ clock }) => {
     const t = clock.elapsedTime;
@@ -42,13 +95,13 @@ export const Sword = memo(function Sword({ kit }: { kit: number }) {
     glow.current!.scale.x = glow.current!.scale.z = 1 + 0.16 * Math.sin(t * 6);
   });
   return (
-    <>
+    <group rotation-y={staff ? -0.46 : 0}>
       <Suspense fallback={<LoadingAsset />}>
-        <Forged name={"blade-" + kit} />
+        <Forged name={staff ? "staff-" + role.toLowerCase() : "blade-" + kit} />
       </Suspense>
-      <group ref={glow}>
+      <group ref={glow} position-y={staff ? 1.32 : 0.91} scale-y={staff ? 0.26 : 1}>
         {[0.083, 0.113, 0.157].map((r, i) => (
-          <mesh key={r} position-y={0.91} scale={[r, 0.77, r]}>
+          <mesh key={r} scale={[r, 0.77, r]}>
             <octahedronGeometry />
             <meshBasicMaterial
               color={c}
@@ -62,14 +115,14 @@ export const Sword = memo(function Sword({ kit }: { kit: number }) {
         {Array.from({ length: 9 }, (_, i) => (
           <mesh
             key={i}
-            position={[0.125 * Math.sin(i * 4), 0.32 + i * 0.129, 0.125 * Math.cos(i * 4)]}
-            scale={[0.015, 0.044, 0.015]}
+            position={[0.125 * Math.sin(i * 4), -0.59 + i * 0.129, 0.125 * Math.cos(i * 4)]}
+            scale={[0.015, staff ? 0.13 : 0.044, 0.015]}
           >
             <octahedronGeometry />
             <meshBasicMaterial color={c} />
           </mesh>
         ))}
       </group>
-    </>
+    </group>
   );
-});
+}

@@ -1,4 +1,4 @@
-"""Bevelled Cawang view models and forged elemental blades. Guns have a removable magazine."""
+"""Bevelled Cawang view models and elemental blades and staves. Guns have a removable magazine."""
 import bpy
 from math import pi, sin, cos
 from mathutils import Vector
@@ -157,3 +157,56 @@ for k,col in enumerate(['ff4910','ffbe15','20dfff','993cfd','ffea90']):
     for c in [col,'fffdf7']:mesh.materials.append(material(c))
     for face in mesh.polygons:face.material_index=face.index%2
     save('blade-'+str(k))
+
+# Keep the same grip and reach as the blades. The crowns face the lobby camera.
+gold,light='efac39','fff1ac'
+for role,wood,gem in [('mage','44246f','ac60ff'),('support','116863','41ffe2')]:
+    pipe((0,0,-.51),(0,0,1.02),.035,wood,.042)
+    for z in [-.51,-.224,.18,.24,.73,.9]:
+        pipe((0,0,z),(0,0,z+.034),.052,gold)
+    for i in range(10):
+        z=-.18+i*.035
+        pipe((0,0,z),(0,0,z+.022),.041,'31213d')
+    pipe((0,0,-.5),(0,0,-.62),.062,light,0,8)
+    pipe((0,0,.76),(0,0,1.03),.035,gold,.099,8)
+    for s in [-1,1]:
+        pipe((0,0,.84),(s*.13,0,1.1),.045,light,0,6)
+        pipe((0,s*.072,.98),(0,s*.109,.98),.052,gem,0,6)
+    if role=='mage':
+        # Tapered lunar crescent cradling a floating thunder crystal.
+        arc=bpy.data.curves.new('Crescent','CURVE')
+        arc.dimensions='3D'
+        arc.bevel_depth=.083
+        arc.bevel_resolution=2
+        points=arc.splines.new('POLY').points
+        points.add(20)
+        for i,p in enumerate(points,-10):
+            a=i*pi/14
+            p.co=(.254*sin(a),0,1.28-.254*cos(a),1)
+            p.radius=1-(i/10)**2
+        moon=bpy.data.objects.new('Crescent',arc)
+        bpy.context.collection.objects.link(moon)
+        bpy.context.view_layer.objects.active=moon
+        moon.select_set(True)
+        bpy.ops.object.convert(target='MESH')
+        finish(gold,0)
+        for s in [-1,1]:
+            pipe((0,0,1.35),(0,0,1.35+s*.232),.126,gem,0,6)
+            pipe((s*.268,0,1.29),(s*.4,0,1.45),.046,light,0,5)
+            pipe((0,s*.09,1.35),(0,s*.14,1.35),.064,light,0,6)
+    else:
+        # Sun halo, paired ivory wings and a faceted healing orb.
+        bpy.ops.mesh.primitive_torus_add(major_radius=.215,minor_radius=.026,major_segments=24,
+            minor_segments=6,location=(0,0,1.275),rotation=(pi/2,0,0))
+        finish(gold,0)
+        bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=2,radius=.134,location=(0,0,1.275))
+        finish(gem,0)
+        for i in range(-2,3):
+            a=i*pi/6
+            r=.345 if i==0 else .295
+            pipe((.217*sin(a),0,1.275+.217*cos(a)),(r*sin(a),0,1.275+r*cos(a)),.048,light,0,5)
+        for s in [-1,1]:
+            for i in range(3):
+                pipe((s*.16,0,1.17-.052*i),(s*(.47-.06*i),0,1.425-.135*i),.067,'fffdf0',0,6)
+            pipe((0,0,1.01),(s*.34,0,1.15),.055,gold,0,6)
+    save('staff-'+role)

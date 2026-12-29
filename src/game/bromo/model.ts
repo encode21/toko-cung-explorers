@@ -1,4 +1,4 @@
-import { gates } from "../arena/gates.ts";
+import { gates, returnPoint } from "../arena/gates.ts";
 import roads from "./roads.json" with { type: "json" };
 import { detailCrater } from "./crater-relief.ts";
 import { bump, stone } from "./track.ts";
@@ -54,6 +54,16 @@ export const checkpoints: Record<string, readonly [string, number, number, numbe
 };
 
 export const poten = [-5281, 650.8, -6465] as const;
+/** Approach the temple and crater on foot, outside the walls and the crater exclusion zone. */
+export function landmarkSpawn(name: (typeof landmarks)[number][0]): [number, number, number] {
+  if (name === gates[1].label) return returnPoint(gates[1]);
+  if (name === "Pura Luhur Poten") return [poten[0], 651.61, poten[2] + 44];
+  if (name === "Kawah Bromo") return [-5418, 741.91, -5802];
+  if (name === "Gunung Batok") return [-6057, 930.01, -6311];
+  const [, x, y, z] = Object.values(checkpoints).find(([label]) => label === name)!;
+  return [x, y, z];
+}
+
 /** Sections of the two mountain roads that still cross open sand. */
 const paved = (route: Point[], x: number, z: number) =>
   route.findIndex((p) => Math.hypot(p[0] - x, p[1] - z) < 14);

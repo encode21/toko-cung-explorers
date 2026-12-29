@@ -11,6 +11,7 @@ import {
   MOUNTAIN_HELIPAD,
   MOUNTAIN_SUMMIT,
   MOUNTAIN_TRAIL,
+  mountainRespawn,
 } from "@/game/mountain/model";
 import { MAP_PALETTE } from "./map-palette";
 
@@ -161,15 +162,21 @@ export function MountainMap({ current }: { current: string }) {
       places={[
         ...checkpoints.map((cp) => ({
           name: cp.name,
+          spawn: mountainRespawn(cp.id),
           x: cp.x,
           y: cp.y,
           icon: checkpoint >= cp.id ? <Check /> : cp.id,
           suffix: <small>{cp.position[1]} m</small>,
           active: active === cp.id,
-          select: () => setSelected(selected === cp.id ? null : cp.id),
+          select: () => setSelected(cp.id),
         })),
         {
           name: "Puncak",
+          spawn: [
+            MOUNTAIN_SUMMIT.position[0],
+            MOUNTAIN_SUMMIT.position[1] + 0.87,
+            MOUNTAIN_SUMMIT.position[2],
+          ],
           ...peak,
           icon: <Flag />,
           suffix: <small>{MOUNTAIN_SUMMIT.position[1]} m</small>,
@@ -178,6 +185,7 @@ export function MountainMap({ current }: { current: string }) {
         },
         {
           name: "Basecamp",
+          spawn: MOUNTAIN_HELIPAD.spawn,
           ...base,
           icon: <MapPoiIcon kind="helipad" />,
           active: selected === -1,
@@ -185,6 +193,7 @@ export function MountainMap({ current }: { current: string }) {
         },
         {
           name: "Dermaga",
+          spawn: YACHT_DOCKS.mountain.spawn,
           ...dock,
           icon: <Ship />,
           active: selected === -2,

@@ -20,6 +20,7 @@ import { inSeribu, SERIBU_DOCK, SERIBU_VENDOR, SERIBU_SEA, SERIBU_DECKS } from "
 import { isMeal } from "../avatar/meal";
 import { campPoint, campRestPose, campSeat, GRILL } from "@/game/bromo/camping";
 import { useSailingView } from "@/game/fleet/use-voyage";
+import { besideRoad } from "@/game/bromo/offroad";
 import { useBromoTrip } from "@/game/bromo/trip";
 import { CRATER_RISE_LIMIT, CRATER_SUPPORT_MARGIN, craterStairVelocity } from "@/game/bromo/crater";
 import { craterLook, craterOrbit, craterPitch, createCraterGaze } from "@/game/bromo/crater-view";
@@ -216,7 +217,6 @@ import { companionPose } from "@/game/club/performers";
 import { clubSeatById } from "@/game/club/venue-layout";
 import { connectionId } from "@/net/channel-store";
 import { HeldCarton } from "@/game/avatar/HeldCarton";
-import { KalderaBlade } from "@/game/arena/KalderaBlade";
 import { BaseAvatarV2 } from "@/game/avatar/BaseAvatarV2";
 import type { AvatarAnimation } from "@/game/avatar/avatar-source";
 import { INTERACTABLES } from "@/game/interactions/interactables";
@@ -516,6 +516,7 @@ export function Player() {
   const cameraShape = useMemo(() => new rapier.Ball(0.18), [rapier]);
   const cameraRotation = useMemo(() => ({ x: 0, y: 0, z: 0, w: 1 }), []);
   const profile = useProfile((s) => s.profile);
+  const hideBlade = useGameSettings((s) => !!profile && s.hiddenKalderaBlades.includes(profile.id));
   const fitting = useHud((s) => s.mallFitting);
   const appearanceDraft = useProfile((s) => s.appearanceDraft);
   const outfit = useMountain((s) => s.outfit);
@@ -1119,7 +1120,10 @@ export function Player() {
         lastTruck.current = null;
       }
       releaseCarry();
-      const target = mountedHomeSpawn(game.pendingTeleport) ?? game.pendingTeleport;
+      const arrival = mountedHomeSpawn(game.pendingTeleport) ?? game.pendingTeleport;
+      // The Bromo terrain is available only after the destination scene has mounted.
+      const target =
+        game.mapSpawn && inBromo(arrival[0], arrival[2]) ? besideRoad(arrival) : arrival;
       // Elevated destinations keep exact Y; ground snaps stay walkable.
       const elevated = target[1] > STAND_Y + 1;
       const mountainTarget = isMountainPosition(target[0], target[2]);
@@ -1198,7 +1202,7 @@ export function Player() {
       useControls.setState({ jumpQueued: false, dive: null });
       rb.collider(0).setCollisionGroups(interactionGroups(1, [0, 2]));
       // Account for the raised sidewalk so the bottom of the safety capsule clears the paving.
-      const ground = sidewalkHall ? SIDEWALK_Y : 0;
+      const ground = sidewalkHall || game.mapSpawn ? SIDEWALK_Y : 0;
       const blocked = (p: { x: number; z: number }) =>
         vehicleBlocks(p) ||
         Boolean(
@@ -1219,7 +1223,8 @@ export function Player() {
         ? { x: resetHall[0], z: resetHall[2] }
         : exact ||
             underground ||
-            ((sidewalkHall ||
+            ((game.mapSpawn ||
+              sidewalkHall ||
               isWarungDoorReturn(target) ||
               isClubDoorReturn(target) ||
               isShowroomDoorReturn(target) ||
@@ -1237,6 +1242,7 @@ export function Player() {
       rb.setLinvel({ x: 0, y: 0, z: 0 }, true);
       useGame.setState({
         pendingTeleport: null,
+        mapSpawn: false,
         playerPos: [safe.x, y, safe.z],
         playerGrounded: false,
         inside: playerInsideStore({ x: safe.x, y, z: safe.z }),
@@ -3391,9 +3397,6 @@ export function Player() {
         <group ref={visual} position={[0, -0.83, 0]}>
           <DungeonParcel />
           <group name="CharacterVisual" ref={avatarVisual} scale={1}>
-            {!jetSki && !petMount && !onHorse && !inTransit && !cameraOpen && (
-              <KalderaBlade id={connectionId} />
-            )}
             {jetSki ? (
               <JetSkiMount index={jetSki.index}>
                 <BaseAvatarV2
@@ -3423,6 +3426,9 @@ export function Player() {
                 playerAvatar
                 selfieCamera={cameraOpen && selfieMode}
                 sportPose={gaze.apply}
+                kalderaId={
+                  !hideBlade && !onHorse && !inTransit && !cameraOpen ? connectionId : undefined
+                }
                 avatar={avatar}
                 mountainOutfit={activeOutfit}
                 character={fitting ? null : profile?.equippedCharacter}

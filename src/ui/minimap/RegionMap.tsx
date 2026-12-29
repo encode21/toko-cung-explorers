@@ -1,7 +1,8 @@
 import { useGame } from "@/state/game-store";
-import { useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { RegionPins, type RegionPlace } from "./RegionPins";
 import { MapDrawer, MapKey, MapToggle, MapZoom, MapSearch } from "./MapControls";
+import { MapSpawnButton } from "./MapSpawnButton";
 import { MapPlayers } from "./MapPlayers";
 import type { MapArea } from "./map-region";
 import { REGION_MIN_RANGE, useMapGestures, useMapSize } from "./use-map-gestures";
@@ -9,6 +10,7 @@ import { REGION_MIN_RANGE, useMapGestures, useMapSize } from "./use-map-gestures
 type RegionMapProps = {
   className: string;
   area: MapArea | null;
+  gang?: number | undefined;
   entrance?: readonly [number, number, number] | undefined;
   title: ReactNode;
   info?: ReactNode;
@@ -27,6 +29,7 @@ type RegionMapProps = {
 export function RegionMap({
   className,
   area,
+  gang,
   entrance,
   title,
   info,
@@ -84,17 +87,32 @@ export function RegionMap({
   const matches = plotted.filter((p) =>
     [p.name, p.detail, p.keywords].join(" ").toLowerCase().includes(query),
   );
-  const choose = (place: RegionPlace) => {
-    place.select();
-    if (place.revealInfo) {
+  const active = places.find((p) => p.active);
+  // House cards are rendered by GangMap, outside RegionPins.
+  const house = active?.card ? active.keywords : undefined;
+  useEffect(() => {
+    if (house) {
       setOpen(true);
       showInfo((v) => v + 1);
     }
+  }, [house]);
+  const choose = (place: RegionPlace) => {
+    place.select();
+    setOpen(true);
+    showInfo((v) => v + 1);
   };
   return (
     <div className={`game-world-map world-map region-map ${className}`} data-legend-open={open}>
       <MapDrawer infoVersion={infoVersion} open={open} area={area}>
         <div className="region-title">{title}</div>
+        {active && (
+          <MapSpawnButton
+            key={active.name}
+            name={active.name}
+            position={active.spawn}
+            gang={gang}
+          />
+        )}
         <MapKey />
         {info}
         {places.length > 0 && (

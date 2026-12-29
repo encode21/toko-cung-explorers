@@ -17,7 +17,7 @@ import {
 } from "lucide-react";
 import { useGame } from "@/state/game-store";
 import { useHud } from "@/state/hud-store";
-import { routes, landmarks } from "@/game/bromo/model";
+import { landmarkSpawn, routes, landmarks } from "@/game/bromo/model";
 import { useMobility } from "@/game/mobility/store";
 import { resumeBromo } from "@/game/mountain/store";
 import { connectionId, useChannels } from "@/net/channel-store";
@@ -104,7 +104,15 @@ export function BromoMap({ current }: { current: string }) {
       coverPoint={start}
       places={landmarks.map(([name, a, b], i) => {
         const [x, y] = project(a, b);
-        return { name, x, y, icon: icons[name], active: i === index, select: () => select(i) };
+        return {
+          name,
+          x,
+          y,
+          spawn: landmarkSpawn(name),
+          icon: icons[name],
+          active: i === index,
+          select: () => select(i),
+        };
       })}
       project={project}
       title={

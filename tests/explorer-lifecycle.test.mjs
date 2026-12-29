@@ -13,7 +13,11 @@ import { withSeatedDrink } from "../src/game/avatar/social-clips.ts";
 import { hairTier } from "../src/game/avatar/hair-motion.ts";
 import { explorerClips } from "../src/game/avatar/explorer-clips.ts";
 import { DEFAULT_EXPLORER } from "../src/identity/explorer.ts";
-import { isJumpAnimation, jumpBlendSeconds } from "../src/game/avatar/jump-clips.ts";
+import {
+  isJumpAnimation,
+  jumpBlendSeconds,
+  jumpWithCarryPose,
+} from "../src/game/avatar/jump-clips.ts";
 
 const bytes = await readFile(new URL("../public" + explorerRig.EXPLORER_URL, import.meta.url));
 const asset = await new GLTFLoader()
@@ -75,6 +79,9 @@ function harness(remoteGroup) {
       useRiderGear: () => null,
       attachRiderGear: () => undefined,
     },
+    "./lounge-clip": { loungeClip: () => null },
+    "../seribu/sunbeds": { onLounger: () => false },
+    "../arena/KalderaBlade": { KalderaBlade: () => null },
     "./ride-pose": { createRidePose: pose },
     "../vehicles/runtime": { riderSeat: () => undefined, carBoardingPose: () => undefined },
     "./ride-clips": { isRideAnimation: () => false },
@@ -85,7 +92,7 @@ function harness(remoteGroup) {
     "@/state/hud-store": { useHud: { getState: () => ({}) } },
     "./grounding": { avatarSurfaceY: () => 0 },
     "../club/store": { clubNow: () => 0, danceFor: () => null },
-    "./jump-clips": { isJumpAnimation, jumpBlendSeconds },
+    "./jump-clips": { isJumpAnimation, jumpBlendSeconds, jumpWithCarryPose },
   };
   const exports = {};
   new Function("require", "exports", compiled)((name) => {

@@ -6,8 +6,9 @@ import { DEFAULT_EXPLORER } from "@/identity/explorer";
 import { BaseAvatarV2, type AvatarV2Props } from "../avatar/BaseAvatarV2";
 import { useSceneryModel } from "../engine/model-memory";
 import { LoadingAsset } from "../engine/arrival-assets";
-import { gripBlade } from "./two-hands";
-import { Sword } from "./Weapons";
+import { gripBlade, gripPair } from "./two-hands";
+import { ElementalWeapons } from "./Weapons";
+import { dungeonRole } from "./store";
 
 const sets = [
   { model: "surya", cloth: "#5a6278", trim: "#efb951" },
@@ -78,7 +79,7 @@ export function DungeonOutfit(props: Props) {
 
 function Armored({ avatar, set, speed, sportPose }: Props & { set: Costume }) {
   const look = useMemo(() => costume(avatar, set), [avatar, set]);
-  const { scene } = useSceneryModel(`/assets/arena/kaldera-${set.model}.glb`);
+  const { scene } = useSceneryModel(`/assets/arena/kaldera-${set.model}.glb?v=2`);
   const pieces = useMemo(() => scene.children.map((part) => part.clone()), [scene]);
   const attached = useRef<Object3D | null>(null);
   useLayoutEffect(
@@ -100,23 +101,32 @@ function Armored({ avatar, set, speed, sportPose }: Props & { set: Costume }) {
 
 const ready = new Vector3(0.1, -0.15, 0.26);
 
-export function SwordDisplay({
+export function ElementalDisplay({
   avatar,
   kit,
   outfit,
-}: Pick<Props, "avatar" | "outfit"> & { kit: number }) {
+  dungeon,
+}: Pick<Props, "avatar" | "outfit"> & { kit: number; dungeon: boolean }) {
   const weapon = useRef<Group>(null);
+  const offhand = useRef<Group>(null);
+  const role = dungeonRole(kit, dungeon);
   function pose(scene: Object3D) {
     if (!weapon.current?.parent) return;
+    if (offhand.current)
+      return gripPair(
+        scene,
+        weapon.current.parent,
+        weapon.current,
+        offhand.current,
+        role === "Assassin",
+      );
     weapon.current.rotation.set(0.15, 0, -0.51);
     gripBlade(scene, weapon.current.parent, weapon.current, ready);
   }
   return (
     <>
-      <DungeonOutfit avatar={avatar} outfit={outfit} sportPose={pose} />
-      <group ref={weapon} scale={0.71}>
-        <Sword kit={kit} />
-      </group>
+      <DungeonOutfit avatar={avatar} outfit={dungeon ? outfit : undefined} sportPose={pose} />
+      <ElementalWeapons kit={kit} role={role} main={weapon} offhand={offhand} scale={0.71} />
     </>
   );
 }

@@ -1,5 +1,5 @@
 import { create } from "zustand";
-import { fields, type ArenaMap, type Point } from "../../../relay/arena-world.mjs";
+import { fields, swords, type ArenaMap, type Point } from "../../../relay/arena-world.mjs";
 export type Fighter = Point & {
   id: string;
   connection: string;
@@ -186,6 +186,9 @@ export type Snapshot = {
     level: number;
   }[];
 };
+export function dungeonRole(kit: number, dungeon: boolean) {
+  return dungeon ? swords[kit]!.role : null;
+}
 export function lobbySquad(data: Snapshot, id: string) {
   const player = data.room?.players.find((p) => p.id === id);
   const team = player?.team ?? data.team ?? 0;

@@ -52,7 +52,7 @@ import {
   usable,
 } from "../../../../relay/arena-world.mjs";
 import { ConnectionStatus } from "../ConnectionStatus";
-import { Ability, MiniRadar, Scope, Vitals, RifleIcon } from "./CombatIcons";
+import { Ability, DungeonIcon, MiniRadar, Scope, Vitals, RifleIcon } from "./CombatIcons";
 import { KalderaBoard } from "./KalderaBoard";
 import { ArenaLobby } from "./ArenaLobby";
 import "./arena.css";
@@ -146,12 +146,19 @@ function Loadout({
   return (
     <div className="battle-options">
       <strong>
-        {gun ? "Senjata utama + pistol" : "Pedang elemen"} <small>Gratis</small>
+        {gun ? "Senjata utama + pistol" : hunt ? "Senjata elemen" : "Pedang elemen"}{" "}
+        <small>Gratis</small>
       </strong>
       <div className="battle-choices">
         {(gun ? weapons.slice(0, 4) : swords).map((w, i) => (
           <Button key={w.name} aria-label={w.name} aria-pressed={i === kit} onClick={() => pick(i)}>
-            {gun ? <RifleIcon kit={i} /> : <Swords size={19} style={{ color: swords[i]!.color }} />}
+            {gun ? (
+              <RifleIcon kit={i} />
+            ) : hunt ? (
+              <DungeonIcon kit={i} size={19} color={swords[i]!.color} />
+            ) : (
+              <Swords size={19} style={{ color: swords[i]!.color }} />
+            )}
             {w.name}
             {!gun && <span>{swords[i]!.role}</span>}
           </Button>
@@ -614,6 +621,7 @@ function CombatHud({
       name={key}
       label={label}
       gun={gun}
+      hunt={hunt}
       small={!mobile}
       kit={p.kit}
       cd={cd}
@@ -771,7 +779,7 @@ function CombatHud({
           </Button>
           {p.waiting && (
             <select
-              aria-label="Pedang"
+              aria-label={hunt ? "Peran" : "Pedang"}
               value={p.kit}
               onChange={(e) => send("kit", { kit: Number(e.target.value) })}
             >

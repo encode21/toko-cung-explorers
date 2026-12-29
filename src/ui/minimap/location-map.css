@@ -204,6 +204,15 @@
 .region-map .world-map-tab-content > button:hover {
   background: #c6ebed;
 }
+.region-map .world-map-tab-content > .world-map-spawn {
+  padding: 8px 12px;
+  background: #11847e;
+  color: white;
+  box-shadow: 0 3px 0 #0c615d;
+}
+.region-map .world-map-tab-content > .world-map-spawn:hover {
+  background: #0c716b;
+}
 .region-index small {
   font-size: 12px;
   font-weight: 600;

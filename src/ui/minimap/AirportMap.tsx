@@ -25,14 +25,27 @@ export function AirportMap({ current }: { current: string }) {
       name: "Gerbang tol",
       x: BOOTHS.airport.x,
       y: BOOTHS.airport.z,
+      spawn: [BOOTHS.airport.x, 0.83, BOOTHS.airport.z + 10],
       icon: <MapPoiIcon kind="gate" />,
     },
     { name: "Parkir", x: PARKING[0], y: PARKING[1], icon: <ParkingSquare /> },
     { name: "Check-in", x: CHECK_IN[0], y: CHECK_IN[2], icon: <Ticket /> },
-    { name: "Garbarata A1", x: GATE[0], y: GATE[2], icon: <Plane /> },
-    { name: "Menara kontrol", x: CGK.x + 22, y: CGK.z + 149, icon: <TowerControl /> },
-    { name: "Hanggar", x: 3120, y: -2670, icon: <MapPoiIcon kind="warehouse" /> },
-  ];
+    { name: "Garbarata A1", x: GATE[0], y: GATE[2], spawn: GATE, icon: <Plane /> },
+    {
+      name: "Menara kontrol",
+      x: CGK.x + 22,
+      y: CGK.z + 149,
+      spawn: [CGK.x + 35, 0.83, CGK.z + 149],
+      icon: <TowerControl />,
+    },
+    {
+      name: "Hanggar",
+      x: 3120,
+      y: -2670,
+      spawn: [3168, 0.83, -2670],
+      icon: <MapPoiIcon kind="warehouse" />,
+    },
+  ] as const;
   return (
     <RegionMap
       className="airport-map"
@@ -43,6 +56,7 @@ export function AirportMap({ current }: { current: string }) {
       project={(x, z) => [x, z]}
       places={places.map((p) => ({
         ...p,
+        spawn: "spawn" in p ? p.spawn : [p.x, 0.83, p.y],
         active: p.name === selected,
         select: () => select(p.name),
       }))}

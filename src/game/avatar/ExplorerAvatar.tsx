@@ -25,6 +25,7 @@ import { explorerClips } from "./explorer-clips";
 import { DEFAULT_EXPLORER } from "@/identity/explorer";
 import { createExplorerRig, EXPLORER_SCALE, EXPLORER_URL } from "./explorer-rig";
 import type { AvatarV2Props } from "./BaseAvatarV2";
+import { KalderaBlade } from "../arena/KalderaBlade";
 import { avatarGroundOffset } from "./grounding";
 import { clubNow, danceFor } from "../club/store";
 import { isJumpAnimation, jumpBlendSeconds, jumpWithCarryPose } from "./jump-clips";
@@ -36,6 +37,7 @@ const capablePhone =
   ((navigator as Navigator & { deviceMemory?: number }).deviceMemory ?? 8) > 4;
 
 export function ExplorerAvatar({
+  kalderaId,
   remoteGroup,
   mountainOutfit,
   holdingFish,
@@ -239,6 +241,13 @@ export function ExplorerAvatar({
       <group ref={placement}>
         <group scale={EXPLORER_SCALE}>
           <primitive object={rig.scene} dispose={null} />
+          {kalderaId && (
+            <KalderaBlade
+              id={kalderaId}
+              scene={rig.scene}
+              back={(avatar?.explorer ?? DEFAULT_EXPLORER).back}
+            />
+          )}
         </group>
         {groundToWorld && <SoftShadow ref={contact} />}
       </group>

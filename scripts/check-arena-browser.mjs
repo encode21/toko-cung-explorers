@@ -68,10 +68,15 @@ try {
     args: ["--enable-unsafe-swiftshader", "--autoplay-policy=no-user-gesture-required"],
   });
   const errors = [];
+  const weaponModels = new Set();
   async function open(id, venue, touch = false) {
     const page = await browser.newPage({
       viewport: touch ? { width: 844, height: 390 } : { width: 1366, height: 768 },
       hasTouch: touch,
+    });
+    page.on("response", (response) => {
+      const model = response.url().match(/\/arena\/((?:blade|staff|shield|dagger)-\w+)\.glb/);
+      if (model && response.ok()) weaponModels.add(model[1]);
     });
     page.on("pageerror", (e) => {
       console.error(e.message.slice(0, 320));
@@ -152,7 +157,7 @@ try {
       return start.apply(this, args);
     };
   });
-  await phone.getByRole("button", { name: "Pedang", exact: true }).waitFor();
+  await phone.getByRole("button", { name: "Peran", exact: true }).waitFor();
   await shot(phone, "lobby");
   await click(phone, "Prestasi");
   await phone.getByRole("dialog", { name: "Prestasi Kaldera" }).waitFor();
@@ -162,7 +167,7 @@ try {
   await click(phone, "Kostum berikutnya");
   await phone.getByText("Penyihir Bulan", { exact: true }).waitFor();
   await click(phone, "Tutup");
-  await click(phone, "Pedang");
+  await click(phone, "Peran");
   for (const [blade, costume, name] of [
     ["Frost", "Benteng Embun", "tanker"],
     ["Abyss", "Bayang Gerhana", "assassin"],
@@ -173,9 +178,13 @@ try {
     await click(phone, blade);
     await click(phone, "Kostum");
     await phone.getByText(costume, { exact: true }).waitFor();
-    await click(phone, "Pedang");
+    await click(phone, "Peran");
     await shot(phone, name);
   }
+  assert.deepEqual(
+    weaponModels,
+    new Set(["blade-0", "staff-mage", "blade-2", "shield-frost", "dagger-abyss", "staff-support"]),
+  );
   await click(phone, "Level");
   await click(phone, "Sulit");
   await click(phone, "Buat ruang");
@@ -234,6 +243,7 @@ try {
   const friend = await open("p3", "sword");
   await click(phone, "Mode");
   await click(phone, "Best of 3");
+  await phone.getByRole("button", { name: "Pedang", exact: true }).waitFor();
   assert.equal(await phone.getByRole("button", { name: "Kostum", exact: true }).count(), 0);
   await click(phone, "Buat ruang");
   await click(friend, "Ruang");

@@ -26,6 +26,7 @@ import { useClub } from "@/game/club/store";
 import { useDungeon } from "@/game/dungeon/store";
 import {
   MAP_DESTINATIONS,
+  cityMapSpawn,
   mapDestination,
   type MapDestination,
 } from "@/game/navigation/map-destinations";
@@ -38,7 +39,8 @@ import { Minimap } from "./Minimap";
 import { MapPoiIcon } from "./MapPoiIcon";
 import { groupMapPins, projectMapPoint } from "./map-layout";
 import { useMapFocus } from "./map-focus";
-import { WARUNG_LOTS } from "@/game/warung/lots";
+import { MapSpawnButton } from "./MapSpawnButton";
+import { lotFront, WARUNG_LOTS } from "@/game/warung/lots";
 import { rupiah } from "@/game/warung/model";
 import { openWarungPanel, useWarung, warungCommand } from "@/game/warung/store";
 import "./world-map.css";
@@ -242,6 +244,7 @@ function CityMapContents({ forceCity = false }: { forceCity?: boolean }) {
   const mountain = isMountainPosition(playerPos[0], playerPos[2]);
   const mandalika = inMandalika(playerPos[0], playerPos[2]);
   const seribu = inSeribu(playerPos[0], playerPos[2]);
+  const lotSpawn = lotSel && lotFront(WARUNG_LOTS[lotSel.lot]!);
   const blocked = seribu || mandalika || mountain || (!!dungeon && selected?.id !== "active-quest");
   const navigate = () => {
     if (!selected || blocked) return;
@@ -467,6 +470,7 @@ function CityMapContents({ forceCity = false }: { forceCity?: boolean }) {
               ? `Sekarang tampil: ${lotSel.card.name} milik ${lotSel.card.ownerName ?? "pemain"} (${lotSel.card.levelName}, ${lotSel.card.online ? "buka" : "dijaga NPC"}).`
               : "Kavling ini belum menampilkan warung di channel ini."}
           </p>
+          {lotSpawn && <MapSpawnButton position={[lotSpawn[0], 0.83, lotSpawn[1]]} />}
           {lotSel.offer && (
             <p className="world-map-distance">
               {lotSel.offer.price ? rupiah(lotSel.offer.price) : "Gratis"} · Lv.{lotSel.offer.level}
@@ -484,10 +488,13 @@ function CityMapContents({ forceCity = false }: { forceCity?: boolean }) {
           onClose={() => setSelectedId(null)}
           footer={
             <>
-              <GameButton className="world-map-navigate" disabled={blocked} onClick={navigate}>
-                <MapPoiIcon kind="direction" />
-                Petunjuk Jalan
-              </GameButton>
+              <div className="world-map-actions">
+                <GameButton className="world-map-navigate" disabled={blocked} onClick={navigate}>
+                  <MapPoiIcon kind="direction" />
+                  Petunjuk Jalan
+                </GameButton>
+                <MapSpawnButton key={selected.id} position={cityMapSpawn(selected)} />
+              </div>
               {blocked && (
                 <p className="world-map-caption">
                   {seribu

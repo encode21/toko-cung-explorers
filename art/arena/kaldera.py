@@ -1,5 +1,5 @@
 """Blender --background --factory-startup --python art/arena/kaldera.py
-Then run gltf-transform meshopt --level high on the kaldera-*.glb files.
+Then run gltf-transform meshopt --level high on the outfits, shield and dagger.
 Build one vertex-coloured mesh per chibi-v4 socket, +Y up and +Z forward.
 """
 from math import sin, cos, pi
@@ -217,27 +217,70 @@ def circlet():
            (.598,.392,.392,0,-.065,gold)],40)
 
 
+def frost_shield():
+    # The handle is centred in the palm. The domed face points forward.
+    bar((0,-.15,0),(0,.15,0),.035,brass)
+    for s in [-1,1]:
+        bar((0,s*.14,0),(0,s*.14,.14),.034,gold)
+    edge = [(0,.456),(-.172,.352),(-.402,.307),(-.353,-.146),(-.227,-.333),
+            (0,-.55),(.227,-.333),(.353,-.146),(.402,.307),(.172,.352)]
+    prev = [(0,0,.105)]*len(edge)
+    for k,z,c in [(.94,.105,navy),(1,.142,steel),(1,.176,silver),(.94,.208,light),
+                  (.865,.195,gold),(.79,.205,blue),(.735,.221,ice),(0,.265,navy)]:
+        row = [(x*k,y*k,z) for x,y in edge]
+        strip(prev,row,c)
+        prev = row
+    for i in range(6):
+        a = i*pi/3
+        x,y = sin(a),cos(a)
+        bar((0,0,.271),(.303*x,.334*y,.248),.037,ice,.006)
+        for s in [-1,1]:
+            bar((.16*x,.176*y,.26),(.191*x+s*.066*y,.21*y-s*.066*x,.25),.016,silver,.003)
+    jewel(0,0,.282,.135,.193,ice)
+    for x,y in edge:
+        bead(x*.898,y*.898,.205,.019,.019,.017,light,8,4)
+    socket('shield-frost')
+
+
+def abyss_dagger():
+    # A hooked, two-tone blade. Mirror the same mesh in the left hand.
+    bar((0,-.123,0),(0,.208,0),.036,plum)
+    for i in range(7):
+        y = -.113+i*.044
+        bar((0,y,0),(0,y+.014,0),.041,gold if i in (0,6) else ruby)
+    jewel(0,-.144,0,.056,.077,ruby)
+    for s in [-1,1]:
+        bar((0,.198,0),(s*.153,.224,0),.06,gold,.024)
+        bar((s*.148,.222,0),(s*.199,.312,0),.032,light,0)
+        jewel(0,.224,s*.046,.061,.095,ruby,s)
+    profile = [(.198,0,.051),(.295,.009,.105),(.478,.021,.069),(.649,-.015,.05),(.823,-.117,0)]
+    for s in [-1,1]:
+        ridge = [(x,y,s*w*.48) for y,x,w in profile]
+        inner = [(x-s*w,y,0) for y,x,w in profile]
+        outer = [(x+s*w*.68,y,s*w*.16) for y,x,w in profile]
+        strip(ridge,inner,'7925ba',False)
+        strip(outer,ridge,'cf78ff',False)
+        strip([(x+s*w,y,0) for y,x,w in profile],outer,'fff1ff',False)
+    socket('dagger-abyss')
+
+
 def mantle(name):
     if name == 'embun':
-        for i,c in enumerate([navy, silver, blue, navy]):
-            k = 1-i*.11
-            z = -.27-i*.037
-            rings([(1.126-.575*k,0,0,0,z,c),(1.126-.22*k,.371*k,.095,0,z,c),
-                   (1.126+.215*k,.39*k,.097,0,z,c),(1.126+.388*k,0,0,0,z,c)],6)
+        for s in [-1,1]:
+            bar((s*.211,1.41,-.15),(0,1.19,-.266),.036,navy)
         for i in range(6):
             a = i*pi/3
-            bar((0,1.098,-.509),(.235*sin(a),1.098+.298*cos(a),-.468),.032,ice,.004)
-        jewel(0,1.098,-.516,.102,.172,ice,-1)
+            bar((0,1.19,-.274),(.173*sin(a),1.19+.196*cos(a),-.254),.023,ice,.004)
+        jewel(0,1.19,-.286,.088,.123,ice,-1)
     elif name == 'gerhana':
         bead(0,1.476,0,.341,.117,.302,'bd245e')
         for s in [-1,1]:
-            # Two scarf tails, with a pair of short blades over the belt.
+            # Empty scabbards under the scarf.
             rings([(1.49,.139,.047,s*.068,-.266,plum),(1.2,.121,.04,s*.117,-.331,ruby),
                    (.83,.113,.031,s*.268,-.458,'bd245e'),(.45+s*.126,0,0,s*.384,-.685,ruby)],6)
-            bar((s*.252,1.338,-.46),(-s*.269,.785,-.471),.058,silver,0)
-            bar((s*.219,1.301,-.46),(s*.348,1.452,-.46),.039,plum)
-            bar((s*.142,1.383,-.46),(s*.31,1.226,-.46),.022,gold)
-            bead(s*.348,1.452,-.46,.044,.043,.044,ruby)
+            bar((s*.224,1.301,-.413),(-s*.257,.79,-.471),.054,plum,.029)
+            bar((s*.224,1.301,-.413),(s*.206,1.282,-.415),.059,gold)
+            bar((-s*.257,.79,-.471),(-s*.287,.759,-.475),.03,light,0)
     else:
         for s in [-1,1]:
             for i in range(5):
@@ -288,6 +331,13 @@ def dress(name, cloth, trim, gem):
         socket(side+'Knee')
 
 
+def save(model):
+    bpy.ops.export_scene.gltf(filepath=str(out/f'{model}.glb'),export_format='GLB',
+        export_vertex_color='ACTIVE',export_animations=False)
+    bpy.ops.object.select_all(action='SELECT')
+    bpy.ops.object.delete()
+
+
 for name,head,cloth,trim,gem in [('surya',helmet,silver,steel,blue),('bulan',hat,violet,iris,ruby),
                                 ('embun',frost,blue,navy,ice),('gerhana',hood,plum,violet,ruby),
                                 ('fajar',circlet,white,teal,jade)]:
@@ -296,7 +346,10 @@ for name,head,cloth,trim,gem in [('surya',helmet,silver,steel,blue),('bulan',hat
     head()
     socket('Head')
     dress(name,cloth,trim,gem)
-    bpy.ops.export_scene.gltf(filepath=str(out/f'kaldera-{name}.glb'),export_format='GLB',
-        export_vertex_color='ACTIVE',export_animations=False)
-    bpy.ops.object.select_all(action='SELECT')
-    bpy.ops.object.delete()
+    save('kaldera-'+name)
+    if name == 'embun':
+        frost_shield()
+        save('shield-frost')
+    elif name == 'gerhana':
+        abyss_dagger()
+        save('dagger-abyss')

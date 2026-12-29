@@ -40,6 +40,7 @@ import { useNet, remoteStates } from "@/net/net-store";
 import { useProfile } from "@/identity/profile-store";
 import { refreshRemoteProfile, refreshStaleProfiles } from "./profile-sync";
 import { useGame } from "@/state/game-store";
+import { useGameSettings } from "@/state/game-settings";
 import { validBoat } from "@/game/fleet/crew";
 import {
   getLocalNetAnim,
@@ -72,6 +73,9 @@ export { playerId, remoteStates };
 useKioskQueue.subscribe(() => {
   const channel = getActiveChannel();
   if (channel) void channel.track(presencePayload());
+});
+useGameSettings.subscribe((next, prev) => {
+  if (next.hiddenKalderaBlades !== prev.hiddenKalderaBlades) refreshWorldPresence();
 });
 
 let activeChannel: RealtimeChannel | null = null;
@@ -122,6 +126,8 @@ function presencePayload() {
     userId: profile?.id,
     playerId: profile?.id,
     revision: profile?.updatedAt,
+    hideKalderaBlade:
+      !!profile && useGameSettings.getState().hiddenKalderaBlades.includes(profile.id),
     pose: {
       id: playerId,
       name: profile?.displayName ?? "Pengunjung",
@@ -285,7 +291,8 @@ function joinRoom(room: string) {
           available: meta?.available !== false,
           tollTraffic: meta?.tollTraffic === true,
           inArena: meta?.inArena === true,
-          kalderaTier: meta?.kalderaTier ?? 0,
+          kalderaTier:
+            id !== playerId && meta?.hideKalderaBlade === true ? 0 : (meta?.kalderaTier ?? 0),
           busScene: typeof meta?.busScene === "string" ? meta.busScene : "",
           busClaim: typeof meta?.busClaim === "string" ? meta.busClaim : undefined,
           busTripScene: typeof meta?.busTripScene === "string" ? meta.busTripScene : undefined,

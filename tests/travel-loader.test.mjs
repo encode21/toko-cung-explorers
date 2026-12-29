@@ -154,8 +154,18 @@ test("a long toll crossing keeps the tunnel up until the destination renders, th
   assert.equal(loader().tunnel, "Malang");
   assert.equal(travelBlocksTeleport(), true);
   markLocationReady(bromo.key);
+  sceneRendered(id, bromo.key, true);
+  sceneRendered(id, bromo.key, true);
+  assert.equal(loader().tunnelExitAt, undefined);
+  sceneRendered(id, bromo.key, false);
+  assert.equal(loader().tunnelExitAt, Date.now());
+  tick(50);
+  sceneRendered(id, bromo.key, false, true);
+  tick(500);
+  assert.equal(loader().tunnelExitAt, undefined);
   sceneRendered(id, bromo.key, false);
   sceneRendered(id, bromo.key, false);
+  assert.equal(loader().tunnelExitAt, Date.now());
   tick(449);
   assert.equal(loader().phase, "ready");
   tick(1);

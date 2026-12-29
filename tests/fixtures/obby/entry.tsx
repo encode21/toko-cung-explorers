@@ -302,7 +302,10 @@ function Probe() {
 
 function Fixture() {
   const viewport = useWorldViewport();
-  const bromo=useGame(s=>bromoTrip&&inBromo(s.playerPos[0],s.playerPos[2]));
+  const bromo = useGame((s) => {
+    const [x, , z] = s.pendingTeleport ?? s.playerPos;
+    return bromoTrip && inBromo(x, z);
+  });
   const gangInside = useGang((s) => gangDrive && s.inside !== null);
   return (
     <main

@@ -114,8 +114,20 @@ Ketua ruang bisa menambahkan bot lewat **Bot** agar kedua tim seimbang. Tekan **
 Setelah menembak dengan Sniper, ganti ke Pistol untuk menembak lagi dengan cepat. Sniper tetap perlu waktu sebelum tembakan berikutnya. Tekan slide sesaat sebelum mendarat untuk langsung meluncur.
 Ketua ruang memilih arena lewat **Map**. Jet dan kait hanya ada di map Markas Cawang.
 
+### Peta dan perjalanan
+
+- Game-New: Tombol Spawn di peta membawamu langsung ke lokasi pilihan di tujuh wilayah, termasuk toko dan tempat umum.
+- Game-Fix: Transisi terowongan Tol Trans Jawa antara Jakarta dan Malang kini lebih halus untuk pengemudi dan penumpang.
+
+Buka **Peta**, pilih wilayah dan ketuk lokasi, lalu tekan **Spawn**. Pilih **Petunjuk Jalan** kalau ingin mengikuti rute di Jakarta. Turun dari kendaraan dan selesaikan kegiatan aktif sebelum berpindah. Tiket masuk dan biaya kegiatan tetap berlaku.
+Saat melintasi tol, jalan di depanmu muncul bertahap setelah area tujuan siap.
+
 ### Gua Kaldera
 
+- Game-New: Kamu bisa menyembunyikan Pedang Kaldera di punggung lewat Pengaturan.
+- Game-Fix: Pedang Kaldera kini lebih rapat ke punggung dan mengikuti gerakan badan.
+- Game-Fix: Tanker kini membawa pedang dan tameng, sedangkan Assassin bertarung dengan dua belati.
+- Game-Fix: Mage kini memegang tongkat petir dan Support memegang tongkat pemulihan di dungeon.
 - Game-New: Lobi 3D Gua Kaldera menampilkan anggota kelompok bersama pedang dan kostum mereka.
 - Game-New: Setelah menang, seluruh kelompok tampil bersama MVP di tengah podium.
 - Game-New: Setiap peran kini langsung memakai kostum khas saat kamu memilih pedangnya.
@@ -132,6 +144,8 @@ Ketua ruang memilih arena lewat **Map**. Jet dan kait hanya ada di map Markas Ca
 - Game-Fix: Tebasan, jurus, dan gerak kamera kini lebih jelas saat bertarung.
 - Game-Fix: Kursor bebas saat menjelajah dan tetap bebas di tablet.
 
+Buka **Pengaturan → Kontrol permainan** dan matikan **Tampilkan Pedang Kaldera** untuk menyembunyikannya dari semua pemain. Pilihanmu tersimpan untuk akun ini di perangkat ini. Kamu tetap memiliki pedang dan bisa menampilkannya lagi kapan saja.
+Di lobi dungeon, tab **Pedang** kini bernama **Peran**. Tongkat Mage dan Support tetap mengikuti peranmu meski kamu berganti kostum.
 Tekan **Skor** untuk membuka hasil pertempuran dan **Podium** untuk kembali melihat kelompokmu. Serangan, eliminasi, dan pemulihan HP teman ikut menentukan MVP.
 Pilih Inferno untuk Fighter, Thunder untuk Mage, Frost untuk Tanker, Abyss untuk Assassin, atau Celestial untuk Support. Ketua kelompok memilih kesulitan sebelum mulai.
 Buka **Pedang** untuk memilih peran, **Kostum** untuk mengganti penampilan, dan **Level** untuk mengatur kesulitan. Pilih **Undang teman** sebelum membuat ruang, lalu buka **Undang**. Temanmu bisa menerima undangan melalui **Ruang** di channel yang sama.

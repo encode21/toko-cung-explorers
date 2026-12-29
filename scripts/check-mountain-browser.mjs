@@ -180,7 +180,7 @@ try {
     // City details stay nested under the Jakarta tab.
     await openMap();
     await page.locator("[data-world-location]").first().waitFor();
-    assert.equal(await page.locator("[data-world-location]").count(), 6);
+    assert.equal(await page.locator("[data-world-location]").count(), 7);
     await page.screenshot({ path: `${output}/${label}-world-map.png` });
     await page.locator('[data-world-location="city"]').click();
     await page.locator("[data-map-view='city']").waitFor();
@@ -189,7 +189,16 @@ try {
       (await page.getByRole("button", { name: "Toko Cung", exact: true }).count()) > 0,
       "city POIs preserved",
     );
-    await closeMap();
+    await page.getByRole("button", { name: "Toko Cung", exact: true }).first().click();
+    await page.locator(".game-map-poi-sheet .world-map-spawn").click();
+    await page.waitForFunction(() => {
+      const {
+        playerPos: [x, , z],
+        pendingTeleport,
+      } = window.game.getState();
+      return !pendingTeleport && !window.hud.getState().sheet && Math.hypot(x, z - 4) < 0.5;
+    });
+    await place(plan.city.spawn, 0);
 
     const confirmFree = async (watch = false) => {
       const button = page.locator("[data-flight-confirm]");
@@ -371,7 +380,7 @@ try {
     });
     await openMap();
     await page.locator("[data-world-location]").first().waitFor();
-    assert.equal(await page.locator("[data-world-location]").count(), 6);
+    assert.equal(await page.locator("[data-world-location]").count(), 7);
     await page.locator('[data-world-location="mountain"]').click();
     await page.locator("[data-map-view='mountain']").waitFor();
     await page.screenshot({ path: `${output}/${label}-mountain-map.png` });

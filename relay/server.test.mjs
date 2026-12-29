@@ -99,6 +99,13 @@ test("a World peer sees the blade earned by the signed account after a restart",
   await a.ch.track({ kalderaTier: 1 });
   await wait(100);
   assert.equal(b.ch.presenceState().a[0].kalderaTier, 4);
+  await a.ch.track({ hideKalderaBlade: true });
+  await wait(100);
+  assert.equal(b.ch.presenceState().a[0].hideKalderaBlade, true);
+  await a.ch.track({ hideKalderaBlade: false });
+  await wait(100);
+  assert.equal(b.ch.presenceState().a[0].hideKalderaBlade, false);
+  assert.equal(b.ch.presenceState().a[0].kalderaTier, 4);
 });
 
 test("a peer sees the equipped rod, cast, wait, reel and clear without private cast data", async (t) => {

@@ -5,9 +5,9 @@ import { AIRPORT_ENTRY, inAirport } from "@/game/airport/model";
 import { inBromo, post } from "@/game/bromo/model";
 import { besideRoad } from "@/game/bromo/offroad";
 import { siteAt } from "@/game/venues/layout";
-import { useGang } from "@/game/gang/store";
+import { isGangPosition, useGang } from "@/game/gang/store";
 import { isMountainPosition, mountainRespawn } from "@/game/mountain/model";
-import { useMountain } from "@/game/mountain/store";
+import { resetMountainSession, useMountain } from "@/game/mountain/store";
 import { create } from "zustand";
 import { connectionId, useChannels } from "@/net/channel-store";
 import { useMobility, mobilityCommand } from "@/game/mobility/store";
@@ -24,7 +24,10 @@ import { SPAWN, type Vec3 } from "@/game/world/layout";
 export const useRecovery = create(() => ({ busy: false }));
 
 /** World recovery keeps the existing lease and asks the server to release shared activities first. */
-export async function returnToSpawn(bromoCheckpoint?: Vec3) {
+export async function returnToSpawn(
+  bromoCheckpoint?: Vec3,
+  mapTarget?: readonly [number, number, number],
+) {
   if (
     useRecovery.getState().busy ||
     !!useMountain.getState().flight ||
@@ -88,6 +91,17 @@ export async function returnToSpawn(bromoCheckpoint?: Vec3) {
     useHud.setState({ principalPanel: null });
     useGame.setState({ sitting: false, sittingBenchId: null, overlay: "none", nearby: null });
     const position = useGame.getState().playerPos;
+    if (mapTarget) {
+      if (useGang.getState().inside !== null && !isGangPosition(mapTarget[0], mapTarget[2]))
+        useGang.setState({ inside: null, customize: false, cityLot: null });
+      if (
+        isMountainPosition(position[0], position[2]) !==
+        isMountainPosition(mapTarget[0], mapTarget[2])
+      )
+        resetMountainSession();
+      useGame.setState({ waypoint: null, pendingTeleport: [...mapTarget], mapSpawn: true });
+      return;
+    }
     if (inSeribu(position[0], position[2])) {
       useGame.getState().requestTeleport([...SERIBU_DOCK.spawn]);
       return;

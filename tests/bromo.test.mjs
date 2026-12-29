@@ -6,6 +6,7 @@ import {
   rideSteering,
   standsInJeep,
 } from "../src/game/vehicles/model.ts";
+import { besideRoad } from "../src/game/bromo/offroad.ts";
 import { rentals } from "../src/game/bromo/places.ts";
 import { vehiclePerformance } from "../src/game/vehicles/performance.ts";
 import test from "node:test";
@@ -20,6 +21,8 @@ import {
   tollCrossing,
   setHeightData,
   landmarks,
+  landmarkSpawn,
+  walkingCheckpoint,
   poten,
 } from "../src/game/bromo/model.ts";
 import { VEHICLE_DEFINITIONS } from "../src/game/vehicles/definitions.ts";
@@ -27,6 +30,11 @@ import { atReader, TAP_SECONDS, tollCar, tollLimit, tollTunnel } from "../src/ga
 import { boundaryDepth, bromoWarning } from "../src/game/vehicles/boundary.ts";
 
 setHeightData(readFileSync(new URL("../public/assets/bromo/height.bin", import.meta.url)).buffer);
+
+test("all Bromo map arrivals are safe on foot after terrain loads", () => {
+  for (const [name] of landmarks)
+    assert.ok(walkingCheckpoint(besideRoad(landmarkSpawn(name))), name);
+});
 
 test("only the Cawang–Malang vehicle crossing uses the tunnel in either direction", () => {
   const cawang = [681, 1, 17];

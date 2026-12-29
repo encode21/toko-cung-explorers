@@ -17,10 +17,12 @@ export function BladeTrail({
   weapon,
   color,
   active,
+  dagger,
 }: {
   weapon: RefObject<Group | null>;
   color: string;
   active: boolean;
+  dagger: boolean;
 }) {
   const mesh = useRef<Mesh>(null);
   const history = useMemo(
@@ -43,8 +45,8 @@ export function BladeTrail({
     for (const sample of history) sample.age += dt;
     if (active) {
       const latest = history.pop()!;
-      blade.localToWorld(latest.tip.set(0, 1.76, 0));
-      blade.localToWorld(latest.inner.set(0, 0.53, 0));
+      blade.localToWorld(latest.tip.set(dagger ? -0.117 : 0, dagger ? 0.85 : 1.76, 0));
+      blade.localToWorld(latest.inner.set(0, dagger ? 0.28 : 0.53, 0));
       latest.age = 0;
       history.unshift(latest);
     }

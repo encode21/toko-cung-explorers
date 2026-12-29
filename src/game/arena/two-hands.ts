@@ -51,3 +51,27 @@ export function gripBlade(scene: Object3D, body: Object3D, held: Object3D, aim: 
   held.position.copy(palm).sub(upper);
   reach(scene, "Left", body, upper.multiplyScalar(-0.11 / 0.09).add(held.position));
 }
+
+/** Display paired weapons on opposite sides of the chest. */
+export function gripPair(
+  scene: Object3D,
+  body: Object3D,
+  main: Object3D,
+  left: Object3D,
+  dual: boolean,
+) {
+  for (const side of sides) {
+    const arm = bones(scene, side)[0];
+    if (!arm) return;
+    const right = side === "Right";
+    const held = right ? main : left;
+    const sign = right ? 1 : -1;
+    body.worldToLocal(arm.getWorldPosition(hilt));
+    hilt.add(goal.set(sign * 0.064, dual ? -0.24 : -0.19, 0.265));
+    reach(scene, side, body, hilt);
+    readParachuteGrip(scene, side, body, held.position);
+    if (dual) held.rotation.set(0.17, 0, -sign * 0.77);
+    else if (right) held.rotation.set(0.16, 0, -0.37);
+    else held.rotation.set(-0.08, -0.32, 0.08);
+  }
+}

@@ -13,15 +13,20 @@ import {
   CornerUpLeft,
   CornerUpRight,
   Focus,
+  HeartPlus,
   LockKeyhole,
+  type LucideProps,
   MoonStar,
   RotateCw,
   Shield,
+  ShieldCheck,
   ShieldHalf,
   Snowflake,
   Sparkles,
   Sun,
   Sword,
+  Swords,
+  WandSparkles,
   Waves,
   Wind,
   Zap,
@@ -32,7 +37,7 @@ import { AvatarPortrait } from "@/ui/profile/AvatarPortrait";
 import { GameButton } from "@/ui/game-ui/GamePanel";
 import { action, controls, sprinting, touchLook } from "@/game/arena/input";
 import type { Fighter, Match } from "@/game/arena/store";
-import { grenade, weapons, ZONE, swordCooldown } from "../../../../relay/arena-world.mjs";
+import { grenade, weapons, ZONE, swords, swordCooldown } from "../../../../relay/arena-world.mjs";
 
 const elements = [
   [Flame, Waves],
@@ -74,11 +79,22 @@ const icons: Record<string, typeof Shield> = {
   parry: Shield,
   lock: LockKeyhole,
 };
+const roleIcons: Record<string, typeof Sword> = {
+  Mage: WandSparkles,
+  Support: HeartPlus,
+  Tanker: ShieldCheck,
+  Assassin: Swords,
+};
+export function DungeonIcon({ kit, ...props }: LucideProps & { kit: number }) {
+  const Icon = roleIcons[swords[kit]!.role] ?? Sword;
+  return <Icon {...props} />;
+}
 export function Ability({
   name,
   label,
   cd,
   gun,
+  hunt,
   kit,
   small,
   air = true,
@@ -87,6 +103,7 @@ export function Ability({
   label: string;
   cd: number;
   gun: boolean;
+  hunt: boolean;
   kit: number;
   small: boolean;
   /** The map with jet and grapple, where Q and E are taken. */
@@ -173,7 +190,11 @@ export function Ability({
         if (!(gun && name in held) || e.pointerType === "mouse") action(name, false);
       }}
     >
-      <Icon strokeWidth={2.3} />
+      {hunt && name === "fire" ? (
+        <DungeonIcon kit={kit} strokeWidth={2.3} />
+      ) : (
+        <Icon strokeWidth={2.3} />
+      )}
       {cd > 0 && <span>{cd.toFixed(1)}</span>}
       {small && <kbd>{shortcut}</kbd>}
     </GameButton>

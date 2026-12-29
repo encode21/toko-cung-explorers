@@ -13,12 +13,12 @@ import { BromoMap } from "./BromoMap";
 import { MountainMap } from "./MountainMap";
 import { useHome } from "@/game/home/store";
 import { GangMap } from "@/game/gang/GangMap";
-import { gangName, houseFront, GANG_HALTE_LOCAL, housePose } from "@/game/gang/model";
+import { gangName, gangHalte, houseFront, GANG_HALTE_LOCAL, housePose } from "@/game/gang/model";
 import { gangCommand, useGang } from "@/game/gang/store";
 import { CityMap } from "./CityMap";
 import { useMapFocus } from "./map-focus";
 import { regionAt, type WorldMapRegion } from "./map-region";
-import { STALL } from "@/game/kebun/model";
+import { shopPosition, STALL } from "@/game/kebun/model";
 import { MapPoiIcon } from "./MapPoiIcon";
 import { RegionMap } from "./RegionMap";
 import { gangPlan } from "./gang-plan";
@@ -120,6 +120,7 @@ export function WorldMap() {
       ) : view === "kampung" ? (
         <RegionMap
           className="kampung-map-detail"
+          gang={kampung?.gang}
           area={kampung?.gang === gangId ? gangId : null}
           entrance={kampung && homeNumber ? houseFront(homeNumber, kampung.layout) : undefined}
           project={street ? street.project : () => [0, 0]}
@@ -129,6 +130,7 @@ export function WorldMap() {
               ? [
                   {
                     name: "Halte Kampung",
+                    spawn: gangHalte(kampung.layout),
                     captionSide: "left",
                     x: street.px(GANG_HALTE_LOCAL[0]),
                     y: street.py(GANG_HALTE_LOCAL[2]),
@@ -136,10 +138,10 @@ export function WorldMap() {
                     detail: "Bus ke Jakarta dan gang lain",
                     active: highlight === 0,
                     select: () => setHighlight(0),
-                    revealInfo: true,
                   },
                   {
                     name: "Toko Benih & Panen",
+                    spawn: shopPosition(kampung.layout),
                     captionSide: "right",
                     x: street.px(STALL[0]),
                     y: street.py(STALL[2]),
@@ -148,15 +150,15 @@ export function WorldMap() {
                     keywords: "farm belanja pertanian",
                     active: highlight === -1,
                     select: () => setHighlight(-1),
-                    revealInfo: true,
                   },
                   ...kampung.houses.map((h) => {
                     const p = housePose(h.number, kampung.layout);
                     return {
-                      name: h.ownerName ?? kampung.text["empty"] ?? "Kosong",
+                      name: `#${h.number} · ${h.ownerName ?? kampung.text["empty"] ?? "Kosong"}`,
                       x: street.px(p.x),
                       y: street.py(p.z),
                       card: true,
+                      spawn: houseFront(h.number, kampung.layout),
                       icon: h.warung ? <MapPoiIcon kind="store" /> : <House />,
                       keywords: h.number + " " + (h.warung ? "warung" : "rumah"),
                       detail: [

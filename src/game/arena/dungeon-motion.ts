@@ -37,6 +37,7 @@ export function dungeonSword(scene: Object3D) {
   const axis = new Vector3();
   const { lerp } = MathUtils;
   const swing = new Quaternion();
+  const leftSwing = new Quaternion();
   const target = new Quaternion();
   const angles = new Euler();
   const bones = [arm, elbow, wrist, free, forearm];
@@ -52,12 +53,14 @@ export function dungeonSword(scene: Object3D) {
     charge: number,
     carry: number,
     dt: number,
+    offhand: Object3D | null = null,
+    dual = false,
   ) {
     const { cut: down, rest } = dungeonStroke(t);
     const cut = overhead ? down : smoothstep(t, 0.065, 0.365);
     const weight = 1 - rest;
     const returnCut = pose === "cut2" || pose === "skycut";
-    const sweep = returnCut ? 1 - cut : cut;
+    const sweep = returnCut && !dual ? 1 - cut : cut;
     const rising = pose === "launch";
     const high = pose === "vault" || pose === "plunge" ? 1 : charge * rest;
     const reach = Math.sin(cut * Math.PI);
@@ -74,35 +77,55 @@ export function dungeonSword(scene: Object3D) {
       ? lerp(2.16, 0.82, rising ? 1 - cut : cut)
       : 1.54 - sweep * 0.53 + reach * 0.28;
     const yaw = overhead ? 0.52 - cut * 1.1 : 0.92 - sweep * 1.5;
-    rotate(
-      0,
-      -angle(0.48 - carry, lift, 2.13, 1.03),
-      angle(0.26, yaw, 0.65, -0.92),
-      angle(0.31, 0.26 - 0.31 * sweep, 0.31, 0.08),
-    );
-    rotate(1, -angle(0.99, 0.52 - 0.43 * reach, 0.88, 0.83), -0.1, 0);
-    rotate(2, angle(0, 0.32 * cut - 0.12, -0.18, 0), 0, angle(0, 0.22 - sweep * 0.45, 0, 0));
-    rotate(
-      3,
-      angle(0.14 + carry, -0.42 + 1.43 * sweep, -0.68, -0.78),
-      0,
-      -angle(0.34, 0.69 + 0.54 * reach, 0.55, -0.35),
-    );
-    rotate(4, -angle(0.76, 0.59 - 0.37 * reach, 0.71, 1.12), 0, 0);
-
     const elevation = overhead ? lerp(1.82, -0.34, rising ? 1 - cut : cut) : 0.64 - sweep * 1.03;
     const heading = overhead ? 0.36 - cut * 0.69 : 1.19 - sweep * 2.12;
-    target.setFromEuler(
-      angles.set(
-        Math.PI / 2 - angle(0.58 - carry, elevation, 1.94, 0.84),
-        angle(0.89 + carry, heading, 0.42, -1.17),
+    // Alternate the leading hand for daggers. Both strike on an overhead finish.
+    function strike(held: Object3D, left: boolean) {
+      const side = left ? -1 : 1;
+      const i = left ? 3 : 0;
+      const lead = !dual || overhead || left === returnCut;
+      rotate(
+        i,
+        -angle(0.48 - carry, lead ? lift : 0.12, 2.13, 1.03),
+        side * angle(0.26, lead ? yaw : 0.53, 0.65, -0.92),
+        side * angle(0.31, lead ? 0.26 - 0.31 * sweep : 0.71, 0.31, 0.08),
+      );
+      rotate(i + 1, -angle(0.99, lead ? 0.52 - 0.43 * reach : 0.74, 0.88, 0.83), -side * 0.1, 0);
+      target.setFromEuler(
+        angles.set(
+          Math.PI / 2 - angle(0.58 - carry, lead ? elevation : 0.23, 1.94, 0.84),
+          side * angle(0.89 + carry, lead ? heading : 1.44, 0.42, -1.17),
+          0,
+          "YXZ",
+        ),
+      );
+      held.quaternion.copy((left ? leftSwing : swing).slerp(target, blend));
+      if (readParachuteGrip(scene, left ? "Left" : "Right", body, held.position))
+        held.position.addScaledVector(axis.set(0, 1, 0).applyQuaternion(held.quaternion), -0.075);
+    }
+    rotate(2, angle(0, 0.32 * cut - 0.12, -0.18, 0), 0, angle(0, 0.22 - sweep * 0.45, 0, 0));
+    strike(blade, false);
+    if (dual && offhand) {
+      strike(offhand, true);
+    } else if (offhand) {
+      rotate(
+        3,
+        -angle(0.56 - carry, 0.29, 0.68, 1.04),
+        guard * 0.52,
+        -angle(0.44, 0.77, 0.51, 0.04),
+      );
+      rotate(4, -angle(0.99, 0.85, 0.78, 0.87), 0, 0);
+      readParachuteGrip(scene, "Left", body, offhand.position);
+      offhand.rotation.set(-0.12, angle(-0.68, -1.18, -0.85, 0), 0.1 * (1 - guard));
+    } else {
+      rotate(
+        3,
+        angle(0.14 + carry, -0.42 + 1.43 * sweep, -0.68, -0.78),
         0,
-        "YXZ",
-      ),
-    );
-    blade.quaternion.copy(swing.slerp(target, blend));
-    if (readParachuteGrip(scene, "Right", body, blade.position))
-      blade.position.addScaledVector(axis.set(0, 1, 0).applyQuaternion(blade.quaternion), -0.075);
+        -angle(0.34, 0.69 + 0.54 * reach, 0.55, -0.35),
+      );
+      rotate(4, -angle(0.76, 0.59 - 0.37 * reach, 0.71, 1.12), 0, 0);
+    }
   };
 }
 
