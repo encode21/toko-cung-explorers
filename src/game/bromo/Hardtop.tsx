@@ -1,4 +1,6 @@
 /** @jsxImportSource @/game/jsx */
+import { MOBILE_TABLET } from "../engine/quality";
+import { tabletGlbUrl } from "../vehicles/glb-url";
 import { useGLTF } from "@react-three/drei";
 import { useLayoutEffect, useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
@@ -21,6 +23,11 @@ import { renderedVehicles, renderedVehicleMotion } from "../vehicles/runtime";
 import { VEHICLE_DEFINITIONS } from "../vehicles/definitions";
 import { EXHAUST_TIPS } from "../vehicles/exhaust-tips";
 import { ShiftFlame } from "../vehicles/ShiftFlame";
+
+export const RUBICON_MODELS = ["rubicon", "rubicon-wheel"].map((name) => {
+  const url = `/assets/bromo/${name}.glb`;
+  return MOBILE_TABLET ? tabletGlbUrl(url) : url;
+});
 
 // Paint a private copy of the bodywork without changing the shared GLTF cache.
 function useRubicon(url: string, paint?: string) {
@@ -47,7 +54,7 @@ function useRubicon(url: string, paint?: string) {
 /** The Rubicon's paint and roof follow the choice made at the counter. */
 function Body({ color, cabin }: { color?: string | undefined; cabin: boolean }) {
   const { paint, top } = rental(color);
-  const body = useRubicon("/assets/bromo/rubicon.glb", paint);
+  const body = useRubicon(RUBICON_MODELS[0]!, paint);
   useLayoutEffect(() => (cabin ? clearCabinGlass(body) : undefined), [body, cabin]);
   return (
     <>
@@ -112,7 +119,7 @@ export function Hardtop({
   const wheels = useRef<Group>(null);
   const tips = EXHAUST_TIPS["bromo-jeep"];
   const { wheels: hubs, wheelRadius } = VEHICLE_DEFINITIONS["bromo-jeep"];
-  const wheel = useRubicon("/assets/bromo/rubicon-wheel.glb");
+  const wheel = useRubicon(RUBICON_MODELS[1]!);
   const tires = useMemo(() => hubs.map(() => wheel.clone()), [wheel, hubs]);
   useFrame((_, dt) => {
     const p = renderedVehicles.get(id);

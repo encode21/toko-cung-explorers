@@ -21,6 +21,7 @@ import {
   ground,
   gunModes,
   goal,
+  goalOf,
   rayMap,
   wallNear,
 } from "./arena-world.mjs";
@@ -132,12 +133,15 @@ test("signed visit gates, channel isolation, host transfer and locked 5v5 with a
   arena.disconnect(users[10]);
   assert.equal(room().pause, 0);
   arena.disconnect(users[1]);
-  assert.equal(room().pause, 30);
+  assert.equal(room().pause, 0, "a team match plays on");
   const end = users[0].data.room.players[1].offline;
   arena.step(end + 1);
   assert.equal(room().pause, 0);
   assert.equal(room().phase, "play");
-  assert.equal(room().players.filter((v) => v.team === 1).length, 4);
+  const red = room().players.filter((v) => v.team === 1);
+  assert.equal(red.length, 5);
+  assert.equal(red.filter((v) => v.bot).length, 1, "a bot takes the empty place");
+  assert.ok(!room().players.some((v) => v.id === "p1"));
   assert.deepEqual(outsider.data.rooms, []);
   assert.equal(users[12].data.room, null);
   send(12, "create", { mode: "deathmatch" });
@@ -162,6 +166,61 @@ test("duel freezes for 29 seconds, reconnect restores the fighter and timeout aw
   arena.step(room().players[1].offline);
   assert.equal(room().phase, "done");
   assert.equal(room().winner, 0);
+});
+test("a 1v1 waits 30 seconds per player in total, and a dropped team player can still be hit", () => {
+  const { arena, send, room, join, users, connect } = setup("gun", 2);
+  send(0, "create", { mode: "deathmatch" });
+  join(1);
+  send(0, "start");
+  const p = room().players[1];
+  arena.disconnect(users[1]);
+  p.offline -= 20000;
+  const ws = connect(1, "back");
+  assert.equal(p.offline, 0);
+  arena.disconnect(ws);
+  assert.ok(p.offline - Date.now() <= 10000);
+  assert.equal(room().pause, 10);
+  arena.step(p.offline);
+  assert.equal(room().winner, 0);
+
+  const m = match("deathmatch", 2);
+  Object.assign(m.players[0], { x: 0, z: 1 });
+  Object.assign(m.players[1], { x: 0, z: -1, immune: 0, offline: 1 });
+  tick(m, input({ fire: true }));
+  assert.ok(m.players[1].hp < 100);
+
+  const last = match("elimination", 2);
+  last.players[1].hp = 0;
+  last.players[3].offline = 1;
+  steps(last, 5);
+  assert.deepEqual(last.score, [0, 0], "a short drop does not lose the round");
+  assert.equal(last.breakTime, 0);
+});
+test("gun matches end when the clock runs out", () => {
+  for (const mode of ["deathmatch", "capture"])
+    for (const [score, winner] of [
+      [[4, 7], 1],
+      [[3, 3], -1],
+    ]) {
+      const m = match(mode);
+      m.score = score;
+      m.clock = DT / 2;
+      tick(m, new Map());
+      assert.deepEqual([m.phase, m.winner, m.reason], ["done", winner, "Waktu habis"]);
+    }
+  const m = match("elimination", 2);
+  m.players[1].hp = 40;
+  m.clock = DT / 2;
+  tick(m, new Map());
+  assert.deepEqual([m.phase, m.score], ["play", [1, 0]], "the healthier team takes the round");
+  const idle = match("elimination");
+  steps(idle, 30 * 60 * 20);
+  assert.deepEqual([idle.phase, idle.winner, idle.round], ["done", -1, 7]);
+  const late = match("elimination");
+  late.round = 7;
+  late.players[0].hp = 0;
+  steps(late, 95);
+  assert.deepEqual([late.phase, late.winner, late.round], ["done", 1, 7]);
 });
 test("private invitation, public last slot, late kit selection and boss lock", () => {
   const { send, room, join, users, arena } = setup("sword", 6);
@@ -207,7 +266,7 @@ for (const size of [1, 2, 3])
     test(mode + " " + size + "v" + size, () => {
       const m = match(mode, size);
       const [p, q] = m.players;
-      m.score[0] = goal[mode] - 1;
+      m.score[0] = goalOf(m) - 1;
       if (mode === "capture") {
         Object.assign(p, { x: 0, y: 0, z: 1 });
         Object.assign(q, { x: 0, y: 0, z: -1 });
@@ -652,7 +711,7 @@ test("standing slide carries forward, jumps cancel it, and early or late jump ta
     p = m.players[0];
   Object.assign(p, { x: 0, y: 0, z: 3 });
   tick(m, input({ slide: true }));
-  assert.ok(p.speed > 14 && p.z < 3 && p.slide > 0);
+  assert.ok(p.speed > 12 && p.z < 3 && p.slide > 0);
   tick(m, input({ jump: true }));
   assert.ok(p.slide === 0 && p.vy > 0 && p.z < 2.5);
   steps(m, 26);
@@ -741,6 +800,17 @@ test("Buto spreads a volley sideways, Kaldera erupts in a line, overlapping mark
   }
 });
 
+test("a parry cannot turn lava aside", () => {
+  const m = match("hunt");
+  m.stage = 1;
+  m.map = bounds(false, 1, 1, true);
+  m.map.trail.phase = "fight";
+  const p = m.players[0];
+  Object.assign(m.bots[0], { x: 0, z: -15, rise: 9999 });
+  Object.assign(p, { x: 0, z: 0, immune: 0, parry: 9 });
+  steps(m, 31);
+  assert.deepEqual([p.hp, p.focus], [85, 0]);
+});
 test("dungeon distinguishes contact, a shield, a successful parry and an invulnerable dodge", () => {
   for (const [status, expected] of [
     ["shield", "block"],
@@ -832,7 +902,7 @@ test("gun momentum survives a slide jump and an air dash, then fades at every fr
     run(0.1);
     beginMove(p, i, { jump: true }, m.map, true);
     run(0.3);
-    assert.ok(p.y > 1 && -p.vz > 12, "slide jump keeps more than running speed");
+    assert.ok(p.y > 1 && -p.vz > 9.5, "slide jump keeps more than running speed");
     p.moveCD = 0;
     p.vy = -9;
     beginMove(p, { x: 1, z: 0 }, { dash: true }, m.map, true);
@@ -842,7 +912,7 @@ test("gun momentum survives a slide jump and an air dash, then fades at every fr
     run(0.2);
     assert.ok(p.vx > 13 && Math.abs(p.vz) < 1, "air dash redirects");
     run(1.2);
-    assert.ok(p.y === 0 && p.speed < 10.8, "landing settles back to a run");
+    assert.ok(p.y === 0 && p.speed < 8.8, "landing settles back to a run");
     return [p.x, p.z];
   });
   for (const end of ends.slice(1))
@@ -972,7 +1042,10 @@ test("one player can fill a gun room with bots, and bots never own or keep a roo
   send(1, "bot");
   assert.equal(room().players.length, 2, "only the host adds bots");
   send(1, "leave");
-  for (let i = 0; i < 11; i++) send(0, "bot");
+  for (let i = 0; i < 6; i++) send(0, "bot", { team: 1 });
+  assert.equal(room().players.filter((p) => p.team === 1).length, 5, "the host picks the side");
+  assert.equal(room().players.length, 6);
+  for (let i = 0; i < 6; i++) send(0, "bot");
   assert.deepEqual(
     [0, 1].map((t) => room().players.filter((p) => p.team === t).length),
     [5, 5],
@@ -1286,9 +1359,9 @@ test("Gun turns a slide with the stick, independently of the view and frame rate
     return p;
   }
   const straight = route(60, 0, 2);
-  assert.ok(Math.abs(straight.x) < 0.01 && straight.z < -5);
+  assert.ok(Math.abs(straight.x) < 0.01 && straight.z < -4.2);
   const ref = route(60, 1, 0);
-  assert.ok(ref.x > 2 && ref.z < -3 && ref.vx > 4 && ref.vz < -4);
+  assert.ok(ref.x > 1.7 && ref.z < -2.5 && ref.vx > 3 && ref.vz < -3);
   for (const hz of [30, 60, 120]) {
     const p = route(hz, 1, 2);
     assert.ok(Math.hypot(ref.x - p.x, ref.z - p.z) < 0.05);
@@ -1306,16 +1379,16 @@ test("Gun slows for aim, jogs through reload and respects the last aim input", (
     const run = { z: 1, run: true };
     const aiming = { ...run, aim: true };
     for (let j = 0; j < 12; j++) tick(m, input({}, run));
-    assert.ok(p.speed > 10);
+    assert.ok(p.speed > 8);
     tick(m, input({ fire: true }, aiming));
     for (let j = 0; j < 15; j++) tick(m, input({}, aiming));
-    assert.ok(p.speed < 5 && p.ads);
+    assert.ok(p.speed < 4.3 && p.ads);
     tick(m, input({ reload: true }, aiming));
     for (let j = 0; j < 12; j++) tick(m, input({}, aiming));
-    assert.ok(p.reload > 0 && p.speed > 5 && p.speed < 8 && !p.ads);
+    assert.ok(p.reload > 0 && p.speed > 4.5 && p.speed < 8 && !p.ads);
     for (let j = 0; j < 55; j++) tick(m, input({}, keepAim ? aiming : run));
     assert.equal(p.ads, keepAim);
-    assert.ok(keepAim ? p.speed < 5 : p.speed > 10);
+    assert.ok(keepAim ? p.speed < 4.3 : p.speed > 8);
     assert.equal(p.ammo[0], 30);
   }
 });
@@ -1692,7 +1765,7 @@ test("a run into a wall rests on its face at every frame rate and slides along i
     Object.assign(p, { x: -5, y: 0, z: 15, yaw: Math.PI / 4, vx: 0, vy: 0, vz: 0 });
     for (let f = 0; f < hz; f++) motion(p, { x: 0, z: 1, run: true }, m.map, true, 1 / hz);
     assert.ok(Math.abs(p.x + 2.39) < 0.001, "no gap: " + p.x);
-    assert.ok(-p.vz > 7, "keeps running along the wall");
+    assert.ok(-p.vz > 5.5, "keeps running along the wall");
     return p.z;
   });
   for (const z of ends) assert.ok(Math.abs(z - ends[0]) < 0.3, JSON.stringify(ends));
@@ -1731,7 +1804,7 @@ test("light guns outrun heavy ones", () => {
   };
   const [rifle, smg, , sniper] = [0, 1, 2, 3].map((kit) => pace(kit, 0));
   assert.ok(pace(3, 1) > smg && smg > rifle && rifle > sniper);
-  assert.ok(sniper > 9);
+  assert.ok(sniper > 7.5);
 });
 
 test("the pistol follows a sniper shot at once, but swapping never shortens the sniper's delay", () => {
@@ -1757,4 +1830,103 @@ test("a grenade turns back on the step it meets a wall", () => {
   m.nades = [{ id: 1, x: 3.4, y: 3, z: 0, vx: 15, vy: 0, vz: 0, ttl: 1.5, radius: 0.13 }];
   tick(m, new Map());
   assert.ok(m.nades[0].x > 3.8 && m.nades[0].vx < 0, JSON.stringify(m.nades[0]));
+});
+
+test("a shot is judged by what was on the shooter's screen, within limits", () => {
+  const shoot = (view) => {
+    const m = match("elimination"),
+      [p, q] = m.players;
+    m.map = { ...m.map, boxes: [] };
+    Object.assign(p, { x: 0, y: 0, z: 10 });
+    Object.assign(q, { y: 0, z: -10, immune: 0 });
+    for (let i = 0; i < 12; i++) {
+      Object.assign(q, { x: i * 0.3 });
+      tick(m, new Map());
+    }
+    // Aim at where the runner was four steps ago.
+    const yaw = Math.atan2(7 * 0.3, 20);
+    tick(m, input({ fire: true }, { aim: true, yaw, pitch: -0.025, view: view?.(m.roundTick) }));
+    return q.hp;
+  };
+  assert.equal(shoot(), 100, "without a claimed view the present counts");
+  assert.ok(shoot((now) => now - 4) < 100);
+  assert.equal(
+    shoot((now) => now - 40),
+    100,
+    "an old view is cut to the limit",
+  );
+  assert.equal(
+    shoot((now) => now + 40),
+    100,
+  );
+});
+test("kills earn badges, helpers earn assists and a death ends the streak", () => {
+  const m = match("deathmatch", 3);
+  m.map = { ...m.map, boxes: [] };
+  const [p, a, mate, b, , c] = m.players;
+  const last = () => m.effects.filter((e) => e.kind === "out").at(-1);
+  const down = (v, more = {}) => {
+    m.players.forEach((o, i) => Object.assign(o, { x: 20 + i * 2, y: 0, z: 30 }));
+    Object.assign(p, { x: 0, z: 8, attack: 0, bloom: 0, vx: 0, vz: 0, speed: 0 });
+    Object.assign(v, { x: 0, z: -4, hp: 5, immune: 0, crouch: 0 });
+    tick(m, input({ fire: true }, { aim: true, pitch: -0.04, ...more }));
+    assert.equal(v.hp, 0);
+    return last().badges;
+  };
+  a.wounds = [{ by: mate.id, kit: 0, hits: 2, heads: 0, amount: 38, far: 5 }];
+  assert.deepEqual(down(a), ["first"]);
+  assert.deepEqual([mate.assists, a.deaths, last().kit], [1, 1, 0]);
+  assert.deepEqual(down(b, { pitch: 0.015 }), ["double", "head"]);
+  c.life = 4;
+  p.nemesis = c.id;
+  assert.deepEqual(down(c, { pitch: 0.015 }), ["triple", "chainhead", "stopper", "revenge"]);
+  assert.deepEqual([p.badges.double, p.badges.triple, p.heads, p.best], [1, 1, 2, 3]);
+  p.hp = 0;
+  p.respawn = DT;
+  tick(m, new Map());
+  assert.deepEqual([p.life, p.multi, p.best], [0, 0, 3]);
+});
+test("health returns after five quiet seconds, but not in one-life modes", () => {
+  for (const [mode, heals] of [
+    ["capture", true],
+    ["deathmatch", true],
+    ["elimination", false],
+    ["bomb", false],
+  ]) {
+    const m = match(mode),
+      p = m.players[0];
+    p.hp = 40;
+    steps(m, 140);
+    assert.equal(p.hp, 40, mode);
+    steps(m, 200);
+    assert.equal(p.hp, heals ? 100 : 40, mode);
+  }
+});
+test("a leaver hands the body to a bot, and only finished matches count for the career", (t) => {
+  const book = createKalderaBook();
+  t.after(() => book.close());
+  const { arena, users, send, room, join } = setup("gun", 4, book);
+  send(0, "create", { mode: "elimination" });
+  for (const i of [1, 2, 3]) join(i);
+  send(0, "start");
+  const m = room();
+  const seat = m.players.findIndex((v) => v.id === "p2");
+  Object.assign(m.players[seat], { hp: 37, kills: 2 });
+  send(2, "leave");
+  assert.equal(m.phase, "play");
+  const bot = m.players[seat];
+  assert.ok(bot.bot && bot.team === 0 && bot.hp === 37 && bot.kills === 0 && !bot.connection);
+  m.intro = 0;
+  m.players[0].kills = 4;
+  m.players[0].badges = { double: 2 };
+  m.score = [2, 0];
+  for (const v of m.players) if (v.team === 1) v.hp = 0;
+  for (let i = 0; i < 5; i++) arena.step();
+  assert.equal(m.phase, "done");
+  const { matches, wins, kills, badges } = users[0].data.career;
+  assert.deepEqual([matches, wins, kills, badges], [1, 1, 4, { double: 2 }]);
+  assert.deepEqual([book.gunner("p1").matches, book.gunner("p1").wins], [1, 0]);
+  assert.equal(book.gunner("p2").matches, 0);
+  book.fought({ ...m.players[0], best: 1, badges: { double: 1 } }, false);
+  assert.equal(book.gunner("p0").badges.double, 3);
 });

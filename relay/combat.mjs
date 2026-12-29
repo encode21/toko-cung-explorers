@@ -1,9 +1,10 @@
 import {
+  badges,
   DT,
   bounds,
   trailX,
   distance,
-  goal,
+  goalOf,
   beginMove,
   motion,
   ground,
@@ -22,6 +23,8 @@ import {
   grenade,
   blends,
   bombTimes,
+  timeLimits,
+  eliminationRounds,
   usable,
   ZONE,
 } from "./arena-world.mjs";
@@ -107,7 +110,39 @@ function spawn(m, p) {
     use: 0,
     killer: "",
     wounds: [],
+    calm: 0,
+    // Streaks last one life.
+    life: 0,
+    headRun: 0,
+    multi: 0,
+    multiAt: 0,
+    burst: 0,
   });
+}
+/** A gunner is judged by what was on their screen, at most this many steps ago. */
+const REWIND = 6;
+/** Match -> where everyone stood after the latest steps. Kept out of the match, which is sent to clients. */
+const past = new WeakMap();
+function remember(m) {
+  const log = past.get(m) ?? [];
+  const at = new Map();
+  for (const { id, hp, x, y, z, yaw, crouch, lean } of m.players)
+    if (hp > 0) at.set(id, { x, y, z, yaw, crouch, lean });
+  log.push({ tick: m.roundTick, at });
+  if (log.length > REWIND + 1) log.shift();
+  past.set(m, log);
+}
+/** Where `t` stood at that step, between two of them if needed. Missing history means now. */
+function poseAt(m, t, tick) {
+  if (tick >= m.roundTick) return t;
+  const log = past.get(m) ?? [];
+  const on = (n) => log.find((v) => v.tick === n)?.at.get(t.id);
+  const a = on(Math.floor(tick)),
+    b = on(Math.ceil(tick));
+  if (!a || !b) return t;
+  const by = tick - Math.floor(tick);
+  const mix = (k) => a[k] + (b[k] - a[k]) * by;
+  return { ...b, x: mix("x"), y: mix("y"), z: mix("z"), crouch: mix("crouch"), lean: mix("lean") };
 }
 function emit(m, kind, p, x = p.x, y = p.y, z = p.z) {
   m.effects.push({ id: ++m.serial, kind, actor: p.id, x, y, z, age: 0 });
@@ -115,13 +150,14 @@ function emit(m, kind, p, x = p.x, y = p.y, z = p.z) {
 function round(m) {
   m.round++;
   m.roundTick = 0;
+  past.delete(m);
   // The two optional challenges start directly in the throne room.
   m.map = bounds(m.gun, m.size, Math.min(m.stage, 3), m.mode === "hunt", m.field);
   m.nades = [];
   m.bomb = null;
   // Teams take turns to attack.
   m.attack = (m.round + 1) % 2;
-  m.clock = bombTimes.round;
+  m.clock = timeLimits[m.mode] ?? bombTimes.round;
   m.why = "";
   const [a, , c] = m.map.points;
   // fill runs from -100 (red) to 100 (blue). team is the owner.
@@ -213,7 +249,12 @@ function encounter(m) {
 }
 function resetContributions(m) {
   m.podium = null;
-  for (const p of m.players) p.kills = p.dealt = p.healed = p.objectives = 0;
+  m.blood = false;
+  for (const p of m.players) {
+    p.kills = p.dealt = p.healed = p.objectives = 0;
+    if (m.gun)
+      Object.assign(p, { deaths: 0, assists: 0, heads: 0, best: 0, badges: {}, nemesis: "" });
+  }
 }
 export function retry(m) {
   resetContributions(m);
@@ -241,7 +282,8 @@ export function finish(m, winner, reason = "") {
   m.pause = 0;
   if (!m.gun && !(m.mode === "hunt" && winner === 0)) return;
   // Freeze the lineup before anyone leaves. MVP first, prefer humans on ties.
-  const score = (p) => p.dealt + p.kills * 50 + p.healed * 1.5 + p.objectives * 150;
+  const score = (p) =>
+    p.dealt + p.kills * 50 + p.healed * 1.5 + p.objectives * 150 + (p.assists ?? 0) * 25;
   m.podium = m.players
     .filter((p) => p.team === winner && p.team >= 0 && !p.waiting)
     .map(
@@ -256,12 +298,13 @@ export function finish(m, winner, reason = "") {
         healed = 0,
         objectives = 0,
         bot,
-      }) => ({ id, name, connection, outfit, kit, kills, dealt, healed, objectives, bot }),
+        badges,
+      }) => ({ id, name, connection, outfit, kit, kills, dealt, healed, objectives, bot, badges }),
     )
     .sort((a, b) => score(b) - score(a) || Number(!!a.bot) - Number(!!b.bot));
 }
 function point(m, team, why) {
-  if (++m.score[team] >= goal[m.mode]) finish(m, team, why);
+  if (++m.score[team] >= goalOf(m)) finish(m, team, why);
 }
 function endRound(m, team, why = "") {
   point(m, team, why);
@@ -309,8 +352,44 @@ function infuse(m, p, b) {
     }
   }
 }
+/** Books a gun kill for everyone involved and returns the badges it earned. */
+function credit(m, p, a, head) {
+  a.deaths++;
+  a.nemesis = p.id;
+  const help = new Map();
+  for (const w of a.wounds) if (w.by !== p.id) help.set(w.by, (help.get(w.by) ?? 0) + w.amount);
+  for (const v of m.players) if ((help.get(v.id) ?? 0) >= 30) v.assists++;
+  p.burst = p.burst && p.multiAt === m.roundTick ? p.burst + 1 : 1;
+  p.multi = p.multi && m.roundTick - p.multiAt <= 5 / DT ? p.multi + 1 : 1;
+  p.multiAt = m.roundTick;
+  p.life++;
+  p.best = Math.max(p.best, p.life);
+  p.headRun = head ? p.headRun + 1 : 0;
+  if (head) p.heads++;
+  const earned = {
+    mega: p.multi >= 5,
+    ultra: p.multi === 4,
+    unstoppable: p.life === 10,
+    triple: p.multi === 3,
+    chainhead: p.headRun >= 2,
+    mass: p.burst === 2,
+    double: p.multi === 2,
+    killer: p.life === 5,
+    first: !m.blood,
+    stopper: a.life >= 3,
+    revenge: p.nemesis === a.id,
+    long: distance(p, a) >= 40,
+    head: head && p.headRun < 2,
+  };
+  m.blood = true;
+  if (earned.revenge) p.nemesis = "";
+  const list = Object.keys(badges).filter((k) => earned[k]);
+  for (const k of list) p.badges[k] = (p.badges[k] ?? 0) + 1;
+  return list;
+}
 function hurt(m, p, a, amount, weight = 1, head = false, kit = p.slot ? 4 : p.kit) {
-  if (!a || a.hp <= 0 || a.rise > 0 || a.immune > 0 || a.offline) return 0;
+  // Dropping the connection does not save anyone in a team match, which plays on.
+  if (!a || a.hp <= 0 || a.rise > 0 || a.immune > 0 || (a.offline && !m.gun)) return 0;
   if (a.dash > 0) {
     // Slipping a real blow at the last moment opens a counter. Hazards do not count.
     if (!m.gun && weight && p.id && !a.focus) {
@@ -319,7 +398,8 @@ function hurt(m, p, a, amount, weight = 1, head = false, kit = p.slot ? 4 : p.ki
     }
     return 0;
   }
-  if (a.parry > 0) {
+  // Hazards carry no weight. There is no blow to turn aside.
+  if (a.parry > 0 && weight) {
     p.slow = 1;
     a.focus = 1.8;
     unbalance(m, p, 45);
@@ -353,6 +433,7 @@ function hurt(m, p, a, amount, weight = 1, head = false, kit = p.slot ? 4 : p.ki
     });
   }
   if (m.gun && damage) {
+    a.calm = 0;
     // What the fallen player reads next to the replay.
     let wound = a.wounds.find((w) => w.by === p.id && w.kit === kit);
     if (!wound) a.wounds.push((wound = { by: p.id, kit, hits: 0, heads: 0, amount: 0, far: 0 }));
@@ -371,7 +452,11 @@ function hurt(m, p, a, amount, weight = 1, head = false, kit = p.slot ? 4 : p.ki
     if (m.mode === "hunt" && a.team === 0) a.fellAt = m.roundTick;
     p.kills = (p.kills || 0) + 1;
     emit(m, "out", a);
-    Object.assign(m.effects.at(-1), { by: p.id, head });
+    Object.assign(m.effects.at(-1), {
+      by: p.id,
+      head,
+      ...(m.gun && { kit, badges: credit(m, p, a, head) }),
+    });
     a.killer = p.id ?? "";
     a.speed = 0;
     if (m.mode === "deathmatch" || m.mode === "duel") point(m, p.team);
@@ -507,6 +592,7 @@ function bombRound(m, alive) {
         if (Math.hypot(p.x - x, p.y, p.z - z) < 9) {
           splash(m, p, m.bomb, p.hp);
           p.hp = p.speed = 0;
+          p.deaths++;
           emit(m, "out", p);
         }
       m.bomb = null;
@@ -516,6 +602,30 @@ function bombRound(m, alive) {
   if (!left(1 - attack)) endRound(m, attack, "Tim bertahan tumbang");
   else if (!m.bomb && !left(attack)) endRound(m, 1 - attack, "Tim penyerang tumbang");
   else if (!m.bomb && m.clock <= 0) endRound(m, 1 - attack, "Waktu habis");
+}
+/** Out of time. The better score or the healthier team wins, otherwise nobody does. */
+const lead = (a, b) => (a === b ? -1 : a > b ? 0 : 1);
+const ahead = (m) => lead(...m.score.map(Math.floor));
+function timeUp(m, alive) {
+  if (!timeLimits[m.mode] || (m.clock -= DT) > 0) return;
+  if (m.mode !== "elimination") return finish(m, ahead(m), "Waktu habis");
+  const sum = (t, of) => alive.reduce((n, p) => n + (p.team === t ? of(p) : 0), 0);
+  const left = lead(
+    sum(0, () => 1),
+    sum(1, () => 1),
+  );
+  const team =
+    left < 0
+      ? lead(
+          sum(0, (p) => p.hp),
+          sum(1, (p) => p.hp),
+        )
+      : left;
+  if (team >= 0) endRound(m, team, "Waktu habis");
+  else {
+    m.why = "Waktu habis, seri";
+    m.breakTime = 3;
+  }
 }
 const dirOf = (p) => ({
   x: Math.sin(p.yaw) * Math.cos(p.pitch),
@@ -571,10 +681,15 @@ function gun(m, p, i, press) {
   const a = eye(m, p);
   const cone = spreadOf(w, p, i.aim, m.map);
   p.bloom = Math.min(1, p.bloom + 0.25);
+  // Held input keeps moving on, so what its owner sees moves with it.
+  const tick = Math.max(m.roundTick - REWIND, (i.view ?? Infinity) + p.held - 1);
+  const foes = m.players
+    .filter((t) => t.hp > 0 && t.team === 1 - p.team)
+    .map((t) => [t, poseAt(m, t, tick)]);
   const hits = new Map(),
     ends = [];
   for (let n = w.pellets ?? 1; n--;) {
-    const shot = trace(m, p, w, a, cone);
+    const shot = trace(m, p, w, a, cone, foes);
     ends.push(shot);
     if (!shot.target) continue;
     const sum = hits.get(shot.target) ?? { amount: 0, head: false };
@@ -598,7 +713,7 @@ function gun(m, p, i, press) {
     ends: ends.map((e) => [round2(e.x), round2(e.y), round2(e.z), e.target ? 1 : 0]),
   });
 }
-function trace(m, p, w, a, cone) {
+function trace(m, p, w, a, cone, foes) {
   const r = cone * Math.sqrt(Math.random()),
     turn = Math.random() * Math.PI * 2;
   const d = dirOf({
@@ -608,8 +723,7 @@ function trace(m, p, w, a, cone) {
   let best = Math.min(w.range, rayMap(m.map, a, d)),
     target = null,
     head = false;
-  for (const t of m.players) {
-    if (t.hp <= 0 || t.team === p.team || t.team < 0) continue;
+  for (const [who, t] of foes) {
     const x = t.x - a.x,
       y = t.y + 0.92 - t.crouch * 0.34 - a.y,
       z = t.z - a.z;
@@ -623,7 +737,7 @@ function trace(m, p, w, a, cone) {
     );
     if (off < 0.52 && Math.abs(y - d.y * along) < 0.95 - t.crouch * 0.3) {
       best = along;
-      target = t;
+      target = who;
       head = off < 0.38 && a.y + d.y * along - t.y > 1.2 - 0.45 * t.crouch;
     }
   }
@@ -1105,7 +1219,8 @@ function dungeon(m, alive) {
   }
   for (const b of m.bots) monster(m, b, alive);
   if (m.stage === 1 && trail.phase === "fight" && m.roundTick % 30 === 0)
-    for (const p of alive) if (Math.abs(p.z) < 2 && Math.abs(p.x) < 2) hurt(m, { team: 1 }, p, 15);
+    for (const p of alive)
+      if (Math.abs(p.z) < 2 && Math.abs(p.x) < 2) hurt(m, { team: 1 }, p, 15, 0);
   if (!m.players.some((p) => !p.waiting && p.hp > 0)) return finish(m, 1, "Kelompok tumbang");
   if (m.bots.some((b) => b.hp > 0)) return;
   if (trail.phase === "guards") trail.phase = "open";
@@ -1142,6 +1257,8 @@ export function tick(m, inputs) {
         m.stage++;
         for (const p of m.players) p.waiting = false;
       }
+      if (m.mode === "elimination" && m.round >= eliminationRounds)
+        return finish(m, ahead(m), "Ronde terakhir selesai");
       round(m);
     }
     return;
@@ -1149,13 +1266,22 @@ export function tick(m, inputs) {
   // Take turns going first, or one team would win every exchange that lands on the same step.
   const order = m.gun && m.roundTick % 2 ? [...m.players].reverse() : m.players;
   for (const p of order) {
-    if (p.team < 0 || p.waiting || p.offline) continue;
+    if (p.team < 0 || p.waiting) continue;
+    if (p.offline) {
+      p.immune = Math.max(0, p.immune - DT);
+      continue;
+    }
     if (p.hp <= 0) {
       inputs.delete(p.id);
       if (p.respawn > 0 && (p.respawn -= DT) <= 0) spawn(m, p);
       continue;
     }
     p.bloom = Math.max(0, p.bloom - 1.2 * DT);
+    // Out of the fight for a while, a gunner recovers. Modes with one life per round stay strict.
+    if (m.gun && (m.mode === "capture" || m.mode === "deathmatch")) {
+      p.calm += DT;
+      if (p.calm > 5 && p.hp < p.max && m.roundTick % 2 === 0 && ++p.hp === p.max) p.wounds = [];
+    }
     for (const k of [
       "attack",
       "stow",
@@ -1204,9 +1330,13 @@ export function tick(m, inputs) {
   }
   if (m.breakTime > 0) return;
   m.roundTick = (m.roundTick || 0) + 1;
+  if (m.gun) remember(m);
   fly(m);
   if (m.phase === "done") return;
-  const alive = m.players.filter((p) => p.team >= 0 && !p.waiting && p.hp > 0 && !p.offline);
+  // A dropped gunner still stands on the field, so the round is not lost before the body falls.
+  const alive = m.players.filter(
+    (p) => p.team >= 0 && !p.waiting && p.hp > 0 && (m.gun || !p.offline),
+  );
   if (m.mode === "capture") {
     capture(m, alive);
   } else if (m.mode === "bomb") {
@@ -1220,6 +1350,7 @@ export function tick(m, inputs) {
       else m.breakTime = 3;
     }
   }
+  if (m.phase === "play" && m.breakTime <= 0) timeUp(m, alive);
   if (m.roundTick % 12 === 0)
     for (const a of [...m.bots, ...alive]) {
       const z = m.zones.find((z) => z.owner !== a.id && distance(a, z) < 1.55);

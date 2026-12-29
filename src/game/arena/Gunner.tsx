@@ -90,7 +90,7 @@ function gunPose(
   const right = scene.getObjectByName("RightArm"),
     left = scene.getObjectByName("LeftArm");
   if (!right || !left) return;
-  const jog = Math.min(1, (p?.speed ?? 0) / 10) * (1 - aim) * (1 - slide);
+  const jog = Math.min(1, (p?.speed ?? 0) / 8) * (1 - aim) * (1 - slide);
   const pistol = kit === 4;
   const { grip, drop } = reloadPose(kit, p?.reload ?? 0);
   const tilt = pitch - (0.12 + 0.18 * jog) * (1 - ready) + 0.24 * load + 0.085 * kick;

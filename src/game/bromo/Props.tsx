@@ -1,4 +1,8 @@
 /** @jsxImportSource @/game/jsx */
+import { WarmJeep } from "../assets/cars/VehicleWarmup";
+import { MOBILE_TABLET } from "../engine/quality";
+import { OptionalAsset } from "../engine/OptionalAsset";
+import { RUBICON_MODELS } from "./Hardtop";
 import { useGLTF } from "@react-three/drei";
 import { CuboidCollider, RigidBody } from "@react-three/rapier";
 import { Suspense, useEffect, useMemo } from "react";
@@ -44,8 +48,6 @@ const models = [
   "kopi",
   "poten",
   "ranger",
-  "rubicon",
-  "rubicon-wheel",
   "stall",
   "stall-orange",
   "ticket",
@@ -57,9 +59,19 @@ export function BromoProps() {
   const nearby = useGame((s) => s.playerPos[2] < 2450);
   useEffect(() => {
     useGLTF.preload(HORSE_URL);
+    for (const url of RUBICON_MODELS) useGLTF.preload(url);
     for (const name of models) useGLTF.preload(`/assets/bromo/${name}.glb`);
   }, []);
-  return nearby ? <VillageModels /> : null;
+  return (
+    <>
+      {MOBILE_TABLET && (
+        <OptionalAsset>
+          <WarmJeep urls={RUBICON_MODELS} />
+        </OptionalAsset>
+      )}
+      {nearby && <VillageModels />}
+    </>
+  );
 }
 
 // Keep the authored roofs, gables, walls and windows. Corrugations, railings and

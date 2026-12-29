@@ -416,6 +416,13 @@ export function VehicleLightPool() {
             }
           }
         }
+      // Prepare the instanced shader once, before the first car on a wet road.
+      if (!n && !batch.instanceColor) {
+        plane.scale.setScalar(0);
+        plane.updateMatrix();
+        batch.setMatrixAt(0, plane.matrix);
+        batch.setColorAt(n++, tint.setScalar(0));
+      }
       batch.visible = n > 0;
       batch.count = n;
       if (n) {

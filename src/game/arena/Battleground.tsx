@@ -14,7 +14,7 @@ import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js
 import { Brazier, Masonry, Skylight } from "./Atmosphere";
 import { bounds, fields } from "../../../relay/arena-world.mjs";
 import { buildCaldera } from "./caldera";
-import { CraterLava } from "./CraterLava";
+import { CraterLava, LavaBursts } from "./CraterLava";
 import { Field } from "./Field";
 
 /** Light and haze of the maps fought on foot. */
@@ -423,6 +423,11 @@ export const Battleground = memo(function Battleground({
     [foot, gun, size, stage, dungeon],
   );
   useEffect(() => () => geometry.forEach((g) => g.dispose()), [geometry]);
+  const caldera = useMemo(
+    () => (dungeon ? bounds(false, size, stage, true) : null),
+    [dungeon, size, stage],
+  );
+  const still = useMemo(() => window.matchMedia("(prefers-reduced-motion: reduce)").matches, []);
   // The low sun reaches every corner of the larger maps.
   const reach = foot ? fields[field]!.depth + 10 : dungeon ? 68 : 35;
   const sky = foot ? foot.sky : gun ? "#bbd1df" : dungeon ? "#2c2647" : "#b3b0c0";
@@ -487,6 +492,7 @@ export const Battleground = memo(function Battleground({
       {!gun && (
         <>
           <Embers dungeon={dungeon} />
+          {caldera && !still && <LavaBursts map={caldera} />}
           {!dungeon &&
             [-1, 1].map((s) => <Brazier key={s} x={s * 3.7} z={stage === 1 ? -15 : -11} />)}
         </>

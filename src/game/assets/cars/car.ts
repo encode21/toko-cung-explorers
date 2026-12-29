@@ -7,9 +7,9 @@ import {
   type MeshStandardMaterial,
   RGBAFormat,
 } from "three";
-import { COMPACT_TRAFFIC } from "../../engine/quality.ts";
+import { COMPACT_TRAFFIC, MOBILE_TABLET } from "../../engine/quality.ts";
 import { VEHICLE_DEFINITIONS, visualDefinition } from "../../vehicles/definitions.ts";
-import { vehicleGlbUrl } from "../../vehicles/glb-url.ts";
+import { tabletGlbUrl, vehicleGlbUrl } from "../../vehicles/glb-url.ts";
 import { isWoodenTruck } from "../../vehicles/engkel.ts";
 import { isShowroomModel, SHOWROOM_MODELS } from "../../showroom/models.ts";
 import { fullKitPath, installedKit, R34_PARTS } from "../../vehicles/tuning.ts";
@@ -59,7 +59,9 @@ const previousStock = {
   sedan: "#1f2c47",
   "cung-velocity": "#75d922",
 };
-export const ENGKEL_BAK = vehicleGlbUrl("/assets/vehicles/fleet/engkel-bak.glb");
+export const ENGKEL_BAK = (MOBILE_TABLET ? tabletGlbUrl : vehicleGlbUrl)(
+  "/assets/vehicles/fleet/engkel-bak.glb",
+);
 export const CIVIC_LITE = "/assets/vehicles/garage/civic-type-r-lite.glb";
 export type GlbCarModel = keyof typeof CAR_ASSETS;
 export const LITE_CAR_ASSETS: Partial<Record<GlbCarModel, string>> = {
@@ -85,8 +87,12 @@ export function carPath(
 ) {
   if (isWoodenTruck(model, stockColor)) return ENGKEL_BAK;
   const kit = installedKit(model, bodyKit);
-  if (kit) return vehicleGlbUrl(fullKitPath(kit.asset, "glb", lowQuality));
-  return vehicleGlbUrl((lowQuality && LITE_CAR_ASSETS[model]) || CAR_ASSETS[model]);
+  const path = kit
+    ? fullKitPath(kit.asset, "glb", lowQuality)
+    : (lowQuality && LITE_CAR_ASSETS[model]) || CAR_ASSETS[model];
+  return MOBILE_TABLET && lowQuality && model !== "angkot"
+    ? tabletGlbUrl(path)
+    : vehicleGlbUrl(path);
 }
 
 export function isGlbCar(model: string): model is GlbCarModel {

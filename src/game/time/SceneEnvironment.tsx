@@ -16,7 +16,7 @@ import {
   Fog,
   Color,
 } from "three";
-import { LOW_QUALITY, shadowMapSize } from "@/game/engine/quality";
+import { LOW_QUALITY, MOBILE_TABLET, shadowMapSize } from "@/game/engine/quality";
 import { selectBudgetLow, selectBudgetTier, useRenderBudget } from "@/game/engine/AdaptiveQuality";
 import { advanceSceneTime, useSceneTime } from "./scene-time";
 import { sceneLighting as light, updateSceneLighting, shadowFocus } from "./lighting";
@@ -66,6 +66,7 @@ export function SceneEnvironment({
   const bounce = useRef<PointLight>(null);
   const nightFill = useRef<DirectionalLight>(null);
   const sun = useRef<DirectionalLight>(null);
+  const shadowAge = useRef(0);
   const hemisphere = useRef<HemisphereLight>(null);
   const ambient = useRef<AmbientLight>(null);
   const low = useRenderBudget(selectBudgetLow);
@@ -81,7 +82,6 @@ export function SceneEnvironment({
     light.shadow.mapSize.set(mapSize, mapSize);
     light.shadow.radius = 2;
     // On adaptive tablets LOW can reuse the shader without redrawing the shadow map.
-    light.shadow.autoUpdate = !low;
     light.shadow.intensity = low ? 0 : 1;
     light.shadow.needsUpdate = !low || !light.shadow.map;
   }, [low, mapSize, stableLighting]);
@@ -115,7 +115,15 @@ export function SceneEnvironment({
     const target = sun.current.target.position;
     if (inside) target.set(0, 0, 0);
     else target.set(player[0], player[1] - 0.83, player[2]);
-    if (!low) shadowFocus(target, light.direction, mapSize);
+    // Keep the sun shader and map allocated, but never redraw shadows for a zero-intensity sun.
+    shadowAge.current += delta;
+    const reuseShadow =
+      MOBILE_TABLET && !useRenderBudget.getState().sharp && shadowAge.current < 1 / 15;
+    sun.current.shadow.autoUpdate = !low && light.intensity > 0 && !reuseShadow;
+    if (sun.current.shadow.autoUpdate) {
+      shadowAge.current = 0;
+      shadowFocus(target, light.direction, mapSize);
+    }
     sun.current.target.updateMatrixWorld();
     sun.current.position.copy(light.direction).multiplyScalar(65).add(sun.current.target.position);
     sun.current.color.copy(light.sun);

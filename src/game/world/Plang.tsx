@@ -1,7 +1,8 @@
 /** @jsxImportSource @/game/jsx */
 import { Text } from "@react-three/drei";
 import { CuboidCollider, RigidBody } from "@react-three/rapier";
-import { useState } from "react";
+import { OutdoorBatch, type OutdoorPart } from "./OutdoorBatch";
+import { useMemo, useState } from "react";
 import * as THREE from "three";
 
 type Measured = THREE.Mesh & { textRenderInfo?: { blockBounds: ArrayLike<number> } };
@@ -69,25 +70,33 @@ export function Plang({
   const postX = w > 1.8 ? w / 2 - 0.15 : 0;
   const postXs = postX ? [-postX, postX] : [0];
   const z0 = mode === "wall" ? depth / 2 : 0;
+  const parts = useMemo(() => {
+    const boxes: OutdoorPart[] = [{ p: [0, cy, z0], s: [w, h, depth], color: board }];
+    for (const side of [-1, 1]) {
+      boxes.push(
+        { p: [0, (side * h) / 2 + cy, z0], s: [w + FRAME, FRAME, depth + 0.03], color: frame },
+        { p: [(side * w) / 2, cy, z0], s: [FRAME, h, depth + 0.03], color: frame },
+      );
+    }
+    if (mode === "post") {
+      const height = cy - h / 2;
+      for (const x of postX ? [-postX, postX] : [0]) {
+        boxes.push(
+          {
+            p: [x, height / 2 + 0.05, -depth / 2 - 0.06],
+            s: [0.12, height + 0.1, 0.12],
+            color: "#6b4a2f",
+          },
+          { p: [x, 0.06, -depth / 2 - 0.06], s: [0.3, 0.12, 0.3], color: "#b8a888" },
+        );
+      }
+    }
+    return boxes;
+  }, [board, cy, depth, frame, h, mode, postX, w, z0]);
   return (
     <group position={position} rotation-y={rotationY}>
+      <OutdoorBatch items={parts} shadows={false} castShadow />
       <group position={[0, cy, z0]}>
-        <mesh castShadow>
-          <boxGeometry args={[w, h, depth]} />
-          <meshStandardMaterial color={board} roughness={0.7} />
-        </mesh>
-        {/* Frame: four thin rails, a shade darker than the board. */}
-        {[
-          [0, h / 2, w + FRAME, FRAME],
-          [0, -h / 2, w + FRAME, FRAME],
-          [-w / 2, 0, FRAME, h],
-          [w / 2, 0, FRAME, h],
-        ].map(([x, y, fw, fh], i) => (
-          <mesh key={i} position={[x!, y!, 0]}>
-            <boxGeometry args={[fw!, fh!, depth + 0.03]} />
-            <meshStandardMaterial color={frame} roughness={0.8} />
-          </mesh>
-        ))}
         {faces.map((ry) => (
           <group key={ry} rotation-y={ry}>
             <Text
@@ -133,32 +142,16 @@ export function Plang({
             </mesh>
           ))}
       </group>
-      {mode === "post" && (
-        <>
+      {mode === "post" && withCollider && (
+        <RigidBody type="fixed" colliders={false}>
           {postXs.map((x) => (
-            <group key={x} position={[x, 0, 0]}>
-              <mesh position={[0, (cy - h / 2) / 2 + 0.05, -depth / 2 - 0.06]} castShadow>
-                <boxGeometry args={[0.12, cy - h / 2 + 0.1, 0.12]} />
-                <meshStandardMaterial color="#6b4a2f" roughness={0.9} />
-              </mesh>
-              <mesh position={[0, 0.06, -depth / 2 - 0.06]}>
-                <boxGeometry args={[0.3, 0.12, 0.3]} />
-                <meshStandardMaterial color="#b8a888" roughness={0.9} />
-              </mesh>
-            </group>
+            <CuboidCollider
+              key={x}
+              args={[0.15, (cy - h / 2) / 2 + 0.1, 0.15]}
+              position={[x, (cy - h / 2) / 2 + 0.1, -depth / 2 - 0.06]}
+            />
           ))}
-          {withCollider && (
-            <RigidBody type="fixed" colliders={false}>
-              {postXs.map((x) => (
-                <CuboidCollider
-                  key={x}
-                  args={[0.15, (cy - h / 2) / 2 + 0.1, 0.15]}
-                  position={[x, (cy - h / 2) / 2 + 0.1, -depth / 2 - 0.06]}
-                />
-              ))}
-            </RigidBody>
-          )}
-        </>
+        </RigidBody>
       )}
     </group>
   );

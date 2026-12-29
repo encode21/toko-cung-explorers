@@ -608,6 +608,17 @@
   border-radius: 2px;
   background: linear-gradient(#252732, #a0886c);
 }
+.battle-face {
+  flex-shrink: 0;
+  width: 48px;
+  height: 48px;
+  overflow: hidden;
+}
+.battle-face img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
 .battle-vitals > div + div {
   flex: 1;
   text-align: left;
@@ -1003,6 +1014,43 @@
 .battle-pad .battle-action:active {
   transform: scale(0.89);
   filter: brightness(1.48);
+}
+.battle-versus {
+  display: flex;
+  align-items: stretch;
+  gap: 10px;
+}
+.battle-versus > div {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  line-height: 1.1;
+}
+.battle-versus > [class^="team"] {
+  min-width: 68px;
+  padding: 2px 8px;
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--side) 24%, transparent);
+}
+.battle-versus .team0 {
+  --side: #35caff;
+}
+.battle-versus .team1 {
+  --side: #ff614e;
+}
+.battle-versus > [data-mine] {
+  box-shadow: inset 0 0 0 2px var(--side);
+}
+.battle-versus small {
+  font-size: 10px;
+  color: #eef1fb;
+  white-space: nowrap;
+}
+.battle-versus b,
+.battle-versus b:last-child {
+  font-size: clamp(16px, 2.9vh, 24px);
+  color: white;
+  font-variant-numeric: tabular-nums;
 }
 .battle-zones {
   display: flex;

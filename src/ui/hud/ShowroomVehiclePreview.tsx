@@ -11,11 +11,11 @@ import {
   type PointerEvent,
 } from "react";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
-import { CarFront, Move, RotateCcw, Wrench, ZoomIn, ZoomOut } from "lucide-react";
+import { Box, CarFront, Move, RotateCcw, Wrench, ZoomIn, ZoomOut } from "lucide-react";
 import { Box3, Vector3, type Group } from "three";
 import type { Dent } from "@/game/vehicles/collision";
 import { OptionalAsset } from "@/game/engine/OptionalAsset";
-import { LOW_QUALITY } from "@/game/engine/quality";
+import { LOW_QUALITY, MOBILE_TABLET } from "@/game/engine/quality";
 import { crumple } from "@/game/vehicles/crumple";
 import { isWoodenTruck } from "@/game/vehicles/engkel";
 import { plateMounts } from "@/game/vehicles/plate-mounts";
@@ -30,7 +30,7 @@ import type { VehicleAppearance } from "@/game/vehicles/thumbnails";
 import type { PreviewModel } from "@/game/showroom/catalog";
 import { visualDefinition } from "@/game/vehicles/definitions";
 import { hasIntegratedBikeWheels, hasMotorcycleBody } from "@/game/vehicles/motorcycles";
-import { GameIconButton } from "@/ui/game-ui/GamePanel";
+import { GameButton, GameIconButton } from "@/ui/game-ui/GamePanel";
 import { VehicleThumbnail } from "./VehicleThumbnail";
 import { GarageVehicleStage, VehicleContactShadow } from "./GarageVehicleStage";
 
@@ -480,7 +480,9 @@ export function ShowroomVehiclePreview({
       current.asset === asset ? { ...current, unavailable: true } : current,
     );
   }, [asset]);
-  const loading = model !== null && !ready && !unavailable;
+  // The garage can prepare the road model without creating a second WebGL context.
+  const [show3D, setShow3D] = useState(variant !== "garage" || !MOBILE_TABLET);
+  const loading = show3D && model !== null && !ready && !unavailable;
   useLayoutEffect(() => {
     if (loading) pointers.current.clear();
     onLoadingChange?.(loading, unavailable);
@@ -579,7 +581,13 @@ export function ShowroomVehiclePreview({
         ) : (
           <CarFront className="showroom-shop-car-fallback" aria-hidden />
         ))}
-      {!unavailable && (
+      {!show3D && model && (
+        <GameButton className="garasi-open-3d" onClick={() => setShow3D(true)}>
+          <Box size={18} aria-hidden />
+          Lihat 3D
+        </GameButton>
+      )}
+      {show3D && !unavailable && (
         <div className="showroom-shop-canvas" aria-hidden="true">
           <OptionalAsset onError={onError}>
             <Canvas

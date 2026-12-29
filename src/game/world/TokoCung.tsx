@@ -1,11 +1,12 @@
 /** @jsxImportSource @/game/jsx */
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
 import { CuboidCollider, RigidBody } from "@react-three/rapier";
 import { WarehouseRack } from "@/game/assets/WarehouseRack";
 import { ThreeFloorBuilding } from "./building/ThreeFloorBuilding";
 import { CommerceAccess } from "./building/CommerceAccess";
 import { GAME_ASSETS } from "@/assets/game-assets";
+import { MOBILE_TABLET } from "@/game/engine/quality";
 import { OptionalModel } from "@/game/world/Model";
 import { Shelf } from "@/game/world/Shelf";
 import { CASHIERS, SHELVES, STORE, WAREHOUSE } from "@/game/world/layout";
@@ -107,11 +108,24 @@ function Floor({
 /** Bangunan Toko Cung: retail area, kasir, dan gudang di belakang (di-batch & di-cull seperti Pegunungan). */
 export function TokoCung() {
   const gl = useThree((s) => s.gl);
+  const prepareInterior = useRef(MOBILE_TABLET);
   // Leaving the city scene from inside the store must not keep the shadow map frozen.
   useEffect(() => () => void (gl.shadowMap.autoUpdate = true), [gl]);
 
-  useFrame(({ gl }) => {
-    const { inside } = useGame.getState();
+  useFrame(({ gl, camera, scene }, delta) => {
+    const { inside, playerPos } = useGame.getState();
+    // Submit the hidden floor's shaders under the same lights before crossing either door.
+    if (prepareInterior.current) {
+      const [x, , z] = playerPos;
+      if (inside) prepareInterior.current = false;
+      else if (Math.abs(x) < 12 && z < STORE.maxZ + 14 && z > WAREHOUSE.minZ - 14 && delta < 0.05) {
+        const floor = scene.getObjectByName("TokoCung-GroundFloor");
+        if (floor) {
+          gl.compile(floor, camera, scene);
+          prepareInterior.current = false;
+        }
+      }
+    }
     // The roof shades the whole interior, so the sun shadow pass (~half the draw calls) is wasted
     // indoors: take one snapshot with the player already inside, then freeze it until they leave.
     if (gl.shadowMap.autoUpdate === inside) {

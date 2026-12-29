@@ -69,6 +69,7 @@ const part = (name) =>
 rubicon.add(part("paint"), part("trim"), part("headlamp"));
 wheel.add(part("rim"), part("tyre"));
 const jeepAssets = {
+  MOBILE_TABLET: false,
   Mesh,
   useGLTF: (url) => ({ scene: url.endsWith("-wheel.glb") ? wheel : rubicon }),
   rental: (paint) => ({ paint, top: "open" }),
@@ -102,6 +103,8 @@ const { VehicleModel } = component("traffic/VehicleModel", {
   isGlbCar: () => true,
   vehicleParts: () => [],
   LOW_QUALITY: true,
+  MOBILE_TABLET: false,
+  useWorkshop: (select) => select({ service: null }),
   RoadBeams: noop,
   OptionalAsset: noop,
   VehicleLights: noop,

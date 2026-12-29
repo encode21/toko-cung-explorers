@@ -29,6 +29,9 @@ const actions = [
   "parry",
   "nade",
 ];
+/** How long a dropped player keeps the slot. Only 1v1 waits, so there it is shared by the whole match. */
+const HOLD = 30000;
+const waits = (m) => m.mode !== "hunt" && m.size === 1;
 const number = (v, limit) => (Number.isFinite(v) ? clamp(v, -limit, limit) : 0);
 function allowed(r, a) {
   const m = r.match;
@@ -57,9 +60,12 @@ export function createArena(send, book) {
       kit: a.kit,
       team: a.team,
     };
-    if (!a.group.gun && book && a.room?.match.phase !== "play") {
-      payload.medals = book.records(a.id);
-      payload.leaders = book.leaders(a.id);
+    if (book && a.room?.match.phase !== "play") {
+      if (a.group.gun) payload.career = book.gunner(a.id);
+      else {
+        payload.medals = book.records(a.id);
+        payload.leaders = book.leaders(a.id);
+      }
     }
     if (!a.room) {
       payload.rooms = [];
@@ -90,9 +96,25 @@ export function createArena(send, book) {
   function pause(m, now) {
     const deadlines = m.players.filter((p) => p.team >= 0 && p.offline).map((p) => p.offline);
     m.pause =
-      m.phase === "play" && m.mode !== "hunt" && deadlines.length
+      m.phase === "play" && waits(m) && deadlines.length
         ? Math.max(0, Math.ceil((Math.min(...deadlines) - now) / 1000))
         : 0;
+  }
+  /** Once per finished gun match. Whoever left early gets nothing. */
+  function settle(m) {
+    if (!book || !m.gun || m.phase !== "done" || m.settled === m.game) return;
+    m.settled = m.game;
+    for (const p of m.players) if (!p.bot && p.team >= 0) book.fought(p, p.team === m.winner);
+  }
+  function newBot(m, team, kit) {
+    let n = 1;
+    while (m.players.some((v) => v.id === "bot-" + n)) n++;
+    return {
+      ...fighter("bot-" + n, "Bot " + n, team, kit),
+      outfit: n % outfits.length,
+      bot: true,
+      ready: true,
+    };
   }
   function leave(a, remove = false) {
     const g = a.group,
@@ -100,7 +122,8 @@ export function createArena(send, book) {
     if (r) {
       const m = r.match,
         p = a.player;
-      m.players = m.players.filter((v) => v !== p);
+      const seat = m.players.indexOf(p);
+      m.players.splice(seat, 1);
       r.inputs.delete(a.id);
       const humans = m.players.filter((v) => !v.bot);
       if (!humans.length) g.rooms.delete(r);
@@ -111,6 +134,26 @@ export function createArena(send, book) {
             if (!m.players.some((v) => !v.waiting)) finish(m, 1, "Kelompok keluar");
           } else if (!m.players.some((v) => v.team === p.team)) {
             finish(m, 1 - p.team, "Lawan keluar");
+            settle(m);
+          } else if (m.gun) {
+            // A bot takes over the body where it stands, so the team keeps its number.
+            const fresh = {
+              deaths: 0,
+              assists: 0,
+              heads: 0,
+              best: 0,
+              badges: {},
+              use: 0,
+              offline: 0,
+            };
+            m.players.splice(seat, 0, {
+              ...p,
+              dealt: 0,
+              objectives: 0,
+              ...fresh,
+              connection: undefined,
+              ...newBot(m, p.team, p.kit),
+            });
           }
         }
         pause(m, Date.now());
@@ -153,6 +196,7 @@ export function createArena(send, book) {
     a.ws = ws;
     ws.arena = a;
     if (a.player) {
+      if (a.player.offline) a.player.spare = a.player.offline - Date.now();
       a.player.offline = 0;
       a.player.connection = connection;
       pause(a.room.match, Date.now());
@@ -166,8 +210,9 @@ export function createArena(send, book) {
     a.ws = null;
     if (!a.room || a.room.match.phase !== "play") return leave(a, true);
     a.room.inputs.delete(a.id);
-    a.player.offline = Date.now() + 30000;
-    pause(a.room.match, Date.now());
+    const m = a.room.match;
+    a.player.offline = Date.now() + (waits(m) ? (a.player.spare ?? HOLD) : HOLD);
+    pause(m, Date.now());
     notify(a.group);
   }
   function join(a, r) {
@@ -230,6 +275,8 @@ export function createArena(send, book) {
         use: d.use === true,
         crouch: d.crouch === true,
         lean: Math.sign(number(d.lean, 1)),
+        // The step on screen when this was sent. combat.mjs limits how far back it may lie.
+        view: Number.isFinite(d.view) ? d.view : undefined,
       });
       return;
     }
@@ -326,15 +373,9 @@ export function createArena(send, book) {
       const count = (t) => m.players.filter((v) => v.team === t).length;
       if (m.players.length >= gunRoomLimit || count(0) + count(1) >= 2 * gunTeamSize)
         return state(a, "Ruang atau kedua tim sudah penuh.");
-      let n = 1;
-      while (m.players.some((v) => v.id === "bot-" + n)) n++;
-      const kit = Math.floor(Math.random() * 4);
-      m.players.push({
-        ...fighter("bot-" + n, "Bot " + n, count(0) <= count(1) ? 0 : 1, kit),
-        outfit: n % outfits.length,
-        bot: true,
-        ready: true,
-      });
+      const team = [0, 1].includes(d.team) ? d.team : count(0) <= count(1) ? 0 : 1;
+      if (count(team) >= gunTeamSize) return state(a, "Tim itu sudah penuh.");
+      m.players.push(newBot(m, team, Math.floor(Math.random() * 4)));
     } else if (
       host &&
       d.action === "level" &&
@@ -362,6 +403,7 @@ export function createArena(send, book) {
         return state(a, "Tunggu semua pemain siap.");
       m.game++;
       m.pause = 0;
+      for (const v of m.players) v.spare = HOLD;
       start(m);
     } else if (
       host &&
@@ -418,6 +460,7 @@ export function createArena(send, book) {
           r.inputs.clear();
           r.brains.clear();
         }
+        settle(m);
         if (m.phase === "done" || stage !== m.stage) notify(g);
         else if (frame % 2 === 0) for (const p of m.players) state(g.members.get(p.id));
       }

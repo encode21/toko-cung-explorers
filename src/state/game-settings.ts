@@ -10,6 +10,8 @@ export interface GameSettings {
   carSteering: SteeringMode;
   bikeSteering: SteeringMode;
   cameraSensitivity: number;
+  /** Multiplies the camera while aiming a gun. */
+  aimSensitivity: number;
   joystickSensitivity: number;
   uiSize: "compact" | "comfortable";
   hudStyle: "classic" | "modern";
@@ -28,6 +30,7 @@ export const useGameSettings = create<
       carSteering: "wheel",
       bikeSteering: "analog",
       cameraSensitivity: 1,
+      aimSensitivity: 1,
       joystickSensitivity: 1,
       uiSize: "compact",
       hudStyle: "modern",

@@ -41,6 +41,63 @@ Pilih **Dewasa** di katalog Feniks Emas untuk melihat ukuran barunya. Ukuran tel
 
 Buka **Info Pet** untuk melihat perubahan bentuk Naga Biru dari bayi hingga dewasa. Saat Naga Biru mencapai level 30, pilih **Tunggangi** di luar ruangan lalu ketuk **Terbang**. Naga Biru yang sudah kamu miliki tetap menyimpan level dan aksesorinya.
 
+### Berkendara di tablet
+
+- Game-Fix: Saat berkendara di tablet, kendaraan warga dan pejalan kaki di sekitar persimpangan kini lebih ringan ditampilkan.
+- Game-Fix: Tampilan mobil dan jalan di sekitar JPO Toko Cung kini lebih ringan saat berkendara di tablet.
+
+Detail kecil pada gedung dan kendaraan di kejauhan muncul saat kamu mendekat. Pilihan grafis, warna mobil, velg, dan rem yang sudah dipasang tetap tersimpan.
+
+### Badge, papan skor, dan bot Gun
+
+- Game-New: Eliminasi di Gun kini memunculkan badge seperti Double Kill, Triple Kill, dan Chain Headshot.
+- Game-New: Buka Prestasi di lobi Gun untuk melihat rekor dan semua badge yang sudah kamu dapat.
+- Game-New: Daftar eliminasi tampil di kanan atas. Tahan Tab atau ketuk skor untuk papan skor pemain.
+- Game-New: Assist kini dihitung untuk pemain yang ikut melukai lawan.
+- Game-New: HP di Capture Point dan Deathmatch pulih perlahan setelah 5 detik tidak terkena serangan.
+- Game-New: Di layar sentuh, bidikan melambat saat melewati lawan supaya lebih mudah mengenai sasaran.
+- Game-Fix: Bot di semua level bergerak lebih luwes, dan bot Normal serta Sulit berlari dan berlindung.
+- Game-Fix: Tembakan yang tepat di layar kini lebih konsisten mengenai lawan saat koneksi lambat.
+- Game-Fix: Gerak di Gun kini lebih pelan, dengan kecepatan lari turun sekitar 20%.
+- Game-Fix: Shotgun lebih kuat dari jarak dekat.
+- Game-Fix: Saat menambah bot, kini kamu memilih tim Red atau Blue dan langsung melihat daftarnya.
+- Game-Fix: Bot menggantikan pemain yang keluar dari pertandingan tim.
+- Game-Fix: Pemain yang tumbang kini hanya bisa menonton rekan setim.
+
+Target Deathmatch mengikuti jumlah pemain: 20 eliminasi untuk 1 atau 2 pemain per tim, naik 10 untuk tiap pemain berikutnya, sampai 50 di 5 lawan 5. Rekor tersimpan setelah pertandingan selesai, termasuk pertandingan melawan bot.
+
+### Lava, tembakan, dan aturan arena
+
+- Game-New: Lava di Gua Kaldera kini mengalir, bergelombang, bergelembung, dan menyembur di sisi jalur.
+- Game-New: Peluru memercik di logam, menyerpihkan kayu, dan menerbangkan debu di batu atau pasir.
+- Game-New: Peluru lawan yang lewat dekat kepala kini terdengar, dan granat di dekatmu mengguncang layar.
+- Game-New: Atur Sensitivitas bidik terpisah dari Sensitivitas kamera di Pengaturan.
+- Game-Fix: Capture Point dan Deathmatch kini selesai dalam 8 menit, dan ronde Elimination dalam 90 detik.
+- Game-Fix: Pertandingan tim kini tetap berjalan saat ada pemain yang terputus.
+- Game-Fix: Sensitivitas kamera kini berlaku di arena Gun dan Sword.
+- Game-Fix: Lava dan jalur api tidak bisa lagi ditangkis.
+- Game-Fix: Papan skor kini memisahkan Tim kamu dan Lawan, dengan sisa waktu di tengah.
+- Game-Fix: Kartu HP di arena kini memakai foto profilmu.
+- Game-Fix: Di mode Gun, bar HP di atas kepala kini hanya untuk lawan, dan rekan setim cukup dengan nama.
+
+Saat waktu habis di Capture Point atau Deathmatch, skor tertinggi menang. Di Elimination, tim dengan pemain terbanyak memenangkan ronde, lalu dihitung dari sisa HP. Hasilnya bisa seri, dan Elimination berakhir paling lama setelah tujuh ronde.
+Di pertandingan 1 lawan 1, permainan menunggu lawan yang terputus paling lama 30 detik sepanjang pertandingan. Di pertandingan tim, karakter yang terputus tetap bisa tertembak.
+
+### Mobil dan jalanan di tablet
+
+- Game-Fix: Mobil, velg dan rem kini lebih ringan ditampilkan di tablet, termasuk saat kamera menghadap Toko Cung, dealer dan pasar.
+- Game-Fix: Game menyiapkan tampilan pickup dan jip Bromo lebih awal untuk mengurangi jeda saat kendaraan pertama kali muncul.
+
+Di tablet, detail mobil pajangan, kios dan buah kembali terlihat saat kamu mendekat. Saat kualitas grafis rendah atau detail jauh dikurangi, game mengutamakan detail warga yang sedang kamu ajak bicara. Pilihan velg, rem, cat dan body kit tetap tersimpan.
+
+### Garasi dan Toko Cung di tablet
+
+- Game-New: Di tablet, ketuk **Lihat 3D** di Garasi untuk memutar dan memperbesar kendaraan.
+- Game-Fix: Membuka Garasi dan memanggil kendaraan kini lebih ringan di tablet.
+- Game-Fix: Di tablet, permainan lebih lancar saat melewati kerumunan di depan Toko Cung dan masuk ke toko.
+
+Di **Kendaraanku**, pilih mobil atau motor lalu ketuk **Panggil** tanpa perlu membuka tampilan 3D. Kalau kamu memilih **Lihat 3D**, tampilan itu tetap aktif sampai Garasi ditutup.
+
 ### Nila, kucing biru
 
 - Game-New: Nila hadir di Taman Kucing dengan kalung kecil Toko Cung dan dua trik khas.

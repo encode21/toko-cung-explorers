@@ -15,11 +15,30 @@ import { nextStep } from "./routes.mjs";
 // A bot only produces the same inputs a player sends. Movement, ammo and hits stay in combat.mjs.
 // Easy, normal, hard. react: seconds before the first shot. sway: aim error in radians, plus extra
 // while a target is new. turn: how fast it swings round. rest: how long it lets go of the trigger.
+// still: how often it stops to shoot instead of sidestepping. dodge: chance to dash when hit.
+// cover: breaks away to reload or recover. slide: chance to slide into a fight.
 const skill = [
-  { react: 1.15, sway: 0.1, extra: 0.2, settle: 0.5, turn: 2.2, rest: 0.45, nade: 0 },
-  { react: 0.7, sway: 0.056, extra: 0.13, settle: 0.9, turn: 3.4, rest: 0.05, nade: 14 },
-  { react: 0.38, sway: 0.03, extra: 0.09, settle: 1.4, turn: 5, rest: -0.35, nade: 9 },
-];
+  { react: 1.15, sway: 0.09, extra: 0.2, settle: 0.5, turn: 2.2, rest: 0.2, nade: 0, still: 0.35 },
+  {
+    react: 0.7,
+    sway: 0.056,
+    extra: 0.13,
+    settle: 0.9,
+    turn: 3.4,
+    rest: 0.05,
+    nade: 14,
+    still: 0.25,
+  },
+  { react: 0.38, sway: 0.03, extra: 0.09, settle: 1.4, turn: 5, rest: -0.35, nade: 9, still: 0.1 },
+].map((s, i) => ({
+  ...s,
+  run: i > 0,
+  cover: i > 0,
+  dodge: [0, 0.35, 0.7][i],
+  slide: [0, 0.2, 0.5][i],
+}));
+/** The distance each weapon likes to fight at. */
+const reach = [18, 11, 5, 24, 14];
 const turn = (from, to, limit) =>
   from + clamp(Math.atan2(Math.sin(to - from), Math.cos(to - from)), -limit, limit);
 
@@ -40,6 +59,16 @@ export function newBrain(yaw) {
     rethink: 0,
     nade: 5 + Math.random() * 6,
     t: Math.random() * 9,
+    way: Math.random() < 0.5 ? 1 : -1,
+    step: 1,
+    swap: 0,
+    move: yaw,
+    spot: null,
+    hide: null,
+    hideT: 0,
+    shy: 0,
+    last: null,
+    hit: 0,
   };
 }
 
@@ -79,6 +108,23 @@ function walk(m, p, b, x, z) {
   return to && distance(to, p) > 0.1 ? Math.atan2(to.x - p.x, p.z - to.z) : steer(m, p, b, x, z);
 }
 
+/** The nearest spot a few steps away that `foe` cannot see, or null. */
+function shelter(m, p, foe) {
+  const from = { x: foe.x, y: foe.y + 1.42, z: foe.z };
+  for (const far of [2.5, 4.5, 7])
+    for (let i = 0; i < 10; i++) {
+      const a = p.yaw + Math.PI + (i % 2 ? -1 : 1) * Math.ceil(i / 2) * (Math.PI / 5);
+      const dir = { x: Math.sin(a), y: 0, z: -Math.cos(a) };
+      const to = { x: p.x + dir.x * far, z: p.z + dir.z * far };
+      if (Math.abs(to.x) > m.map.wall - 1 || Math.abs(to.z) > m.map.depth - 1) continue;
+      if (rayMap(m.map, { x: p.x, y: p.y + 0.5, z: p.z }, dir) < far + 0.5) continue;
+      const t = { x: to.x - from.x, y: p.y + 1.1 - from.y, z: to.z - from.z };
+      const d = Math.max(0.1, Math.hypot(t.x, t.y, t.z));
+      if (rayMap(m.map, from, { x: t.x / d, y: t.y / d, z: t.z / d }) < d) return to;
+    }
+  return null;
+}
+
 /** Where the mode wants this bot: a zone to take or hold, a site, or the bomb itself. */
 function duty(m, p, b) {
   const mates = m.players.filter((v) => v.team === p.team && v.hp > 0);
@@ -116,7 +162,7 @@ function duty(m, p, b) {
 export function think(m, p, b) {
   b.t += DT;
   const s = skill[m.level ?? 2];
-  const foes = m.players.filter((v) => v.team === 1 - p.team && v.hp > 0 && !v.offline);
+  const foes = m.players.filter((v) => v.team === 1 - p.team && v.hp > 0);
   const eye = { x: p.x, y: p.y + 1.42, z: p.z };
   const far = (v) => Math.hypot(v.x - p.x, v.y - p.y, v.z - p.z);
   // A peeking body shows its head and shoulders beside the cover.
@@ -144,27 +190,65 @@ export function think(m, p, b) {
 
   const w = weapons[p.slot ? 4 : p.kit];
   const press = {};
-  const reach = Math.min(w.range * 0.55, 17);
+  const want = reach[p.slot ? 4 : p.kit];
   const post = duty(m, p, b);
   const objective = post && !(distance(post, p) < post.r && p.y < 1) ? { ...post, y: 0 } : null;
   const job = usable(m, p);
   // Finish the bomb unless someone is in view. With the fuse nearly out there is no choice.
   const use = !!job && (!visible || (job === "defuse" && m.bomb.ttl < 9));
   const go = objective ?? foe;
+  if (visible) b.last = { x: visible.x, z: visible.z, t: b.t };
+  const fresh = b.last && b.t - b.last.t < 1.6;
+  // Sidestep for an uneven while, then change side or stand for a few shots.
+  // A spot from the previous zone or site is no use here.
+  if (b.spot && (!post || distance(b.spot, post) > post.r)) b.spot = null;
+  if ((b.swap -= DT) <= 0) {
+    b.swap = 0.45 + Math.random() * 0.9;
+    b.step *= -1;
+    b.way = Math.random() < s.still ? 0 : b.step;
+    const r = Math.random() * (post?.r ?? 0) * 0.8,
+      a = Math.random() * Math.PI * 2;
+    // Wander inside the zone while nobody is around, with pauses.
+    if (post && (visible || !b.spot || Math.random() < 0.4))
+      b.spot = { x: post.x + Math.sin(a) * r, z: post.z + Math.cos(a) * r };
+  }
+  // Break away to reload or to recover, for a moment and not over and over.
+  b.shy -= DT;
+  b.hideT -= DT;
+  if (s.cover && visible && !use && b.shy <= 0 && (p.reload > 0 || p.hp < 35)) {
+    b.hide = shelter(m, p, visible);
+    b.hideT = p.reload > 0 ? p.reload + 0.3 : 2.5;
+    b.shy = 7;
+  }
+  if (b.hideT <= 0) b.hide = null;
   let heading = null;
+  const toward = (to) => steer(m, p, b, to.x, to.z);
   if (use) b.fly = b.stuck = 0;
+  else if (b.hide) heading = distance(b.hide, p) > 0.5 ? toward(b.hide) : null;
   else if (objective) heading = walk(m, p, b, post.x, post.z);
-  else if (!post && foe && (!visible || far(foe) > reach)) heading = walk(m, p, b, foe.x, foe.z);
-  else if (visible || post) {
-    // Keep moving under fire: around the zone while holding it, else around the opponent.
-    const way = Math.sin(b.t * 1.3) > 0 ? 1.5 : -1.5;
-    if (post) {
-      const r = post.r * 0.85;
-      heading = steer(m, p, b, post.x + Math.sin(b.t * 1.7) * r, post.z + Math.cos(b.t * 1.7) * r);
-    } else {
-      const a = Math.atan2(foe.x - p.x, p.z - foe.z) + way;
-      heading = steer(m, p, b, p.x + Math.sin(a) * 4, p.z - Math.cos(a) * 4);
+  else if (post) heading = b.spot && distance(b.spot, p) > 0.6 ? toward(b.spot) : null;
+  else if (foe && (!visible || far(foe) > want * 1.6)) heading = walk(m, p, b, foe.x, foe.z);
+  else if (visible) {
+    // Close in or back off towards the range this weapon likes, while stepping sideways.
+    const gap = clamp((far(foe) - want) / 5, -1, 1);
+    const push = Math.abs(gap) > 0.35 ? gap : 0;
+    if (b.way || push) {
+      const a = Math.atan2(foe.x - p.x, p.z - foe.z) + Math.atan2(b.way, push);
+      heading = toward({ x: p.x + Math.sin(a) * 3, z: p.z - Math.cos(a) * 3 });
     }
+  }
+  if (heading !== null) {
+    // Give mates some room, and turn like a body instead of snapping to a new course.
+    let x = Math.sin(heading),
+      z = -Math.cos(heading);
+    for (const v of m.players) {
+      const d = v !== p && v.team === p.team && v.hp > 0 ? distance(v, p) : 9;
+      if (d < 1.7 && d > 0.01) {
+        x += ((p.x - v.x) / d) * (1.7 - d) * 0.6;
+        z += ((p.z - v.z) / d) * (1.7 - d) * 0.6;
+      }
+    }
+    b.move = heading = turn(b.move, Math.atan2(x, -z), 13 * DT);
   }
 
   if (visible) {
@@ -179,7 +263,9 @@ export function think(m, p, b) {
   } else {
     // Running boots give a position away. The easy bot does not listen.
     const heard = !m.map.air && s.nade > 0 && foes.find((v) => loud(v) && far(v) < 15);
-    const look = heard ? Math.atan2(heard.x - p.x, p.z - heard.z) : heading;
+    // Keep the gun on the corner where someone just disappeared.
+    const watch = heard || (fresh && b.last);
+    const look = watch ? Math.atan2(watch.x - p.x, p.z - watch.z) : heading;
     if (look !== null) b.yaw = turn(b.yaw, look, 5 * DT);
     b.pitch = turn(b.pitch, 0, 3 * DT);
   }
@@ -207,7 +293,10 @@ export function think(m, p, b) {
     b.fly = 1.3;
   b.fly = Math.max(0, b.fly - DT);
   if (b.fly > 0 && grounded) press.jump = true;
-  if (p.flash > 0 && p.moveCD <= 0 && Math.sin(b.t * 7) > 0.2) press.dash = true;
+  // One roll per hit taken, and one when a fight starts at a run.
+  if (p.flash > b.hit && Math.random() < s.dodge && heading !== null) press.dash = true;
+  b.hit = p.flash;
+  if (visible && b.seen <= DT * 1.5 && p.speed > 7 && Math.random() < s.slide) press.slide = true;
 
   if (!visible && p.ammo[p.slot] < w.ammo * 0.5 && p.reload <= 0) press.reload = true;
   const seen = visible && body(visible);
@@ -238,10 +327,12 @@ export function think(m, p, b) {
     z,
     yaw: b.yaw,
     pitch,
-    run: !visible,
+    run: s.run && (!visible || !!b.hide),
+    crouch: s.cover && !!visible && heading === null && !use && far(visible) > 9,
     jump: b.fly > 0,
     use,
     fire: fire && !press.nade,
-    aim: true,
+    // Aiming slows the legs, so only raise the sights for a target that is not right here.
+    aim: !!visible && !b.hide && far(visible) > 6,
   };
 }

@@ -19,6 +19,16 @@ import { ElementalWeapons } from "./Weapons";
 import { controls } from "./input";
 
 const teamColors = ["#35caff", "#ff614e"];
+/** A name in the team colour is enough for a mate. The bar marks someone to shoot. */
+function Mate({ p }: { p: Fighter }) {
+  return (
+    <Billboard position-y={2}>
+      <Text fontSize={0.21} color={teamColors[p.team]!} outlineWidth={0.023} outlineColor="#261b31">
+        {p.name}
+      </Text>
+    </Billboard>
+  );
+}
 function Health({ p, y }: { p: Mob | Fighter; y: number }) {
   const w = Math.max(0, p.hp / p.max);
   return (
@@ -172,6 +182,7 @@ export function Hero({
   splash,
   still,
   mine,
+  mate,
   dungeon,
   gun,
   position,
@@ -181,6 +192,8 @@ export function Hero({
   splash?: Effect | undefined;
   still: boolean;
   mine: boolean;
+  /** On your side in a gun match. */
+  mate: boolean;
   dungeon: boolean;
   gun: boolean;
   /** Your own predicted position, when you see yourself. */
@@ -461,7 +474,7 @@ export function Hero({
         </group>
       </group>
       {!dungeon && fall.fresh && p.hp <= 0 && <Shards color={teamColors[p.team]!} />}
-      {!self && p.hp > 0 && <Health p={p} y={2} />}
+      {!self && p.hp > 0 && (mate ? <Mate p={p} /> : <Health p={p} y={2} />)}
       {p.hp > 0 && (p.parry > 0 || p.shield > 0 || (!dungeon && !splash && p.flash > 0)) && (
         <mesh position-y={0.94}>
           <icosahedronGeometry args={[1.04, 1]} />

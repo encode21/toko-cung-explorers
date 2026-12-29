@@ -181,6 +181,26 @@ export function sound(kind: string, kit: number, own: boolean, ear?: Ear) {
     source.start();
     return;
   }
+  if (kind === "whizz") {
+    // The crack of a passing round, falling in pitch as it leaves.
+    const source = ctx.createBufferSource(),
+      filter = ctx.createBiquadFilter(),
+      gain = ctx.createGain(),
+      pan = ctx.createStereoPanner(),
+      at = ctx.currentTime;
+    source.buffer = shot(ctx, 1);
+    source.playbackRate.value = 1.5 + Math.random() * 0.3;
+    filter.type = "bandpass";
+    filter.Q.value = 2.2;
+    filter.frequency.setValueAtTime(5200, at);
+    filter.frequency.exponentialRampToValueAtTime(1300, at + 0.13);
+    gain.gain.setValueAtTime(0.5 * near, at);
+    gain.gain.exponentialRampToValueAtTime(0.0001, at + 0.15);
+    pan.pan.value = (ear?.pan ?? 0) * 0.9;
+    source.connect(filter).connect(gain).connect(pan).connect(bus);
+    source.start(at, 0, 0.16);
+    return;
+  }
   if (kind === "step") {
     const source = ctx.createBufferSource(),
       filter = ctx.createBiquadFilter(),
@@ -195,6 +215,27 @@ export function sound(kind: string, kit: number, own: boolean, ear?: Ear) {
     pan.pan.value = own ? 0 : (ear?.pan ?? 0) * 0.85;
     source.connect(filter).connect(gain).connect(pan).connect(bus);
     source.start(0, 0, 0.12);
+    return;
+  }
+  if (kind === "badge") {
+    // A short rising call. Rarer badges climb further.
+    for (let i = 0; i <= Math.min(kit, 3); i++) {
+      const at = ctx.currentTime + 0.1 + i * 0.075;
+      for (const [ratio, level] of [
+        [1, 0.075],
+        [1.5, 0.04],
+      ] as const) {
+        const osc = ctx.createOscillator(),
+          gain = ctx.createGain();
+        osc.type = "square";
+        osc.frequency.value = 392 * ratio * 2 ** ((i * 4) / 12);
+        gain.gain.setValueAtTime(level, at);
+        gain.gain.exponentialRampToValueAtTime(0.0001, at + 0.24);
+        osc.connect(gain).connect(bus);
+        osc.start(at);
+        osc.stop(at + 0.24);
+      }
+    }
     return;
   }
   if (kind === "reload") {

@@ -26,6 +26,17 @@
   border-radius: 0;
 }
 
+.garasi-preview .garasi-open-3d {
+  position: absolute;
+  bottom: max(16px, env(safe-area-inset-bottom));
+  min-height: 44px;
+  padding-inline: 16px;
+}
+
+.garasi-preview .showroom-shop-stage:has(.garasi-open-3d) > img {
+  padding: 24px 5% calc(56px + max(16px, env(safe-area-inset-bottom)));
+}
+
 .garasi-loader {
   position: absolute;
   inset: 0;

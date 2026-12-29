@@ -365,6 +365,21 @@ export function GameSettingsPanel() {
           </label>
           <label className="settings-slider">
             <span className="settings-slider-label">
+              <span>Sensitivitas bidik</span>
+              <span>{settings.aimSensitivity.toFixed(1)}×</span>
+            </span>
+            <input
+              aria-label="Sensitivitas bidik"
+              type="range"
+              min="0.4"
+              max="2"
+              step="0.1"
+              value={settings.aimSensitivity}
+              onChange={(event) => settings.update({ aimSensitivity: +event.target.value })}
+            />
+          </label>
+          <label className="settings-slider">
+            <span className="settings-slider-label">
               <span>Sensitivitas analog</span>
               <span>{settings.joystickSensitivity.toFixed(1)}×</span>
             </span>

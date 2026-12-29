@@ -56,6 +56,11 @@ export type Fighter = Point & {
   killer: string;
   wounds: { by: string; kit: number; hits: number; heads: number; amount: number; far: number }[];
   immune: number;
+  /** Gun match totals. Missing before the first match of a room. */
+  deaths?: number;
+  assists?: number;
+  heads?: number;
+  badges?: Record<string, number>;
   nadeCD: number;
   /** Seconds spent planting or defusing. */
   use: number;
@@ -112,6 +117,9 @@ export type Effect = Point & {
   /** Who was struck. */
   to?: string | null;
   head?: boolean;
+  /** The weapon behind an "out" in a gun match, and the badges it earned. */
+  kit?: number;
+  badges?: string[];
   /** Where each bullet stopped, then 1 when it stopped in a fighter. */
   ends?: [x: number, y: number, z: number, body: number][];
 };
@@ -128,6 +136,7 @@ export type Winner = Pick<
   dealt: number;
   healed: number;
   objectives: number;
+  badges?: Record<string, number>;
 };
 // Horizontal fractions shared by the 3D lineup and the HUD nameplates.
 export const podiumX = (rank: number) => [0, -0.19, 0.19, -0.38, 0.38][rank] ?? 0;
@@ -172,6 +181,16 @@ export type Snapshot = {
   kit?: number;
   outfit?: number;
   room: Match | null;
+  career?: {
+    matches: number;
+    wins: number;
+    kills: number;
+    deaths: number;
+    assists: number;
+    heads: number;
+    best: number;
+    badges: Record<string, number>;
+  };
   medals?: { level: number; stage: number; ticks: number }[];
   leaders?: { name: string; points: number; count: number; ticks: number; mine: boolean }[];
   error?: string;
@@ -223,12 +242,16 @@ export const useArena = create<{
   finale: false,
   scope: -1,
 }));
+/** The newest snapshot, so an input can tell the relay which step was on screen. */
+export const latest = { tick: 0, at: 0 };
 let finaleTimer: ReturnType<typeof setTimeout> | undefined;
 export function arenaMessage(data: Snapshot | null) {
   // Save the result immediately, but keep the field mounted for the final impact.
   const previous = useArena.getState();
   const before = previous.data?.room;
   const room = data?.room;
+  latest.tick = room?.roundTick ?? 0;
+  latest.at = performance.now();
   // The relay only names these maps, see arena.mjs.
   if (room?.field && fields[room.field]) room.map = fields[room.field]!;
   const wipe =
@@ -266,6 +289,13 @@ export function observer(room: Match, id: string, watch: number) {
     if (room.phase === "done" && room.winner === 1)
       return room.players.find((v) => v.fellAt === room.roundTick) ?? own;
   }
-  const alive = room.players.filter((v) => v.team >= 0 && !v.waiting && v.hp > 0);
+  const alive = room.players.filter(
+    (v) =>
+      v.team >= 0 &&
+      !v.waiting &&
+      v.hp > 0 &&
+      // Watching the other side would tell your team where they are.
+      !(room.gun && own && own.team >= 0 && v.team !== own.team),
+  );
   return alive.length ? alive[watch % alive.length] : own;
 }

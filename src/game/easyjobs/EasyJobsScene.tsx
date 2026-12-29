@@ -1,4 +1,5 @@
 /** @jsxImportSource @/game/jsx */
+import { StaticVehicleDetail, TabletDetail } from "@/game/world/TabletDetail";
 import { ENGKEL_YELLOW } from "@/game/vehicles/engkel";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useFrame } from "@react-three/fiber";
@@ -124,17 +125,19 @@ function FruitTree({
   ];
   return (
     <group position={[x, 0, z]}>
-      {ready &&
-        spots.map((p, i) =>
-          mango ? (
-            <Mango key={i} position={p} tilt={(i % 3) * 0.2 - 0.2} />
-          ) : (
-            <group key={i}>
-              <Rambutan position={p} />
-              <Rambutan position={[p[0] + 0.18, p[1] - 0.08, p[2] + 0.1]} />
-            </group>
-          ),
-        )}
+      <TabletDetail distance={36}>
+        {ready &&
+          spots.map((p, i) =>
+            mango ? (
+              <Mango key={i} position={p} tilt={(i % 3) * 0.2 - 0.2} />
+            ) : (
+              <group key={i}>
+                <Rambutan position={p} />
+                <Rambutan position={[p[0] + 0.18, p[1] - 0.08, p[2] + 0.1]} />
+              </group>
+            ),
+          )}
+      </TabletDetail>
     </group>
   );
 }
@@ -179,15 +182,17 @@ export function EasyJobsScene() {
           args={MARKET_TRUCK.collision.half}
           position={[0, MARKET_TRUCK.collision.centerY, 0]}
         />
-        <VehicleModel kind="truck" emptyBed cargoOpen color={ENGKEL_YELLOW} />
-        {[-0.35, 0.35].map((x) =>
-          [-2.44, -1.84].map((z) => (
-            <mesh key={`${x}:${z}`} position={[x, 1.185, z]} castShadow>
-              <boxGeometry args={[0.55, 0.45, 0.5]} />
-              <meshStandardMaterial color="#c9a46a" />
-            </mesh>
-          )),
-        )}
+        <StaticVehicleDetail model="truck" color={ENGKEL_YELLOW}>
+          <VehicleModel kind="truck" emptyBed cargoOpen color={ENGKEL_YELLOW} />
+          {[-0.35, 0.35].map((x) =>
+            [-2.44, -1.84].map((z) => (
+              <mesh key={`${x}:${z}`} position={[x, 1.185, z]} castShadow>
+                <boxGeometry args={[0.55, 0.45, 0.5]} />
+                <meshStandardMaterial color="#c9a46a" />
+              </mesh>
+            )),
+          )}
+        </StaticVehicleDetail>
       </RigidBody>
       <Plang
         mode="post"

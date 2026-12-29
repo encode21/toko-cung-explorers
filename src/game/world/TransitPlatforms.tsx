@@ -1,4 +1,5 @@
 /** @jsxImportSource @/game/jsx */
+import { fixedCityBounds } from "./visual-matrices";
 import { RigidBody, CuboidCollider } from "@react-three/rapier";
 import { BridgeLights, BridgeLightingClock } from "./BridgeLights";
 import { BRT_BRIDGE, BRT_LEGS, BRT_WIDTH, BRT_PLATFORM, BRT_STOPS } from "./transjakarta";
@@ -70,7 +71,7 @@ function Flight({
 // Local +Z is the bridge end. Both side flights meet the same level deck as the centre ramp.
 function PlatformColliders({ linked }: { linked: boolean }) {
   return (
-    <RigidBody type="fixed" colliders={false}>
+    <RigidBody {...fixedCityBounds}>
       <CuboidCollider args={[width / 2, height / 2, length / 2]} position={[0, height / 2, 0]} />
       <CuboidCollider args={[1.6, 0.46, 5.225]} position={[0, roof + 0.46, 1.075]} />
       <CuboidCollider args={[1.29, 1.5, 1.05]} position={[0, 2.14, -5.2]} />

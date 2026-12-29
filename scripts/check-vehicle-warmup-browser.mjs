@@ -200,12 +200,15 @@ async function checkTablet() {
   assert(high.casters > auto.casters);
   await page.evaluate(() => window.warmupQA.settings.setState({ graphics: "AUTO" }));
   assert.deepEqual(await carStats(), auto);
-  // A garage preview uses a separate canvas. The street should already have the selected GLB.
+  // The road model must be ready even if the player never opens the 3D preview.
   for (const [model, file] of [
     ["cung-rx7", "mazda-rx7-lite.glb"],
     ["cung-eclipse", "ducati-v4r-lite.glb"],
+    ["cung-raptor", "ford-f150-raptor.glb"],
   ]) {
     await page.evaluate((model) => window.warmupQA.preview(model), model);
+    await page.getByRole("button", { name: "Lihat 3D" }).waitFor();
+    assert.equal(await page.locator(".garasi-preview canvas").count(), 0);
     await page.waitForFunction((file) => {
       const { pending, deferred } = window.warmupQA.warm.getState();
       return ![...pending, ...deferred].some((a) => a.url.includes(file));
@@ -226,6 +229,19 @@ async function checkTablet() {
     assert.deepEqual(await page.evaluate(() => window.warmupQA.uploads), {});
     console.log("Tablet summon from garage", model, await stats(page));
   }
+  assert.equal(
+    await page.evaluate(
+      () =>
+        window.warmupQA.scene
+          .getObjectByName("ride-visual-cung-raptor")
+          ?.getObjectByName("gt-body-trim")?.castShadow,
+    ),
+    false,
+  );
+  await page.evaluate(() => window.warmupQA.preview("cung-raptor"));
+  await page.getByRole("button", { name: "Lihat 3D" }).click();
+  await page.locator(".garasi-preview [data-showroom-preview]").waitFor();
+  await page.evaluate(() => window.warmupQA.closePreview());
   // Moving past the market and park should only reveal the already prepared districts.
   for (const [x, visible] of [
     [-32, false],
@@ -252,7 +268,7 @@ try {
     // A fast lobby can already have the entire phone entry list cached before the scene mounts.
     let page = await open(
       device,
-      process.env.COLD ? "?worldTime=22:00" : "?warm&skipLobby&worldTime=22:00",
+      process.env.COLD ? "?worldTime=22:00" : "?warm&skipLobby&worldTime=22:00&weather=rain",
     );
     const started = Date.now();
     if (!process.env.COLD) {

@@ -1,5 +1,5 @@
 /** @jsxImportSource @/game/jsx */
-import { useEffect, useLayoutEffect, useMemo } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
 import type { Object3D } from "three";
 import type { VehiclePart } from "../vehicles";
@@ -14,9 +14,11 @@ import { sceneLighting } from "../../time/lighting";
 import { visualDefinition, type VehicleDefinition } from "../../vehicles/definitions";
 import { CabinSteering } from "./CabinSteering";
 import { clearCabinGlass } from "../../player/cabin-camera";
-import { FAST_TABLET, LOW_QUALITY } from "../../engine/quality";
+import { FAST_TABLET, LOW_QUALITY, MOBILE_TABLET } from "../../engine/quality";
+import { useRenderBudget } from "../../engine/AdaptiveQuality";
 import { useGameSettings } from "@/state/game-settings";
 import { isVehicleMesh, type WheelSetup } from "./rims";
+import { batchWheels } from "./wheel-batches";
 import { useVehicleAsset } from "./vehicle-memory";
 import { carPath, carDoors, makeCar, trafficCarPath, type Lamps, type GlbCarModel } from "./car";
 
@@ -35,6 +37,7 @@ export function GlbCar({
   setup,
   animate,
   lite = false,
+  showroomDisplay = false,
   distant = false,
   npcTraffic = false,
   patrol,
@@ -48,6 +51,7 @@ export function GlbCar({
   stockColor?: string | undefined;
   setup?: WheelSetup | undefined;
   lite?: boolean;
+  showroomDisplay?: boolean;
   distant?: boolean;
   npcTraffic?: boolean;
   patrol?: PatrolSignal | undefined;
@@ -115,29 +119,38 @@ export function GlbCar({
       paintFinish,
     ],
   );
-  const lightShadows = useGameSettings((s) => FAST_TABLET && s.graphics === "AUTO") && !!animate;
+  const auto = useGameSettings((s) => s.graphics === "AUTO");
+  const reduced = useRenderBudget((s) => MOBILE_TABLET && !s.sharp);
+  const lightShadows = ((FAST_TABLET && auto) || reduced) && (!!animate || showroomDisplay);
   useLayoutEffect(() => {
     if (!lightShadows) return;
     // The city sun needs the silhouette, not a second draw of the cabin and wheel hardware.
     const skipped: Object3D[] = [];
     car.root.traverse((part) => {
-      if (!part.castShadow || !isVehicleMesh(part) || Array.isArray(part.material)) return;
-      if (/^(paint|roof|trim|rubber|livery|cab)$/.test(part.material.name)) return;
+      if (!part.castShadow || !isVehicleMesh(part)) return;
+      const bodyTrim = part.name === "gt-body-trim";
+      if (
+        !showroomDisplay &&
+        !bodyTrim &&
+        (Array.isArray(part.material) ||
+          /^(paint|roof|trim|rubber|livery|cab)$/.test(part.material.name))
+      )
+        return;
       part.castShadow = false;
       skipped.push(part);
     });
     return () => {
       for (const part of skipped) part.castShadow = true;
     };
-  }, [car, lightShadows]);
+  }, [car, lightShadows, showroomDisplay]);
   useLayoutEffect(() => (cabin ? clearCabinGlass(car.root) : undefined), [car, cabin]);
   useLayoutEffect(() => {
-    if (!distant || cabin) return;
-    // Only the remote clone loses small controls and brake hardware beyond plate range.
+    // The cockpit keeps the controls. Only distant cars lose exterior brake hardware.
+    if (cabin || !(distant || (MOBILE_TABLET && animate))) return;
     const hidden: Object3D[] = [];
     car.root.traverseVisible((part) => {
       if (
-        /^gt-caliper-\d+$|^gt-wheel-\d+-(disc|rim-badge)$/.test(part.name) ||
+        (distant && /^gt-caliper-\d+$|^gt-wheel-\d+-(disc|rim-badge)$/.test(part.name)) ||
         /^r34-(instruments|steering|tach-pivot|digital)$|^nsx-(tach|speed)$/.test(part.name) ||
         /^gt-body-vs-(carrozzeria|n2o_|momo|dash_|stalk|button|gauge|indicators|radio|alpine|vent|needles|stwh|cluster)/.test(
           part.name,
@@ -150,7 +163,7 @@ export function GlbCar({
     return () => {
       for (const part of hidden) part.visible = true;
     };
-  }, [car, distant, cabin]);
+  }, [car, distant, cabin, animate]);
   const invalidate = useThree((s) => s.invalidate);
   const restY = useMemo(() => car.calipers.map((brake) => brake.position.y), [car]);
   useLayoutEffect(() => {
@@ -168,6 +181,16 @@ export function GlbCar({
   useLayoutEffect(() => {
     if (car.occupants) car.occupants.visible = occupants;
   }, [car, occupants]);
+  const batches = useRef<ReturnType<typeof batchWheels> | null>(null);
+  useLayoutEffect(() => {
+    if (!MOBILE_TABLET || !animate) return;
+    const wheels = batchWheels([...car.wheels, ...car.calipers]);
+    batches.current = wheels;
+    return () => {
+      batches.current = null;
+      wheels.dispose();
+    };
+  }, [car, animate, wheelSizes, lift, lightShadows, distant, cabin]);
   const moving = useMemo(() => [...car.doors, ...car.wheels], [car]);
   const beacons = useMemo(() => (patrol ? patrolBeacons(car.root) : null), [car, patrol]);
   useFrame(({ clock }, dt) => {
@@ -191,11 +214,18 @@ export function GlbCar({
       } else if (lift || wheelSizes) car.wheels[i]!.position.y = car.calipers[i]!.position.y;
       car.calipers[i]!.rotation.y = car.wheels[i]!.rotation.y;
     }
+    batches.current?.update();
   });
   useEffect(() => () => car.dispose(), [car]);
   return (
     <>
       <primitive object={car.root} dispose={null} />
+      {showroomDisplay && lightShadows && (
+        <mesh castShadow position-y={spec.collision.centerY} scale={spec.collision.half}>
+          <boxGeometry args={[2, 2, 2]} />
+          <meshBasicMaterial colorWrite={false} depthWrite={false} />
+        </mesh>
+      )}
       {cabin && model !== "angkot" && <CabinSteering model={model} body={car.root} />}
     </>
   );

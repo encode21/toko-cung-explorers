@@ -12,23 +12,48 @@ import {
   type Camera,
 } from "three";
 import { eyeHeight, ground, type ArenaMap } from "../../../relay/arena-world.mjs";
-import type { Match } from "./store";
+import { impact, type Match } from "./store";
 import { controls } from "./input";
+import { sound } from "./sounds";
 
 type Bit = { p: Vector3; v: Vector3; q: Quaternion; age: number; life: number; size: number };
-const COUNT = { streak: 36, spark: 150, puff: 36, hole: 64, shell: 24, flash: 10, flare: 32 };
+const COUNT = {
+  streak: 36,
+  spark: 150,
+  puff: 64,
+  hole: 64,
+  shell: 24,
+  flash: 10,
+  flare: 40,
+  ring: 4,
+};
 type Kind = keyof typeof COUNT;
 type Pools = Record<Kind, { bits: Bit[]; next: number }>;
 export type Eject = (camera: Camera) => void;
 
 const FAR = 1e9;
 const Z = new Vector3(0, 0, 1);
+const FLAT = new Quaternion().setFromUnitVectors(Z, new Vector3(0, 1, 0));
 const hidden = new Matrix4().makeScale(0, 0, 0);
 const tint = new Color(),
   matrix = new Matrix4(),
   scale = new Vector3(),
   spin = new Quaternion(),
   at = new Vector3();
+const DUST = "#cdbfa8",
+  HOLE = "#1c1714";
+const ember = new Color("#ff8124"),
+  cold = new Color(HOLE);
+const metal =
+  /^(bus|car|container|steel|crane|wagon|watertower|pipes|rail|freight|mast|launch|factory)$/;
+const wood = /^(crates?|kiosk|saloon|perahu|joglo|honai|gadang|tongkonan)$/;
+/** What flies off a surface: metal throws sparks, wood splinters, the rest crumbles to dust. */
+function surface(kind: string | undefined, field: string | undefined) {
+  if (kind && metal.test(kind)) return { dust: "#9ba0a4", chip: "#ffd98a", chips: 10, hot: true };
+  if (kind && wood.test(kind)) return { dust: "#b08a5e", chip: "#8a5b30", chips: 6, hot: false };
+  if (field === "redrock") return { dust: "#c98d63", chip: "#8f5637", chips: 6, hot: false };
+  return { dust: DUST, chip: "#8f877b", chips: 6, hot: false };
+}
 const scatter = (n: number) => (Math.random() - 0.5) * 2 * n;
 
 // A hot centre fading through orange into transparent edges, shared by all blast sprites.
@@ -38,11 +63,22 @@ for (let i = 0; i < 32 * 32; i++) {
   glow.set([255, 175 * t ** 4, 100 * t ** 9, 255 * t * t], i * 4);
 }
 
+// Dust and smoke: a soft, slightly ragged ball.
+const smoke = new Uint8Array(32 * 32 * 4);
+for (let i = 0; i < 32 * 32; i++) {
+  const x = (i % 32) - 15.5,
+    y = (i >> 5) - 15.5;
+  const ragged = 1 + 0.16 * Math.sin(Math.atan2(y, x) * 5) + 0.1 * Math.sin(x * 0.7) * Math.cos(y);
+  const t = Math.max(0, 1 - (Math.hypot(x, y) / 15.5) * ragged);
+  smoke.set([255, 255, 255, 255 * Math.min(1, t * 1.7) ** 1.6], i * 4);
+}
+
 /** The relay only stops bullets on boxes. Here they also stop on the floor and the outer wall. */
 function land(from: Vector3, to: Vector3, map: ArenaMap) {
   const dir = to.clone().sub(from);
   let t = 1;
   const normal = new Vector3();
+  let kind: string | undefined;
   const cut = (at: number, x: number, y: number, z: number) => {
     if (at < 0 || at >= t) return;
     t = at;
@@ -65,12 +101,14 @@ function land(from: Vector3, to: Vector3, map: ArenaMap) {
       // On the surface: no side more than a hair outside, one side right at the edge.
       if (gaps.some((g) => g[0] < -0.03)) continue;
       const face = gaps.reduce((a, c) => (c[0] < a[0] ? c : a));
-      if (face[0] < 0.03) normal.set(face[1], face[2], face[3]);
+      if (face[0] >= 0.03) continue;
+      normal.set(face[1], face[2], face[3]);
+      kind = b.kind;
     }
-  return { point, normal: normal.lengthSq() ? normal : null };
+  return { point, kind, normal: normal.lengthSq() ? normal : null };
 }
 
-/** Tracers, sparks, dust, bullet holes, shells, muzzle flashes and blasts in seven draw calls. */
+/** Tracers, sparks, dust, bullet holes, shells, muzzle flashes and blasts in eight draw calls. */
 export function Shots({
   m,
   eyes,
@@ -114,6 +152,8 @@ export function Shots({
       bit.age = 0;
       bit.life = life;
       bit.size = size;
+      // A reused slot must not keep the colour of its last owner.
+      if (!color && kind === "puff") color = DUST;
       if (color) meshes.current[kind]?.setColorAt(i, tint.set(color));
       return bit;
     },
@@ -166,6 +206,18 @@ export function Shots({
         const big = e.kind === "blast" ? 2.2 : 1;
         const core = new Vector3(e.x, e.y + 0.4, e.z);
         add("flare", core, 0.32 * big, 5.3 * big);
+        add("ring", at.set(e.x, ground(e, map) + 0.06, e.z), 0.42, 6.5 * big);
+        if (self) {
+          const near = 1 - camera.position.distanceTo(core) / (15 * big);
+          impact.power = Math.max(impact.power, 0.05 * near);
+        }
+        // Heavy bits of the ground, thrown wide.
+        for (let n = 12; n--;)
+          add("spark", core, 0.8 + Math.random() * 0.4, 0.065 * big, "#463c34").v.set(
+            scatter(7),
+            4 + Math.random() * 5,
+            scatter(7),
+          );
         for (let i = 0; i < 4; i++) {
           const a = i * Math.PI * 0.5 + 0.38;
           const lobe = at.set(Math.sin(a) * 0.54, (i % 2) * 0.35, Math.cos(a) * 0.54);
@@ -175,14 +227,12 @@ export function Shots({
             Math.cos(a) * 1.6,
           );
         }
-        for (let n = 34; n--;)
-          add(
-            "spark",
-            core,
-            0.5 + Math.random() * 0.4,
-            0.13 * big,
-            n % 3 ? "#ff9a3c" : "#ffe08a",
-          ).v.set(scatter(9), 3 + Math.random() * 6, scatter(9));
+        for (let n = 34; n--;) {
+          const color = n % 3 ? "#ff9a3c" : "#ffe08a";
+          const spark = add("spark", core, 0.5 + Math.random() * 0.4, 0.075 * big, color);
+          spark.v.set(scatter(9), 3 + Math.random() * 6, scatter(9));
+          spark.q.setFromUnitVectors(Z, at.copy(spark.v).normalize());
+        }
         for (let n = 12; n--;)
           add("puff", core, 0.9 + Math.random() * 0.5, (0.7 + Math.random() * 0.6) * big).v.set(
             scatter(2.4) * big,
@@ -199,6 +249,13 @@ export function Shots({
         const aim = self && controls.aim;
         from.set(aim ? 0 : 0.25, aim ? -0.13 : -0.19, -1.15);
         from.applyQuaternion(camera.quaternion).add(camera.position);
+        // Smoke curls off the barrel, but never across the sights.
+        if (!aim)
+          add("puff", from, 0.55, 0.05 + Math.random() * 0.03, "#dcdcdc").v.set(
+            scatter(0.25),
+            0.55,
+            scatter(0.25),
+          );
       } else {
         const flat = Math.cos(p.pitch) * 0.75;
         from.set(
@@ -207,9 +264,28 @@ export function Shots({
           p.z - Math.cos(p.yaw) * flat + Math.sin(p.yaw) * 0.2,
         );
         add("flash", from, 0.06, 0.22 + Math.random() * 0.1);
+        add("flare", from, 0.07, 0.9 + Math.random() * 0.3);
+        // A round that snaps past your head.
+        const me = self && m.players.find((v) => v.id === eyes);
+        const [end] = e.ends;
+        if (me && me.hp > 0 && me.team !== p.team && end && e.to !== me.id) {
+          const path = at.set(end[0], end[1], end[2]).sub(from);
+          const far = path.length() || 1;
+          path.divideScalar(far);
+          const gap = camera.position.clone().sub(from);
+          const along = gap.dot(path);
+          gap.addScaledVector(path, -along);
+          if (along > 2 && along < far && gap.length() < 1.7) {
+            const right = scale.set(1, 0, 0).applyQuaternion(camera.quaternion);
+            sound("whizz", 0, false, {
+              distance: gap.length(),
+              pan: -Math.sign(gap.dot(right)) * Math.min(1, gap.length()),
+            });
+          }
+        }
       }
       for (const [x, y, z, body] of e.ends) {
-        const { point, normal } = land(from, at.set(x, y, z), map);
+        const { point, normal, kind } = land(from, at.set(x, y, z), map);
         const path = point.clone().sub(from);
         const length = path.length();
         if (length > 1) {
@@ -228,19 +304,24 @@ export function Shots({
               e.head ? "#ffd23c" : "#ff7a52",
             ).v.set(scatter(3), 1 + scatter(2.4), scatter(3));
         } else if (normal) {
-          for (let n = few ? 2 : 6; n--;)
-            add("spark", point, 0.2 + Math.random() * 0.2, 0.032, "#ffcf70")
-              .v.copy(normal)
-              .multiplyScalar(2.5 + Math.random() * 3)
+          const { dust, chip, chips, hot } = surface(kind, m.field);
+          for (let n = few ? 2 : chips; n--;) {
+            const bit = add("spark", point, 0.2 + Math.random() * 0.25, hot ? 0.03 : 0.036, chip);
+            bit.v
+              .copy(normal)
+              .multiplyScalar(2.5 + Math.random() * (hot ? 5 : 2))
               .add(at.set(scatter(2.2), scatter(2.2) + 0.8, scatter(2.2)));
-          add("puff", point, 0.5, few ? 0.12 : 0.17)
+            // Sparks stretch along their flight, chips tumble as they are.
+            if (hot) bit.q.setFromUnitVectors(Z, at.copy(bit.v).normalize());
+          }
+          add("puff", point, hot ? 0.35 : 0.65, (few ? 0.12 : 0.19) * (hot ? 0.6 : 1), dust)
             .v.copy(normal)
-            .multiplyScalar(0.7);
+            .multiplyScalar(0.9);
           add(
             "hole",
             at.copy(point).addScaledVector(normal, 0.012),
             14,
-            0.055,
+            0.042 + Math.random() * 0.024,
           ).q.setFromUnitVectors(Z, normal);
         }
       }
@@ -281,6 +362,13 @@ export function Shots({
           );
         } else if (kind === "hole") {
           matrix.compose(b.p, b.q, scale.setScalar(b.size * Math.min(1, (1 - k) * 8)));
+          // The rim glows for a moment, then stays black.
+          if (b.age < 0.5)
+            mesh.setColorAt(i, tint.lerpColors(ember, cold, Math.min(1, b.age / 0.3)));
+        } else if (kind === "ring") {
+          const spread = 1 - (1 - k) ** 3;
+          matrix.compose(b.p, FLAT, scale.setScalar(Math.max(0.01, b.size * spread)));
+          mesh.setColorAt(i, tint.set("#ffbf80").multiplyScalar((1 - k) ** 2 * 0.3));
         } else if (kind === "flare") {
           b.p.addScaledVector(b.v, dt);
           matrix.compose(b.p, camera.quaternion, scale.setScalar(b.size * (1 - k * k)));
@@ -300,8 +388,9 @@ export function Shots({
             matrix.compose(b.p, b.q, scale.setScalar(1));
           } else {
             const size =
-              kind === "puff" ? b.size * Math.sin(Math.PI * (0.2 + k * 0.8)) : b.size * (1 - k);
+              kind === "puff" ? b.size * 3 * Math.sin(Math.PI * (0.2 + k * 0.8)) : b.size * (1 - k);
             scale.setScalar(size);
+            if (kind === "puff") b.q.copy(camera.quaternion);
             if (kind === "spark" && b.q.w !== 1) scale.set(size * 0.46, size * 0.46, size * 3.6);
             matrix.compose(b.p, b.q, scale);
           }
@@ -351,12 +440,18 @@ export function Shots({
         </meshBasicMaterial>
       </instancedMesh>
       <instancedMesh {...pool("puff")}>
-        <icosahedronGeometry args={[1, 1]} />
-        <meshBasicMaterial color="#cdbfa8" transparent opacity={0.24} depthWrite={false} />
+        <planeGeometry />
+        <meshBasicMaterial transparent opacity={0.5} depthWrite={false}>
+          <dataTexture attach="map" args={[smoke, 32, 32]} magFilter={LinearFilter} needsUpdate />
+        </meshBasicMaterial>
       </instancedMesh>
       <instancedMesh {...pool("hole")}>
         <circleGeometry args={[1, 8]} />
-        <meshBasicMaterial color="#1c1714" polygonOffset polygonOffsetFactor={-2} />
+        <meshBasicMaterial polygonOffset polygonOffsetFactor={-2} />
+      </instancedMesh>
+      <instancedMesh {...pool("ring")}>
+        <ringGeometry args={[0.94, 1, 48]} />
+        <meshBasicMaterial blending={AdditiveBlending} transparent depthWrite={false} />
       </instancedMesh>
       <instancedMesh {...pool("shell")}>
         <cylinderGeometry args={[0.0045, 0.0045, 0.021, 6]} />

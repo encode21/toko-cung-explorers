@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from "react";
+import { Fragment, useState, type ReactNode } from "react";
 import {
   ArrowLeft,
   Bot,
@@ -10,6 +10,7 @@ import {
   DoorOpen,
   Eye,
   LogOut,
+  Plus,
   Map as MapIcon,
   Shirt,
   Swords,
@@ -168,7 +169,7 @@ export function ArenaLobby({
           </strong>
         )}
         <div className="prep-exit">
-          {hunt && data && (
+          {(gun || hunt) && data && (
             <Button aria-label="Prestasi" title="Prestasi" onClick={showBoard}>
               <Trophy size={18} />
               <span>Prestasi</span>
@@ -342,20 +343,45 @@ export function ArenaLobby({
                     </Button>
                   ))}
                 </div>
-                {host && (
-                  <Button
-                    disabled={
-                      counts.every((n) => n >= gunTeamSize) || room.players.length >= gunRoomLimit
-                    }
-                    onClick={() => send("bot")}
-                  >
-                    Tambah bot
-                  </Button>
-                )}
-                <p>
-                  Bot masuk ke tim yang lebih sedikit pemainnya. Ketua ruang bisa mengatur atau
-                  menghapus bot di menu Tim.
-                </p>
+                {[1, 0].map((t) => (
+                  <Fragment key={t}>
+                    <div className="prep-bots" data-team={t}>
+                      <strong>
+                        Tim {sides[t]} · {counts[t]}/{gunTeamSize}
+                      </strong>
+                      {host && (
+                        <Button
+                          disabled={
+                            counts[t]! >= gunTeamSize || room.players.length >= gunRoomLimit
+                          }
+                          onClick={() => send("bot", { team: t })}
+                        >
+                          <Plus size={16} /> Bot {sides[t]}
+                        </Button>
+                      )}
+                    </div>
+                    {room.players
+                      .filter((v) => v.bot && v.team === t)
+                      .map((v) => (
+                        <div key={v.id} className="prep-row" data-team={t}>
+                          <Bot size={15} />
+                          <span>
+                            {v.name} · {weapons[v.kit]!.name}
+                          </span>
+                          {host && (
+                            <Button
+                              className="battle-unbot"
+                              aria-label={"Hapus " + v.name}
+                              onClick={() => send("unbot", { id: v.id })}
+                            >
+                              <X size={16} />
+                            </Button>
+                          )}
+                        </div>
+                      ))}
+                  </Fragment>
+                ))}
+                <p>Kedua tim harus sama banyak untuk mulai.</p>
               </>
             )}
             {room && panel === "Tim" && (

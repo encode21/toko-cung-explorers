@@ -1,5 +1,5 @@
 /** @jsxImportSource @/game/jsx */
-import { useEffect, useLayoutEffect, useMemo } from "react";
+import { Fragment, useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
 import { Group, Mesh, MeshStandardMaterial } from "three";
 import { StyledBatch } from "../StyledBatch";
@@ -9,6 +9,8 @@ import { VEHICLE_DEFINITIONS } from "../../vehicles/definitions";
 import { hasMotorcycleBody } from "../../vehicles/motorcycles";
 import { carReflections } from "./car";
 import type { AnimateCar } from "./GlbCar";
+import { MOBILE_TABLET } from "../../engine/quality";
+import { batchWheels } from "./wheel-batches";
 import { makeBrakeKit } from "./brakes";
 import { hasWheelMods, makeCalipers, makeRims, tunedWheelParts, type WheelSetup } from "./rims";
 import { fitBead, wheelDimensions } from "./wheel-sizing";
@@ -108,6 +110,16 @@ function TunedBatch({ items, animate, glossy, setup }: BatchProps & { setup: Whe
     }
     invalidate();
   }, [kit, wheelSizes, setup.lift, invalidate]);
+  const batches = useRef<ReturnType<typeof batchWheels> | null>(null);
+  useLayoutEffect(() => {
+    if (!MOBILE_TABLET || !animate || !(source || brakes)) return;
+    const wheels = batchWheels(kit.joints.flatMap(({ pivot, brake }) => [pivot, brake]));
+    batches.current = wheels;
+    return () => {
+      batches.current = null;
+      wheels.dispose();
+    };
+  }, [kit, animate, source, brakes, wheelSizes, setup.lift]);
   useFrame(() => {
     if (!animate) return;
     for (const { pivot, part, brake } of kit.joints) {
@@ -115,6 +127,7 @@ function TunedBatch({ items, animate, glossy, setup }: BatchProps & { setup: Whe
       pivot.position.y = brake.position.y;
       brake.rotation.y = pivot.rotation.y;
     }
+    batches.current?.update();
   });
   return (
     <>
@@ -125,12 +138,12 @@ function TunedBatch({ items, animate, glossy, setup }: BatchProps & { setup: Whe
         doff={setup.paintFinish === "doff"}
       />
       {kit.joints.map(({ pivot, brake, metal }) => (
-        <group key={pivot.name}>
+        <Fragment key={pivot.name}>
           <primitive object={pivot} dispose={null}>
             {metal.length > 0 && <StyledBatch items={metal} glossy={glossy} />}
           </primitive>
           <primitive object={brake} dispose={null} />
-        </group>
+        </Fragment>
       ))}
     </>
   );

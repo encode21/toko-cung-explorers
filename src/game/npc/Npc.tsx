@@ -12,6 +12,7 @@ import type { Group } from "three";
 import type { AvatarAnimation } from "@/game/avatar/avatar-source";
 import { useMovingInteractable } from "@/game/interactions/dynamic";
 import { PersonCollider } from "@/game/physics/PersonCollider";
+import { updateVisible } from "@/game/world/visual-matrices";
 import { NpcLabel } from "@/game/world/NpcLabel";
 import { useGame } from "@/state/game-store";
 import { useWorldEditor } from "@/game/editor/store";
@@ -273,6 +274,7 @@ function AmbientNpc({ config: c }: { config: NpcConfig }) {
     <>
       <group
         ref={ref}
+        updateMatrixWorld={updateVisible}
         name={c.id}
         position={c.points[0]!}
         rotation-y={c.yaw}

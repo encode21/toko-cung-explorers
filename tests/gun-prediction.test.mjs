@@ -3,6 +3,7 @@ import test from "node:test";
 import { DT, weapons } from "../relay/arena-world.mjs";
 import { fighter, start, tick } from "../relay/combat.mjs";
 import { newTrigger, pullTrigger, swapTrigger } from "../src/game/arena/gun-motion.ts";
+import { aimFriction } from "../src/game/arena/aim-assist.ts";
 import { createPrediction } from "../src/game/arena/prediction.ts";
 
 const FRAME = 1 / 60;
@@ -211,4 +212,23 @@ test("a player who stops sending input does not pile up frames to replay", () =>
   reads = 0;
   prediction.replay({ ...p }, map, 0);
   assert.equal(reads, 0);
+});
+
+test("a finger slows down on a visible opponent only", () => {
+  const m = {
+    mode: "deathmatch",
+    gun: true,
+    players: [0, 1].map((i) => fighter("p" + i, "P", i, 0)),
+  };
+  start(m);
+  m.map = { ...m.map, boxes: [] };
+  Object.assign(m.players[0], { x: 0, y: 0, z: 10 });
+  Object.assign(m.players[1], { x: 0, y: 0, z: -10 });
+  assert.ok(aimFriction(m, "p0", 0, -0.02) < 0.5);
+  assert.equal(aimFriction(m, "p0", 0.4, 0), 1);
+  m.map.boxes = [{ x: 0, z: 0, w: 4, d: 1, h: 4 }];
+  assert.equal(aimFriction(m, "p0", 0, -0.02), 1, "not through a wall");
+  m.map.boxes = [];
+  m.players[1].team = 0;
+  assert.equal(aimFriction(m, "p0", 0, -0.02), 1, "not on a mate");
 });

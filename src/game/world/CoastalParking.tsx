@@ -1,6 +1,8 @@
 /** @jsxImportSource @/game/jsx */
 import { CuboidCollider, RigidBody } from "@react-three/rapier";
 import { OutdoorBatch, type OutdoorPart } from "./OutdoorBatch";
+import { RangeCull } from "./RangeCull";
+import { MOBILE_TABLET } from "../engine/quality";
 import { Plang } from "./Plang";
 import { PARKING_BAYS } from "./civic-layout";
 
@@ -51,22 +53,24 @@ export function CoastalParking() {
         board="#255766"
         withCollider
       />
-      <Plang
-        text="MASUK →"
-        position={[77.5, 0.0495, 89.5]}
-        rotationY={-Math.PI / 2}
-        mode="post"
-        size={0.2}
-        board="#255766"
-      />
-      <Plang
-        text="KELUAR"
-        position={[77.5, 0.0495, 114.4]}
-        rotationY={Math.PI / 2}
-        mode="post"
-        size={0.2}
-        board="#255766"
-      />
+      <RangeCull x={87} z={102} range={MOBILE_TABLET ? 65 : Infinity}>
+        <Plang
+          text="MASUK →"
+          position={[77.5, 0.0495, 89.5]}
+          rotationY={-Math.PI / 2}
+          mode="post"
+          size={0.2}
+          board="#255766"
+        />
+        <Plang
+          text="KELUAR"
+          position={[77.5, 0.0495, 114.4]}
+          rotationY={Math.PI / 2}
+          mode="post"
+          size={0.2}
+          board="#255766"
+        />
+      </RangeCull>
     </group>
   );
 }

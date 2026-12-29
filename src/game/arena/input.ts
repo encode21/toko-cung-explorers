@@ -1,5 +1,7 @@
 import { clamp } from "../../../relay/arena-world.mjs";
-import { useArena, type Command, type Match } from "./store";
+import { useGameSettings } from "@/state/game-settings";
+import { aimFriction } from "./aim-assist";
+import { latest, useArena, type Command, type Match } from "./store";
 
 const empty = () => ({
   x: 0,
@@ -17,7 +19,12 @@ const empty = () => ({
 export const controls = { yaw: 0, pitch: 0, ...empty() };
 // Kept local. The relay only needs the button state, not the zoom animation.
 export const gunView = { zoom: 0 };
-export const touchLook = (x: number, y: number, gun: boolean) => look(x * 1.65, y * 1.65, gun);
+let me = "";
+export function touchLook(x: number, y: number, gun: boolean) {
+  const room = useArena.getState().data?.room;
+  const ease = 1.65 * (gun && room ? aimFriction(room, me, controls.yaw, controls.pitch) : 1);
+  look(x * ease, y * ease, gun);
+}
 let flush: (() => void) | undefined;
 export const movement = {
   press: {} as Record<string, boolean>,
@@ -33,7 +40,10 @@ export function resetInput() {
   Object.assign(controls, empty());
 }
 export function look(x: number, y: number, gun: boolean) {
-  const scale = 0.0038 - (gun ? 0.0022 * gunView.zoom : 0);
+  const { cameraSensitivity, aimSensitivity } = useGameSettings.getState();
+  const zoom = gun ? gunView.zoom : 0;
+  const scale =
+    (0.0038 - 0.0022 * zoom) * cameraSensitivity * (1 + (aimSensitivity - 1) * Math.min(1, zoom));
   controls.yaw += x * scale;
   controls.pitch = clamp(controls.pitch - y * scale, gun ? -1.42 : -0.78, gun ? 1.42 : 0.3);
 }
@@ -74,6 +84,7 @@ export function bindCombat(
   id: string,
   send: Command,
 ) {
+  me = id;
   // The HUD can start sending input before the WebGL scene finishes loading.
   const player = useArena.getState().data?.room?.players.find((p) => p.id === id);
   if (player) {
@@ -150,7 +161,9 @@ export function bindCombat(
     const now = performance.now();
     if (now - last < 25) return;
     last = now;
-    send("input", { room: m.id, round: m.round, game: m.game, seq: ++seq, ...controls });
+    // Others are drawn up to two steps past the snapshot, and ease a little behind that.
+    const view = latest.tick + Math.min(2, (now - latest.at) * 0.03) - 1.15;
+    send("input", { room: m.id, round: m.round, game: m.game, seq: ++seq, view, ...controls });
     movement.sent.set(seq, now);
     movement.sent.delete(seq - 60);
     controls.press = {};

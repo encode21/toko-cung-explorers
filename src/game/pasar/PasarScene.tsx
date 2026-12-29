@@ -1,4 +1,5 @@
 /** @jsxImportSource @/game/jsx */
+import { TabletDetail } from "@/game/world/TabletDetail";
 import { useRef, useState, type ReactNode } from "react";
 import { useFrame } from "@react-three/fiber";
 import { CuboidCollider, RigidBody } from "@react-three/rapier";
@@ -190,7 +191,9 @@ function stallParts({ x, z, facing, goods: kind }: StallSpec, tone: number): Par
 function Stall({ x, z, facing, label }: StallSpec) {
   return (
     <group position={[x, 0, z]} rotation-y={facing}>
-      <Plang text={label} position={[0, 1.75, 1.3]} size={0.2} board={DARK} textColor="#ffe9b8" />
+      <TabletDetail distance={50}>
+        <Plang text={label} position={[0, 1.75, 1.3]} size={0.2} board={DARK} textColor="#ffe9b8" />
+      </TabletDetail>
       <RigidBody type="fixed" colliders={false}>
         <CuboidCollider args={[1.6, 0.5, 0.6]} position={[0, 0.5, 0]} />
       </RigidBody>
@@ -218,8 +221,14 @@ function Vendor({ k }: { k: Kiosk }) {
   return (
     <group position={[k.table[0], 0, k.table[1] + dz]} rotation-y={k.facing}>
       {/* Light model from afar, Explorer twin up close (the pasar is in view from Toko Cung). */}
-      <LodAvatar lodId={`pasar-${k.id}`} avatarId={k.avatar ?? k.vendorId} animation={animation} />
-      <NpcLabel text={k.name} />
+      <TabletDetail distance={55}>
+        <LodAvatar
+          lodId={`pasar-${k.id}`}
+          avatarId={k.avatar ?? k.vendorId}
+          animation={animation}
+        />
+        <NpcLabel text={k.name} />
+      </TabletDetail>
       {say && <SpeechBubble senderId={k.vendorId} text={say} height={2.3} />}
     </group>
   );

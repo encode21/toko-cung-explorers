@@ -277,6 +277,19 @@
   color: #d7e4fa;
   font-size: 13px;
 }
+.prep-bots {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.arena-lobby .prep-bots button {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding-inline: 10px;
+  border: 2px solid var(--side);
+}
 .prep-row {
   border-left: 3px solid var(--side);
   padding-left: 6px;

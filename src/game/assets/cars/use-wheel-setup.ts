@@ -62,12 +62,16 @@ function usePart(path: string) {
   return { source: state?.source, status: state?.status ?? "loading", retry };
 }
 
-export function useRim(id: RimId) {
-  return usePart(id !== "stock" && RIMS.some((r) => r.id === id) ? rimPath(id) : "stock");
+export function useRim(id: RimId, tablet = false) {
+  return usePart(
+    id !== "stock" && RIMS.some((r) => r.id === id) ? rimPath(id, "glb", tablet) : "stock",
+  );
 }
 
-export function useBrakeKit(id: BrakeKit = "stock") {
-  return usePart(id !== "stock" && BRAKE_KITS.some((b) => b.id === id) ? brakePath(id) : "stock");
+export function useBrakeKit(id: BrakeKit = "stock", tablet = false) {
+  return usePart(
+    id !== "stock" && BRAKE_KITS.some((b) => b.id === id) ? brakePath(id, "glb", tablet) : "stock",
+  );
 }
 
 export function useWheelSetup(
@@ -78,13 +82,17 @@ export function useWheelSetup(
 }
 
 // Stills and the first garage frame need both downloads to settle, even if one fails.
-export function useWheelSetupState(model: VehicleKind | null, tuning?: VehicleTuning) {
+export function useWheelSetupState(
+  model: VehicleKind | null,
+  tuning?: VehicleTuning,
+  tablet = false,
+) {
   const choice = model && tuning && supportsRims(model) ? tuning : STOCK_TUNING;
   const { rim, rimColor, caliperColor, brakeKit, height, paintFinish } = choice;
   const bodyKit = model && bodyPartsFor(model).length ? choice.bodyKit : undefined;
   const { front, rear } = getWheelSizes(choice);
-  const { source, status: rimStatus } = useRim(rim);
-  const { source: brakes, status: brakeStatus } = useBrakeKit(brakeKit);
+  const { source, status: rimStatus } = useRim(rim, tablet);
+  const { source: brakes, status: brakeStatus } = useBrakeKit(brakeKit, tablet);
   // Network snapshots can replace tuning objects without changing any values.
   const { wheelSize: fw, rimSize: fr, width: fx } = front;
   const { wheelSize: rw, rimSize: rr, width: rx } = rear;

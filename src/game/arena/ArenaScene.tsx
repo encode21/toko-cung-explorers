@@ -517,6 +517,16 @@ function Battle({ m, id, view }: { m: Match; id: string; view?: string | undefin
       rig.roll += (roll - rig.roll) * (1 - Math.exp(-dt * 9));
     }
     cam.rotation.set(pitch + recoil * 0.4, -yaw, rig.roll, "YXZ");
+    const quake = () => {
+      rig.kick = Math.max(rig.kick, impact.power);
+      impact.power = 0;
+      rig.kick *= Math.exp(-dt * (m.gun ? 6 : 12));
+      const shake = performance.now() * 0.075;
+      cam.rotation.x += Math.sin(shake) * rig.kick;
+      cam.rotation.z += Math.cos(shake * 1.3) * rig.kick * 0.7;
+    };
+    // A blast nearby rattles the view and the gun with it.
+    if (m.gun && self && !still) quake();
     if (!m.gun) {
       const orbit = !rig.reach || still ? 1 : 1 - Math.exp(-dt * 21);
       rig.yaw += Math.atan2(Math.sin(yaw - rig.yaw), Math.cos(yaw - rig.yaw)) * orbit;
@@ -573,14 +583,9 @@ function Battle({ m, id, view }: { m: Match; id: string; view?: string | undefin
       cam.position.y += lift * 3.25;
       cam.rotation.x -= lift * 1.12;
       if (self && !still) {
-        rig.kick = Math.max(rig.kick, impact.power);
-        impact.power = 0;
         rig.punch = Math.max(rig.punch * Math.exp(-dt * 7), impact.zoom);
         impact.zoom = 0;
-        rig.kick *= Math.exp(-dt * 12);
-        const shake = performance.now() * 0.075;
-        cam.rotation.x += Math.sin(shake) * rig.kick;
-        cam.rotation.z += Math.cos(shake * 1.3) * rig.kick * 0.7;
+        quake();
       }
     } else if (hand.current) {
       const aiming =
@@ -592,7 +597,7 @@ function Battle({ m, id, view }: { m: Match; id: string; view?: string | undefin
       const sprint =
         !still && !aiming && p.reload <= 0 && !body.slide && !(self && controls.fire) && !p.swing;
       rig.sprint +=
-        ((sprint ? Math.min(1, Math.max(0, (body.speed - 7) / 3.4)) : 0) - rig.sprint) * blend;
+        ((sprint ? Math.min(1, Math.max(0, (body.speed - 6.2) / 2)) : 0) - rig.sprint) * blend;
       const swap = Math.max(0, (rig.switchAt - performance.now()) / 200);
       const holster = Math.sin(Math.PI * swap);
       const hip = 1 - rig.aim;
@@ -653,6 +658,7 @@ function Battle({ m, id, view }: { m: Match; id: string; view?: string | undefin
             key={v.id}
             p={v}
             mine={v.id === id}
+            mate={m.gun && v.team === m.players.find((a) => a.id === id)?.team}
             dungeon={m.mode === "hunt"}
             position={v.id === id && self ? position : undefined}
             gun={m.gun}

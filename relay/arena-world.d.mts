@@ -32,6 +32,8 @@ export function spreadOf(
 export const grenade: { fuse: number; radius: number; damage: number; cooldown: number };
 export const botLevels: string[];
 export const ZONE: number;
+export const timeLimits: Record<string, number>;
+export const eliminationRounds: number;
 export const bombTimes: { round: number; plant: number; defuse: number; fuse: number };
 export function usable(
   m: { mode: string; attack: number; bomb: Point | null; points: { x: number; z: number }[] },
@@ -53,6 +55,7 @@ export const swords: {
 export const blends: { name: string; kits: number[]; detail: string }[];
 export const modes: Record<string, string>,
   goal: Record<string, number>,
+  badges: Record<string, { name: string; detail: string }>,
   gunModes: string[],
   duelModes: string[],
   stages: string[];
@@ -99,3 +102,4 @@ export function wallNear(a: Point, map: ArenaMap): { x: number; z: number } | nu
 export function ground(a: { x: number; z: number }, map: ArenaMap): number;
 export function rayMap(map: ArenaMap, origin: Point, dir: Point): number;
 export function clamp(v: number, lo: number, hi: number): number;
+export function goalOf(m: { mode: string; size?: number }): number;

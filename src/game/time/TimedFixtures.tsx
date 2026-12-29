@@ -1,7 +1,9 @@
 /** @jsxImportSource @/game/jsx */
 import { useLayoutEffect, useRef } from "react";
-import { useFrame } from "@react-three/fiber";
+import { createPortal, useFrame, useThree } from "@react-three/fiber";
 import { InstancedMesh, Object3D, MeshStandardMaterial, PointLight } from "three";
+import { MOBILE_TABLET } from "@/game/engine/quality";
+import { useGame } from "@/state/game-store";
 import { sceneLighting } from "./lighting";
 
 type Circuit = "store" | "street";
@@ -19,10 +21,14 @@ export function TimedPointLight({
   circuit?: Circuit;
 }) {
   const ref = useRef<PointLight>(null);
+  const scene = useThree((s) => s.scene);
+  const street = MOBILE_TABLET && circuit === "street";
   useFrame(() => {
-    if (ref.current) ref.current.intensity = intensity * sceneLighting[circuit];
+    if (ref.current)
+      ref.current.intensity =
+        street && useGame.getState().inside ? 0 : intensity * sceneLighting[circuit];
   });
-  return (
+  const light = (
     <pointLight
       ref={ref}
       name={`${circuit}-light`}
@@ -34,6 +40,8 @@ export function TimedPointLight({
       castShadow={false}
     />
   );
+  // Street fixtures use world positions. Keep their shader slots when CityOutdoors hides.
+  return street ? createPortal(light, scene) : light;
 }
 export function TimedEmission({
   circuit = "store",

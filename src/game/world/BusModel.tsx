@@ -3,6 +3,7 @@ import { useEffect, useMemo, useRef } from "react";
 import { Shape, ShapeGeometry, type Group, type Mesh } from "three";
 import { useFrame, type ThreeElements } from "@react-three/fiber";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
+import { TabletDetail } from "./TabletDetail";
 import { OutdoorBatch, type OutdoorPart } from "./OutdoorBatch";
 import { busPose } from "./bus-ride";
 import { busLivery } from "./bus-livery";
@@ -29,6 +30,18 @@ function RoundedBox({
 const BLUE = "#0879dc";
 const TRIM = "#101d29";
 const AXLES = [-3.45, 3.45];
+const busTyres = AXLES.flatMap((z) =>
+  [-1, 1].flatMap((side): OutdoorPart[] => [
+    { p: [side * 1.12, 0.56, z], s: [1.1, 0.38, 1.1], rz: Math.PI / 2, color: "#161c22" },
+    { p: [side * 1.32, 0.56, z], s: [0.62, 0.03, 0.62], rz: Math.PI / 2, color: "#b4c3cc" },
+  ]),
+);
+const busBody: OutdoorPart[] = [
+  { p: [0, 0.89, 0], s: [2.48, 1.12, 10.96], color: "#e9eff5" },
+  { p: [0, 2.28, 0], s: [2.48, 1.93, 10.95], color: "#0c202b" },
+  { p: [0, 3.22, 0], s: [2.5, 0.2, 11], color: BLUE },
+  { p: [0, 3.4, -0.5], s: [1.7, 0.25, 3.7], color: "#dde5e8" },
+];
 const rimHoles: OutdoorPart[] = Array.from({ length: 8 }, (_, i) => ({
   p: [Math.cos((i * Math.PI) / 4) * 0.195, Math.sin((i * Math.PI) / 4) * 0.195, 0.157],
   s: [0.064, 0.006, 0.064],
@@ -131,153 +144,183 @@ export function BusModel({
   );
   return (
     <group name="TransCungBus">
-      <group scale={[compact ? 0.96 : 1, 1, lengthScale]}>
-        <OutdoorBatch items={details} />
-        <RoundedBox
-          args={[2.48, 1.93, 10.95]}
-          position={[0, 2.28, 0]}
-          radius={0.18}
+      <TabletDetail
+        distance={30}
+        far={
+          <group scale={[compact ? 0.96 : 1, 1, lengthScale]}>
+            <OutdoorBatch items={busBody} shadows={false} castShadow />
+            <OutdoorBatch items={busTyres} shape="round" shadows={false} />
+            {[-1, 1].map((end) => (
+              <mesh key={end} position={[0, 1.77, end * 5.51]} rotation-y={end === 1 ? 0 : Math.PI}>
+                <planeGeometry args={[2.26, 2.9]} />
+                <meshStandardMaterial map={end === 1 ? panels.front : panels.rear} />
+              </mesh>
+            ))}
+            {[-1, 1].map((side) => (
+              <mesh
+                key={side}
+                geometry={panels.geometry}
+                position={[side * 1.251, 0, 0]}
+                rotation-y={(side * Math.PI) / 2}
+              >
+                <meshStandardMaterial map={side < 0 ? panels.left : panels.right} />
+              </mesh>
+            ))}
+          </group>
+        }
+      >
+        <group scale={[compact ? 0.96 : 1, 1, lengthScale]}>
+          <OutdoorBatch items={details} />
+          <RoundedBox
+            args={[2.48, 1.93, 10.95]}
+            position={[0, 2.28, 0]}
+            radius={0.18}
 
-          castShadow
-        >
-          <meshStandardMaterial color="#0c202b" roughness={0.24} metalness={0.3} />
-        </RoundedBox>
-        <RoundedBox
-          args={[2.5, 0.2, 11]}
-          position={[0, 3.22, 0]}
-          radius={0.09}
+            castShadow
+          >
+            <meshStandardMaterial color="#0c202b" roughness={0.24} metalness={0.3} />
+          </RoundedBox>
+          <RoundedBox
+            args={[2.5, 0.2, 11]}
+            position={[0, 3.22, 0]}
+            radius={0.09}
 
-          castShadow
-        >
-          <meshStandardMaterial color={line ? "#183062" : BLUE} roughness={0.36} metalness={0.18} />
-        </RoundedBox>
-        <RoundedBox
-          args={[1.7, 0.25, 3.7]}
-          position={[0, 3.4, -0.5]}
-          radius={0.1}
-
-          castShadow
-        >
-          <meshStandardMaterial color="#dde5e8" roughness={0.55} />
-        </RoundedBox>
-        {([-1, 1] as const).map((side) => (
-          <mesh
-            key={side}
-            geometry={panels.geometry}
-            position={[side * 1.251, 0, 0]}
-            rotation-y={(side * Math.PI) / 2}
             castShadow
           >
             <meshStandardMaterial
-              map={side === -1 ? panels.left : panels.right}
-              roughness={0.38}
-              metalness={0.16}
+              color={line ? "#183062" : BLUE}
+              roughness={0.36}
+              metalness={0.18}
             />
-          </mesh>
-        ))}
-        {([-1, 1] as const).map((end) => (
-          <group key={end} position={[0, 0, end * 5.35]} rotation-y={end === 1 ? 0 : Math.PI}>
-            <RoundedBox
-              args={[2.49, 0.95, 0.3]}
-              position={[0, 0.79, 0]}
-              radius={0.14}
+          </RoundedBox>
+          <RoundedBox
+            args={[1.7, 0.25, 3.7]}
+            position={[0, 3.4, -0.5]}
+            radius={0.1}
 
+            castShadow
+          >
+            <meshStandardMaterial color="#dde5e8" roughness={0.55} />
+          </RoundedBox>
+          {([-1, 1] as const).map((side) => (
+            <mesh
+              key={side}
+              geometry={panels.geometry}
+              position={[side * 1.251, 0, 0]}
+              rotation-y={(side * Math.PI) / 2}
               castShadow
             >
               <meshStandardMaterial
-                color={line ? (end === 1 ? "#183062" : "#30234f") : BLUE}
-                roughness={0.32}
-                metalness={0.2}
-              />
-            </RoundedBox>
-            <mesh position={[0, 1.77, 0.159]}>
-              <planeGeometry args={[2.26, 2.9]} />
-              <meshStandardMaterial
-                map={end === 1 ? panels.front : panels.rear}
-                roughness={0.25}
-                metalness={0.2}
+                map={side === -1 ? panels.left : panels.right}
+                roughness={0.38}
+                metalness={0.16}
               />
             </mesh>
-            {[-1, 1].map((side) => (
-              <group key={side} position={[side * 0.96, 0.79, 0.178]}>
-                <RoundedBox args={[0.36, 0.22, 0.08]} radius={0.06}>
-                  <meshStandardMaterial color={TRIM} />
-                </RoundedBox>
-                <mesh position={[0, 0.015, 0.045]}>
-                  <boxGeometry args={[0.27, 0.055, 0.025]} />
-                  <meshStandardMaterial
-                    color={end === 1 ? "#e3f5ff" : "#e43336"}
-                    emissive={end === 1 ? "#a8daff" : "#e92222"}
-                    emissiveIntensity={0.65}
-                  />
+          ))}
+          {([-1, 1] as const).map((end) => (
+            <group key={end} position={[0, 0, end * 5.35]} rotation-y={end === 1 ? 0 : Math.PI}>
+              <RoundedBox
+                args={[2.49, 0.95, 0.3]}
+                position={[0, 0.79, 0]}
+                radius={0.14}
+
+                castShadow
+              >
+                <meshStandardMaterial
+                  color={line ? (end === 1 ? "#183062" : "#30234f") : BLUE}
+                  roughness={0.32}
+                  metalness={0.2}
+                />
+              </RoundedBox>
+              <mesh position={[0, 1.77, 0.159]}>
+                <planeGeometry args={[2.26, 2.9]} />
+                <meshStandardMaterial
+                  map={end === 1 ? panels.front : panels.rear}
+                  roughness={0.25}
+                  metalness={0.2}
+                />
+              </mesh>
+              {[-1, 1].map((side) => (
+                <group key={side} position={[side * 0.96, 0.79, 0.178]}>
+                  <RoundedBox args={[0.36, 0.22, 0.08]} radius={0.06}>
+                    <meshStandardMaterial color={TRIM} />
+                  </RoundedBox>
+                  <mesh position={[0, 0.015, 0.045]}>
+                    <boxGeometry args={[0.27, 0.055, 0.025]} />
+                    <meshStandardMaterial
+                      color={end === 1 ? "#e3f5ff" : "#e43336"}
+                      emissive={end === 1 ? "#a8daff" : "#e92222"}
+                      emissiveIntensity={0.65}
+                    />
+                  </mesh>
+                  <mesh position={[side * 0.085, -0.065, 0.045]}>
+                    <boxGeometry args={[0.09, 0.04, 0.025]} />
+                    <meshStandardMaterial color="#f2ae34" />
+                  </mesh>
+                </group>
+              ))}
+            </group>
+          ))}
+          {[4.67, 0.765].flatMap((z, doorIndex) =>
+            [-1, 1].map((side, leaf) => (
+              <mesh
+                key={`${z}:${side}`}
+                ref={(node) => {
+                  doors.current[doorIndex * 2 + leaf] = node;
+                }}
+                position={[1.285, 1.66, z + side * 0.28]}
+                name="BusDoor"
+              >
+                <boxGeometry args={[0.055, 2.8, 0.54]} />
+                <meshStandardMaterial
+                  color={line ? "#1d3449" : "#102834"}
+                  roughness={0.25}
+                  metalness={0.25}
+                />
+                <mesh position={[0.04, -0.05, -side * 0.18]}>
+                  <boxGeometry args={[0.035, line ? 1.75 : 0.65, 0.035]} />
+                  <meshStandardMaterial color="#e7bc4c" />
                 </mesh>
-                <mesh position={[side * 0.085, -0.065, 0.045]}>
-                  <boxGeometry args={[0.09, 0.04, 0.025]} />
-                  <meshStandardMaterial color="#f2ae34" />
+                <mesh position={[0.035, -1.28, 0]}>
+                  <boxGeometry args={[0.02, 0.05, 0.5]} />
+                  <meshStandardMaterial color="#a7b3b8" />
                 </mesh>
-              </group>
-            ))}
-          </group>
-        ))}
-        {[4.67, 0.765].flatMap((z, doorIndex) =>
-          [-1, 1].map((side, leaf) => (
-            <mesh
+              </mesh>
+            )),
+          )}
+        </group>
+        {AXLES.flatMap((z, axle) =>
+          [-1, 1].map((side, wheelIndex) => (
+            <group
               key={`${z}:${side}`}
+              name={`BusWheel:${axle}:${side}`}
               ref={(node) => {
-                doors.current[doorIndex * 2 + leaf] = node;
+                wheels.current[axle * 2 + wheelIndex] = node;
               }}
-              position={[1.285, 1.66, z + side * 0.28]}
-              name="BusDoor"
+              position={[side * 1.18 * (compact ? 0.96 : 1), 0.56, z * lengthScale]}
+              rotation-y={(side * Math.PI) / 2}
             >
-              <boxGeometry args={[0.055, 2.8, 0.54]} />
-              <meshStandardMaterial
-                color={line ? "#1d3449" : "#102834"}
-                roughness={0.25}
-                metalness={0.25}
-              />
-              <mesh position={[0.04, -0.05, -side * 0.18]}>
-                <boxGeometry args={[0.035, line ? 1.75 : 0.65, 0.035]} />
-                <meshStandardMaterial color="#e7bc4c" />
+              <mesh castShadow>
+                <torusGeometry args={[0.405, 0.145, 8, 24]} />
+                <meshStandardMaterial color="#161c22" roughness={0.9} />
               </mesh>
-              <mesh position={[0.035, -1.28, 0]}>
-                <boxGeometry args={[0.02, 0.05, 0.5]} />
-                <meshStandardMaterial color="#a7b3b8" />
+              <mesh position={[0, 0, 0.09]} rotation-x={Math.PI / 2}>
+                <cylinderGeometry args={[0.32, 0.32, 0.12, 24]} />
+                <meshStandardMaterial color="#b4c3cc" metalness={0.7} roughness={0.3} />
               </mesh>
-            </mesh>
+              <mesh position={[0, 0, 0.16]}>
+                <torusGeometry args={[0.25, 0.022, 6, 24]} />
+                <meshStandardMaterial color="#5c6c78" metalness={0.55} roughness={0.45} />
+              </mesh>
+              <mesh position={[0, 0, 0.17]} rotation-x={Math.PI / 2}>
+                <cylinderGeometry args={[0.11, 0.13, 0.07, 12]} />
+                <meshStandardMaterial color="#cad5dc" metalness={0.75} roughness={0.28} />
+              </mesh>
+              <OutdoorBatch items={rimHoles} shape="round" shadows={false} />
+            </group>
           )),
         )}
-      </group>
-      {AXLES.flatMap((z, axle) =>
-        [-1, 1].map((side, wheelIndex) => (
-          <group
-            key={`${z}:${side}`}
-            name={`BusWheel:${axle}:${side}`}
-            ref={(node) => {
-              wheels.current[axle * 2 + wheelIndex] = node;
-            }}
-            position={[side * 1.18 * (compact ? 0.96 : 1), 0.56, z * lengthScale]}
-            rotation-y={(side * Math.PI) / 2}
-          >
-            <mesh castShadow>
-              <torusGeometry args={[0.405, 0.145, 8, 24]} />
-              <meshStandardMaterial color="#161c22" roughness={0.9} />
-            </mesh>
-            <mesh position={[0, 0, 0.09]} rotation-x={Math.PI / 2}>
-              <cylinderGeometry args={[0.32, 0.32, 0.12, 24]} />
-              <meshStandardMaterial color="#b4c3cc" metalness={0.7} roughness={0.3} />
-            </mesh>
-            <mesh position={[0, 0, 0.16]}>
-              <torusGeometry args={[0.25, 0.022, 6, 24]} />
-              <meshStandardMaterial color="#5c6c78" metalness={0.55} roughness={0.45} />
-            </mesh>
-            <mesh position={[0, 0, 0.17]} rotation-x={Math.PI / 2}>
-              <cylinderGeometry args={[0.11, 0.13, 0.07, 12]} />
-              <meshStandardMaterial color="#cad5dc" metalness={0.75} roughness={0.28} />
-            </mesh>
-            <OutdoorBatch items={rimHoles} shape="round" shadows={false} />
-          </group>
-        )),
-      )}
+      </TabletDetail>
     </group>
   );
 }

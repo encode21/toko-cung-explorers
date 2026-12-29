@@ -6,6 +6,7 @@ import { useLayoutEffect, useRef, type ComponentProps, type RefObject } from "re
 import { Billboard, Text } from "@react-three/drei";
 import { useFrame } from "@react-three/fiber";
 import type { Group, Mesh, MeshBasicMaterial } from "three";
+import { MOBILE_TABLET } from "@/game/engine/quality";
 import { useGame } from "@/state/game-store";
 import { doorWalkActive } from "@/state/game-ui-store";
 import { floodSurfaceAt } from "@/game/weather/flood-surface";
@@ -102,7 +103,7 @@ export function EntryRing({
     const x = localPlayer?.current.x ?? game.playerPos[0];
     const z = localPlayer?.current.z ?? game.playerPos[2];
     const d = Math.hypot(x - position[0], z - position[2]);
-    if (root.current) root.current.visible = d < 85;
+    if (root.current) root.current.visible = d < (MOBILE_TABLET ? 24 : 85);
     if (!onEnter) return;
     const last = lastPosition.current;
     lastPosition.current = [x, z];

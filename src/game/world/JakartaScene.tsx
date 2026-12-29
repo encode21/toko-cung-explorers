@@ -1,4 +1,5 @@
 /** @jsxImportSource @/game/jsx */
+import { fixedCityBounds } from "./visual-matrices";
 import { MALL_STOP } from "../mall/layout";
 import { CINEMA, HALLS } from "../entertainment/layout";
 import { CITY_ROAD_STRIPS, CITY_WALK_STRIPS } from "./road-surfaces";
@@ -687,12 +688,7 @@ export function Jakarta() {
       <TransJakarta />
       <LrtLine />
       <LrtStations />
-      <RigidBody
-        type="fixed"
-        colliders={false}
-        name="JakartaSidewalks"
-        userData={{ sidewalk: true }}
-      >
+      <RigidBody {...fixedCityBounds} name="JakartaSidewalks" userData={{ sidewalk: true }}>
         {JAKARTA_SIDEWALKS.map((b, i) => (
           <CuboidCollider
             key={`s${i}`}
@@ -701,7 +697,7 @@ export function Jakarta() {
           />
         ))}
       </RigidBody>
-      <RigidBody type="fixed" colliders={false} name="JakartaGround">
+      <RigidBody {...fixedCityBounds} name="JakartaGround">
         {roads.busDividers.map(({ p, s }, i) => (
           <CuboidCollider key={"bus-" + i} args={[s[0] / 2, s[1] / 2, s[2] / 2]} position={p} />
         ))}

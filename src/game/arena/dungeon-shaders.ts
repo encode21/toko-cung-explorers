@@ -11,6 +11,9 @@ void main() {
   gl_Position = projectionMatrix * modelViewMatrix * instanceMatrix * vec4(position, 1.0);
 }`;
 
+/** One clock for the lake, its bursts and the hot joints in the stone. */
+export const lavaTime = { value: 0 };
+
 export const noise = /* glsl */ `
 float hash(vec2 a) {
   vec3 v = fract(a.xyx * vec3(.1031,.11369,.13787));
