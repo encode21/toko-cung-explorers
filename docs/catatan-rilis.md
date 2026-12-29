@@ -4,6 +4,7 @@
 
 ### Gua Kaldera
 
+- Game-Fix: Saat monster bangkit, suara tanah retak dan bebatuan bergeser kini menggantikan dua bunyi hentakan.
 - Game-New: Lima pedang kini punya peran dan Ultimate masing-masing.
 - Game-New: Jurus pedang kini bisa memecah tanah, melontarkan lawan, dan menyambung tebasan di udara.
 - Game-New: Pilih tingkat Mudah, Normal, atau Sulit bersama kelompokmu.

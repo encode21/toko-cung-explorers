@@ -7,6 +7,7 @@ import { createRelay } from "../relay/server.mjs";
 import crypto from "node:crypto";
 import { mkdir } from "node:fs/promises";
 import { fighter, start, retry, tick } from "../relay/combat.mjs";
+import { DT, riseTicks } from "../relay/arena-world.mjs";
 const secret = "local-arena-test";
 const relay = createRelay({ secret });
 await new Promise((resolve) => relay.server.listen(0, "127.0.0.1", resolve));
@@ -134,17 +135,17 @@ try {
   // Track the real decoded clips, including their lifecycle across repeated relay snapshots.
   await phone.evaluate(() => {
     const start = AudioBufferSourceNode.prototype.start;
-    window.dungeonAudio = { loops: 0, casts: 0, blades: [], slams: 0, palms: [], impacts: [] };
+    window.dungeonAudio = { loops: 0, casts: 0, blades: [], slams: 0, rises: [], impacts: [] };
     AudioBufferSourceNode.prototype.start = function (...args) {
       if (this.loop) {
         window.dungeonAudio.loops++;
         this.addEventListener("ended", () => window.dungeonAudio.loops--);
       } else if (args[1] === 2) window.dungeonAudio.casts++;
       else if (args[2] === 0.635) window.dungeonAudio.blades.push(args[1]);
-      else if (Math.abs(this.buffer?.duration - 2.16) < 0.01) {
-        window.dungeonAudio.slams++;
-        if (args[0] > this.context.currentTime) window.dungeonAudio.palms.push(args[0]);
-      } else if (args.length <= 1 && Math.abs(this.buffer?.duration - 1.08) < 0.01)
+      else if (Math.abs(this.buffer?.duration - 2.16) < 0.01) window.dungeonAudio.slams++;
+      else if (Math.abs(this.buffer?.duration - 2.5) < 0.01)
+        window.dungeonAudio.rises.push(this.buffer.duration / this.playbackRate.value);
+      else if (args.length <= 1 && Math.abs(this.buffer?.duration - 1.08) < 0.01)
         window.dungeonAudio.impacts.push("claw");
       else if (args.length <= 1 && Math.abs(this.buffer?.duration - 1.92) < 0.01)
         window.dungeonAudio.impacts.push("throw");
@@ -295,6 +296,7 @@ try {
     assert.equal(m.map.trail.phase, "fight");
     m.players[0].kit = stage;
     for (const b of m.bots) b.z += stage > 1 ? 3 : 0;
+    const beforeRise = await phone.evaluate(() => window.dungeonAudio);
     while (m.bots.some((b) => b.rise)) {
       await phone.evaluate((room) => window.arenaMessage({ room }), m);
       await phone.waitForTimeout(65);
@@ -304,10 +306,14 @@ try {
     await phone.evaluate((room) => window.arena.setState({ data: { room } }), m);
     await phone.waitForTimeout(800);
     await shot(phone, "stage-" + stage);
+    // One continuous rock slide per monster, with attack impacts reserved for combat.
+    const afterRise = await phone.evaluate(() => window.dungeonAudio);
+    assert.equal(afterRise.slams, beforeRise.slams);
+    const rises = afterRise.rises.slice(beforeRise.rises.length).sort();
+    const expected = m.bots.map((b) => DT * riseTicks(b.boss)).sort();
+    assert.equal(rises.length, expected.length);
+    expected.forEach((duration, i) => assert.ok(Math.abs(rises[i] - duration) < 0.01));
     if (stage === 2) {
-      const palms = await phone.evaluate(() => window.dungeonAudio.palms);
-      assert.equal(palms.length, 2);
-      assert.ok(Math.abs(palms[1] - palms[0] - 0.375) < 0.01);
       // Verify the swish, then a distinct contact sound exactly once across packets.
       m.bots = [m.bots[0]];
       m.bots[0].z = m.players[0].z - 2.6;
@@ -384,7 +390,9 @@ try {
   }
   for (const stage of [3, 4, 5]) {
     if (stage > 3) {
+      const prior = await phone.evaluate(() => window.dungeonAudio);
       m.stage = stage;
+      m.game++;
       retry(m);
       while (m.bots[0].rise) {
         tick(m, new Map());
@@ -393,6 +401,9 @@ try {
         await phone.waitForTimeout(65);
       }
       await shot(phone, "boss-" + stage);
+      const challenge = await phone.evaluate(() => window.dungeonAudio);
+      assert.equal(challenge.slams, prior.slams);
+      assert.equal(challenge.rises.length, prior.rises.length + 1);
     }
     const boss = m.bots[0];
     Object.assign(m.players[0], { x: boss.x, z: boss.z + 2, hp: 100 });

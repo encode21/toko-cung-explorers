@@ -4,7 +4,6 @@ import type { Camera } from "three";
 import { ensureAudioContext } from "../audio/audio-context";
 import { audioBus, worldAudioAudible } from "../audio/audio-manager";
 import { isCalderaImpact, type Effect, type Fighter, type Mob } from "./store";
-import { palmDelay } from "./dungeon-motion";
 
 // The first five two-second samples follow the sword loadout order.
 const ROCK = 5,
@@ -54,8 +53,8 @@ function cavern() {
   wet.gain.value = 0.26;
   mix.connect(echo).connect(rock).connect(wet).connect(audioBus("sfx"));
   wet.connect(echo);
-  const names = ["spells", "slam", "claw", "shatter"] as const;
-  const clips: Partial<Record<(typeof names)[number], AudioBuffer>> = {};
+  const clips: Partial<Record<"spells" | "slam" | "claw" | "shatter", AudioBuffer>> = {};
+  const emergence = load(ctx, "emerge", cancel.signal).catch(() => undefined);
   const strike = contact(ctx, false),
     clash = contact(ctx, true);
   const voices = new Set<AudioBufferSourceNode>();
@@ -67,13 +66,14 @@ function cavern() {
       bed.gain.setTargetAtTime(0.37, ctx.currentTime, 0.42);
     })
     .catch(() => undefined);
-  for (const name of names) {
-    load(ctx, name, cancel.signal)
-      .then((buffer) => {
-        if (buffer) clips[name] = buffer;
-      })
-      .catch(() => undefined);
+  async function prepare(name: keyof typeof clips) {
+    const clip = await load(ctx, name, cancel.signal).catch(() => undefined);
+    if (clip) clips[name] = clip;
   }
+  const spells = prepare("spells");
+  void prepare("slam");
+  void prepare("claw");
+  void prepare("shatter");
 
   function play(index: number | AudioBuffer, level: number, rate: number, pan: number, delay = 0) {
     const buffer = typeof index === "number" ? clips.spells : index;
@@ -90,6 +90,7 @@ function cavern() {
     source.onended = () => voices.delete(source);
     const when = ctx.currentTime + delay;
     if (typeof index === "number") source.start(when, index * 2, 1.99);
+    else if (delay < 0) source.start(0, -delay * rate);
     else source.start(when);
   }
   return {
@@ -131,20 +132,19 @@ function cavern() {
       } else if (mob) {
         const large = mob.boss;
         if (e.kind === "emerge") {
-          play(ROCK, (large ? 0.62 : 0.34) * near, large ? 0.58 : 0.89, pan);
-          if (large) {
-            const duration = DT * riseTicks(large);
-            for (const side of [-1, 1]) {
-              play(
-                clips.slam ?? strike,
-                0.46 * near,
-                1.1 - side * 0.1,
-                pan,
-                (0.33 + palmDelay(side)) * duration,
-              );
-            }
-            play(ROAR, 0.25 * near, 0.74, pan, 0.64 * duration);
-          }
+          // A challenge can start on the first frame, before the audio has decoded.
+          const start = ctx.currentTime - e.age;
+          const duration = DT * riseTicks(large);
+          void emergence.then((clip) => {
+            const elapsed = ctx.currentTime - start;
+            if (!clip || cancel.signal.aborted || elapsed >= duration) return;
+            play(clip, (large ? 0.74 : 0.28) * near, clip.duration / duration, pan, -elapsed);
+          });
+          if (large)
+            void spells.then(() => {
+              const delay = start + 0.64 * duration - ctx.currentTime;
+              if (!cancel.signal.aborted && delay >= 0) play(ROAR, 0.15 * near, 0.68, pan, delay);
+            });
         } else if (e.kind === "wind") {
           play(3, 0.31 * near, 0.62 / mob.windMax, pan);
           if (large || mob.type === 0)
