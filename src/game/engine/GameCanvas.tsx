@@ -1,5 +1,6 @@
 /** @jsxImportSource @/game/jsx */
 import { TollGate } from "../bromo/TollGate";
+import { useArena } from "../arena/store";
 import { loadBromo } from "../bromo/model";
 import { ALL_SITES } from "@/game/venues/layout";
 import { HALLS } from "@/game/entertainment/layout";
@@ -167,11 +168,20 @@ const BromoScene = lazy(async () => {
 const ArenaScene = lazy(() => import("@/game/arena/ArenaScene"));
 const ArenaGate = lazy(() => import("@/game/arena/ArenaGate"));
 function ArenaReady({ sceneKey }: { sceneKey: string }) {
-  useFrame(() => {
+  const assets = useContext(ArrivalContext);
+  const waiting = useRef(0);
+  useFrame((_, dt) => {
     if (!markLocationReady(sceneKey)) return;
-    if (!useChannels.getState().sceneReady) useChannels.setState({ sceneReady: true });
     const loader = useLoader.getState().loader;
-    if (loader?.mode === "scene") sceneRendered(loader.id, sceneKey, false, false);
+    const entering = !useChannels.getState().sceneReady;
+    if (!entering && loader?.mode !== "scene") return;
+    // Initial world entry starts networking after sceneReady. During travel,
+    // let the lobby sync, but keep its retry button reachable if the relay is slow.
+    waiting.current += dt;
+    const lobby = entering || !!useArena.getState().data || waiting.current >= 2;
+    const ready = !assets || assets.ready(lobby);
+    if (entering && ready) useChannels.setState({ sceneReady: true });
+    if (loader?.mode === "scene") sceneRendered(loader.id, sceneKey, false, !ready);
   });
   return null;
 }
@@ -272,7 +282,7 @@ export function GameCanvas() {
 
   const content =
     arena && place ? (
-      <LocationBoundary key={place.key} sceneKey={place.key} waitForAssets={false}>
+      <LocationBoundary key={place.key} sceneKey={place.key} waitForAssets>
         <Suspense fallback={null}>
           <ArenaScene gun={place.key.endsWith("/gun")} id={account ?? ""} />
           <ArenaReady sceneKey={place.key} />

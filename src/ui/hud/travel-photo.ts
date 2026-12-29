@@ -6,6 +6,8 @@ const photo = (file: string, alt: string): Photo => ({ file: `/assets/travel/${f
 const CITY = photo("kota", "Monas dan taman kota yang bersalju");
 const places: Partial<Record<LoaderArt, Photo>> = {
   kota: CITY,
+  sword: photo("kaldera", "Koko Cung di Gua Kaldera"),
+  gun: photo("cawang", "Koko Cung di depan Markas Cawang"),
   gang: photo("gang", "Koko Cung di gang kampung"),
   warung: photo("warung", "Koko Cung di depan warung"),
   garasi: photo("garasi", "Koko Cung di garasi"),

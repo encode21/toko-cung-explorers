@@ -63,7 +63,15 @@ export const weapons = [
     kick: 0.012,
   },
 ];
-export const dungeonOutfits = ["Kesatria Surya", "Penyihir Bulan", "Kostum sendiri"];
+// First five entries follow the sword roles. The last one restores the player's look.
+export const dungeonOutfits = [
+  "Kesatria Surya",
+  "Penyihir Bulan",
+  "Benteng Embun",
+  "Bayang Gerhana",
+  "Penjaga Fajar",
+  "Kostum sendiri",
+];
 export const outfits = [
   "Garuda Elite",
   "Shadow Recon",

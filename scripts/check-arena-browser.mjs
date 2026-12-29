@@ -160,8 +160,17 @@ try {
   await click(phone, "Tutup prestasi");
   await click(phone, "Kostum berikutnya");
   await phone.getByText("Penyihir Bulan", { exact: true }).waitFor();
-  await click(phone, "Thunder");
-  await shot(phone, "witch");
+  for (const [blade, costume, name] of [
+    ["Frost", "Benteng Embun", "tanker"],
+    ["Abyss", "Bayang Gerhana", "assassin"],
+    ["Celestial", "Penjaga Fajar", "support"],
+    ["Inferno", "Kesatria Surya", "fighter"],
+    ["Thunder", "Penyihir Bulan", "witch"],
+  ]) {
+    await click(phone, blade);
+    await phone.getByText(costume, { exact: true }).waitFor();
+    await shot(phone, name);
+  }
   await click(phone, "Sulit");
   await click(phone, "Buat ruang");
   await phone.waitForFunction(() => window.arena.getState().data.room?.level === 2);

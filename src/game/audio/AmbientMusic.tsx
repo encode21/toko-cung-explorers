@@ -31,11 +31,14 @@ export function AmbientMusic() {
     const syncVenueMute = () => {
       const club = useClub.getState();
       const travel = useTravelScene.getState();
+      const art = (travel.mounted ?? travel.target)?.art;
       const quiet =
         quietLocation(useGame.getState()) ||
         travel.target?.art === "showroom" ||
         travel.mounted?.art === "showroom" ||
-        (travel.mounted ?? travel.target)?.art === "venue";
+        art === "venue" ||
+        art === "sword" ||
+        art === "gun";
       const quietWorld = quiet || !useChannels.getState().playing || !!useLoader.getState().loader;
       setWorldAudioQuiet(quietWorld);
       if (quietWorld) stopTransportSounds();

@@ -4,6 +4,8 @@
 
 ### Gua Kaldera
 
+- Game-New: Setiap peran kini langsung memakai kostum khas saat kamu memilih pedangnya.
+- Game-Fix: Ayunan pedang kini mengikuti gerak tangan dan putaran badan, dengan kamera di sisi pedang.
 - Game-Fix: Saat monster bangkit, suara tanah retak dan bebatuan bergeser kini menggantikan dua bunyi hentakan.
 - Game-New: Lima pedang kini punya peran dan Ultimate masing-masing.
 - Game-New: Jurus pedang kini bisa memecah tanah, melontarkan lawan, dan menyambung tebasan di udara.
@@ -17,10 +19,17 @@
 - Game-Fix: Kursor bebas saat menjelajah dan tetap bebas di tablet.
 
 Pilih Inferno untuk Fighter, Thunder untuk Mage, Frost untuk Tanker, Abyss untuk Assassin, atau Celestial untuk Support. Ketua kelompok memilih kesulitan sebelum mulai.
+Gunakan panah di bawah karakter untuk mengganti kostum atau memilih **Kostum sendiri**. Saat kamu memilih pedang lagi, kostum akan mengikuti perannya.
 Di dungeon, arahkan Jurus 1 ke barisan penjaga. Jurus 2 mengangkat musuh di sekitar lalu membantingnya. Ultimate menerjang dan menyambung tebasan udara dengan hantaman elemen. Bos tidak bisa dilontarkan. Kamu bisa menghindar di tengah kombo, tetapi waktu tunggu jurus tetap berjalan.
 Di komputer, seret dengan tombol kanan untuk memutar kamera. Klik kanan singkat atau tekan R untuk menangkis. Tekan F untuk mengunci atau melepas target, Q dan E untuk jurus, serta X untuk Ultimate. Di layar sentuh, geser untuk melihat sekitar dan ketuk mahkota untuk Ultimate.
 Pencapaian tetap tersimpan jika tim tumbang. Setiap tahap memberi poin sekali per tingkat kesulitan. Kalahkan Raksasa Kaldera untuk memamerkan pedang emas di punggungmu saat kembali ke World.
 Tunggu sampai monster selesai bangkit sebelum menyerang. Setelah empat tahap utama, ketua tim bisa memilih **Tantang bos** untuk melawan Resi Embun, lalu Batara Gerhana. Setiap kemenangan membuka medali dan meningkatkan pedangmu. Jika tim tumbang, pilih **Ulang tahap** untuk menghadapi bos itu lagi.
+
+### Perjalanan ke arena
+
+- Game-Fix: Layar muat Gua Kaldera dan Markas Cawang kini menampilkan foto tujuan masing-masing.
+
+Setelah masuk dari pintu arena, tunggu sampai karakter dan perlengkapanmu siap di lobi.
 
 ### Tunggangan di Bromo
 

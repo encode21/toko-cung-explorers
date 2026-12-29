@@ -11,6 +11,8 @@ import AirportScene from "@/game/airport/AirportScene";
 import { MANDALIKA_VIEW } from "@/game/mandalika/model";
 import MandalikaScene from "@/game/mandalika/MandalikaScene";
 import BromoScene from "@/game/bromo/BromoScene";
+import { Battleground } from "@/game/arena/Battleground";
+import { CawangBase } from "@/game/arena/CawangBase";
 import { elevation, loadBromo } from "@/game/bromo/model";
 import { MountainScene } from "@/game/mountain/MountainScene";
 import { ClubScene } from "@/game/club/ClubScene";
@@ -48,7 +50,7 @@ const eye = numbers("eye") as [number, number, number],
 const [side, distance, ground] = numbers("koko") as [number, number, number];
 const site = ALL_SITES.find((s) => s.key === place);
 const outdoors =
-  ["kota", "grosir", "gang", "bromo", "mandalika", "bandara", "gunung"].includes(place) ||
+  ["kota", "grosir", "gang", "bromo", "mandalika", "bandara", "gunung", "cawang"].includes(place) ||
   (!!site && !site.indoor);
 if (place === "bromo") await loadBromo();
 window.sceneTime?.setWorldTime("09:30");
@@ -105,6 +107,8 @@ function Scene() {
   if (place === "gang") return <GangScene />;
   if (place === "warung") return <WarungScene />;
   if (place === "bromo") return <BromoScene />;
+  if (place === "kaldera") return <Battleground gun={false} size={2} stage={3} dungeon />;
+  if (place === "cawang") return <CawangBase />;
   if (place === "mandalika") return <MandalikaScene />;
   if (place === "bandara") return <AirportScene />;
   if (place === "gunung") return <MountainScene />;
@@ -163,7 +167,7 @@ createRoot(document.getElementById("root")!).render(
   >
     <color attach="background" args={[SKY]} />
     <fog attach="fog" args={[SKY, far * 0.05, far * 0.8]} />
-    {place !== "klub" && place !== "misi" && <SceneEnvironment outdoor={outdoors} />}
+    {!["klub", "misi", "kaldera"].includes(place) && <SceneEnvironment outdoor={outdoors} />}
     <Environment>
       <Lightformer intensity={1.6} position={[0, 12, 0]} scale={[24, 24, 1]} />
       <Lightformer

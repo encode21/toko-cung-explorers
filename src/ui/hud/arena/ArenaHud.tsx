@@ -368,7 +368,12 @@ export function ArenaPanel({ gun, id, send, exit }: PanelProps) {
                       ))}
                     </div>
                   )}
-                  <Loadout gun={gun} kit={kit} hunt={mode === "hunt"} pick={pick} />
+                  <Loadout
+                    gun={gun}
+                    kit={gun ? kit : (data.kit ?? kit)}
+                    hunt={mode === "hunt"}
+                    pick={pick}
+                  />
                 </div>
               ) : (
                 <div className="battle-options">
@@ -586,7 +591,10 @@ export function ArenaPanel({ gun, id, send, exit }: PanelProps) {
               </Button>
               <div aria-live="polite">
                 <small>
-                  Kostum {outfit + 1}/{costumes.length} · Gratis
+                  {hunt && swords[outfit]
+                    ? swords[outfit].role
+                    : `Kostum ${outfit + 1}/${costumes.length}`}{" "}
+                  · Gratis
                 </small>
                 <strong>{costumes[outfit]}</strong>
               </div>

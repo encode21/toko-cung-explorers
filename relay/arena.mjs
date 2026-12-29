@@ -231,6 +231,10 @@ export function createArena(send, book) {
     ) {
       a.kit = d.kit;
       if (p) p.kit = a.kit;
+      if (!g.gun && (!m || m.mode === "hunt")) {
+        a.outfit = a.kit;
+        if (p) p.outfit = a.outfit;
+      }
     } else if (
       !m &&
       d.action === "create" &&

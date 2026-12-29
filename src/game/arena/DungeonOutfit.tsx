@@ -8,16 +8,30 @@ import { useProfile } from "@/identity/profile-store";
 import { swords } from "../../../relay/arena-world.mjs";
 import { BaseAvatarV2, type AvatarV2Props } from "../avatar/BaseAvatarV2";
 import { useSceneryModel } from "../engine/model-memory";
+import { LoadingAsset } from "../engine/arrival-assets";
 import { gripBlade } from "./two-hands";
 import { Sword } from "./Weapons";
 import { useArena } from "./store";
 
-function costume(avatar: AvatarConfig, mage: boolean): AvatarConfig {
+const sets = [
+  { model: "surya", cloth: "#5a6278", trim: "#efb951" },
+  { model: "bulan", cloth: "#392652", trim: "#efb951" },
+  { model: "embun", cloth: "#163456", trim: "#79eaff" },
+  { model: "gerhana", cloth: "#241839", trim: "#ed427d" },
+  { model: "fajar", cloth: "#17625e", trim: "#ffdd85" },
+];
+type Costume = (typeof sets)[number];
+
+function costume(avatar: AvatarConfig, { model, cloth, trim }: Costume): AvatarConfig {
   const config = avatar.explorer ?? DEFAULT_EXPLORER;
-  const cloth = mage ? "#392652" : "#5a6278";
   return {
     ...avatar,
-    hair: avatar.hair === "hijab" ? "hijab" : mage ? "waves" : "short",
+    hair:
+      avatar.hair === "hijab"
+        ? "hijab"
+        : model === "bulan" || model === "fajar"
+          ? "waves"
+          : "short",
     explorer: {
       ...DEFAULT_EXPLORER,
       gender: config.gender,
@@ -29,10 +43,10 @@ function costume(avatar: AvatarConfig, mage: boolean): AvatarConfig {
       colors: {
         ...config.colors,
         jacket: cloth,
-        trim: "#efb951",
+        trim,
         pants: "#292238",
         shoes: cloth,
-        laces: "#efb951",
+        laces: trim,
       },
     },
   };
@@ -50,20 +64,25 @@ export function DungeonOutfit(props: Props) {
   const personal = (
     <BaseAvatarV2 playerAvatar avatar={avatar} speed={speed ?? 0} sportPose={sportPose} />
   );
-  if (outfit !== 0 && outfit !== 1) return personal;
+  const set = outfit === undefined ? undefined : sets[outfit];
+  if (!set) return personal;
   return (
-    <Suspense fallback={personal}>
-      <Armored {...props} />
+    <Suspense
+      fallback={
+        <>
+          <LoadingAsset />
+          {personal}
+        </>
+      }
+    >
+      <Armored {...props} set={set} />
     </Suspense>
   );
 }
 
-function Armored({ avatar, outfit, speed, sportPose }: Props) {
-  const mage = outfit === 1;
-  const look = useMemo(() => costume(avatar, mage), [avatar, mage]);
-  const { scene } = useSceneryModel(
-    mage ? "/assets/arena/kaldera-bulan.glb" : "/assets/arena/kaldera-surya.glb",
-  );
+function Armored({ avatar, set, speed, sportPose }: Props & { set: Costume }) {
+  const look = useMemo(() => costume(avatar, set), [avatar, set]);
+  const { scene } = useSceneryModel(`/assets/arena/kaldera-${set.model}.glb`);
   const pieces = useMemo(() => scene.children.map((part) => part.clone()), [scene]);
   const attached = useRef<Object3D | null>(null);
   useLayoutEffect(

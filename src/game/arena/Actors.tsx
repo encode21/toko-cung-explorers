@@ -190,6 +190,7 @@ export function Hero({
   );
   const { group, speed, travel } = useActor(p, position, dungeon);
   const stride = useRef<ReturnType<typeof dungeonStride> | null>(null);
+  const frameTime = useRef(0);
   const dodge = useRef(0);
   const fall = useFall(p.hp);
   const weapon = useRef<Group>(null),
@@ -228,6 +229,7 @@ export function Hero({
   function stance(_: RootState, dt: number) {
     const g = body.current!;
     if (dungeon) {
+      frameTime.current = dt;
       stride.current?.restore();
       dodge.current = MathUtils.damp(dodge.current, Number(p.dash > 0), p.dash > 0 ? 29 : 14, dt);
     } else {
@@ -251,11 +253,11 @@ export function Hero({
       lastSwing.current = p.swing;
     }
     if (!gun) {
-      const { cut, rest, pitch } = stroke();
-      const twist = swing.current > 0 && !overhead ? (0.65 - cut * 1.5) * (1 - rest) : 0;
-      const turn = twist * mirror - raise.current * 0.5;
+      const { t, cut, rest, pitch } = stroke();
       if (dungeon) {
-        const t = swing.current > 0 ? 1 - swing.current / p.swingMax : 1;
+        const turn =
+          (overhead ? 0.47 - cut * 0.98 : mirror * (0.69 - cut * 1.59)) * (1 - rest) +
+          raise.current * rest * 0.5;
         const rotate = p.pose === "whirl" || p.pose === "skycut";
         spin.current!.rotation.y = rotate
           ? mirror * 2 * Math.PI * MathUtils.smoothstep(t, 0, 0.94)
@@ -263,15 +265,22 @@ export function Hero({
         const lean = travel.z * (0.006 + dodge.current * 0.018) - p.flash * 1.35;
         const dive =
           p.pose === "plunge" ? 0.44 : p.pose === "vault" || p.pose === "launch" ? -0.22 : 0;
-        g.rotation.x = MathUtils.damp(g.rotation.x, lean + dive + (overhead ? pitch : 0), 24, dt);
+        g.rotation.x = MathUtils.damp(
+          g.rotation.x,
+          lean + dive + pitch * (overhead ? 1 : 0.55),
+          24,
+          dt,
+        );
         g.rotation.y = MathUtils.damp(g.rotation.y, turn + travel.x * 0.026, 30, dt);
         g.rotation.z = MathUtils.damp(
           g.rotation.z,
-          -travel.x * (0.014 + dodge.current * 0.017),
+          -travel.x * (0.014 + dodge.current * 0.017) - turn * 0.14,
           22,
           dt,
         );
       } else {
+        const twist = swing.current > 0 && !overhead ? (0.65 - cut * 1.5) * (1 - rest) : 0;
+        const turn = twist * mirror - raise.current * 0.5;
         g.rotation.y = MathUtils.damp(g.rotation.y, turn, 30, dt);
         if (swing.current > 0 && overhead) g.rotation.x += (cut * 0.34 - 0.12) * (1 - rest);
       }
@@ -300,7 +309,7 @@ export function Hero({
       held = weapon.current;
     if (!g || !held) return;
     if (!gun) {
-      const { cut, rest } = stroke();
+      const { t, cut, rest } = stroke();
       const active = swing.current > 0 ? 1 - rest : 0;
       if (dungeon && p.hp > 0) {
         if (stride.current?.scene !== scene)
@@ -314,6 +323,20 @@ export function Hero({
           plant * mirror,
           MathUtils.smoothstep(group.current!.position.y, 0, 1.1),
         );
+        if (stride.current) {
+          stride.current.wield(
+            g,
+            held,
+            p.pose,
+            t,
+            overhead,
+            guard.current,
+            raise.current,
+            travel.length() * 0.036 + dodge.current * 0.29,
+            frameTime.current,
+          );
+          return;
+        }
       }
       // Overhead blows fall from behind the head. The others sweep level, along the drawn arc.
       const lifted = dungeon && (p.pose === "vault" || p.pose === "plunge");
@@ -402,7 +425,7 @@ export function Hero({
           }
         />
       )}
-      {slashing && (
+      {slashing && !dungeon && (
         <mesh
           ref={arc}
           rotation={overhead ? [0, Math.PI / 2, 0] : [Math.PI / 2, 0.22 * mirror, 0]}

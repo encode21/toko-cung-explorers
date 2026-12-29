@@ -25,6 +25,7 @@ import {
 } from "../../../relay/arena-world.mjs";
 import { impact, useArena, observer, type Effect, type Fighter, type Match } from "./store";
 import { controls, gunView, movement } from "./input";
+import { LoadingAsset } from "../engine/arrival-assets";
 import { Battleground } from "./Battleground";
 import { Guardian, Hero } from "./Actors";
 import { Gun } from "./Weapons";
@@ -240,6 +241,7 @@ function Battle({ m, id, view }: { m: Match; id: string; view?: string | undefin
     eye: 1.42,
     reach: 0,
     shoulder: 0,
+    focusYaw: 0,
     boss: 0,
     close: 0,
     aim: 0,
@@ -457,7 +459,9 @@ function Battle({ m, id, view }: { m: Match; id: string; view?: string | undefin
       } else cam.position.y -= 0.15;
       const follow = hunt ? 3.95 + 0.63 * rig.boss + rig.close * 1.56 + position.y * 0.68 : 3.32;
       const side = offset.set(Math.cos(rig.yaw), 0, Math.sin(rig.yaw));
-      const shoulder = target ? 0.62 : 1.21 + 0.19 * rig.boss;
+      // Look past the sword arm so the cape cannot cover the wind-up.
+      if (hunt) side.negate();
+      const shoulder = hunt && target ? 1.58 : target ? 0.62 : 1.21 + 0.19 * rig.boss;
       rig.shoulder += (shoulder - rig.shoulder) * blend;
       rig.shoulder = Math.min(rig.shoulder, Math.max(0, rayMap(m.map, cam.position, side) - 0.2));
       cam.position.addScaledVector(side, rig.shoulder);
@@ -469,6 +473,11 @@ function Battle({ m, id, view }: { m: Match; id: string; view?: string | undefin
       const followRate = hunt && reach < rig.reach ? 1 - Math.exp(-dt * 9) : blend;
       rig.reach = Math.min(hunt ? clearance : reach, rig.reach + (reach - rig.reach) * followRate);
       cam.position.addScaledVector(dir, rig.reach);
+      if (hunt) {
+        const focusYaw = target ? Math.atan2(rig.shoulder, rig.reach + dist(target)) : 0;
+        rig.focusYaw += (focusYaw - rig.focusYaw) * blend;
+        cam.rotation.y -= rig.focusYaw;
+      }
       const lift = Math.max(0, 1 - rig.reach / 3);
       cam.position.y += lift * 3.25;
       cam.rotation.x -= lift * 1.12;
@@ -671,12 +680,12 @@ export default function ArenaScene({ gun, id }: { gun: boolean; id: string }) {
       />
       {fitting && <directionalLight intensity={2.6} position={[4, 6, 9]} />}
       {fitting && (
-        <Suspense fallback={null}>
+        <Suspense fallback={<LoadingAsset />}>
           <DungeonPreview id={id} />
         </Suspense>
       )}
       {gun && !m && room?.phase !== "done" && (
-        <Suspense fallback={null}>
+        <Suspense fallback={<LoadingAsset />}>
           <GunPreview id={id} />
         </Suspense>
       )}

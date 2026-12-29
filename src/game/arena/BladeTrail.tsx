@@ -3,7 +3,7 @@ import { useMemo, useRef, type RefObject } from "react";
 import { useFrame } from "@react-three/fiber";
 import { AdditiveBlending, DoubleSide, Vector3, type Group, type Mesh } from "three";
 
-// One tapered strip, sampled after the avatar has placed the hilt in both hands.
+// Sample the blade after the avatar has placed the hilt in the palm.
 const samples = 20;
 const lifetime = 0.19;
 const indices = new Uint16Array(
@@ -33,6 +33,7 @@ export function BladeTrail({
     [],
   );
   const positions = useMemo(() => new Float32Array(samples * 6), []);
+  const edge = useMemo(() => new Vector3(), []);
   const colors = useMemo(() => new Float32Array(samples * 8).fill(1), []);
   useFrame((_, dt) => {
     const blade = weapon.current,
@@ -50,10 +51,11 @@ export function BladeTrail({
     let count = 0;
     for (const { inner, tip, age } of history) {
       if (age > lifetime) break;
-      inner.toArray(positions, count * 6);
+      const fade = 1 - age / lifetime;
+      edge.lerpVectors(tip, inner, 0.68 * fade).toArray(positions, count * 6);
       tip.toArray(positions, count * 6 + 3);
       colors[count * 8 + 3] = 0;
-      colors[count * 8 + 7] = 1 - age / lifetime;
+      colors[count * 8 + 7] = fade;
       count++;
     }
     if (count < 2) return;
