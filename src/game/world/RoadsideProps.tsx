@@ -45,22 +45,26 @@ export function Falling({
 const headMaterial = new T.MeshStandardMaterial({ emissive: "#ffd9a0", emissiveIntensity: 0 });
 // A depth-tested glow per fixture, sharing the culled lamp batch layout.
 const haloGeometry = new T.PlaneGeometry(1, 1);
-const haloMaterial = new T.ShaderMaterial({
-  transparent: true,
-  depthWrite: false,
-  blending: T.AdditiveBlending,
-  uniforms: { night: streetLevel, wet: wetness },
-  vertexShader: `varying vec2 at;
+const makeHaloMaterial = (recessed: boolean) =>
+  new T.ShaderMaterial({
+    transparent: true,
+    depthWrite: false,
+    blending: T.AdditiveBlending,
+    uniforms: { night: streetLevel, wet: wetness, recessed: { value: recessed } },
+    vertexShader: `uniform bool recessed;
+    varying vec2 at;
     varying float fade;
     void main(){
       at=uv*2.-1.;
       vec4 center=modelViewMatrix*instanceMatrix[3];
       fade=1.-smoothstep(55.,145.,-center.z);
       center.xy+=position.xy*3.;
-      center.z+=.24;
+      // Keep the glow behind the shade and its 1.2 m arm without shifting it on screen.
+      if(recessed) center.xyz*=1.+1.3/max(.1,-center.z);
+      else center.z+=.24;
       gl_Position=projectionMatrix*center;
     }`,
-  fragmentShader: `uniform float night,wet;
+    fragmentShader: `uniform float night,wet;
     varying vec2 at;
     varying float fade;
     void main(){
@@ -68,7 +72,9 @@ const haloMaterial = new T.ShaderMaterial({
       float light=exp(-5.*r)*.22+exp(-44.*r)*.59;
       gl_FragColor=vec4(vec3(1.,.72,.41)*light*night*fade*(1.+.32*wet),1.);
     }`,
-});
+  });
+const haloMaterial = makeHaloMaterial(false);
+const recessedHaloMaterial = makeHaloMaterial(true);
 const poolGeometry = new T.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
 /** Painted light on the pavement. Hundreds of real lights would be far too slow on phones. */
 const makePoolMaterial = (projected: boolean) =>
@@ -124,10 +130,12 @@ export function LampGlow({
   heads,
   pools,
   paving,
+  recessedHalo = false,
 }: {
   heads: OutdoorPart[];
   pools: OutdoorPart[];
   paving?: LightPaving | undefined;
+  recessedHalo?: boolean;
 }) {
   const patches = useMemo(
     () => (paving ? pools.flatMap((pool) => projectPool(pool, paving)) : pools),
@@ -150,7 +158,7 @@ export function LampGlow({
           <CulledOutdoorBatch
             items={heads}
             geometry={haloGeometry}
-            material={haloMaterial}
+            material={recessedHalo ? recessedHaloMaterial : haloMaterial}
             shadows={false}
           />
         )}

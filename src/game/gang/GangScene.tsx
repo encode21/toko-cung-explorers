@@ -374,7 +374,7 @@ function GangStreet({ data, prologHome }: { data: GangData; prologHome: boolean 
       // Woven baskets and short red-and-white pennants on public lamp posts.
       if (z % 72 === 0) {
         parts.push(
-          { p: [x * 1.09, 3.93, z], s: [1, 0.06, 0.06], color: "#81553c" },
+          { p: [x * 1.09, 3.93, z], s: [0.96, 0.06, 0.06], color: "#81553c" },
           { p: [x * 1.1, 3.55, z], s: [0.78, 0.7, 0.045], color: "#cb3935" },
           { p: [x * 1.1, 2.86, z], s: [0.78, 0.69, 0.045], color: "#fff8e5" },
         );
@@ -570,7 +570,12 @@ function GangStreet({ data, prologHome }: { data: GangData; prologHome: boolean 
         </group>
       </group>
       <GroundShadows />
-      <LampGlow heads={surfaces.heads} pools={surfaces.pools} paving={surfaces.paving} />
+      <LampGlow
+        heads={surfaces.heads}
+        pools={surfaces.pools}
+        paving={surfaces.paving}
+        recessedHalo
+      />
       <GangSea data={data} end={end} />
       <GangGrass data={data} end={end} />
       <CanopyLight trees={garden} />
