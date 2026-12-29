@@ -35,7 +35,17 @@ export function createJunctionAdmission() {
       let clearance = Infinity;
       for (const j of junctions) {
         const distance = Math.hypot(pose.x - j.point.x, pose.z - j.point.z);
-        const boundary = j.radius + (pose.halfLength ?? 2.05);
+        // A northbound bus must wait before the bend. Its nose otherwise traps the
+        // southbound bus halfway through the turn from Halte Toko Cung.
+        const turnSpace =
+          j.point.x === -30 &&
+          j.point.z === 20 &&
+          pose.dz < -0.9 &&
+          pose.z > 32 &&
+          id.startsWith("transcung-")
+            ? 6
+            : 0;
+        const boundary = j.radius + (pose.halfLength ?? 2.05) + turnSpace;
         for (const key of j.waiting.keys()) {
           const v = key === id ? pose : vehicles.get(key);
           const distance = v ? Math.hypot(v.x - j.point.x, v.z - j.point.z) : Infinity;
@@ -77,9 +87,9 @@ export function createJunctionAdmission() {
           const alignment = pose.dx * owner.dx + pose.dz * owner.dz;
           if (
             (ahead.along > 0 && Math.abs(ahead.side) < 2 && alignment > 0.7) ||
-            (id === BUS_TRAFFIC_ID &&
+            ((id === BUS_TRAFFIC_ID || id.startsWith("transcung-")) &&
               Math.abs(alignment) < 0.5 &&
-              distance <= boundary + 1 &&
+              distance <= boundary + (id === BUS_TRAFFIC_ID ? 1 : 3) &&
               owner.speed < 0.5)
           )
             j.owner = id;

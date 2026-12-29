@@ -162,6 +162,8 @@ type VehicleImpact = {
   shove?: Shove | undefined;
 };
 type Shove = { id: string; x: number; z: number };
+// The Bromo host also validates hits beside other players, beyond its own draw distance.
+export const tollPositions = new Map<string, { x: number; z: number }>();
 const lastImpact = new Map<string, number>();
 /** Pushes from other drivers, waiting for the next frame of the car they hit. */
 export const shoves = new Map<string, { x: number; z: number }>();
@@ -268,6 +270,7 @@ export function handleVehicleImpact(raw: unknown) {
         !(
           VEHICLE_IDS.includes(d.id) ||
           CITY_CARS.has(d.id) ||
+          tollPositions.has(d.id) ||
           rides.some((v) => d.id === `ride-${v.id}`)
         ),
     )
@@ -279,7 +282,7 @@ export function handleVehicleImpact(raw: unknown) {
   const from = renderedVehicles.get(source.id) ?? source.pose;
   for (const dent of e.dents) {
     if (dent.id === ownId) continue;
-    const other = trafficVehicles.get(dent.id);
+    const other = trafficVehicles.get(dent.id) ?? tollPositions.get(dent.id);
     // Allow for network interpolation, but never dent a distant vehicle or a recycled NPC.
     if (other && Math.hypot(other.x - from.x, other.z - from.z) > 15) return;
   }

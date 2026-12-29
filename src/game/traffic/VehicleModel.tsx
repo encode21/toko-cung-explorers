@@ -206,9 +206,9 @@ export function VehicleModel({
     !!vehicle?.tuning?.plateText && (vehicle.tuning.plateRearOnly ? "rear" : "both");
   useLayoutEffect(() => {
     if (dent && shell.current && (!isMotorcycle(type) || vehicle?.personal))
-      return crumple(shell.current, d, dent, () => {
+      return crumple(shell.current, d, dent, (panels) => {
         const { gl, camera, scene } = three();
-        return gl.compileAsync(shell.current!, camera, scene);
+        return gl.compileAsync(panels, camera, scene);
       });
     return undefined;
   }, [dent, d, type, parts, vehicle?.personal, setup, loadedBody, customPlate, three]);

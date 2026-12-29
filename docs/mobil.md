@@ -288,6 +288,9 @@ Server memeriksa sesi channel, pengemudi, mobil dan posisi pada setiap pembaruan
 
 ## Berkendara di Bromo
 
+- [Lalu lintas Bromo](../src/game/bromo/toll-flow.ts) memakai satu simulasi per kanal untuk mobil tol dan jip wisata. Pemain aktif yang paling awal bergabung di antara pemain yang memuat Bromo memimpin simulasi. Penerima memakai waktu rute, antrean, petak parkir dan kerusakan yang sama. Batas jumlah model yang digambar tetap mengikuti perangkat.
+- Sisakan ruang kemudi di titik masuk Malang. Lewati kemunculan kendaraan baru jika titik itu terisi atau sudah ada tiga kendaraan berhenti di jalurnya. Benturan pada mobil dan jip wisata yang melintas mengikuti sistem kerusakan kendaraan. Jip pajangan tetap dekoratif. Uji dengan `node --import tsx --test tests/bromo-traffic.test.mjs tests/bromo-parking.test.mjs`.
+
 - Setelah medan berbahaya, mobil berhenti 5 m dari garis tengah, di luar lajur jip wisata. Pemain yang kembali ke checkpoint, ke samping mobil, atau masuk ulang juga mendarat di tepi jalan (`besideRoad` di [offroad.ts](../src/game/bromo/offroad.ts)). Tengah jalan hanya dipakai bila tidak ada tepi kosong dalam 150 m.
 - [Jip sewaan](../src/game/bromo/Hardtop.tsx) hanya mewarnai salinan material `paint`. Material lain sudah diatur di [rubicon.py](../art/world/rubicon.py). Pertahankan warna sewa, visibilitas kaca kabin serta lampu. Bandingkan jip hitam di Jemplang, kuning saat senja dan hijau di pasir dengan `node scripts/check-bromo-scene.mjs jip jip-malam-belakang jejak-senja jejak-kering`.
 
@@ -336,6 +339,8 @@ Saat aset atau kursi berubah, jalankan juga `node --import tsx scripts/check-veh
 
 
 ## Riwayat perubahan
+
+- **29 Desember 2026** — Mobil tol dan jip wisata berbagi posisi dan kerusakan melalui kanal lalu lintas. Proses kompilasi efek penyok hanya memakai salinan material bodi agar aman ketika NPC keluar dari jarak gambar. Pintu masuk Malang dilindungi saat pemain datang dan antrean membatasi kemunculan baru. Mobil langka mengikuti pilihan pemain yang memimpin simulasi sampai rute dimuat ulang. Di kota, dua bus tambahan mengikuti antrean dan giliran simpang dengan siklus normal 19 detik. Waktu penyeberangan tetap 15 detik. Uji lewat `BUS_TRAFFIC_ONLY=1 node scripts/check-transit-browser.mjs`.
 
 - **29 Desember 2026** — [Kurir warung](../src/game/delivery/courier.ts) memuat dus di belakang armada lalu naik ke kursi pengemudi sebelum berangkat. Satu kendaraan membawa semua pesanan dalam satu perjalanan. Kapasitas, kepemilikan, waktu tiba, dan pembayaran tetap mengikuti server. Tes pengantaran dan `npm run check:mobil` lulus. Di pratinjau Chrome mendatar, Nisa memuat dus lalu berangkat dengan motor dan Viar.
 

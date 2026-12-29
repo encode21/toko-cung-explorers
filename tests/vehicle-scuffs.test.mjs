@@ -94,3 +94,34 @@ test("shared paint on upgraded wheels is immune even when trim folds in a crash"
     assert.equal(body.material, paint);
   }
 });
+
+test("a traffic car may leave the scene before its damage shaders finish compiling", async () => {
+  const shell = new Group();
+  const paint = new MeshStandardMaterial({ name: "paint" });
+  const body = new Mesh(undefined, paint);
+  const wheel = new Mesh();
+  wheel.name = "gt-wheel-left";
+  shell.add(body, wheel);
+  let finish,
+    disposed = false;
+  const pending = new Promise((resolve) => {
+    finish = resolve;
+  });
+  const remove = crumple(shell, spec, { x: 0.9, z: 0.1, power: 0.4 }, (panels) => {
+    assert.equal(panels.children.length, 1);
+    const panel = panels.children[0];
+    assert.equal(panel.geometry, body.geometry);
+    assert.notEqual(panel.material, paint);
+    panel.material.addEventListener("dispose", () => {
+      disposed = true;
+    });
+    return pending;
+  });
+  assert.equal(body.material, paint);
+  remove();
+  assert.equal(disposed, false);
+  finish();
+  await pending;
+  assert.equal(disposed, true);
+  assert.equal(body.material, paint);
+});

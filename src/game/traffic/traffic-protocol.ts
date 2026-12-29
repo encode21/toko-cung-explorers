@@ -4,7 +4,7 @@ import { validFall, type Fall } from "../world/roadside";
 import { CITY_CARS, isPatrol } from "./city-routes";
 import { validPursuit, type Pursuit } from "./pursuit";
 import { validDent, type Dent } from "../vehicles/collision";
-import { VEHICLE_IDS } from "./fleet";
+import { RARE_CARS, VEHICLE_IDS } from "./fleet";
 export { VEHICLE_IDS } from "./fleet";
 export const ROUTE_IDS = [
   "neighborhood",
@@ -22,7 +22,9 @@ export interface TrafficVehicleSnap {
   routeId: string;
   state: VehicleState;
   pursuit?: Pursuit;
+  rare?: (typeof RARE_CARS)[number]["variant"] | undefined;
 }
+export type FleetClock = { id: string; time: number; pace: number };
 export interface TrafficSnap {
   host: string;
   epoch: string;
@@ -30,6 +32,7 @@ export interface TrafficSnap {
   at: number;
   truck: "away" | "incoming" | "loading" | "leaving";
   vehicles: TrafficVehicleSnap[];
+  buses?: FleetClock[];
   packingBusy?: boolean;
   fallen?: Fall[];
   dents?: Dent[];
@@ -47,6 +50,19 @@ export function validTrafficSnapshot(s: TrafficSnap) {
       (Array.isArray(s.fallen) && s.fallen.length <= 96 && s.fallen.every(validFall))) &&
     (s.dents === undefined ||
       (Array.isArray(s.dents) && s.dents.length <= 128 && s.dents.every(validDent))) &&
+    (s.buses === undefined ||
+      (Array.isArray(s.buses) &&
+        s.buses.length <= 2 &&
+        new Set(s.buses.map((b) => b?.id)).size === s.buses.length &&
+        s.buses.every(
+          (b) =>
+            b &&
+            (b.id === "transcung-2" || b.id === "transcung-3") &&
+            Number.isSafeInteger(b.time) &&
+            Number.isFinite(b.pace) &&
+            b.pace >= 0 &&
+            b.pace <= 1.25,
+        ))) &&
     Array.isArray(s.vehicles) &&
     s.vehicles.length <= VEHICLE_IDS.length + CITY_CARS.size &&
     VEHICLE_IDS.every((id) => s.vehicles.some((v) => v?.id === id)) &&
@@ -58,6 +74,7 @@ export function validTrafficSnapshot(s: TrafficSnap) {
           ? CITY_CARS.get(v.id) === v.routeId
           : VEHICLE_IDS.includes(v.id) &&
             (ROUTE_IDS as readonly string[]).includes(v.routeId ?? "")) &&
+        (v.rare === undefined || RARE_CARS.some((car) => car.variant === v.rare)) &&
         Number.isFinite(v.distance) &&
         v.distance >= 0 &&
         v.distance < 2500 &&

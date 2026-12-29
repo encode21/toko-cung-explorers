@@ -7,7 +7,7 @@ import { crossingGap } from "../src/game/npc/ambient-profiles.ts";
 
 test("perpendicular traffic alternates with an all-red clearance and a shared walk phase", () => {
   const green = new Set();
-  for (let t = 0; t < 174_000; t += 100) {
+  for (let t = 0; t < 182_000; t += 100) {
     const x = crossingPhase(t, "x"),
       z = crossingPhase(t, "z");
     assert(x.vehicle === "red" || z.vehicle === "red");
@@ -17,7 +17,7 @@ test("perpendicular traffic alternates with an all-red clearance and a shared wa
     if (z.vehicle === "green") green.add("z");
   }
   assert.equal(green.size, 2);
-  for (const t of [12_000, 13_999, 22_000, 23_999])
+  for (const t of [9_000, 10_499, 17_500, 18_999])
     assert.equal(crossingPhase(t, "x").vehicle + crossingPhase(t, "z").vehicle, "redred");
 });
 
@@ -49,22 +49,24 @@ test("stop gaps follow the light facing the vehicle and amber allows safe cleara
   assert(Number.isFinite(crossingStopGap(south, 0)));
   assert(Number.isFinite(crossingStopGap(east, 15_000)));
   assert.equal(crossingStopGap(south, 15_000), Infinity);
-  assert.equal(crossingStopGap({ ...east, x: 94 }, 10_000), Infinity);
-  assert(Number.isFinite(crossingStopGap({ ...east, x: 80 }, 10_000)));
+  assert.equal(crossingStopGap({ ...east, x: 94 }, 7_000), Infinity);
+  assert(Number.isFinite(crossingStopGap({ ...east, x: 80 }, 7_000)));
 });
 
-test("a red light lasts 12 s, or 27 s when pedestrians cross", () => {
-  const reds = [];
-  let since = null;
-  for (let t = 0; t < 174_000; t += 100) {
-    const red = crossingPhase(t).vehicle === "red";
-    if (red) since ??= t;
-    else if (since !== null) {
-      reds.push(t - since);
-      since = null;
+test("shorter turns keep ordinary reds to 10 and 12 seconds without shortening pedestrian clearance", () => {
+  for (const axis of ["x", "z"]) {
+    const red = axis === "x" ? 10_000 : 12_000;
+    const reds = [];
+    let since = null;
+    for (let t = 0; t < 182_000; t += 100) {
+      const phase = crossingPhase(t, axis).vehicle;
+      if (phase !== "red") {
+        if (since !== null) reds.push(t - since);
+        since = null;
+      } else if (t && crossingPhase(t - 100, axis).vehicle !== "red") since = t;
     }
+    assert.deepEqual(reds.slice(0, 7), [red, red, red, red + 15_000, red, red, red]);
   }
-  assert.deepEqual(reds, [12_000, 12_000, 27_000, 12_000, 12_000]);
 });
 
 test("a pedestrian can finish crossing before the lights release traffic", () => {

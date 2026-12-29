@@ -1,4 +1,5 @@
 import { test } from "node:test";
+import { queuedLane } from "../src/game/traffic/route-safety.ts";
 import assert from "node:assert/strict";
 import {
   atTrafficHeight,
@@ -113,4 +114,14 @@ test("road cars neither hit nor obstruct actors on the JPO or below street level
     assert.equal(vehicleOverlaps(actor, car, 0.6), false);
   }
   for (const y of [0.83, 1.03, 2.2]) assert.equal(vehicleOverlaps({ x: 2.5, y, z: 20 }, car), true);
+});
+
+test("a blocked city lane suppresses spawns without stopping a free lane", () => {
+  const start = { x: 0, z: 0, dx: 1, dz: 0, speed: 0 };
+  const cars = [10, 20, 30].map((x) => ({ ...start, x }));
+  assert.ok(queuedLane(start, cars));
+  assert.ok(!queuedLane({ ...start, z: 3 }, cars));
+  assert.ok(!queuedLane({ ...start, dx: -1 }, cars));
+  cars[2].speed = 3;
+  assert.ok(!queuedLane(start, cars));
 });

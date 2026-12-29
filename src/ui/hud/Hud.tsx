@@ -29,7 +29,7 @@ import { VehicleVoiceRuntime, VoiceStatus } from "./VehicleVoice";
 import { TruckHud } from "./TruckHud";
 import { MissionNotifications } from "./MissionNotifications";
 import { ContextActionButton } from "./ContextActionButton";
-import { MobilityHud } from "./MobilityHud";
+import { FlightControls, MobilityHud } from "./MobilityHud";
 import { useFishing } from "@/game/fishing/store";
 import { FishingHud } from "./FishingHud";
 import { EasyJobsHud } from "./EasyJobsHud";
@@ -204,6 +204,7 @@ export function Hud() {
             {playing && !sheet && !inWarung && (
               <>
                 {!dungeon && <ClubMusicControls />}
+                {!piloting && !servicing && !visiting && !dungeon && !driving && <FlightControls />}
                 <div
                   className="mmo-map-controls"
                   data-home={inHome || undefined}

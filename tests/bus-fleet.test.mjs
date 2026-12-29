@@ -77,6 +77,20 @@ test("a fleet bus waits behind a car in its lane instead of driving through it",
   const freed = run("ride-1", 20_000, 150);
   assert.equal(freed.hit, false);
   assert.ok(freed.lag < 1);
-  // An NPC that never moves cannot jam the loop.
-  assert.ok(run("city-north", Infinity, 60).pose.z > 25);
+  for (const id of ["city-north", "transjakarta-ride", "transcung-3"]) {
+    const queue = run(id, 35_000, 65);
+    assert.equal(queue.hit, false, id + " remains solid after a long red");
+    assert.ok(queue.pose.z > 25, "continues after the blocker leaves");
+  }
+});
+
+test("a long red or a suspended tab cannot advance a fleet bus through a stop line", () => {
+  const { shift } = CITY_FLEET[0];
+  const start = shift * BUS_TIMETABLE.cycleMs + BUS_TIMETABLE.dwellMs + 2000;
+  const delay = { at: start, lag: 0 };
+  for (const elapsed of [16, 50, 5000, 42000]) {
+    assert.equal(stepFleetDelay(delay, shift, start + elapsed, BUS_TIMETABLE, [], 0), 0);
+    assert.equal(delay.lag, elapsed);
+  }
+  assert.ok(stepFleetDelay(delay, shift, start + 42100, BUS_TIMETABLE, []) > 0);
 });

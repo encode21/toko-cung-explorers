@@ -10,7 +10,7 @@ export const AMBIENT_FLEET = [
   { id: "city-market", lane: 3, offset: 240, variant: "family-mpv", color: "#596375" },
 ] as const;
 /** Dream cars seen now and then among the everyday traffic. */
-const RARE_CARS = [
+export const RARE_CARS = [
   { variant: "sport", color: "#1847b8" },
   { variant: "cung-supra", color: "#b51d28" },
   { variant: "cung-rx7", color: "#ffc324" },
@@ -21,7 +21,9 @@ const HOUR = 3_600_000;
  * About one car in fifty, so roughly two in the whole city, and different ones every hour.
  * It depends only on the shared clock, so every player meets the same car.
  */
-export function rareCar(id: string, now: number) {
+export function rareCar(id: string, now: number, host?: { rare?: string | undefined } | null) {
+  // A late joiner can arrive in a different hour from the one that started this circuit.
+  if (host) return RARE_CARS.find((car) => car.variant === host.rare);
   let hash = Math.floor(now / HOUR);
   for (const c of id) hash = Math.imul(hash ^ c.charCodeAt(0), 0x5bd1e995) >>> 0;
   hash = Math.imul(hash ^ (hash >>> 15), 0x5bd1e995) >>> 0;

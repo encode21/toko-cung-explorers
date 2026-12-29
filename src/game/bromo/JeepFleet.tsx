@@ -1,19 +1,21 @@
 /** @jsxImportSource @/game/jsx */
 import { useFrame } from "@react-three/fiber";
 import { CuboidCollider, RigidBody, type RapierRigidBody } from "@react-three/rapier";
-import { Suspense, useEffect, useMemo, useRef, useState } from "react";
+import { Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import * as T from "three";
 import { useGame } from "@/state/game-store";
 import { LodAvatar } from "../npc/LodAvatar";
 import { useRenderBudget } from "../engine/AdaptiveQuality";
-import { mobilityNow } from "../mobility/store";
-import { driverClearance, trafficDelay } from "../traffic/traffic-math";
+import { setSolid } from "../physics/solid";
+import type { Dent } from "../vehicles/collision";
+import { crumple } from "../vehicles/crumple";
+import { useDents } from "../vehicles/damage";
 import { trafficVehicles } from "../traffic/traffic-runtime";
 import { useSceneTime } from "../time/scene-time";
 import { VEHICLE_DEFINITIONS, vehicleSeatAnchor } from "../vehicles/definitions";
-import { bromoVehicles } from "../vehicles/runtime";
+import { tourPositions } from "./toll-flow";
 import { useAsset, usePaintable } from "./asset";
-import { convoy, convoyAt, convoyTravel, jeepParking, LOOP, CONVOY_SPEED } from "./convoy";
+import { convoy } from "./convoy";
 import { nearLot } from "./jemplang-parking";
 import { elevation } from "./model";
 import { parked, type JeepTop } from "./places";
@@ -80,10 +82,6 @@ export function JeepFleet() {
       scan: 0,
       near: [] as number[],
       still: [] as number[],
-      last: 0,
-      park: jeepParking(),
-      lag: new Float64Array(convoy.length),
-      holds: convoy.map(() => ({ until: 0 })),
       roll: new Float32Array(convoy.length),
       jeep: new T.Object3D(),
       wheel: new T.Object3D(),
@@ -93,39 +91,40 @@ export function JeepFleet() {
     }),
     [],
   );
+  useEffect(
+    () => () => {
+      for (const i of slots) if (i !== undefined) trafficVehicles.delete("tour-" + i);
+      slots.fill(undefined);
+      near.clear();
+    },
+    [],
+  );
   useFrame(({ clock }, delta) => {
     const dt = Math.min(delta, 0.1);
-    const s = state,
-      next = mobilityNow() / 1000,
-      now = s.last || next;
-    s.last = next;
+    const s = state;
     const [px, , pz] = useGame.getState().playerPos;
     const reach = useRenderBudget.getState().tier === "LOW" ? 380 : 700;
     if (clock.elapsedTime >= s.scan) {
       s.scan = clock.elapsedTime + 0.5;
-      s.near = convoy
-        .map((jeep, i) => {
-          const p = convoyAt(convoyTravel(jeep, now - s.lag[i]!), jeep.bay);
-          return [i, Math.hypot(p.x - px, p.z - pz)] as const;
-        })
+      s.near = [...tourPositions]
+        .map(([i, p]) => [i, Math.hypot(p.x - px, p.z - pz)] as const)
         .filter(([, d]) => d < reach)
         .sort((a, b) => a[1] - b[1])
         .slice(0, MOVING)
         .map(([i]) => i);
       s.still = parked.flatMap((p, i) => (Math.hypot(p.x - px, p.z - pz) < reach ? [i] : []));
     }
-    const blockers = [{ x: px, z: pz }, ...bromoVehicles()];
     const batches = [body, far, hard, soft, rack, wheels];
     for (const mesh of batches) mesh.count = 0;
     const add = (mesh: T.InstancedMesh) => {
       mesh.setMatrixAt(mesh.count, s.jeep.matrix);
       mesh.setColorAt(mesh.count++, s.tint);
     };
-    const draw = (top: JeepTop, paint: string, roll: number) => {
+    const draw = (top: JeepTop, paint: string, roll: number, damaged = false) => {
       const { x, z } = s.jeep.position;
       s.jeep.updateMatrix();
       s.tint.set(paint);
-      add(Math.hypot(x - px, z - pz) < DETAIL ? body : far);
+      if (!damaged) add(Math.hypot(x - px, z - pz) < DETAIL ? body : far);
       if (top !== "open") add({ hard, soft, rack }[top]);
       for (const hub of HUBS) {
         s.wheel.position.set(...hub);
@@ -146,73 +145,70 @@ export function JeepFleet() {
       draw(p.top, p.paint, 0);
     }
     near.clear();
-    const ahead = new Map(s.near.map((i) => [i, convoyTravel(convoy[i]!, now - s.lag[i]!)]));
-    const assigned = s.park(ahead, blockers, s.lag);
     for (const i of s.near) {
       const jeep = convoy[i]!;
-      const travel = ahead.get(i)!;
-      const bay = assigned.get(i) ?? jeep.bay;
-      const p = convoyAt(travel, Math.max(0, bay));
-      const parking = nearLot(p);
+      const p = tourPositions.get(i);
+      if (!p) continue;
       const fx = Math.sin(p.yaw),
         fz = Math.cos(p.yaw);
-      // Wait for people and cars in the way, and for the jeep in front.
-      const waits =
-        bay < 0 ||
-        blockers.some((b) => {
-          const along = (b.x - p.x) * fx + (b.z - p.z) * fz,
-            across = Math.abs((b.x - p.x) * fz - (b.z - p.z) * fx);
-          return along > 0 && along < (parking ? 6 : 11) && across < 2.3;
-        }) ||
-        [...ahead].some(([j, u]) => {
-          if (j === i) return false;
-          const gap = (((u - travel) % LOOP) + LOOP) % LOOP;
-          const headway = parking ? 3.1 : 1.3;
-          return gap < headway * CONVOY_SPEED;
-        });
-      const room = driverClearance(
-        { ...p, y: elevation(p.x, p.z), dx: fx, dz: fz, halfWidth: 1.05, halfLength: 2.65 },
-        trafficVehicles,
-        s.holds[i]!,
-        clock.elapsedTime,
-        parking,
-      );
-      const pace = waits ? 0 : Math.min(1, room / 12);
-      s.lag[i] = trafficDelay(s.lag[i]!, next - now, pace, parking ? 0 : 0.3);
       const front = elevation(p.x + fx * 1.7, p.z + fz * 1.7),
         back = elevation(p.x - fx * 1.7, p.z - fz * 1.7);
       const pitch = -Math.atan2(front - back, 3.4),
         y = (front + back) / 2;
       s.jeep.position.set(p.x, y, p.z);
       s.jeep.rotation.set(pitch, p.yaw, 0);
-      const moving = pace > 0 && p.speed > 0;
-      if (moving) s.roll[i] = (s.roll[i]! + (p.speed * dt * pace) / RADIUS) % (Math.PI * 2);
-      draw(jeep.top, jeep.paint, s.roll[i]!);
+      const moving = p.speed > 0;
+      if (moving) s.roll[i] = (s.roll[i]! + (p.speed * dt) / RADIUS) % (Math.PI * 2);
+      draw(
+        jeep.top,
+        jeep.paint,
+        s.roll[i]!,
+        slots.includes(i) && !!useDents.getState()["tour-" + i],
+      );
       near.set(i, { x: p.x, y, z: p.z, yaw: p.yaw, pitch, moving });
     }
     for (const mesh of batches) {
       mesh.instanceMatrix.needsUpdate = true;
       if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
     }
-    const closest = s.near.slice(0, SLOTS);
-    for (let k = 0; k < SLOTS; k++) if (!closest.includes(slots[k]!)) slots[k] = undefined;
+    const closest = s.near.filter((i) => near.has(i)).slice(0, SLOTS);
+    for (let k = 0; k < SLOTS; k++)
+      if (slots[k] !== undefined && !closest.includes(slots[k]!)) {
+        trafficVehicles.delete("tour-" + slots[k]);
+        slots[k] = undefined;
+      }
     for (const i of closest)
       if (!slots.includes(i)) {
         const k = slots.indexOf(undefined);
         slots[k] = i;
         const j = near.get(i)!;
-        rigid.current[k]?.setTranslation({ x: j.x, y: j.y + 1.15, z: j.z }, true);
+        const rb = rigid.current[k];
+        if (rb?.isValid()) {
+          rb.userData = { trafficId: "tour-" + i };
+          rb.setTranslation({ x: j.x, y: j.y + 1.15, z: j.z }, true);
+          rb.setRotation(s.turn.setFromAxisAngle(T.Object3D.DEFAULT_UP, j.yaw), true);
+        }
       }
     slots.forEach((i, k) => {
       const j = i === undefined ? undefined : near.get(i);
-      // Out of range the box waits far below the terrain.
-      rigid.current[k]?.setNextKinematicTranslation(
-        j ? { x: j.x, y: j.y + 1.15, z: j.z } : { x: -5400, y: -500, z: -5400 },
-      );
-      if (j)
-        rigid.current[k]?.setNextKinematicRotation(
-          s.turn.setFromAxisAngle(T.Object3D.DEFAULT_UP, j.yaw),
-        );
+      const rb = rigid.current[k];
+      if (!rb?.isValid()) return;
+      setSolid(rb, !!j);
+      if (!j || i === undefined) return;
+      rb.setNextKinematicTranslation({ x: j.x, y: j.y + 1.15, z: j.z });
+      rb.setNextKinematicRotation(s.turn.setFromAxisAngle(T.Object3D.DEFAULT_UP, j.yaw));
+      trafficVehicles.set("tour-" + i, {
+        x: j.x,
+        y: j.y,
+        z: j.z,
+        dx: Math.sin(j.yaw),
+        dz: Math.cos(j.yaw),
+        speed: tourPositions.get(i)!.speed,
+        kind: "car",
+        visualKind: "bromo-jeep",
+        halfWidth: 1.05,
+        halfLength: 2.65,
+      });
     });
     const t = clock.elapsedTime;
     const dry = dustStrength();
@@ -291,6 +287,23 @@ export function JeepFleet() {
   );
 }
 
+/** A damaged shell gets a private material; keep the rest of the convoy instanced. */
+function DamagedBody({ paint, dent }: { paint: string; dent: Dent }) {
+  const shell = useRef<T.Group>(null);
+  const geometry = usePaintable("jeep", paint);
+  useLayoutEffect(
+    () => crumple(shell.current!, VEHICLE_DEFINITIONS["bromo-jeep"], dent),
+    [dent, geometry],
+  );
+  return (
+    <group ref={shell}>
+      <mesh geometry={geometry} castShadow receiveShadow>
+        <meshStandardMaterial name="paint" vertexColors roughness={0.62} side={T.DoubleSide} />
+      </mesh>
+    </group>
+  );
+}
+
 /** The game's own characters ride in the closest jeeps. */
 function Crew({ slot }: { slot: number }) {
   const root = useRef<T.Group>(null);
@@ -306,9 +319,11 @@ function Crew({ slot }: { slot: number }) {
     g.position.set(mine.x, mine.y, mine.z);
     g.rotation.set(mine.pitch, mine.yaw, 0, "YXZ");
   });
+  const dent = useDents((s) => (index === null ? undefined : s["tour-" + index]));
   const jeep = index === null ? null : convoy[index]!;
   return (
     <group ref={root}>
+      {jeep && dent && <DamagedBody paint={jeep.paint} dent={dent} />}
       {jeep && (
         <Suspense fallback={null}>
           {Array.from({ length: 2 + (index! % 3) }, (_, i) => {

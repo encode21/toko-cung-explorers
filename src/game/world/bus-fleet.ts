@@ -15,10 +15,8 @@ const STOPS = [BUS_STOPS.kota, BUS_STOPS.gerbang, BUS_STOPS.pasar];
 const LEGS = cityBusLegs("kota", "keliling").map((leg) => scheduledBusMotion(leg.path));
 
 /**
- * Pure timetable pose: every client derives the same position from the synced bus clock, so the
- * fleet needs no network traffic. Dwells at each halte, then eases along the leg to arrive on time.
- * shortcut: ignores signals, and each client works out its own delay behind traffic (fleetPace);
- * give it server-driven state if players must agree on a held bus.
+ * Use the traffic host's delayed clock for the two extra buses. The passenger service
+ * and the separated BRT lines keep their own server boarding windows.
  */
 export function fleetPose(shift: number, now: number, timetable: BusTimetable) {
   const { cycleMs, dwellMs, offsets } = timetable;
@@ -35,7 +33,9 @@ export function fleetPose(shift: number, now: number, timetable: BusTimetable) {
 }
 
 export const FLEET_BODY = { halfWidth: 1.25, halfLength: 5.5 };
-export function fleetVehicle(pose: ReturnType<typeof fleetPose>): VehiclePose {
+export function fleetVehicle(
+  pose: Pick<ReturnType<typeof fleetPose>, "x" | "z" | "yaw" | "speed">,
+): VehiclePose {
   const { x, z, yaw, speed } = pose;
   return { x, z, dx: Math.sin(yaw), dz: Math.cos(yaw), speed, ...FLEET_BODY };
 }
@@ -45,57 +45,56 @@ export function fleetPace(
   now: number,
   timetable: BusTimetable,
   vehicles: Iterable<VehiclePose>,
+  clearance = Infinity,
 ) {
   const bus = fleetVehicle(fleetPose(shift, now, timetable));
   // A vehicle already inside the bus (reload, clock resync) must not pin it there.
   const near = [...vehicles].filter(
     (v) => Math.hypot(v.x - bus.x, v.z - bus.z) < 40 && !vehiclesOverlap(bus, v),
   );
-  if (!near.length) return 1;
+  if (!near.length && !Number.isFinite(clearance)) return 1;
   for (let ahead = 0; ahead <= 2600; ahead += 200) {
     const next = fleetVehicle(fleetPose(shift, now + ahead, timetable));
-    if (near.some((v) => vehiclesOverlap(next, v, 0.5)))
-      return Math.min(1, Math.max(0, (ahead - 600) / 2000));
+    if (
+      Math.hypot(next.x - bus.x, next.z - bus.z) >= clearance ||
+      near.some((v) => vehiclesOverlap(next, v, 0.6))
+    )
+      return Math.min(1, Math.max(0, (ahead - 400) / 2200));
   }
   return 1;
 }
-const NPC_PATIENCE_MS = 12_000;
-export type FleetDelay = { at: number; lag: number; held: number };
-/** Advance how far (ms) a bus runs behind its timetable; it waits for cars, then catches up. */
+export type FleetDelay = { at: number; lag: number };
+/** A late bus catches up only on a clear road. Waiting never makes a blocker passable. */
 export function stepFleetDelay(
   delay: FleetDelay,
   shift: number,
   now: number,
   timetable: BusTimetable,
   vehicles: Iterable<readonly [string, VehiclePose]>,
+  clearance = Infinity,
 ) {
-  const elapsed = now - delay.at;
+  const elapsed = delay.at ? now - delay.at : 0;
   delay.at = now;
-  // First frame, background tab or clock correction: rejoin the timetable.
-  if (elapsed < 0 || elapsed > 1000) {
-    delay.lag = delay.held = 0;
-    return 1;
-  }
-  // NPC traffic also yields to buses, so stop waiting for it before the two block each other
-  // forever. A player's car stays solid however long it is parked.
-  const patient = delay.held < NPC_PATIENCE_MS;
-  const obstacles = [...vehicles]
-    .filter(([id]) => patient || id.startsWith("ride-"))
-    .map(([, v]) => v);
-  const pace = fleetPace(shift, now - delay.lag, timetable, obstacles);
-  // Patience only returns once the road is clear of everything, NPCs included.
-  if (pace < 0.05) delay.held += elapsed;
-  else if (patient) delay.held = 0;
-  else if (
-    fleetPace(
-      shift,
-      now - delay.lag,
-      timetable,
-      [...vehicles].map(([, v]) => v),
-    ) === 1
-  )
-    delay.held = 0;
-  delay.lag += elapsed * (1 - pace);
-  if (pace === 1) delay.lag = Math.max(0, delay.lag - elapsed * 0.25);
-  return pace;
+  const dt = Math.min(100, Math.max(0, elapsed));
+  // A suspended tab or clock correction must not jump the bus through a queue.
+  delay.lag += elapsed - dt;
+  // Make up lost time while parked, keeping at least four seconds at each stop.
+  const { cycleMs, offsets, dwellMs } = timetable;
+  const phase = (((now - delay.lag - dt - shift * cycleMs) % cycleMs) + cycleMs) % cycleMs;
+  const age =
+    phase -
+    (phase >= offsets.pasar ? offsets.pasar : phase >= offsets.gerbang ? offsets.gerbang : 0);
+  if (age >= 4000 && age < dwellMs - 600)
+    delay.lag -= Math.min(Math.max(0, delay.lag), dwellMs - 600 - age);
+  const start = now - delay.lag - dt;
+  const pace = fleetPace(
+    shift,
+    start,
+    timetable,
+    Array.from(vehicles, ([, v]) => v),
+    clearance,
+  );
+  const extra = pace === 1 ? Math.min(Math.max(0, delay.lag), dt * 0.25) : 0;
+  delay.lag += dt * (1 - pace) - extra;
+  return pace + (dt ? extra / dt : 0);
 }

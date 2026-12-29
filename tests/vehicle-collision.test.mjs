@@ -169,6 +169,17 @@ test("online traffic accepts nearby circuits and both dents, rejects wrong route
   const remote = { ...snap.vehicles[0], id: route.cars[0].id, routeId: route.lane.id };
   snap.vehicles.push(remote);
   assert.ok(validTrafficSnapshot(snap));
+  const bus = { id: "transcung-2", time: 30000, pace: 1.1 };
+  assert.ok(validTrafficSnapshot({ ...snap, buses: [bus] }));
+  assert.ok(!validTrafficSnapshot({ ...snap, buses: [bus, bus] }));
+  assert.ok(!validTrafficSnapshot({ ...snap, buses: [{ ...bus, pace: 2 }] }));
+  assert.ok(!validTrafficSnapshot({ ...snap, buses: [{ ...bus, id: "other" }] }));
+  assert.ok(
+    !validTrafficSnapshot({
+      ...snap,
+      vehicles: snap.vehicles.map((v) => ({ ...v, rare: "unknown" })),
+    }),
+  );
   assert.ok(!validTrafficSnapshot({ ...snap, dents: [{ ...a, x: 2 }] }));
   assert.ok(!validTrafficSnapshot({ ...snap, dents: [{ ...b, at: NaN }] }));
   assert.ok(!validTrafficSnapshot({ ...snap, vehicles: [...snap.vehicles, remote] }));

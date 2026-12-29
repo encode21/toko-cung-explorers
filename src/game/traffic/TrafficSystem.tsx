@@ -15,7 +15,7 @@ import { crossingStopGap, pedestrianStopGap } from "./crossing-stop";
 import { junctionAdmission } from "./junctions";
 import { trafficWindow } from "./traffic-window";
 import type { VehicleKind } from "./traffic-math";
-import { clearanceAt, validRoadPose, stalled } from "./route-safety";
+import { queuedLane, clearanceAt, validRoadPose, stalled } from "./route-safety";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useFrame } from "@react-three/fiber";
 import {
@@ -95,6 +95,7 @@ function VehicleController({
   delivery = false,
   kind = "car",
   variant,
+  rare,
 }: {
   id: string;
   lane: TrafficLane;
@@ -103,6 +104,7 @@ function VehicleController({
   delivery?: boolean;
   kind?: VehicleKind;
   variant?: import("../assets/vehicles").VehicleKind;
+  rare?: NonNullable<ReturnType<typeof rareCar>>["variant"] | undefined;
 }) {
   const circuit = lane.id.startsWith("jakarta-") || lane.id === "jalan-lingkar";
   const window = useMemo(
@@ -173,6 +175,7 @@ function VehicleController({
           distance: distance.current,
           speed: 0,
           active: false,
+          rare,
           routeId,
           state,
         });
@@ -374,7 +377,9 @@ function VehicleController({
       }
       if (
         !useDents.getState()[id] &&
-        (!validRoadPose({ ...start, speed: 0 }, true) || !clear(start))
+        (!validRoadPose({ ...start, speed: 0 }, true) ||
+          !clear(start) ||
+          (!delivery && !patrol && queuedLane({ ...start, speed: 0 }, trafficVehicles.values())))
       ) {
         retryAt.current = now + 0.5;
         return;
@@ -601,6 +606,7 @@ function VehicleController({
         distance: distance.current,
         speed: speed.current,
         routeId: route.id,
+        rare,
         active: true,
         state:
           delivery && phase === "loading" ? "PARKED" : speed.current > 0.05 ? "MOVING" : "WAITING",
@@ -641,9 +647,11 @@ function VehicleController({
 /** Chosen once per visit, so a car never changes model in front of the player. */
 function CityCar(car: (typeof CITY_ROUTES)[number]["cars"][number] & { lane: TrafficLane }) {
   const [rare] = useState(() =>
-    isPatrol(car.id) || car.variant === "angkot" ? undefined : rareCar(car.id, mobilityNow()),
+    isPatrol(car.id) || car.variant === "angkot"
+      ? undefined
+      : rareCar(car.id, mobilityNow(), getTrafficHandoff(car.id)),
   );
-  return <VehicleController {...car} {...rare} />;
+  return <VehicleController {...car} {...rare} rare={rare?.variant} />;
 }
 
 /** Only the host selects active circuits, including ones near a remote player. */

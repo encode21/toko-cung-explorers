@@ -4,6 +4,11 @@ import { useFrame } from "@react-three/fiber";
 import { CuboidCollider, RigidBody, type RapierRigidBody } from "@react-three/rapier";
 import type { Group } from "three";
 import { setSolid } from "@/game/physics/solid";
+import { mobilityNow } from "../mobility/store";
+import { crossingStopGap } from "../traffic/crossing-stop";
+import { junctionAdmission } from "../traffic/junctions";
+import { fleetClocks, fleetHandoff, isTrafficHost } from "../traffic/traffic-sync";
+import { vehiclesOverlap } from "../traffic/traffic-math";
 import { trafficVehicles } from "@/game/traffic/traffic-runtime";
 import { LOW_QUALITY } from "@/game/engine/quality";
 import { useGame } from "@/state/game-store";
@@ -12,7 +17,7 @@ import { LrtFleet } from "./LrtFleet";
 import { busNow, busTimetable, useBusService } from "./bus-service";
 import { BRT_FLEET, brtLineOf, brtPose } from "./transjakarta";
 import { useBusRide } from "./bus-ride";
-import { CITY_FLEET, FLEET_BODY, fleetPose, stepFleetDelay } from "./bus-fleet";
+import { CITY_FLEET, fleetPose, fleetVehicle, stepFleetDelay } from "./bus-fleet";
 
 /** Phones draw a fleet bus only near the player; its collider and traffic pose stay live. */
 const DRAW_RANGE = LOW_QUALITY ? 70 : 160;
@@ -20,34 +25,69 @@ const DRAW_RANGE = LOW_QUALITY ? 70 : 160;
 function FleetBus({ id, shift }: { id: string; shift: number }) {
   const group = useRef<Group>(null);
   const body = useRef<RapierRigidBody>(null);
-  const delay = useRef({ at: 0, lag: 0, held: 0 });
+  const delay = useRef({ at: 0, lag: 0 });
   const wheels = useRef({ wheelAngle: 0, steer: 0, door: 0 });
-  useEffect(() => () => void trafficVehicles.delete(id), [id]);
+  useEffect(
+    () => () => {
+      trafficVehicles.delete(id);
+      fleetClocks.delete(id);
+    },
+    [id],
+  );
   useFrame(() => {
     const brt = id.startsWith("tj-");
-    const synced =
-      useBusService.getState().synced && (!brt || useBusRide.getState().scheduled !== shift);
+    const host = !brt && isTrafficHost();
+    const remote = brt || (host && delay.current.at) ? undefined : fleetHandoff(id);
     const rb = body.current;
-    if (rb?.isValid()) setSolid(rb, synced);
-    if (!synced) {
+    const hide = () => {
+      if (rb?.isValid()) setSolid(rb, false);
       if (group.current) group.current.visible = false;
       trafficVehicles.delete(id);
+      fleetClocks.delete(id);
+    };
+    if (
+      !useBusService.getState().synced ||
+      (brt ? useBusRide.getState().scheduled === shift : !host && !remote)
+    ) {
+      delay.current.at = 0;
+      hide();
       return;
     }
-    const now = busNow();
-    // The BRT keeps its exact timetable: passengers board it, and its lane is separated.
-    const pace = brt
-      ? 1
-      : stepFleetDelay(
-          delay.current,
-          shift,
-          now,
-          busTimetable(),
-          [...trafficVehicles].filter(([other]) => other !== id),
-        );
-    const pose = brt
-      ? brtPose(shift, now)
-      : fleetPose(shift, now - delay.current.lag, busTimetable());
+    const now = busNow(),
+      timetable = busTimetable();
+    let pace = remote?.pace ?? 1,
+      time = remote?.time ?? now;
+    if (host) {
+      if (!delay.current.at) delay.current.lag = now - time;
+      const current = trafficVehicles.get(id);
+      const signal = current ? crossingStopGap(current, mobilityNow(), 3) : Infinity;
+      const junction = current
+        ? junctionAdmission.clearance(id, current, trafficVehicles, signal)
+        : Infinity;
+      pace = stepFleetDelay(
+        delay.current,
+        shift,
+        now,
+        timetable,
+        [...trafficVehicles].filter(([other]) => other !== id),
+        Math.min(signal, junction),
+      );
+      time = now - delay.current.lag;
+    } else delay.current.at = 0;
+    const pose = brt ? brtPose(shift, now) : fleetPose(shift, time, timetable);
+    const vehicle = fleetVehicle(pose);
+    if (
+      host &&
+      !trafficVehicles.has(id) &&
+      [...trafficVehicles.values()].some((v) => vehiclesOverlap(vehicle, v, 0.4))
+    ) {
+      // Skip a blocked timetable slot instead of materialising inside an existing queue.
+      delay.current.at = 0;
+      hide();
+      return;
+    }
+    if (host) fleetClocks.set(id, { id, time: Math.round(time), pace });
+    if (rb?.isValid()) setSolid(rb, true);
     wheels.current.wheelAngle = pose.distance / 0.55;
     wheels.current.steer = pose.steer;
     wheels.current.door = pose.door;
@@ -62,20 +102,11 @@ function FleetBus({ id, shift }: { id: string; shift: number }) {
         rb.setNextKinematicRotation(rotation);
       }
     }
-    trafficVehicles.set(id, {
-      x: pose.x,
-      z: pose.z,
-      dx: Math.sin(pose.yaw),
-      dz: Math.cos(pose.yaw),
-      speed: pose.speed * pace,
-      ...FLEET_BODY,
-    });
+    trafficVehicles.set(id, { ...vehicle, speed: pose.speed * pace });
     const g = group.current;
     if (!g) return;
     const p = useGame.getState().playerPos;
     g.visible = Math.hypot(pose.x - p[0]!, pose.z - p[2]!) < DRAW_RANGE;
-    // Nobody sees it here, so rejoin the timetable instead of staying late behind a parked car.
-    if (!g.visible) delay.current.lag = delay.current.held = 0;
     g.position.set(pose.x, 0, pose.z);
     g.rotation.y = pose.yaw;
   });

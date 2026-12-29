@@ -78,6 +78,8 @@ export function reconnectWorldChannel() {
 
 export const getActiveChannel = () =>
   activeChannel?.state === "joined" && useNet.getState().connected ? activeChannel : null;
+// Bound only while the toll simulation is mounted. Use the relay's sender-stamped traffic event.
+export const tollChannel: { receive?: (raw: unknown) => void } = {};
 export function refreshWorldPresence() {
   const channel = getActiveChannel();
   if (channel) void channel.track(presencePayload());
@@ -94,6 +96,7 @@ function presencePayload() {
   const regionPosition = pendingTeleport ?? playerPos;
   return {
     ...busPresence(),
+    tollTraffic: !document.hidden && !!tollChannel.receive,
     joinedAt,
     missionSession: missionSessionId(),
     kioskSince: useKioskQueue.getState().since ?? undefined,
@@ -228,7 +231,9 @@ function joinRoom(room: string) {
     )
     .on("broadcast", { event: "vehicle_crash" }, ({ payload }) => handleVehicleCrash(payload))
     .on("broadcast", { event: "traffic" }, ({ payload }) => {
-      if (!dungeon) handleTrafficSnap(payload as TrafficSnap);
+      if (dungeon) return;
+      if ((payload as { road?: string } | null)?.road === "pakis") tollChannel.receive?.(payload);
+      else handleTrafficSnap(payload as TrafficSnap);
     })
     .on("broadcast", { event: "bus" }, ({ payload }) => {
       if (!dungeon) handleBusMessage(payload);
@@ -268,6 +273,7 @@ function joinRoom(room: string) {
           ...(meta?.missionSession ? { missionSession: meta.missionSession } : {}),
           joinedAt: meta?.joinedAt ?? Number.MAX_SAFE_INTEGER,
           available: meta?.available !== false,
+          tollTraffic: meta?.tollTraffic === true,
           inArena: meta?.inArena === true,
           busScene: typeof meta?.busScene === "string" ? meta.busScene : "",
           busClaim: typeof meta?.busClaim === "string" ? meta.busClaim : undefined,

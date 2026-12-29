@@ -26,14 +26,8 @@
   flex: 1;
   min-width: 130px;
 }
-.mobility-flight {
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 5px;
-}
-.mobility-hud .game-button {
+.mobility-hud .game-button,
+.mobility-flight .game-button {
   min-height: 44px;
   display: inline-flex;
   align-items: center;
@@ -45,23 +39,45 @@
   border-radius: 14px;
   box-shadow: 0 2px 0 #79584d30;
 }
+.mobility-flight {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  pointer-events: auto;
+}
+.mobility-flight .game-button {
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border-radius: 50%;
+  color: #79584d;
+}
+.mobility-flight .game-button[aria-pressed] {
+  background: var(--game-button-blue);
+  color: white;
+}
 .mobility-flight > span {
-  width: 100%;
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  width: max-content;
+  max-width: min(220px, 32vw);
+  padding: 5px 8px;
+  color: #79584d;
+  pointer-events: none;
   text-align: center;
   font-size: 12px;
   background: #fff8ee;
   border-radius: 12px;
 }
-.mobility-flight [aria-pressed="true"] {
-  background: var(--game-button-blue);
-  color: #fff;
+.mobility-flight .game-button[aria-pressed="true"] {
+  background: #ffa415;
+  color: #45342e;
 }
 @media (max-height: 500px) {
   .mobility-hud {
     top: 76px;
     width: min(360px, 44vw);
-  }
-  .mobility-flight > .mobility-flight-help {
-    display: none;
   }
 }

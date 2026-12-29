@@ -43,6 +43,7 @@ export interface ChatMessage {
 export interface RosterEntry {
   inArena?: boolean;
   busScene?: string;
+  tollTraffic?: boolean;
   busClaim?: string | undefined;
   busTripScene?: string | undefined;
   level?: number;

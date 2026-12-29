@@ -9,13 +9,29 @@ import { warmCopies } from "../assets/cars/vehicle-memory";
 import { LOW_QUALITY } from "../engine/quality";
 import { mobilityNow } from "../mobility/store";
 import { trafficVehicles } from "../traffic/traffic-runtime";
-import { driverClearance, trafficDelay } from "../traffic/traffic-math";
+import { useNet, remoteStates } from "@/net/net-store";
+import {
+  getActiveChannel,
+  playerId,
+  refreshWorldPresence,
+  tollChannel,
+} from "@/net/useWorldChannel";
+import { recordDent, repairVehicle, useDents } from "../vehicles/damage";
+import { setSolid } from "../physics/solid";
 import { VehicleModel } from "../traffic/VehicleModel";
 import { VEHICLE_DEFINITIONS } from "../vehicles/definitions";
-import { bromoVehicles } from "../vehicles/runtime";
-import { nearLot } from "./jemplang-parking";
-import { elevation } from "./model";
-import { carParking, pakisBar, TOLL_LOOP, tollCarAt, tollCars, tollTravel } from "./toll-cars";
+import { bromoVehicles, tollPositions } from "../vehicles/runtime";
+import { elevation, inBromo } from "./model";
+import { pakisBar, tollCarAt, tollCars } from "./toll-cars";
+import {
+  createTollFlow,
+  tourPositions,
+  trafficId,
+  tollHost,
+  tollSample,
+  validTollFrame,
+  type TollFrame,
+} from "./toll-flow";
 
 const SLOTS = LOW_QUALITY ? 6 : 12;
 const REACH = LOW_QUALITY ? 170 : 340;
@@ -31,92 +47,140 @@ export function TollCars() {
     () => ({
       warm: [...new Set(tollCars.map(({ kind }) => trafficCarPath(kind)))],
       scan: 0,
-      last: 0,
-      lag: new Float64Array(tollCars.length),
-      park: carParking(),
-      holds: tollCars.map(() => ({ until: 0 })),
+      sent: 0,
+      hidden: new Set<number>(),
+      frame: undefined as TollFrame | undefined,
+      applied: undefined as TollFrame | undefined,
+      step: createTollFlow(),
     }),
     [],
   );
-  useEffect(
-    () => () => {
+  useEffect(() => {
+    tollChannel.receive = (raw) => {
+      const host = tollHost(useNet.getState().roster);
+      const frame = raw as TollFrame;
+      if (!host || host === playerId || !validTollFrame(frame, host, mobilityNow(), state.frame))
+        return;
+      state.frame = frame;
+      for (const dent of frame.dents) recordDent(dent);
+    };
+    refreshWorldPresence();
+    return () => {
+      delete tollChannel.receive;
+      refreshWorldPresence();
+      for (const id of tollPositions.keys()) repairVehicle(id);
+      tollPositions.clear();
+      tourPositions.clear();
       near.clear();
       pakisBar.npc = false;
-    },
-    [],
-  );
+    };
+  }, [state]);
   useFrame(({ clock, gl, camera, scene }) => {
     // City shaders use different lights. Reuse one lobby model per frame so its
     // programs survive gaps between passing cars, without loading any more GLBs.
     const url = state.warm.pop();
     const traffic = url && warmCopies.get(url)?.traffic;
     if (traffic) gl.compile(traffic, camera, scene);
-    const next = mobilityNow() / 1000,
-      now = state.last || next,
-      { lag } = state;
-    state.last = next;
+    const now = mobilityNow();
     const [px, , pz] = useGame.getState().playerPos;
-    const travel = (i: number) => tollTravel(tollCars[i]!, now - lag[i]!);
+    const net = useNet.getState();
+    const host = net.connected ? tollHost(net.roster) : playerId;
+    if (
+      host === playerId &&
+      (!state.frame ||
+        state.frame.host !== host ||
+        now - state.frame.at >= 90 ||
+        now < state.frame.at)
+    ) {
+      const observers = [
+        { x: px, z: pz },
+        ...[...remoteStates.values()].filter((p) => inBromo(p.x, p.z)),
+      ];
+      state.frame = state.step(
+        host,
+        now,
+        state.frame,
+        observers,
+        [...observers, ...bromoVehicles()],
+        trafficVehicles,
+        useDents.getState(),
+      );
+      if (now - state.sent >= 160 && net.roster.some((r) => r.tollTraffic && r.id !== playerId)) {
+        state.sent = now;
+        void getActiveChannel()?.send({
+          type: "broadcast",
+          event: "traffic",
+          payload: state.frame,
+        });
+      }
+    }
+    const frame = state.frame;
+    near.clear();
+    pakisBar.npc = false;
+    tourPositions.clear();
+    if (!frame || now - frame.at > 3000) {
+      for (const id of tollPositions.keys()) repairVehicle(id);
+      tollPositions.clear();
+      state.hidden.clear();
+      state.applied = undefined;
+      return;
+    }
+    const age = now - frame.at;
     if (clock.elapsedTime >= state.scan) {
-      state.scan = clock.elapsedTime + 0.5;
-      const closest = tollCars
-        .map((car, i) => {
-          const p = tollCarAt(travel(i), car.inner, car.bay);
-          return [i, Math.hypot(p.x - px, p.z - pz)] as const;
+      state.scan = clock.elapsedTime + 0.25;
+      const closest = frame.cars
+        .filter(([i]) => i < tollCars.length)
+        .map((row) => {
+          const p = tollSample(row, age);
+          return [row[0], Math.hypot(p.x - px, p.z - pz)] as const;
         })
         .filter(([, d]) => d < REACH)
         .sort((a, b) => a[1] - b[1])
         .slice(0, SLOTS)
         .map(([i]) => i);
-      // A car keeps its slot, and so its model, while it stays among the closest.
       const next = Array.from({ length: SLOTS }, (_, k) =>
         closest.includes(slots[k]!) ? slots[k] : undefined,
       );
       for (const i of closest) if (!next.includes(i)) next[next.indexOf(undefined)] = i;
       if (next.some((i, k) => i !== slots[k])) setSlots(next);
     }
-    const blockers = [{ x: px, z: pz }, ...bromoVehicles()];
-    near.clear();
-    pakisBar.npc = false;
-    const shown = slots.filter((i) => i !== undefined);
-    const progress = new Map(shown.map((i) => [i, travel(i)]));
-    const assigned = state.park(progress, blockers, lag);
-    for (const i of shown) {
-      const { inner, kind } = tollCars[i]!;
-      const bay = assigned.get(i) ?? tollCars[i]!.bay;
-      const t = progress.get(i)!,
-        p = tollCarAt(t, inner, Math.max(0, bay));
-      const parking = nearLot(p);
+    if (state.applied !== frame) {
+      const active = new Set(frame.cars.map(([i]) => trafficId(i)));
+      for (const id of tollPositions.keys()) {
+        if (!active.has(id)) {
+          tollPositions.delete(id);
+          repairVehicle(id);
+        }
+      }
+      for (const index of state.hidden)
+        if (!active.has(trafficId(index))) state.hidden.delete(index);
+      state.applied = frame;
+    }
+    for (const row of frame.cars) {
+      const i = row[0],
+        p = tollSample(row, age);
+      const id = trafficId(i);
+      const last = tollPositions.get(id);
+      // A late packet must never enable a collider inside a driver who just arrived.
+      if (!last || Math.hypot(p.x - last.x, p.z - last.z) > 20) {
+        if (Math.hypot(px - p.x, pz - p.z) < 6) state.hidden.add(i);
+      }
+      tollPositions.set(id, p);
+      if (state.hidden.has(i)) {
+        if (Math.hypot(px - p.x, pz - p.z) < 20) continue;
+        state.hidden.delete(i);
+      }
+      if (i >= tollCars.length) {
+        tourPositions.set(i - tollCars.length, p);
+        continue;
+      }
+      if (!slots.includes(i)) continue;
       const fx = Math.sin(p.yaw),
         fz = Math.cos(p.yaw);
-      const half = VEHICLE_DEFINITIONS[kind].collision.half;
-      const room = driverClearance(
-        { ...p, y: elevation(p.x, p.z), dx: fx, dz: fz, halfWidth: half[0], halfLength: half[2] },
-        trafficVehicles,
-        state.holds[i]!,
-        clock.elapsedTime,
-        parking,
-      );
-      let pace = bay < 0 ? 0 : Math.min(1, room / (4 + p.speed * 1.6));
-      for (const b of blockers) {
-        const ahead = (b.x - p.x) * fx + (b.z - p.z) * fz,
-          across = Math.abs((b.x - p.x) * fz - (b.z - p.z) * fx);
-        if (ahead > 0 && across < 2.1)
-          pace = Math.min(pace, Math.max(0, (ahead - 7) / (4 + p.speed * 1.6)));
-      }
-      // Keep two seconds behind the car in front once it has been held up.
-      for (const j of shown)
-        if (j !== i) {
-          const gap = (progress.get(j)! - t + TOLL_LOOP) % TOLL_LOOP;
-          const headway = parking ? 6 : 2.2;
-          if (gap < headway) pace = 0;
-        }
-      lag[i] = trafficDelay(lag[i]!, next - now, pace, parking ? 0 : 0.12);
       const front = elevation(p.x + fx * 1.4, p.z + fz * 1.4),
         rear = elevation(p.x - fx * 1.4, p.z - fz * 1.4);
       near.set(i, {
         ...p,
-        speed: p.speed * pace,
         y: (front + rear) / 2 + SURFACE,
         pitch: -Math.atan2(front - rear, 2.8),
       });
@@ -134,7 +198,7 @@ const turn = new Quaternion(),
   euler = new Euler(0, 0, 0, "YXZ");
 function Car({ index }: { index: number }) {
   const { kind, color } = tollCars[index]!;
-  const id = "tol-" + index;
+  const id = trafficId(index);
   const { half, centerY } = VEHICLE_DEFINITIONS[kind].collision;
   const group = useRef<Group>(null);
   const body = useRef<RapierRigidBody>(null);
@@ -142,26 +206,34 @@ function Car({ index }: { index: number }) {
   useFrame(() => {
     const p = near.get(index);
     const g = group.current;
-    if (!p || !g) return;
+    const rb = body.current;
+    if (!g || !rb?.isValid()) return;
+    if (!p) {
+      g.visible = false;
+      setSolid(rb, false);
+      trafficVehicles.delete(id);
+      return;
+    }
     g.visible = true;
     g.position.set(p.x, p.y, p.z);
     g.rotation.set(p.pitch, p.yaw, 0, "YXZ");
-    const rb = body.current;
-    if (rb?.isValid()) {
-      turn.setFromEuler(euler.set(p.pitch, p.yaw, 0));
-      const at = rb.translation();
-      // Place it on the first frame instead of sweeping it across the map.
-      if (Math.hypot(at.x - p.x, at.z - p.z) > 20) {
-        rb.setTranslation(p, true);
-        rb.setRotation(turn, true);
-      } else {
-        rb.setNextKinematicTranslation(p);
-        rb.setNextKinematicRotation(turn);
-      }
+    setSolid(rb, true);
+    turn.setFromEuler(euler.set(p.pitch, p.yaw, 0));
+    const at = rb.translation();
+    // At the end of the loop the same slot starts on the opposite carriageway.
+    if (Math.hypot(at.x - p.x, at.z - p.z) > 9) {
+      rb.setTranslation(p, true);
+      rb.setRotation(turn, true);
+    } else {
+      rb.setNextKinematicTranslation(p);
+      rb.setNextKinematicRotation(turn);
     }
     trafficVehicles.set(id, {
       x: p.x,
+      y: p.y,
       z: p.z,
+      kind: "car",
+      visualKind: kind,
       dx: Math.sin(p.yaw),
       dz: Math.cos(p.yaw),
       speed: p.speed,

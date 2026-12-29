@@ -2,6 +2,22 @@
 
 ## 29 Desember 2026
 
+### Bus kota dan lalu lintas Bromo
+
+- Game-Fix: Bus kota menjaga jarak saat mengantre dan mendapat giliran lebih cepat di persimpangan.
+- Game-Fix: Mobil NPC memberi ruang di pintu masuk tol Bromo dan lebih sedikit mobil baru yang masuk saat macet.
+- Game-Fix: Pemain yang baru masuk kota melihat model mobil NPC yang sama meski jam sudah berganti.
+- Game-Fix: Pemain di Bromo kini melihat pergerakan dan kerusakan mobil NPC serta jip wisata yang sama.
+
+Lampu merah di kota berganti lebih cepat. Saat ada kendaraan menghalangi jalan, bus menunggu sampai jalurnya kosong. Di Bromo, benturan bisa meninggalkan lecet atau penyok pada mobil dan jip yang melintas.
+
+### Tombol terbang dan lampu sorot
+
+- Game-Fix: Tombol terbang GM pindah ke dekat ikon cuaca agar tidak menutupi percakapan.
+- Game-Fix: Cahaya lampu sorot di atap klub melebar dan memudar ke langit malam.
+
+GM bisa mengetuk ikon angin untuk terbang, menahan panah untuk naik atau turun, lalu mengetuk ikon mendarat untuk mengakhiri penerbangan.
+
 ### Naga Mecha
 
 - Game-New: Naga Mecha hadir dengan zirah putih, sayap mekanis biru, dan ekor berujung kristal.

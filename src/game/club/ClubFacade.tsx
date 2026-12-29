@@ -6,7 +6,7 @@ import { CuboidCollider, RigidBody } from "@react-three/rapier";
 import * as THREE from "three";
 import { StyledBatch } from "@/game/assets/StyledBatch";
 import type { AssetPart, Finish, Shape } from "@/game/assets/parts";
-import { sceneLighting } from "@/game/time/lighting";
+import { streetLevel } from "@/game/time/lighting";
 import { reducedMotion } from "@/game/vehicles/visual";
 import { PEDESTRIAN_PAVING_Y } from "@/game/world/outdoor-layout";
 import { CLUB_ENTRANCE_SIZE } from "./door-layout";
@@ -108,6 +108,33 @@ const SCREEN_FRAGMENT = `varying vec2 vUv; uniform float time;
     gl_FragColor=vec4(color,1.0);
   }`;
 
+// The shaft widens into haze. Fade both the silhouette and the far rim against the sky.
+const shaftVertex = /* glsl */ `
+  varying float height;
+  varying vec3 direction;
+  varying vec3 surface;
+  void main() {
+    vec4 eye = modelViewMatrix * vec4(position, 1.0);
+    height = uv.y;
+    direction = -eye.xyz;
+    surface = normalMatrix * normal;
+    gl_Position = projectionMatrix * eye;
+  }
+`;
+const shaftFragment = /* glsl */ `
+  uniform vec3 tint;
+  uniform float street;
+  varying float height;
+  varying vec3 direction;
+  varying vec3 surface;
+  void main() {
+    float facing = abs(dot(normalize(surface), normalize(direction)));
+    float haze = 1.0 - smoothstep(0.22, 1.0, height);
+    gl_FragColor = vec4(tint, street * 0.19 * facing * facing * haze);
+    #include <colorspace_fragment>
+  }
+`;
+
 /** Nightclub front on partner-3: black monolith, LED wall, neon light-tunnel and sky beams. */
 export function ClubFacade() {
   const uniforms = useRef({ time: { value: 0 } });
@@ -122,9 +149,6 @@ export function ClubFacade() {
         0,
         side * (0.3 + Math.sin(time * 0.4 + i * 2) * 0.28),
       );
-      // Searchlights only read against a dark sky.
-      ((beam.children[0] as THREE.Mesh).material as THREE.MeshBasicMaterial).opacity =
-        0.13 * sceneLighting.street;
     });
   });
   return (
@@ -163,12 +187,16 @@ export function ClubFacade() {
       <group ref={beams}>
         {[-2.8, 2.8].map((x, i) => (
           <group key={x} position={[x, 9.7, 1.5]}>
-            <mesh position={[0, 15, 0]}>
-              <cylinderGeometry args={[2.4, 0.18, 30, 16, 1, true]} />
-              <meshBasicMaterial
-                color={i ? CYAN : VIOLET}
+            <mesh position={[0, 18, 0]}>
+              <cylinderGeometry args={[5.8, 0.18, 36, 24, 1, true]} />
+              <shaderMaterial
+                vertexShader={shaftVertex}
+                fragmentShader={shaftFragment}
+                uniforms={{
+                  tint: { value: new THREE.Color(i ? CYAN : VIOLET) },
+                  street: streetLevel,
+                }}
                 transparent
-                opacity={0}
                 depthWrite={false}
                 side={THREE.DoubleSide}
                 blending={THREE.AdditiveBlending}

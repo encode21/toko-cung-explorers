@@ -26,6 +26,12 @@ test("a dream car is rare, moves every hour and is the same for every player", (
   const seen = Array.from({ length: 500 }, (_, h) =>
     cars.filter((c) => rareCar(c.id, start + h * hour)),
   );
+  const firstHour = seen.findIndex((group) => group.length);
+  const { id } = seen[firstHour][0];
+  const now = start + firstHour * hour;
+  const special = rareCar(id, now);
+  assert.equal(rareCar(id, now + hour, { rare: special.variant }), special);
+  assert.equal(rareCar(id, now, {}), undefined, "the host kept the ordinary car");
   const average = seen.flat().length / seen.length;
   assert.ok(average > 1 && average < 3.5, `${average} in the city at once`);
   assert.ok(new Set(seen.flat().map((c) => c.id)).size > cars.length * 0.8);

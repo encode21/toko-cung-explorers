@@ -2,8 +2,8 @@ import {
   Matrix4,
   Vector3,
   Vector4,
-  type Group,
-  type Mesh,
+  Group,
+  Mesh,
   type MeshStandardMaterial,
   type Object3D,
 } from "three";
@@ -61,7 +61,7 @@ export function crumple(
   shell: Group,
   definition: VehicleDefinition,
   dent: Dent,
-  compile?: () => Promise<unknown>,
+  compile?: (panels: Group) => Promise<unknown>,
 ) {
   const {
     collision: { half },
@@ -198,15 +198,16 @@ varying float crease;
   };
   let repaired = false;
   let ready: Promise<unknown> | undefined;
-  show();
   if (compile) {
-    // Compiling reads the materials at once, so the intact ones can go straight back.
-    ready = compile();
-    reset();
+    // A passing NPC can leave the render range while Three is still polling its
+    // programs. Only submit the private materials whose lifetime we control.
+    const panels = new Group();
+    for (const { mesh, copy } of damaged) panels.add(new Mesh(mesh.geometry, copy));
+    ready = compile(panels);
     void ready.then(() => {
       if (!repaired) show();
     });
-  }
+  } else show();
   return () => {
     repaired = true;
     reset();

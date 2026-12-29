@@ -50,6 +50,16 @@ export function clearanceAt(
   }
   return true;
 }
+/** Don't inject more traffic at the back of a stationary lane. */
+export function queuedLane(p: VehiclePose, vehicles: Iterable<VehiclePose>) {
+  let waiting = 0;
+  for (const other of vehicles) {
+    if (Math.abs(other.speed) > 0.5 || p.dx * other.dx + p.dz * other.dz < 0.8) continue;
+    const { along, side } = relativeToVehicle(other, p);
+    if (along > 0 && along < 55 && Math.abs(side) < 1.6 && ++waiting >= 3) return true;
+  }
+  return false;
+}
 export interface ProgressWatch {
   x: number;
   z: number;

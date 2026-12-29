@@ -18,9 +18,17 @@ import {
   reconcileProgress,
   type TrafficSnap,
   type TrafficVehicleSnap,
+  type FleetClock,
 } from "./traffic-protocol";
 export type { TrafficSnap } from "./traffic-protocol";
 export const trafficDistances = new Map<string, Omit<TrafficVehicleSnap, "id">>();
+export const fleetClocks = new Map<string, FleetClock>();
+export function fleetHandoff(id: string) {
+  const bus = latest?.buses?.find((b) => b.id === id);
+  if (!bus) return;
+  const age = Math.max(0, performance.now() - receivedAt);
+  return { time: bus.time + Math.min(age, 300) * bus.pace, pace: age > 300 ? 0 : bus.pace };
+}
 let latest: TrafficSnap | null = null;
 let lastDamageSync = -Infinity;
 let receivedAt = 0,
@@ -75,6 +83,7 @@ export function resetTrafficSync() {
   signature = "";
   retired.clear();
   trafficDistances.clear();
+  fleetClocks.clear();
   patrolBumps.clear();
 }
 export function handleTrafficSnap(snap: TrafficSnap) {
@@ -153,6 +162,7 @@ export function maybePublishTraffic(nowMs: number, force = false) {
     at: Date.now(),
     truck: useOps.getState().truck,
     vehicles,
+    buses: [...fleetClocks.values()],
     packingBusy: useOps.getState().packingBusy,
   };
   if (nowMs - lastDamageSync >= 1000) {

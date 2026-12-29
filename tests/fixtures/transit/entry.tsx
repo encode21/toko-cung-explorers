@@ -20,6 +20,7 @@ import { trafficVehicles } from "@/game/traffic/traffic-runtime";
 import { startGangFixture } from "../obby/gang";
 import { createSnapshot } from "../warung/data";
 import { BusRide } from "@/game/world/BusRide";
+import { CityBusFleet } from "@/game/world/CityBusFleet";
 import { BusCollider } from "@/game/world/BusCollider";
 import { busPose, useBusRide, startBusRide } from "@/game/world/bus-ride";
 import { SwimmingBeach } from "@/game/swimming/SwimmingBeach";
@@ -31,7 +32,10 @@ import { crossingPhase } from "@/game/traffic/crossing-signals";
 const busTest = new URLSearchParams(location.search).has("bus");
 const area = (new URLSearchParams(location.search).get("area") ?? "city") as
   "city" | "gang" | "interior";
-const qa = ((window as any).transitQA = { ready: false, frames: 0 });
+const qa: Partial<
+  Record<"blocker" | "checkRoutes" | "snapshot" | "startBus" | "advance" | "view" | "at", unknown>
+> & { ready: boolean; frames: number } = { ready: false, frames: 0 };
+Object.assign(window, { transitQA: qa });
 if (busTest)
   useNet.setState({
     connected: true,
@@ -52,6 +56,11 @@ let time = busTest
   ? Number(new URLSearchParams(location.search).get("clock") ?? 195010000)
   : wallNow();
 Date.now = () => time;
+// The passenger bus, the two street buses and their mock server share one simulation clock.
+if (busTest) {
+  Object.assign(window, { busServerTime: time });
+  performance.now = () => time;
+}
 const base = time;
 const trip = {
   id: 900,
@@ -180,6 +189,7 @@ function Probe() {
     three.gl.render = () => {};
     for (let i = 0; i < frames; i++) {
       time += 1000 / 60;
+      if (busTest) Object.assign(window, { busServerTime: time });
       three.advance(three.clock.elapsedTime + 1 / 60);
       if (i % 30 === 0) await new Promise((resolve) => setTimeout(resolve, 0));
     }
@@ -242,6 +252,7 @@ function Scene() {
               {busTest && (
                 <>
                   <BusCollider />
+                  <CityBusFleet />
                   <Npcs />
                 </>
               )}
