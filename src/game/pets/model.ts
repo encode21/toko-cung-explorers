@@ -1,3 +1,5 @@
+import { catCoats } from "./catCoats.ts";
+import { breeds, dogCoats, isBreed } from "./dogCoats.ts";
 import type { GangData } from "../gang/model";
 
 export type PetLevel = {
@@ -10,6 +12,7 @@ export type PetData = {
   enabled: true;
   guest: boolean;
   kind: PetKind;
+  coat?: number;
   catalog: Record<PetKind, PetItem>;
   egg: boolean;
   playedToday: boolean;
@@ -34,9 +37,7 @@ export type PetData = {
 export type PetSnapshot = { enabled: false } | PetData;
 
 // Keep the original 1–3 appearances for existing Oyen clients.
-export const kinds = [
-  "oyen",
-  "persia",
+const otherKinds = [
   "shiba",
   "husky",
   "panda",
@@ -48,8 +49,12 @@ export const kinds = [
   "raptor",
   "naga_mecha",
 ] as const;
+export const kinds = ["oyen", "kucing", "persia", ...otherKinds, ...breeds] as const;
 export type PetKind = (typeof kinds)[number];
 export type PetItem = {
+  coat?: number;
+  coats?: number;
+  hatches?: boolean;
   name: string;
   price: number;
   rarity: string;
@@ -65,26 +70,58 @@ export const stageFor = (bond: number) => {
   const lv = levelFor(bond);
   return lv >= 30 ? 3 : lv >= 16 ? 2 : lv >= 6 ? 1 : 0;
 };
-export const appearance = (kind: PetKind, stage: number, accessory = 1) =>
-  kind === "oyen" && stage === 3
-    ? accessory
-    : 4 + kinds.indexOf(kind) * 15 + stage * 3 + accessory - 1;
-export function decodePet(look: PetLook) {
+// Stable wire order, independent of the Pet House displays. Each row reserves
+// five stages with three accessories. Dogs use 184–1083, cat coats start at 1084.
+const looks = [
+  ...(["oyen", "persia", ...otherKinds] as const).map((kind) => ({ kind, coat: 0 })),
+  ...dogCoats.doberman.flatMap((_, coat) => breeds.map((kind) => ({ kind, coat }))),
+  ...catCoats.map((_, coat) => ({ kind: "kucing" as const, coat })),
+];
+const rows = new Map<PetKind, number[]>();
+looks.forEach(({ kind, coat }, index) => {
+  const indices = rows.get(kind) ?? [];
+  indices[coat] = index;
+  rows.set(kind, indices);
+});
+export function appearance(kind: PetKind, stage: number, accessory = 1, coat = 0) {
+  if (kind === "oyen" && stage === 3) return accessory;
+  const indices = rows.get(kind)!;
+  const index = indices[coat] ?? indices[0]!;
+  return 4 + index * 15 + stage * 3 + accessory - 1;
+}
+export function decodePet(look: PetLook): {
+  kind: PetKind;
+  stage: number;
+  accessory: number;
+  coat?: number;
+} {
+  if (look < 4) return { kind: "oyen", stage: 3, accessory: look };
   const n = look - 4;
-  return look < 4
-    ? { kind: "oyen" as const, stage: 3, accessory: look }
-    : { kind: kinds[Math.floor(n / 15)]!, stage: Math.floor((n % 15) / 3), accessory: (n % 3) + 1 };
+  const { kind, coat } = looks[Math.floor(n / 15)]!;
+  return {
+    kind,
+    stage: Math.floor((n % 15) / 3),
+    accessory: (n % 3) + 1,
+    ...(coat ? { coat } : {}),
+  };
 }
 export const isPetLook = (value: unknown): value is PetLook =>
   typeof value === "number" &&
   Number.isInteger(value) &&
   value >= 1 &&
-  value < 4 + kinds.length * 15;
+  value < 4 + looks.length * 15;
 export const hasReward = (pet: PetData, reward: PetLevel["reward"]) =>
   pet.levels.some((l) => l.reward === reward && l.reached);
 export const petLook = (pet: PetData): PetLook => {
   const a = hasReward(pet, "scarf") ? 3 : hasReward(pet, "collar") ? 2 : 1;
-  return pet.kind ? appearance(pet.kind, pet.egg ? 4 : stageFor(pet.bond), a) : a;
+  return pet.kind
+    ? appearance(
+        pet.kind,
+        pet.egg ? 4 : stageFor(pet.bond),
+        a,
+        pet.coat ?? pet.catalog?.[pet.kind]?.coat,
+      )
+    : a;
 };
 
 /** Mirrors WorldPets::feedStray: the stray only waits at the player's own house. */
@@ -116,6 +153,7 @@ export const FOLLOW_STOP = 1.25;
 // Remain within the 2.6m care radius even between recorded footsteps.
 export function followStop(kind: PetKind, stage: number) {
   if (stage === 4) return FOLLOW_STOP;
+  if (isBreed(kind) && stage === 3) return 1.46;
   if (kind === "naga_merah") return 1.52 + 0.215 * stage;
   if (kind === "naga_mecha") return [FOLLOW_STOP, 1.38, 1.61, 1.86][stage] ?? FOLLOW_STOP;
   if (kind === "raptor" && stage === 3) return 1.55;

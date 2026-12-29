@@ -8,20 +8,22 @@ import type { HomeItem } from "../home/design";
 import { isPetHouse } from "./layout";
 import { worldRequest, WorldApiError } from "@/services/world/client";
 import { useGame } from "@/state/game-store";
+import { hasReward, stageFor } from "./model";
+import { bark } from "./bark";
+import { tricksFor, type PetTrick, type TrickPlay } from "./tricks";
 import type { PetData, PetSnapshot, PetKind } from "./model";
 
 const OUT_KEY = "tokocung-pet-out";
 type State = {
   data: PetData | null;
   panel: boolean;
-  view: "shop" | "collection" | "care" | "food" | "furniture";
+  view: "shop" | "collection" | "care" | "tricks" | "food" | "furniture";
   focus: PetKind | null;
   busy: boolean;
   error: string | null;
   /** Joins walks outside. At home the cat is always around. */
   out: boolean;
-  /** performance.now() of the last roll and the last happy moment. */
-  rolledAt: number;
+  trick: (TrickPlay & { kind: PetKind }) | null;
   happyAt: number;
 };
 export const usePets = create<State>(() => ({
@@ -32,12 +34,15 @@ export const usePets = create<State>(() => ({
   busy: false,
   error: null,
   out: typeof window === "undefined" || window.localStorage.getItem(OUT_KEY) !== "0",
-  rolledAt: -Infinity,
+  trick: null,
   happyAt: -Infinity,
 }));
 
-/** The rendered own cat, written every frame: null while hidden. */
-export const petScene: { position: [number, number, number] | null } = { position: null };
+/** World positions of the local follower only. Hidden while mounted. */
+export const petScene: {
+  position: [number, number, number] | null;
+  mountPoint: { x: number; z: number } | null;
+} = { position: null, mountPoint: null };
 
 let generation = 0;
 let mutations = 0;
@@ -45,7 +50,15 @@ export function resetPets() {
   stopRide();
   generation++;
   petScene.position = null;
-  usePets.setState({ data: null, panel: false, busy: false, error: null });
+  petScene.mountPoint = null;
+  usePets.setState({
+    data: null,
+    panel: false,
+    busy: false,
+    error: null,
+    trick: null,
+    happyAt: -Infinity,
+  });
 }
 export function openPet(view: State["view"] = "care", focus: PetKind | null = null) {
   usePets.setState({ panel: true, error: null, view, focus });
@@ -57,14 +70,30 @@ export function setPetOut(out: boolean) {
   window.localStorage.setItem(OUT_KEY, out ? "1" : "0");
   usePets.setState({ out });
 }
-export function rollPet() {
-  usePets.setState({ rolledAt: performance.now(), panel: false });
+export function performTrick(id: PetTrick) {
+  const { data, busy } = usePets.getState();
+  if (
+    !data?.adopted ||
+    data.egg ||
+    busy ||
+    !tricksFor(data.kind).includes(id) ||
+    (id === "roll" && !hasReward(data, "trick"))
+  )
+    return;
+  const started = performance.now();
+  if (id === "bark") bark(data.kind, stageFor(data.bond), started);
+  usePets.setState({
+    trick: { id, kind: data.kind, started },
+    panel: false,
+    error: null,
+  });
 }
 
 async function request(payload: {
   action: string;
   name?: string;
   kind?: PetKind;
+  coat?: number;
   requestId?: string;
   useStock?: boolean;
   expectedPrice?: number;
@@ -210,7 +239,8 @@ export function strayMessage(pet: PetData) {
 export const petCommand = (
   action: "buy" | "select" | "hatch" | "bath" | "play" | "rest",
   kind: PetKind,
-) => request({ action, kind });
+  coat?: number,
+) => request({ action, kind, ...(action === "buy" && coat != null ? { coat } : {}) });
 export const loadPets = () => request({ action: "read" });
 export const feedPet = () => request({ action: "feed" });
 export const strokePet = () => request({ action: "stroke" });

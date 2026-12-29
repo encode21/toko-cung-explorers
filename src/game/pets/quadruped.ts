@@ -1,4 +1,5 @@
 import { Group, MathUtils } from "three";
+import { barkPulse, trickHold } from "./tricks";
 import type { CatPose } from "./cat-rig";
 import { Pieces, disposeParts, petHeart } from "./pieces";
 import { dragonBody, dragonHead, dragonTail, dragonWings, midnight } from "./dragon";
@@ -11,7 +12,6 @@ function leg(
   body: Group,
   kind: Kind,
   height: number,
-  cat: boolean,
   side: number,
   front: boolean,
   stage: number,
@@ -21,13 +21,12 @@ function leg(
   const fur = dragon ? midnight : coat[kind],
     upper = new Pieces(),
     lower = new Pieces();
-  const x = side * (cat ? 0.122 : 0.135) * (front && stage === 3 ? 1.12 : 1),
-    z = (front ? 1 : -1) * spine * (dragon ? 0.346 : cat ? 0.202 : 0.288);
+  const x = side * 0.135 * (front && stage === 3 ? 1.12 : 1),
+    z = (front ? 1 : -1) * spine * (dragon ? 0.346 : 0.288);
   const footY = dragon ? 0.047 : 0.053,
     length = (height - footY) * (front ? 0.524 : 0.555);
   const width =
-    (cat ? 0.084 : front ? 0.094 : 0.115) *
-    (stage === 2 ? 0.93 : stage === 3 ? (front ? 1.26 : 1.12) : 1);
+    (front ? 0.094 : 0.115) * (stage === 2 ? 0.93 : stage === 3 ? (front ? 1.26 : 1.12) : 1);
   upper.loft(
     fur,
     [
@@ -102,10 +101,10 @@ function leg(
   return { thigh, shin, paw, front, side, length, footY, z };
 }
 
-function wear(b: Pieces, dragon: boolean, cat: boolean, mounted: boolean, accessory: number) {
+function wear(b: Pieces, dragon: boolean, mounted: boolean, accessory: number) {
   if (accessory > 1) {
-    const y = dragon ? 0.304 : cat ? 0.128 : 0.188,
-      z = dragon ? 0.4 : cat ? 0.26 : 0.322;
+    const y = dragon ? 0.304 : 0.188,
+      z = dragon ? 0.4 : 0.322;
     const r = dragon ? 0.178 : 0.208,
       red = accessory === 3;
     b.ring(red ? "#ed304c" : "#09a899", [0, y, z], r, red ? 0.038 : 0.027, [1.254, 0, 0]);
@@ -139,18 +138,17 @@ export function quadrupedRig(
   size: number,
 ) {
   const dragon = kind === "naga",
-    cat = kind === "oyen" || kind === "persia",
     // Stocky hatchlings grow into lanky adolescents, then fill out through the shoulders.
     spine = [0.77, 0.88, 1, 1][stage]!,
-    height = (dragon ? 0.575 : cat ? 0.352 : 0.449) * [0.87, 0.94, 1.055, 1][stage]!;
+    height = (dragon ? 0.575 : 0.449) * [0.87, 0.94, 1.055, 1][stage]!;
   const root = new Group(),
     pivot = new Group(),
     b = new Pieces();
   root.scale.setScalar(size);
   root.add(pivot);
   if (dragon) dragonBody(b, mounted, stage);
-  else furBody(b, kind, cat, stage);
-  wear(b, dragon, cat, mounted, accessory);
+  else furBody(b, kind, stage);
+  wear(b, dragon, mounted, accessory);
   const body = new Group();
   body.position.y = height;
   pivot.add(body);
@@ -158,17 +156,17 @@ export function quadrupedRig(
   const torso = b.mesh();
   torso.scale.z = spine;
   body.add(torso);
-  const { head, eyes } = dragon ? dragonHead(body, stage) : furHead(body, kind, cat, stage);
+  const { head, eyes } = dragon ? dragonHead(body, stage) : furHead(body, kind, stage);
   head.position.z *= spine;
-  head.scale.setScalar([1.22, 1.11, 1.012, cat ? 0.94 : 1][stage]!);
-  const { tail, tip } = dragon ? dragonTail(body, stage) : furTail(body, kind, cat, stage);
+  head.scale.setScalar([1.22, 1.11, 1.012, 1][stage]!);
+  const { tail, tip } = dragon ? dragonTail(body, stage) : furTail(body, kind, stage);
   tail.position.z *= spine;
   const tailLength = [0.49, 0.7, 0.9, 1][stage]!;
   tail.scale.set(Math.sqrt(tailLength), tailLength, tailLength);
   const wings = dragon && mounted ? dragonWings(body) : [];
   const legs = sides.flatMap((i) => [
-    leg(body, kind, height, cat, i, true, stage, spine),
-    leg(body, kind, height, cat, i, false, stage, spine),
+    leg(body, kind, height, i, true, stage, spine),
+    leg(body, kind, height, i, false, stage, spine),
   ]);
   const showHeart = petHeart(root, height + (dragon ? 1.25 : 1.08), 0.18);
   let phase = 0,
@@ -179,7 +177,7 @@ export function quadrupedRig(
     body,
     saddleHeight: 0.338,
     dispose: () => disposeParts(root),
-    animate(t: number, dt: number, { speed, sit, roll, happy }: CatPose, flying = false) {
+    animate(t: number, dt: number, { speed, sit, roll, happy, trick }: CatPose, flying = false) {
       const dtSafe = Math.min(dt, 0.08);
       pace = MathUtils.damp(pace, Math.abs(speed) / root.scale.x, 14, dtSafe);
       air = MathUtils.damp(air, flying && wings.length ? 1 : 0, 7, dtSafe);
@@ -203,10 +201,10 @@ export function quadrupedRig(
         height +
         0.006 * breath +
         height * (0.059 + 0.092 * bound) * moving * bounce -
-        height * (cat ? 0.143 : 0.294) * nap;
+        height * 0.294 * nap;
       body.position.y = y + happyHop + air * (0.061 + 0.063 * Math.sin(t * 5));
       body.rotation.x =
-        -(cat ? 0.188 : 0.367) * nap +
+        -0.367 * nap +
         0.063 * air +
         moving * (0.032 * Math.sin(2 * phase) + 0.115 * bound * Math.cos(phase));
       body.rotation.y = 0.048 * moving * Math.sin(phase);
@@ -214,29 +212,28 @@ export function quadrupedRig(
       head.rotation.y = (mounted ? 0.047 : 0.218) * rest * Math.sin(1.61 * t);
       head.rotation.z = (0.134 - stage * 0.029) * rest * Math.cos(t * 1.78);
       head.rotation.x =
-        (cat ? 0.149 : 0.275) * nap +
-        0.041 * breath +
-        0.083 * moving * Math.sin(phase * 2 - 0.67) -
-        0.078 * air;
+        0.275 * nap + 0.041 * breath + 0.083 * moving * Math.sin(phase * 2 - 0.67) - 0.078 * air;
       eyes.scale.y = 1 - 0.97 * Math.max(0, 1 - Math.abs(((t + 0.42) % 3.91) - 1.566) / 0.084);
-      const wag = dragon ? 2.22 : cat ? 3.13 : 6.4;
+      const wag = dragon ? 2.22 : 6.4;
       tail.rotation.y =
-        (dragon ? 0.265 : cat ? 0.342 : 0.531) * Math.sin(wag * t) +
-        moving * 0.142 * Math.sin(phase) +
-        (cat ? nap * 0.88 : 0);
+        (dragon ? 0.265 : 0.531) * Math.sin(wag * t) + moving * 0.142 * Math.sin(phase);
       tail.rotation.x =
-        (dragon
-          ? 0.161
-          : cat
-            ? 0.672
-            : kind === "shiba"
-              ? [-0.52, -0.21, 0.07, 0.308][stage]!
-              : -0.219) +
+        (dragon ? 0.161 : kind === "shiba" ? [-0.52, -0.21, 0.07, 0.308][stage]! : -0.219) +
         0.128 * Math.sin(t * 3) -
         moving * (dragon ? 0.218 : 0.323) +
-        nap * (cat ? -0.88 : 0.34);
+        nap * 0.34;
       tip.rotation.y = 0.295 * Math.sin(t * wag - 0.774);
       tip.rotation.x = 0.135 * Math.sin(t * 3 - 1.051) + air * 0.16;
+      const p = trick?.progress ?? 0,
+        hold = trickHold(p);
+      if (trick?.id === "search") {
+        head.rotation.x += hold * (0.75 + 0.08 * Math.sin(33 * p));
+        head.rotation.y += 0.35 * hold * Math.cos(13 * p);
+        body.rotation.x += 0.32 * hold;
+      }
+      if (trick?.id === "bark") head.rotation.x -= 0.48 * barkPulse(p);
+      if (trick?.id === "playDead") eyes.scale.y *= 1 - 0.98 * hold;
+      if (trick?.id === "stand") head.rotation.x += 0.52 * hold;
       for (const { thigh, shin, paw, front, side, length, footY, z } of legs) {
         const step = phase + (front ? 0 : Math.PI) + (side === 1 ? Math.PI - 2.477 * bound : 0);
         const lift = Math.max(0, Math.sin(step));
@@ -258,6 +255,21 @@ export function quadrupedRig(
           -0.44,
           air,
         );
+        if (trick) {
+          const offer =
+            trick.id === "paw" && front && side > 0
+              ? MathUtils.smoothstep(p, 0.15, 0.38) * (1 - MathUtils.smoothstep(p, 0.65, 0.875))
+              : 0;
+          const tuck =
+            trick.id === "playDead" || (trick.id === "stand" && front)
+              ? hold
+              : trick.id === "jump" || trick.id === "spin"
+                ? Math.sin(Math.PI * MathUtils.smoothstep(p, 0.14, 0.81))
+                : 0;
+          thigh.rotation.x += tuck * (front ? 0.54 : 0.44) - offer * 1.11;
+          shin.rotation.x += tuck * (front ? -1.31 : -0.95) - offer * 0.43;
+          paw.rotation.x += offer * (0.88 + 0.18 * Math.sin(26 * p)) + 0.38 * tuck;
+        }
       }
       wings.forEach((wing, j) => {
         const i = j === 0 ? -1 : 1;

@@ -2,6 +2,33 @@
 
 ## 29 Desember 2026
 
+### Kucing dan trik baru
+
+- Game-New: Telur Kucing hadir di Taman Kucing dengan 10 pilihan, termasuk Anggora Turki dan Tabby Oranye.
+- Game-New: Ketuk Lihat sini agar kucing menoleh dan mendongak ke arahmu.
+- Game-Fix: Oyen dan Persia kini punya wajah lebih ekspresif serta gerakan kaki dan ekor yang lebih luwes.
+
+Di Cung Pet House, dekati telur di tengah Taman Kucing. Pilih satu corak sebelum membeli telur seharga 300.000 Kas usaha. Kamu bisa memiliki satu kucing dari telur ini selain Oyen dan Persia.
+
+Buka Info Pet lalu Trik untuk mencoba Kemarilah, Duduk, Lompat, Dor! dan Lihat sini. Ketuk Lainnya untuk melihat trik lain. Saat kucing menemanimu, pilih trik dan ketuk Peragakan.
+
+### Anjing dan trik pet
+
+- Game-New: Doberman, Standard Poodle, dan Samoyed hadir di Cung Pet House dengan 20 pilihan warna bulu per ras.
+- Game-New: Anjing bisa memperagakan sepuluh trik, termasuk memberi tangan, berguling, dan menggonggong.
+- Game-Fix: Panel pet kini menampilkan pet di kiri dan tombol Info Pet serta Trik di kanan.
+
+Pilih warna bulu sebelum membeli telur seharga 300.000 Kas usaha. Kamu bisa memiliki satu anjing per ras. Buka Info Pet lalu Trik untuk mencoba gerakannya sebelum membeli.
+
+Saat pet menemanimu, ketuk Rawat atau Trik di atasnya. Pilih gerakan di tab Trik lalu ketuk Peragakan. Pilihan trik mengikuti jenis pet. Berguling terbuka saat ikatan mencapai 30.
+
+### Menunggangi pet
+
+- Game-New: Kamu bisa langsung menunggangi pet dewasa yang mengikutimu lewat tombol di layar atau tombol F.
+- Game-Fix: Tombol Tunggangi juga muncul saat kamu berada di dekat kepala Naga Merah dewasa yang sedang berjalan.
+
+Dekati pet di luar ruangan di Jakarta atau Kampung. Tekan F di komputer atau ketuk Tunggangi di HP. Gunakan tombol yang sama untuk mendarat saat terbang atau turun saat di darat.
+
 ### Bus kota dan lalu lintas Bromo
 
 - Game-Fix: Mobil NPC dan jip wisata di Bromo bergerak lebih mulus saat mengantre atau saat koneksi terlambat.

@@ -10,6 +10,7 @@ import { useHome } from "@/game/home/store";
 import { setLocalPet } from "@/net/local-pose";
 import { remoteStates } from "@/net/useWorldChannel";
 import { useGame } from "@/state/game-store";
+import { animatePet, trickFrame, type TrickFrame } from "./tricks";
 import { companionRig } from "./companion";
 import {
   createFollower,
@@ -27,14 +28,15 @@ import { inOwnGang, petScene, usePets } from "./store";
 
 type Point = [number, number, number];
 type Cat = {
-  rig: ReturnType<typeof companionRig>;
+  rig: ReturnType<typeof companionRig> & { mountPoint?: Object3D };
   body: Follower;
   look: PetLook;
   sit: number;
   stop: number;
 };
-const ROLL_SECONDS = 1.1;
+
 const world = new Vector3();
+const mountPoint = new Vector3();
 
 /** Named lookups walk the whole scene, so keep each result while it stays mounted. */
 function find(found: Map<string, Object3D>, scene: Object3D, name: string) {
@@ -60,6 +62,7 @@ export function Pets() {
       }
       all.clear();
       petScene.position = null;
+      petScene.mountPoint = null;
       setLocalPet();
     };
   }, []);
@@ -73,8 +76,8 @@ export function Pets() {
       if (!cat || cat.look !== look) {
         cat?.rig.root.removeFromParent();
         cat?.rig.dispose();
-        const { kind, stage, accessory } = decodePet(look);
-        const rig = companionRig(kind, stage, accessory);
+        const { kind, stage, accessory, coat } = decodePet(look);
+        const rig = companionRig(kind, stage, accessory, false, coat);
         rig.root.traverse((part) => {
           part.raycast = () => {};
         });
@@ -87,15 +90,21 @@ export function Pets() {
       seen.add(id);
       return cat;
     };
-    const draw = (cat: Cat, roll = 0, happy = Infinity) => {
+    const draw = (cat: Cat, frame?: TrickFrame, happy = Infinity) => {
       const { body, rig } = cat;
-      cat.sit += ((body.idle > 1.2 && !roll ? 1 : 0) - cat.sit) * Math.min(1, delta * 6);
+      cat.sit += ((body.idle > 1.2 && !frame ? 1 : 0) - cat.sit) * Math.min(1, delta * 6);
       rig.root.position.set(...body.position);
-      rig.root.rotation.y = body.yaw;
-      rig.animate(clock.elapsedTime, delta, { speed: body.speed, sit: cat.sit, roll, happy });
+      animatePet(
+        rig,
+        clock.elapsedTime,
+        delta,
+        body.yaw,
+        { speed: body.speed, sit: cat.sit, roll: 0, happy },
+        frame,
+      );
     };
 
-    const { data: pet, out, rolledAt, happyAt } = usePets.getState();
+    const { data: pet, out, trick, happyAt } = usePets.getState();
     const { pendingTeleport, playerPos } = useGame.getState();
     const player = pet && find(found.current, scene, "Player");
     let own: Cat | null = null;
@@ -136,11 +145,18 @@ export function Pets() {
       }
       if (own) {
         const now = performance.now();
-        const roll = (now - rolledAt) / 1000 / ROLL_SECONDS;
-        draw(own, roll < 1 ? Math.max(0.001, roll) : 0, (now - happyAt) / 1000);
+        const frame = trick?.kind === pet.kind ? trickFrame(trick, now) : undefined;
+        if (frame?.id === "come" || frame?.id === "look") {
+          const [x, , z] = own.body.position,
+            target = Math.atan2(feet[0] - x, feet[2] - z);
+          const turn = target - own.body.yaw;
+          own.body.yaw += Math.atan2(Math.sin(turn), Math.cos(turn)) * Math.min(1, delta * 11);
+        }
+        draw(own, frame, (now - happyAt) / 1000);
       }
     }
     petScene.position = own ? own.body.position : null;
+    petScene.mountPoint = own?.rig.mountPoint?.getWorldPosition(mountPoint) ?? null;
     setLocalPet(mount ?? (own && pet?.adopted ? own.look : undefined));
 
     const range = LOW_QUALITY ? 12 : 40;

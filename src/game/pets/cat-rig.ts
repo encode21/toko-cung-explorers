@@ -17,6 +17,7 @@ export const CAT_URL = "/assets/pets/oyen.glb";
 type XYZ = [number, number, number];
 
 export type CatPose = {
+  trick?: import("./tricks").TrickFrame | undefined;
   speed: number;
   /** 0 standing, 1 sitting. */
   sit: number;

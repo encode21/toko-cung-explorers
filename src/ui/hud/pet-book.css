@@ -3,13 +3,14 @@
 }
 .pet-catalog {
   display: grid;
-  grid-template-columns: minmax(162px, 31%) minmax(0, 1fr);
+  grid-template-columns: minmax(0, 52%) minmax(0, 1fr);
   grid-template-rows: minmax(0, 1fr) auto;
   gap: 9px;
   overflow: hidden;
 }
 .pet-index {
-  grid-row: 1/3;
+  grid-row: 1;
+  grid-column: 2;
   overflow: auto;
   scrollbar-width: thin;
   padding-right: 4px;
@@ -59,115 +60,213 @@
 .pet-index small {
   font-size: 12px;
 }
+
 .pet-show {
-  position: relative;
-  isolation: isolate;
-  display: grid;
-  grid-template-rows: auto minmax(0, 1fr) auto;
-  padding: 10px 14px;
   border-radius: 18px;
+  padding: 7px 12px;
 }
 .pet-show-title,
-.pet-ages,
-.pet-buy,
-.pet-buy .game-button {
+.pet-show-title button,
+.pet-coats > div:first-child,
+.pet-coats > div:first-child button,
+.pet-buy {
   display: flex;
   align-items: center;
   gap: 6px;
 }
-.pet-show-title {
+.pet-show-title,
+.pet-coats > div:first-child {
   justify-content: space-between;
-  font-size: clamp(15px, 2.3vw, 23px);
-  color: #603f33;
+  font-size: clamp(15px, 2vw, 21px);
+  color: #5f4037;
+  line-height: 1.14;
 }
-.pet-show-title span {
+.pet-show-title strong small {
+  display: block;
+  font-size: 13px;
+  color: #775750;
+  margin-top: 3px;
+}
+.pet-show-title button,
+.pet-coats > div:first-child button {
   font-size: 12px;
-  font-weight: 800;
-  padding: 4px 10px;
-  background: white;
-  border-radius: 99px;
-}
-.pet-stage {
-  position: relative;
-  min-height: 0;
-  min-width: 0;
-}
-@media (prefers-reduced-motion: no-preference) {
-  .pet-stage[data-hatched] canvas {
-    animation: pet-hatch 0.66s ease-out;
-  }
-  @keyframes pet-hatch {
-    0% {
-      transform: scale(0.45);
-      opacity: 0.2;
-    }
-    60% {
-      transform: scale(1.17);
-    }
-    100% {
-      transform: scale(1);
-    }
-  }
-}
-.pet-stage:before {
-  content: "";
-  position: absolute;
-  inset: 76% 25% 6%;
-  background: radial-gradient(ellipse, #6d535536, transparent 68%);
-}
-.pet-ages {
-  justify-self: center;
+  flex: none;
+  padding: 0 9px;
+  border-radius: 22px;
   background: #ffffffb8;
-  padding: 3px;
-  border-radius: 20px;
-  gap: 1px;
 }
-.pet-ages button {
-  min-width: 46px;
-  cursor: pointer;
-  min-height: 38px;
-  border-radius: 18px;
-  font-weight: 750;
-  color: #704536;
-  padding: 0 clamp(5px, 1vw, 13px);
-  border: none;
-  background: transparent;
+.pet-coats > div:first-child button {
+  color: #136885;
+  background: #e2f5fa;
 }
-.pet-ages button[aria-pressed="true"] {
-  background: #ffe09b;
-  color: #69401f;
+.pet-coats {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  min-height: 0;
+  gap: 6px;
+}
+.pet-swatches {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(44px, 1fr));
+  grid-template-rows: repeat(4, minmax(44px, 1fr));
+  gap: 3px;
+  overflow: auto;
+  container-type: size;
+  padding: 1px 0;
+  border-radius: 12px;
+  background: #f9f4ec;
+}
+.pet-swatches button {
+  display: grid;
+  place-items: center;
+  padding: 0;
+}
+.pet-swatches button span {
+  display: block;
+  width: min(18cqw, 23cqh, 70px);
+  min-width: 40px;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: #91d9e0;
+  box-shadow: inset 0 -3px #0000000f;
+  border: 3px solid transparent;
+}
+.pet-swatches button:nth-child(-n + 10) span {
+  background: #f2bade;
+}
+.pet-swatches button:nth-child(-n + 5) span {
+  background: #bfb7f8;
+}
+/* Three centred rows around the four middle cats, keeping every hit area at least 44 px. */
+.pet-swatches[data-kind="kucing"] {
+  grid-template-columns: repeat(8, minmax(22px, 1fr));
+  grid-template-rows: repeat(3, minmax(44px, 1fr));
+  background: #ebf6ee;
+}
+.pet-swatches[data-kind="kucing"] button {
+  grid-column: span 2;
+}
+.pet-swatches[data-kind="kucing"] button:is(:first-child, :nth-child(8)) {
+  grid-column: 2 / span 2;
+}
+.pet-swatches[data-kind="kucing"] button span {
+  width: min(23cqw, 31cqh, 92px);
+  background: #a8e576;
+  display: grid;
+  place-items: center;
+}
+.pet-swatches[data-kind="kucing"] svg {
+  width: 86%;
+}
+.pet-swatches[data-kind="kucing"] button:nth-child(-n + 5) span {
+  background: #67cdda;
+}
+.pet-swatches[data-kind="kucing"] button:first-child span {
+  background: #e891e4;
+}
+.pet-swatches[data-kind="kucing"] button:last-child span {
+  background: #ede2c4;
+}
+.pet-swatches button[aria-pressed="true"] span {
+  border-color: #019dcd;
+  box-shadow: inset 0 0 0 2px white;
+}
+.pet-index svg,
+.pet-swatches svg {
+  max-width: 100%;
 }
 .pet-buy {
-  padding: 3px 2px;
-  gap: 8px;
+  grid-column: 1/-1;
+  justify-content: flex-end;
+  gap: 10px;
 }
 .pet-buy > span {
   flex: 1;
-  line-height: 1.35;
+  font-weight: 650;
   font-size: 13px;
-  font-weight: 600;
+  line-height: 1.25;
 }
-.pet-book .pet-buy .game-button {
-  justify-content: center;
-  min-width: 92px;
-  min-height: 44px;
-  padding: 4px 15px;
+.pet-buy .game-button {
+  min-width: 120px;
+  font-size: 15px;
+  border-radius: 18px;
+  padding: 5px 16px;
 }
-@media (max-height: 430px) {
+@media (max-height: 430px), (max-width: 690px) {
   .pet-catalog {
-    padding: 7px;
-    gap: 5px;
+    padding: 6px 9px;
+    gap: 6px 10px;
   }
   .pet-show {
-    padding: 6px 10px;
+    padding: 1px 6px 3px;
+  }
+  .pet-ages button {
+    padding-inline: clamp(4px, 0.95vw, 9px);
+  }
+  .pet-coats {
+    gap: 2px;
+  }
+  .pet-swatches {
+    gap: 1px;
+  }
+  .pet-buy .game-button {
+    min-width: 88px;
+    padding-inline: 12px;
   }
   .pet-buy > span {
     font-size: 12px;
   }
-  .pet-book .pet-buy .game-button {
-    padding: 3px 9px;
+  .pet-coats > div:first-child strong {
+    font-size: 14px;
   }
-  .pet-index button {
-    min-height: 50px;
+}
+.pet-book .warung-kas-icon {
+  width: 28px;
+  height: 28px;
+  left: -4px;
+}
+@media (max-width: 620px) {
+  .pet-book .pet-ages button {
+    padding-inline: 3px;
+  }
+  .pet-coats > div:first-child button {
+    padding-inline: 4px;
+  }
+}
+
+@media (max-height: 365px) {
+  .pet-catalog {
+    position: relative;
+    row-gap: 2px;
+    padding-block: 2px;
+  }
+  .pet-coats {
+    display: flex;
+    flex-direction: column;
+    gap: 0;
+  }
+  .pet-swatches {
+    flex: 1;
+  }
+  .pet-coats > div:first-child strong {
+    display: none;
+  }
+  .pet-coats > div:first-child button {
+    position: absolute;
+    left: 8px;
+    bottom: 2px;
+    background: #e5f5fb;
+  }
+  .pet-catalog:has(.pet-coats) .pet-buy {
+    padding-left: clamp(96px, 18vw, 115px);
+    min-height: 44px;
+    gap: 4px;
+  }
+  .pet-buy > span {
+    font-size: 11px;
+  }
+  .pet-coats > div:first-child button {
+    font-size: 11px;
+    padding-inline: 4px;
   }
 }

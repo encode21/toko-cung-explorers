@@ -6,6 +6,7 @@ import { Pieces } from "./pieces";
 import { companionRig } from "./companion";
 import { eggShell } from "./egg";
 import { Sign, Structure } from "./PetFacade";
+import { isCat } from "./catCoats";
 import type { PetKind } from "./model";
 import {
   eggX,
@@ -348,7 +349,7 @@ export function Mascot({
 }) {
   const moving = useRef<import("three").Group>(null);
   const pose = egg ? undefined : displayPose[kind];
-  const kitten = kind === "oyen" || kind === "persia";
+  const kitten = isCat(kind);
   const stage = egg ? 4 : runner < 0 ? 3 : kitten ? 1 : 2;
   const rig = useMemo(() => companionRig(kind, stage), [kind, stage]);
   useEffect(() => () => rig.dispose(), [rig]);
@@ -364,7 +365,7 @@ export function Mascot({
         angle = beat + runner * 2.26 + 0.2 * Math.sin(pulse),
         velocity = rate * (1 + 0.3 * Math.cos(pulse)),
         width = kitten ? 1.86 : 2.18,
-        depth = 0.59,
+        depth = kitten ? 0.68 : 0.59,
         dx = width * Math.cos(angle),
         dz = -depth * Math.sin(angle);
       moving.current.position.set(x + width * Math.sin(angle), y, z + depth * Math.cos(angle));
@@ -450,7 +451,17 @@ function Area({ zone }: { zone: PetZone }) {
                   : eggX(pets.length, j)
             }
             y={id === "sky" ? skyPlatform(kind) : kind === "raptor" ? 0.572 : ground}
-            z={runner ? 1.051 : kind === "raptor" ? -0.666 : id === "safari" ? 1.226 : 0.68}
+            z={
+              id === "cat"
+                ? 0.71
+                : runner
+                  ? 1.051
+                  : kind === "raptor"
+                    ? -0.666
+                    : id === "safari"
+                      ? 1.226
+                      : 0.68
+            }
             runner={runner ? j : -1}
           />
         ))}

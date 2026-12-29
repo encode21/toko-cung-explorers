@@ -1,4 +1,5 @@
 import { type BufferGeometry, CircleGeometry, PlaneGeometry, SphereGeometry, Vector3 } from "three";
+import { isCat } from "./catCoats";
 import type { PetKind } from "./model";
 import type { Pieces } from "./pieces";
 import { lance, steel, ice, ink, shell as ivory } from "./mecha-armor";
@@ -6,6 +7,7 @@ import { lance, steel, ice, ink, shell as ivory } from "./mecha-armor";
 const cream = "#fff8e6";
 const palette: Record<PetKind, [shell: string, print: string, accent: string]> = {
   oyen: ["#ffac56", cream, "#f37d35"],
+  kucing: ["#abeee0", "#168e99", "#ffc562"],
   persia: [cream, "#ec96ab", "#ffbbcb"],
   shiba: ["#ffce72", cream, "#ac5732"],
   husky: ["#91daff", "#ffffff", "#ffffff"],
@@ -17,6 +19,9 @@ const palette: Record<PetKind, [shell: string, print: string, accent: string]> =
   naga_merah: ["#bd282b", "#ffe498", "#ffae2c"],
   raptor: ["#425978", "#ffdd87", "#182f49"],
   naga_mecha: [ink, ivory, ice],
+  doberman: ["#47404f", "#facdad", "#29222f"],
+  poodle: ["#fff2e9", "#ef8cad", "#ffbcd1"],
+  samoyed: ["#697894", cream, "#354767"],
 };
 
 // Both the egg and its painted markings use the same tapered sphere and normals.
@@ -114,7 +119,7 @@ export function eggShell(b: Pieces, kind: PetKind): void {
   for (const i of [-1, 1]) {
     printPaw(b, print, i * 1.38, kind === "shiba" ? -0.1 : 0.32, 0.54, -i * 0.33);
     printPaw(b, print, i * 1.98, -0.55, 0.48, i * 0.42);
-    if (kind === "oyen" || kind === "persia") {
+    if (isCat(kind)) {
       // Rounded triangular ears with a smaller inset of pink.
       b.plume(
         shell,
@@ -133,6 +138,39 @@ export function eggShell(b: Pieces, kind: PetKind): void {
         0.055,
         0.4,
         [1, 0, 0],
+      );
+    } else if (kind === "poodle") {
+      for (const j of [-1, 0, 1])
+        b.ball(accent, [i * (0.32 + j * 0.021), 0.21 - j * 0.087, 0.04], [0.105, 0.106, 0.09]);
+      b.ball(cream, [i * 0.08, 0.43, 0.04], [0.115, 0.096, 0.105]);
+    } else if (kind === "samoyed") {
+      b.plume(
+        accent,
+        [i * 0.152, 0.239, 0],
+        [i * 0.244, 0.373, 0],
+        [i * 0.264, 0.538, 0],
+        0.104,
+        0.88,
+        [1, 0, 0],
+      );
+      b.plume(
+        cream,
+        [i * 0.18, 0.3, 0.087],
+        [i * 0.237, 0.377, 0.09],
+        [i * 0.255, 0.49, 0.045],
+        0.052,
+        0.45,
+        [1, 0, 0],
+      );
+    } else if (kind === "doberman") {
+      b.plume(
+        accent,
+        [i * 0.146, 0.276, 0.064],
+        [i * 0.339, 0.396, 0.078],
+        [i * 0.382, 0.145, 0.122],
+        0.116,
+        0.63,
+        [0, 0, 1],
       );
     } else if (kind === "shiba") {
       b.ball(accent, [0.291 * i, 0.25, 0.055], [0.107, 0.179, 0.097], [0.26, 0, i * 0.64]);

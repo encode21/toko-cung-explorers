@@ -291,6 +291,8 @@ export function redDragonRig(stage: number, accessory: number, mounted: boolean,
   return {
     root,
     body,
+    // The head stays close to the owner as the long spine unfolds during a walk.
+    mountPoint: face.head,
     saddleHeight: 0.302,
     animate,
     dispose() {

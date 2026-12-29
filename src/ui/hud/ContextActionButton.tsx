@@ -67,6 +67,10 @@ import { useTouchControls } from "@/hooks/use-touch";
 import { HOME_COMPUTER_SEAT } from "@/game/home/seats";
 import "./context-actions.css";
 
+function isPetRideAction(id: string) {
+  return id === "pet:mount" || id === "pet:dismount";
+}
+
 function isShowroomVehicleAction(action: ContextAction) {
   return action.id.startsWith("showroom:vehicle:");
 }
@@ -242,7 +246,7 @@ function ContextObjectIcon({ id, label, title, vehicleIcon, homeDoor }: ContextA
       </svg>
     );
   }
-  if (id === "pet:dismount")
+  if (isPetRideAction(id))
     return label === "Mendarat" ? <PlaneLanding aria-hidden /> : <PawPrint aria-hidden />;
   if (id === "pulang:window") {
     const opening = label === "Buka";
@@ -318,6 +322,7 @@ export function ContextActionButton() {
     : action?.id.startsWith("delivery-take:") || action?.id.startsWith("delivery-piles:")
       ? action.label
       : null;
+  const petRide = action && isPetRideAction(action.id);
   const shopping =
     modern && action?.id.startsWith("pasar:") && !action.id.startsWith("pasar:talk:");
   const hook = actions.find((a) => a.id === "world:fishing:coast" && a !== action);
@@ -396,9 +401,9 @@ export function ContextActionButton() {
               ) : (
                 <ContextObjectIcon {...action} />
               )}
-              {(shopping || parcel || action.id === "pet:dismount") && touch ? (
+              {(shopping || parcel || petRide) && touch ? (
                 <span className="hud-action-caption" aria-hidden>
-                  {action.id === "pet:dismount" ? label : (parcel ?? "Belanja")}
+                  {petRide ? label : (parcel ?? "Belanja")}
                 </span>
               ) : (
                 !touch &&

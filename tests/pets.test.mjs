@@ -1,5 +1,8 @@
 import { test } from "node:test";
 import { Box3, Vector3 } from "three";
+import { catCoat, catCoats, isCat } from "../src/game/pets/catCoats.ts";
+import { breeds, dogCoats, dogCoat } from "../src/game/pets/dogCoats.ts";
+import { tricksFor, trickFrame, tricks, animatePet } from "../src/game/pets/tricks.ts";
 import { companionRig } from "../src/game/pets/companion.ts";
 import assert from "node:assert/strict";
 import {
@@ -31,7 +34,7 @@ test("pet looks round-trip across the network at every growth stage", () => {
   assert.equal(appearance("raptor", 4, 3), 168);
   assert.equal(appearance("naga_mecha", 0), 169);
   assert.equal(appearance("naga_mecha", 4, 3), 183);
-  for (const invalid of [NaN, 0, -1, 1.5, 184, {}, "3"]) assert.equal(isPetLook(invalid), false);
+  for (const invalid of [NaN, 0, -1, 1.5, 1234, {}, "3"]) assert.equal(isPetLook(invalid), false);
   assert.deepEqual([0, 74, 75, 224, 225, 434, 435, 9999].map(stageFor), [0, 0, 1, 1, 2, 2, 3, 3]);
   assert.equal(levelFor(99999), 30);
 });
@@ -127,8 +130,10 @@ test("four-pawed companions plant their feet, lift each paw in turn and keep the
   for (const kind of [
     "oyen",
     "persia",
+    "kucing",
     "shiba",
     "husky",
+    ...breeds,
     "naga",
     "panda",
     "gorila",
@@ -486,4 +491,129 @@ test("mecha wings, armoured tail and crystals stay connected from takeoff to lan
   }
   assert.ok(span > 4.65 && flex > 0.3);
   rig.dispose();
+});
+
+test("each dog coat survives purchase, hatching, accessory and mount changes in a unique look", () => {
+  const seen = new Set();
+  assert.deepEqual(
+    breeds.map((kind) => dogCoat(kind).name),
+    ["Luna Gray", "Putih", "Blue Merle"],
+  );
+  for (const kind of breeds) {
+    assert.equal(dogCoats[kind].length, 20);
+    assert.equal(new Set(dogCoats[kind].map((c) => [c.base, c.mark, c.accent].join())).size, 20);
+    for (let coat = 0; coat < 20; coat++) {
+      for (let stage = 0; stage <= 4; stage++)
+        for (let accessory = 1; accessory <= 3; accessory++) {
+          const look = appearance(kind, stage, accessory, coat);
+          assert.ok(isPetLook(look) && look >= 184 && look <= 1083 && !seen.has(look));
+          seen.add(look);
+          assert.deepEqual({ coat: 0, ...decodePet(look) }, { kind, stage, accessory, coat });
+        }
+      const pet = { kind, coat, levels: [{ reward: "scarf", reached: true }], bond: 435 };
+      assert.equal(petLook({ ...pet, egg: true }), appearance(kind, 4, 3, coat));
+      assert.equal(petLook({ ...pet, egg: false }), appearance(kind, 3, 3, coat));
+    }
+  }
+  assert.equal(seen.size, 900);
+});
+
+test("dog commands animate the rig, finish on time and reset cleanly when interrupted", () => {
+  const pose = { sit: 0, speed: 0, happy: Infinity, roll: 0 };
+  for (const kind of ["shiba", "husky", ...breeds]) {
+    const rig = companionRig(kind, 3, 1);
+    assert.equal(tricksFor(kind).length, 10);
+    for (const id of tricksFor(kind)) {
+      const duration = 1000 * tricks[id][1],
+        play = { id, started: 50 };
+      assert.equal(trickFrame(play, 49), undefined);
+      assert.equal(trickFrame(play, 50 + duration), undefined);
+      const frame = trickFrame(play, 50 + duration * 0.5);
+      rig.root.position.set(0, 0, 0);
+      animatePet(rig, 1, 0.016, 0, pose, frame);
+      rig.root.updateMatrixWorld();
+      const box = new Box3().setFromObject(rig.body, true);
+      assert.ok(
+        !box.isEmpty() && [...box.min.toArray(), ...box.max.toArray()].every(Number.isFinite),
+      );
+      if (id === "paw") {
+        const paw = rig.root.getObjectByName("FrontLeftPaw");
+        assert.ok(new Box3().setFromObject(paw, true).min.y > 0.085, kind);
+      }
+      if (id === "jump") assert.ok(box.min.y > 0.35);
+      if (id === "spin") assert.ok(Math.abs(rig.root.rotation.y - Math.PI) < 0.23);
+      if (id === "playDead") assert.ok(rig.root.rotation.z > 1.4);
+      if (id === "stand") assert.ok(rig.root.rotation.x < -0.8);
+      rig.root.position.set(0, 0, 0);
+      animatePet(rig, 2, 0.016, 0.25, pose);
+      assert.deepEqual(rig.root.rotation.toArray().slice(0, 3), [0, 0.25, 0]);
+    }
+    rig.dispose();
+  }
+  for (const kind of kinds) assert.ok(tricksFor(kind).includes("roll"));
+  assert.ok(!tricksFor("oyen").includes("bark"));
+});
+
+test("ten cat coats retain their network IDs across hatching, growing and earning accessories", () => {
+  assert.equal(appearance("samoyed", 4, 3, 19), 1083);
+  assert.equal(catCoats.length, 10);
+  assert.equal(new Set(catCoats.map((c) => c.name)).size, 10);
+  assert.equal(catCoat("kucing").name, "Anggora Turki");
+  assert.notEqual(catCoat("kucing").eye, catCoat("kucing").otherEye);
+  assert.equal(catCoat("kucing", 6).name, "Tabby Oranye");
+  for (const coat of catCoats.keys()) {
+    for (let stage = 0; stage <= 4; stage++)
+      for (let accessory = 1; accessory <= 3; accessory++) {
+        const look = appearance("kucing", stage, accessory, coat);
+        assert.equal(look, 1084 + coat * 15 + stage * 3 + accessory - 1);
+        assert.ok(isPetLook(look));
+        assert.deepEqual(
+          { coat: 0, ...decodePet(look) },
+          { kind: "kucing", stage, accessory, coat },
+        );
+      }
+    const pet = { kind: "kucing", levels: [], bond: 0, catalog: { kucing: { coat } } };
+    assert.equal(petLook({ ...pet, egg: true }), appearance("kucing", 4, 1, coat));
+    assert.equal(petLook({ ...pet, egg: false, coat }), appearance("kucing", 0, 1, coat));
+  }
+  for (const invalid of [-1, 10, 1.5, NaN]) {
+    assert.equal(catCoat("kucing", invalid), catCoat("kucing"));
+    assert.equal(appearance("kucing", 0, 1, invalid), 1084);
+  }
+});
+
+test("cats look up, sit, jump, play dead on their backs and return to standing", () => {
+  const idle = { sit: 0, roll: 0, happy: Infinity, speed: 0 };
+  for (const kind of kinds) {
+    const commands = tricksFor(kind);
+    assert.equal(commands.includes("look"), isCat(kind));
+    if (!isCat(kind)) continue;
+    assert.deepEqual(commands.slice(0, 5), ["come", "sit", "jump", "playDead", "look"]);
+    assert.ok(!commands.includes("bark"));
+    for (const stage of [0, 1, 2, 3]) {
+      const rig = companionRig(kind, stage, 1, false, 6);
+      const head = rig.root.getObjectByName("Head");
+      const paw = rig.root.getObjectByName("FrontLeftPaw");
+      const pose = (id) => {
+        rig.root.position.set(0, 0, 0);
+        animatePet(rig, 0, 1 / 60, 0, idle, id ? { id, progress: 0.5 } : undefined);
+        rig.root.updateMatrixWorld();
+      };
+      pose();
+      const standing = rig.body.position.y;
+      pose("look");
+      assert.ok(head.rotation.x < -0.38);
+      pose("sit");
+      assert.ok(rig.body.position.y < standing - 0.02);
+      pose("jump");
+      assert.ok(paw.getWorldPosition(new Vector3()).y > 0.5 * rig.root.scale.x);
+      pose("playDead");
+      assert.ok(paw.getWorldPosition(new Vector3()).y > rig.body.getWorldPosition(new Vector3()).y);
+      assert.ok(Math.abs(new Box3().setFromObject(rig.body, true).min.y) < 0.01);
+      pose();
+      assert.ok(Math.abs(head.rotation.x) < 0.05);
+      assert.ok(Math.abs(new Box3().setFromObject(paw, true).min.y) < 0.01);
+      rig.dispose();
+    }
+  }
 });

@@ -25,8 +25,8 @@ export function PetMount({
   owner?: RefObject<Group | null>;
   children: ReactNode;
 }) {
-  const { kind, accessory } = decodePet(look);
-  const rig = useMemo(() => companionRig(kind, 3, accessory, true), [kind, accessory]);
+  const { kind, accessory, coat } = decodePet(look);
+  const rig = useMemo(() => companionRig(kind, 3, accessory, true, coat), [kind, accessory, coat]);
   const size = mountScale[kind] ?? 1.79;
   const seat = useRef<Group>(null);
   const bank = useRef<Group>(null);

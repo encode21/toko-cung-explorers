@@ -660,6 +660,10 @@ Tata tanaman tropis berlapis di depan dan kedua sisi gedung. Sisakan ruang untuk
 
 Sisakan satu sektor untuk pintu keluar berbingkai kayu dengan jejak kaki dan siluet anjing. Pintu geser membuka otomatis. Jaga agar pemain bisa melihat ke atas di bawah plafon, termasuk saat kamera dekat dinding atau rak. Gunakan ilustrasi `/assets/pets/cung-bites.svg` yang sama pada kemasan di rak, pratinjau dan konfirmasi.
 
+Saat pet dewasa mengikuti pemain dari dekat di luar ruangan, tampilkan Tunggangi di slot aksi kendaraan dengan pintasan F di desktop dan ikon telapak kaki berlabel di layar sentuh. Dahulukan interaksi kendaraan dan objek sekitar. Pertahankan Rawat sebagai aksi terpisah di atas pet.
+
+Panel detail pet menempatkan pratinjau yang bisa diputar di kiri, dengan tab **Info Pet** dan **Trik** di kanan. Susun tombol trik dalam dua kolom. Ketuk untuk melihat gerakan tanpa menutup panel. Gunakan **Peragakan** untuk memainkannya saat pet menemani pemain. Sisakan ruang di atas kepala saat melompat. Tampilkan warna bulu pilihan pada ilustrasi, model, dan nama sebelum konfirmasi pembelian telur.
+
 Gunakan model dan animasi pet yang sama di habitat, pratinjau pertumbuhan, dan saat mengikuti pemain. Beri ruang untuk tanduk dan ekor pada pose terlebar. Jaga agar pet yang bergerak di tanah menapak saat berjalan dan posisi penunggang mengikuti pelana saat terbang.
 
 Rancang siluet Bayi, Junior, Remaja, dan Dewasa agar tetap dapat dibedakan pada ukuran pratinjau yang sama. Pertahankan ciri spesies dan ubah proporsi kepala, badan, tungkai, dan detail seperti bulu atau tanduk seiring pertumbuhan. Untuk gorila, mulai tampilkan bulu perak pada tahap Remaja. Jaga buku jari tetap menapak selama tangan menopang tubuh. Periksa keempat tahap dalam orientasi landscape tanpa aksesori, lalu periksa kembali posisi aksesori dan pelana.
