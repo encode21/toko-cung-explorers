@@ -37,6 +37,7 @@ test("large Android tablets keep mobile assets and reduce pixels as automatic qu
   t.mock.getter(globalThis, "navigator", () => device);
   const tablet = await import("../src/game/engine/quality.ts?large-tablet");
   assert.equal(tablet.LOW_QUALITY, true);
+  assert.equal(tablet.COMPACT_TRAFFIC, true);
   assert.equal(tablet.LOW_POWER, false);
   assert.equal(tablet.targetFps("AUTO"), 60);
   const pixels = (quality, sharp) => tablet.renderDpr(quality, sharp)[1] ** 2 * 1600 * 1068;
@@ -47,6 +48,7 @@ test("large Android tablets keep mobile assets and reduce pixels as automatic qu
   device.maxTouchPoints = 10;
   const laptop = await import("../src/game/engine/quality.ts?touch-laptop");
   assert.equal(laptop.LOW_QUALITY, false);
+  assert.equal(laptop.COMPACT_TRAFFIC, false);
 });
 
 test("fast touch tablets can target 60 with compact assets while phones stay at 30", async (t) => {
@@ -61,6 +63,7 @@ test("fast touch tablets can target 60 with compact assets while phones stay at 
   t.mock.getter(globalThis, "navigator", () => device);
   const tablet = await import("../src/game/engine/quality.ts?tablet");
   assert.equal(tablet.LOW_QUALITY, true);
+  assert.equal(tablet.COMPACT_TRAFFIC, true);
   assert.equal(tablet.FAST_TABLET, true);
   assert.equal(tablet.targetFps("AUTO"), 60);
   assert.ok(tablet.renderDpr("HIGH")[1] ** 2 * 1280 * 800 <= 1_500_001);
@@ -78,6 +81,7 @@ test("fast touch tablets can target 60 with compact assets while phones stay at 
   window.innerHeight = 390;
   const phone = await import("../src/game/engine/quality.ts?phone");
   assert.equal(phone.AUTO_FPS, 30);
+  assert.equal(phone.COMPACT_TRAFFIC, false);
   assert.equal(phone.CONSTRAINED, false);
   assert.equal(phone.FAST_TABLET, false);
   assert.equal(phone.targetFps(45), 45);

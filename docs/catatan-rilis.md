@@ -9,6 +9,16 @@
 
 Beli telur Nila seharga Rp300.000 di Cung Pet House. Setelah menetas, ajak Nila menemanimu. Buka **Trik** lalu pilih **Lainnya** untuk mencoba **Melayang** dan **Meluncur**. Pilih **Peragakan** untuk melihat Nila beraksi di dekatmu.
 
+### Lalu lintas Jakarta di tablet Android
+
+- Game-Fix: Di tablet Android, mobil warga kini lebih ringan saat melintas di jalan yang ramai.
+
+Perubahan ini berlaku otomatis saat kamu berjalan kaki atau berkendara. Tampilan mobil pribadi dan modifikasi dari Bengkel tetap sama.
+
+### Setelah game diperbarui
+
+- Game-Fix: Kalau ada pembaruan saat kamu bermain, layar "Halaman gagal dimuat" kini beralih sendiri ke versi terbaru.
+
 ### Memanggil kendaraan di tablet
 
 - Game-Fix: Di tablet, gerakan kini lebih lancar saat mobil atau motor pribadi muncul di jalan.

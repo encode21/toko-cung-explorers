@@ -190,3 +190,39 @@ test("only a different live release triggers a notice, including on return to a 
   assert.equal(calls, 7);
   assert.deepEqual(seen, [null, update, { version: "legacy", notes: [] }, null]);
 });
+
+test("a broken tab reloads once per newer release, and never for the version it runs", async (t) => {
+  const { reloadWhenOutdated } = await import("../src/lib/game-version.ts");
+  const saved = new Map();
+  let reloads = 0;
+  let version = "build-a";
+  const old = Object.getOwnPropertyDescriptors(globalThis);
+  const fakes = {
+    document: { hidden: false, addEventListener() {}, removeEventListener() {} },
+    window: { setInterval: () => 0, clearInterval() {} },
+    sessionStorage: { getItem: (k) => saved.get(k) ?? null, setItem: (k, v) => saved.set(k, v) },
+    location: { reload: () => reloads++ },
+    fetch: async () => (version ? Response.json({ version }) : new Response("", { status: 502 })),
+  };
+  for (const [key, value] of Object.entries(fakes))
+    Object.defineProperty(globalThis, key, { value, configurable: true, writable: true });
+  t.after(() => {
+    for (const key of Object.keys(fakes))
+      if (old[key]) Object.defineProperty(globalThis, key, old[key]);
+      else delete globalThis[key];
+  });
+  const open = async () => {
+    const stop = reloadWhenOutdated();
+    await new Promise((done) => setTimeout(done, 5));
+    stop();
+    return reloads;
+  };
+  assert.equal(await open(), 0);
+  version = "";
+  assert.equal(await open(), 0, "a server that is restarting");
+  version = "build-b";
+  assert.equal(await open(), 1);
+  assert.equal(await open(), 1, "no reload loop");
+  version = "build-c";
+  assert.equal(await open(), 2);
+});

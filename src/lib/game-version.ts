@@ -58,3 +58,17 @@ export function watchGameVersion(onVersion: (update: GameUpdate | null) => void)
     pending?.abort();
   };
 }
+
+/** A release deletes the files an open tab still wants. Load the new version, once per release. */
+export function reloadWhenOutdated() {
+  return watchGameVersion((update) => {
+    if (!update) return;
+    try {
+      if (sessionStorage.getItem("world-reloaded-for") === update.version) return;
+      sessionStorage.setItem("world-reloaded-for", update.version);
+    } catch {
+      return; // Without a memory this could reload forever. The button still works.
+    }
+    location.reload();
+  });
+}
