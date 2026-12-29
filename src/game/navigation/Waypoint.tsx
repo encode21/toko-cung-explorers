@@ -2,6 +2,7 @@
 import { useFrame } from "@react-three/fiber";
 import { useRef } from "react";
 import type * as THREE from "three";
+import { useDriveGuide } from "./drive-guide";
 import { mapDestination } from "./map-destinations";
 import { HANDOVER_RADIUS } from "@/game/delivery/dropoff";
 import { useDeliveryWaypoint } from "@/game/delivery/guide";
@@ -22,6 +23,10 @@ export function Waypoint() {
     const g = ref.current;
     if (!g) return;
     const [x, , z] = useGame.getState().playerPos;
+    const { door, points } = useDriveGuide.getState();
+    const stop = waypoint === "delivery-target" && door ? points.at(-1) : undefined;
+    g.position.x = stop?.x ?? zone?.position[0] ?? 0;
+    g.position.z = stop?.z ?? zone?.position[2] ?? 0;
     const near =
       waypoint === "delivery-target" &&
       Math.hypot(x - g.position.x, z - g.position.z) <= HANDOVER_RADIUS;

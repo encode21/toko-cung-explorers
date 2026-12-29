@@ -17,7 +17,9 @@ test("buru-buru complains after riding slowly for a while, then waits before nag
   for (let i = 0; i < 8 && !text; i++)
     ({ feel, text } = rideRemark(type("buru"), feel, { speed: 3, yaw: 0 }, false, 10_000));
   assert.ok(text);
-  assert.equal(rideRemark(type("buru"), feel, { speed: 1, yaw: 0 }, false, 11_000).text, null);
+  const slow = { ...feel, slowFor: 10 };
+  assert.equal(rideRemark(type("buru"), slow, { speed: 1, yaw: 0 }, false, 29_000).text, null);
+  assert.ok(rideRemark(type("buru"), slow, { speed: 1, yaw: 0 }, false, 30_000).text);
   // Slowing down at the destination is fine.
   const near = rideRemark(
     type("buru"),

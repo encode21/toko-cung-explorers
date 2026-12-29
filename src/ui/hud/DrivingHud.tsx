@@ -90,7 +90,9 @@ export function DrivingHud({ touch }: { touch: boolean }) {
   const guide = useDriveGuide();
   const toDoor = guide.door ? Math.hypot(x - guide.door.x, z - guide.door.z) : Infinity;
   const atCustomer = toDoor <= HANDOVER_RADIUS;
-  const walkToDoor = guide.door && guide.distance < 6 && parkedForDelivery({ x, z }, guide.door);
+  // Also right after driving past the stop, when the route would lead around the block.
+  const walkToDoor =
+    guide.door && (guide.distance < 15 || toDoor < 20) && parkedForDelivery({ x, z }, guide.door);
   const fishing = useGame(
     (s) =>
       (s.waypoint === "venue-fishing" ||

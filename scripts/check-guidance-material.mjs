@@ -250,6 +250,21 @@ try {
 
   checkScenario(
     {
+      waypoint: "delivery-target",
+      target: { realm: "WORLD", position: [-61, 0, -18], delivery: { handover: true } },
+      car: { x: 0, z: 20 },
+      pos: [0, 0.83, 20],
+    },
+    ({ scene }) => {
+      advance(scene);
+      const halo = scene.getObjectByName("quest-objective-halo");
+      assert.equal(halo.position.x, state.end.x);
+      assert.equal(halo.position.z, state.end.z, "drivers aim for the kerb, not the alley door");
+    },
+  );
+
+  checkScenario(
+    {
       waypoint: "venue-fishing",
       target: { realm: "WORLD", position: fishing.FISHING_SPOT },
       car: { x: 28, z: -11 },

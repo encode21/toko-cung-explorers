@@ -16,9 +16,9 @@ export function OjekPassengerBubble({ order, aboard }: { order: OjekOrder; aboar
     return () => window.clearTimeout(timer);
   }, [remark]);
   if (photo) return null;
-  const text =
-    remark && remark.until !== expired && remark.until > Date.now()
-      ? remark.text
-      : `Ke ${order.dropoff.name}`;
+  const speaking = remark && remark.until !== expired && remark.until > Date.now();
+  // On board the passenger only speaks up; a permanent bubble would cover the road.
+  if (aboard && !speaking) return null;
+  const text = speaking ? remark.text : `Ke ${order.dropoff.name}`;
   return <SpeechBubble senderId={`ojek-${order.id}`} text={text} height={aboard ? 2.85 : 2.4} />;
 }

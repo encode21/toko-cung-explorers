@@ -48,11 +48,12 @@ export function deliveryApproach(door: Point): Point {
   return contains(westLane, door) ? { x: door.x, z: westLane.maxZ } : door;
 }
 
+/** Close enough to unload and walk. Generous, because drivers rarely stop exactly at the end of the route. */
 export function parkedForDelivery(vehicle: Point, door: Point) {
   const entrance = deliveryApproach(door);
   return (
-    Math.hypot(vehicle.x - door.x, vehicle.z - door.z) <= 30 ||
-    (entrance !== door && Math.hypot(vehicle.x - entrance.x, vehicle.z - entrance.z) <= 12)
+    Math.hypot(vehicle.x - door.x, vehicle.z - door.z) <= 60 ||
+    (entrance !== door && Math.hypot(vehicle.x - entrance.x, vehicle.z - entrance.z) <= 40)
   );
 }
 

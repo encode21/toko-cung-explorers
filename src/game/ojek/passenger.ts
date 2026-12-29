@@ -130,6 +130,6 @@ export function rideRemark(
     text = pick(who.lines.slow);
     next.slowFor = 0;
   }
-  if (text) next.quietUntil = now + 6000;
+  if (text) next.quietUntil = now + 20_000;
   return { feel: next, text };
 }

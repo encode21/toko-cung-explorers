@@ -48,7 +48,12 @@ export function deliveryGuide(): DeliveryGuide | null {
     const { x, z } = cargo.ride.pose;
     const parked =
       inside === null && parkedForDelivery({ x, z }, { x: order.pos[0], z: order.pos[2] });
-    if (!parked) return { position: [x, 0, z], via: "cargo", hint: `Naik ${cargo.name}` };
+    if (!parked)
+      return {
+        position: [x, 0, z],
+        via: "cargo",
+        hint: `Naik ${cargo.name}, parkir dekat ${order.npcName}`,
+      };
     const take = cargo.name === "mobil" ? "bagasi" : cargo.name === "kendaraan" ? "muatan" : "bak";
     return {
       position: tailgate(cargo.ride),

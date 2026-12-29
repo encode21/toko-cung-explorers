@@ -1,5 +1,6 @@
 import { create } from "zustand";
 import { createId } from "@/lib/id";
+import { syncMobilityPosition } from "@/game/mobility/store";
 import { warungCommand, useWarung } from "@/game/warung/store";
 import { useGame } from "@/state/game-store";
 import { tripVehicleId, type DeliveryOrder, type DeliverySnapshot } from "./model";
@@ -137,6 +138,8 @@ export async function deliveryCommand(
       "delivery_buy_vehicle",
     ].includes(action);
     const data = needsRequestId ? { requestId: createId(), ...payload } : payload;
+    // The server checks where the player stands, so send that first.
+    if (action === "delivery_complete") await syncMobilityPosition();
     // warungCommand reports a refusal as null, never as an exception.
     if (!(await warungCommand(action, data))) {
       const { error } = useWarung.getState();

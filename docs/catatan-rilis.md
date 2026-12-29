@@ -18,6 +18,21 @@ Hanya **Hindar** yang membatalkan jurus. Lihat kegunaan tiap jurus di **Peran** 
 
 Posisi terakhirmu di Bromo juga tersimpan, jadi kamu bisa memilih **Lanjut ke Bromo** saat kembali.
 
+### Antar paket sendiri
+
+- Game-Fix: Serahkan paket tidak lagi ditolak setelah mengebut dengan mobil, padahal kamu sudah di depan pintu.
+- Game-Fix: Penanda antar kini berada di titik parkir selama kamu menyetir, lalu pindah ke pintu pelanggan setelah kamu turun.
+- Game-Fix: Kamu boleh parkir lebih jauh dari rumah pelanggan tanpa diminta naik mobil lagi.
+- Game-Fix: Pelanggan tidak lagi memesan ke alamat rumahmu sendiri.
+
+Parkir di penanda, turun, ambil dus di bagasi, lalu jalan ke pintu pelanggan.
+
+### Penumpang ojek dan GoCar
+
+- Game-Fix: Tulisan penumpang tidak lagi menutupi jalan selama perjalanan.
+
+Penumpang hanya bicara saat naik atau mengomentari caramu menyetir. Tulisannya hilang sendiri setelah beberapa detik.
+
 ### Izin berangkat admin
 
 - Game-New: Popup kini muncul saat admin menunggu izinmu untuk mengantar pesanan.

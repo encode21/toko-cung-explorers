@@ -71,6 +71,14 @@ test("the west alley has a reachable parking stop and the final walk still reach
   assert.equal(deliveryWalkLeg([end.x, 0, end.z], pos), pos);
 });
 
+test("a car stopped short of or past the route's end still counts as parked", () => {
+  const euis = { x: -61, z: -18 };
+  const end = roadRoute(start, deliveryApproach(euis), HANDOVER_RADIUS).at(-1);
+  for (const off of [-35, 35]) assert.ok(parkedForDelivery({ x: end.x + off, z: end.z }, euis));
+  assert.ok(parkedForDelivery({ x: -31.6, z: 35 }, { x: -38, z: -18 }));
+  assert.ok(!parkedForDelivery({ x: 104, z: 15 }, euis));
+});
+
 test("recipients walk along the fence to the gate before heading to their own doorstep", () => {
   for (const [x, z, endX, endZ] of [
     [-38, -18, -40.45, -22.52],

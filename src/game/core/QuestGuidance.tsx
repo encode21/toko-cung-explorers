@@ -318,7 +318,10 @@ export function QuestGuidance() {
     }
     initialized.current = true;
 
-    const goal = fishing || boat ? target.position : position;
+    // Drivers aim for the kerb where the route ends. The door only matters on foot.
+    const stop = delivery?.handover ? route?.points.at(-1) : undefined;
+    const goal =
+      fishing || boat ? target.position : stop ? ([stop.x, stop.y, stop.z] as const) : position;
     halo.current.position.set(goal[0], guidanceGroundY(goal[1]), goal[2]);
     // Continuous sine pulse has no expanding-ring reset/pop.
     const breath = reducedMotion.current ? 0 : Math.sin(clock.elapsedTime * 1.8);
