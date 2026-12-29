@@ -9,15 +9,62 @@
 
 Kunci penjaga, lalu bergerak ke samping atau mundur sambil tetap menghadapnya. Ketuk Serang berulang kali untuk menyambung tebasan atau tahan dan lepaskan untuk menyerang dengan kuat.
 
+### Naga Merah dan Velociraptor
+
+- Game-New: Naga Merah melayang di sisimu, meliukkan ekor saat diam dan memanjangkan tubuh saat bergerak.
+- Game-New: Velociraptor bisa menemanimu berjalan dan berlari, lalu menoleh dan mengibaskan ekor saat beristirahat.
+
+Di Cung Pet House, dekati telur Naga Merah di Langit Ajaib atau telur Velociraptor di Safari. Pilih **Lihat pet** untuk melihat setiap tahap pertumbuhannya. Naga Merah perlu ditetaskan, sedangkan Velociraptor langsung ikut sebagai bayi.
+
+Saat pet mencapai level 30, pilih **Tunggangi** di menu perawatan. Saat menunggangi Naga Merah, ketuk tombol lompat atau tekan Spasi untuk terbang. Velociraptor berlari di darat.
+
 ### Kamera di dalam bangunan
 
 - Game-Fix: Kamu bisa mengarahkan kamera ke atas, ke bawah, dan ke sekeliling saat menjelajahi showroom, bioskop, Toko Cung, rumah, warung, garasi, dan bangunan lainnya.
 
 Usap layar atau seret mouse ke atas untuk melihat langit-langit. Saat duduk di bioskop, kamera menghadap layar dulu, lalu kamu bisa menoleh ke segala arah.
 
+### Papan nama dan tanaman Cung Pet House
+
+- Game-Fix: Tulisan CUNG PET HOUSE kini mengikuti lengkung cincin lampu dan bergerak mengelilinginya.
+- Game-Fix: Tanaman di depan dan kedua sisi gedung kini lebih rimbun dengan daun melengkung dan bunga merah jingga.
+
+Arahkan kamera ke atas dari pintu masuk atau tengah ruangan untuk melihat tulisan berjalan. Tulisan tetap diam jika kamu mengaktifkan pengaturan kurangi gerak di perangkat.
+
+### Ruang baru di Cung Pet House
+
+- Game-Fix: Kamu bisa mengarahkan kamera ke atas di Pet House, termasuk saat berdiri dekat rak.
+- Game-Fix: Atrium dan lorong lebih luas setelah area Kebun Pet dihapus dan lima habitat ditata ulang.
+- Game-New: Area Safari punya pohon palem, dinding berdaun, dan jembatan kecil di atas kolam.
+- Game-Fix: Kemasan Cung Bites di rak kini sama dengan kemasan di menu belanja.
+
+Usap layar atau seret kamera untuk melihat sekeliling. Untuk kembali ke kota, cari pintu geser bergambar anjing dan jejak kaki, lalu injak lingkaran kuning. Harga dan stok makanan pet tetap sama.
+
+### Belanja di Cung Pet House
+
+- Game-New: Cung Pet House punya meja resepsionis, area bermain bertema, kebun dengan kincir angin, serta rak makanan dan perabot.
+- Game-New: Kamu bisa membeli stok makanan untuk semua pet peliharaan dan memilih dari 32 ranjang, bak mandi, dan pagar.
+
+Masuk ke Cung Pet House di sebelah Toko Cung. Dekati rak di sisi kanan pintu lalu pilih **Belanja**, atau buka **Katalog** dari tengah ruangan. Akun terdaftar bisa membeli makanan seharga Rp1.500 per porsi. Pembelian memakai Kas usaha atau tabungan bila Kas usaha belum tersedia. **Kasih makan** memakai stok lebih dulu. Pasang perabot dari **Atur rumah → Inventori → Pet**.
+
+### Masuk bangunan otomatis
+
+- Game-Fix: Karakter kini berjalan otomatis ke pintu saat menginjak lingkaran kuning di komputer maupun HP.
+
+Dekati pintu dengan berjalan kaki. Begitu menyentuh lingkaran, kamu bisa melepas tombol arah atau joystick. Jika ada pilihan tujuan atau tiket masuk, pilih dulu sebelum melanjutkan.
+
+### Pet di Cung Pet House
+
+- Game-Fix: Feniks dewasa kini memiliki jambul runcing, sayap hitam berujung emas, dan ekor panjang yang bergerak mengikuti kepakan.
+- Game-Fix: Pegasus, gorila, dan panda punya gerakan serta ekspresi yang lebih khas.
+
+Buka Petku atau mampir ke Cung Pet House untuk melihat perubahan penampilan pet dari bayi hingga dewasa.
+
 ### Bioskop Cung di Cawang
 
 - Game-New: Bioskop Cung punya fasad layar lebar, lobi tiket dan camilan, serta dua studio dengan kursi merah.
+- Game-New: Ada tiga petak parkir di kiri dan tiga di kanan Bioskop Cung.
+- Game-Fix: Bagian belakang parkiran kiri bioskop kini bebas dari bangku dan ubin yang terpisah dari trotoar.
 - Game-Fix: Saat masuk bioskop, kamera memperlihatkan lobi tiket dan camilan lalu menyusuri deretan kursi merah menuju layar Studio 01.
 - Game-Fix: Kamera saat duduk kini mengarah ke layar di studio yang kamu masuki.
 
@@ -90,6 +137,24 @@ Ikuti jalur batu dari Gerbang Kuno sampai Singgasana Kaldera. Kalahkan penjaga d
 
 ## 28 Desember 2026
 
+### Cung Pet House
+
+- Game-Fix: Naga kini berlari dengan empat kaki, mengibaskan ekor bercahaya, dan membuka sayap saat terbang.
+- Game-Fix: Oyen, Persia, Shiba, dan Husky punya wajah, corak bulu, serta gerakan yang lebih khas.
+- Game-New: Lihat anak kucing dan anjing bermain kejar-kejaran di dekat pajangan telur bermotif telapak kaki.
+
+- Game-New: Tunggangi pet dewasa di Jakarta dan Kampung. Naga, Pegasus, dan Feniks juga bisa terbang.
+- Game-New: Pintu Cung Pet House terbuka saat kamu mendekat. Injak lingkaran kuning untuk masuk dan jelajahi lima area bermain dan perawatan.
+
+- Game-New: Temukan delapan pet baru di Cung Pet House di samping Toko Cung.
+- Game-New: Buka Petku di handphone untuk berganti teman, menetaskan telur, dan merawat pet.
+
+Masuk lewat pintu berlogo telapak, dekati zona favoritmu, lalu pilih pet untuk melihat bentuk bayi hingga dewasa. Harga dibayar dari kas warung atau tabungan jika belum punya warung. Oyen tetap bisa diadopsi gratis di depan rumahmu di Kampung.
+
+Beri makan, elus, ajak bermain, mandikan, dan istirahatkan pet untuk meningkatkan ikatan. Setiap kegiatan dihitung sekali sehari per pet. Pet mencapai tahap dewasa di level 30.
+
+Di luar ruangan, buka Petku, pilih pet aktif, lalu pilih Rawat dan Tunggangi. Ketuk Terbang atau tekan Spasi untuk lepas landas. Ketuk Naik atau tekan Spasi lagi untuk menambah ketinggian. Pilih Mendarat, lalu Turun setelah pet menapak. Di komputer, tekan F untuk kedua langkah tersebut.
+
 ### Memancing
 
 - Game-New: Tarik ikan dengan 4–8 ketukan sesuai tingkat kelangkaannya.
@@ -97,11 +162,20 @@ Ikuti jalur batu dari Gerbang Kuno sampai Singgasana Kaldera. Kalahkan penjaga d
 
 Tunggu pelampung tenggelam dan tanda seru muncul. Ketuk Tarik atau tekan Spasi berulang kali sampai bar hijau penuh. Ikan kabur kalau kamu menarik terlalu awal atau waktunya habis.
 
+### Bongkar barang di Pasar Cung
+
+- Game-Fix: Karakter kini berhenti di sisi truk pasar dan bisa mengambil barang di belakang bak tanpa menembus truk.
+- Game-Fix: Saat bekerja sebagai kuli pasar, karakter kini memegang dus dengan kedua tangan saat diam, berjalan, dan berbelok.
+
 ### Trotoar Mampang
 
 - Game-Fix: Trotoar di depan Toko Cung dan Cung Live kini lebih lapang setelah pos sementara dan dua bangku tepi jalan diangkat.
 
 Saat misi supplier aktif, temui Bima di titik yang sama di depan Toko Cung. Bangku penonton di dalam Cung Live tetap bisa dipakai.
+
+### Berkendara
+
+- Game-Fix: Kendaraan kini mundur lebih cepat dengan suara mesin yang lebih halus saat tombol mundur ditahan.
 
 ### Panggung Cung Live di Mampang
 
@@ -109,6 +183,12 @@ Saat misi supplier aktif, temui Bima di titik yang sama di depan Toko Cung. Bang
 - Game-Fix: Kios jajanan dan dua deret bangku kini mengapit area tengah agar jalan ke panggung tetap lapang.
 
 Duduk berdua di bangku yang menghadap panggung atau naik lewat jalur landai di tengah. Ketuk kios Es Jeruk Cung atau Jajan Mampang dari dekat untuk menikmati es jeruk gratis.
+
+### Petunjuk arah di jalan
+
+- Game-New: Ikuti rambu di persimpangan Jakarta hingga ke parkir GBK, Monas, Ragunan, dan Pancoran.
+- Game-Fix: Rambu arah di Jakarta dan sepanjang rute ke Bromo kini terpasang tinggi di atas jalan dengan huruf tebal dan panah putih besar.
+- Game-Fix: Rambu di Tol Malang kini menunjukkan GT Pakis dan Jakarta sesuai arah perjalanan.
 
 ### Cung Mall di Blok M
 

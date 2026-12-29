@@ -1,7 +1,7 @@
 /** @jsxImportSource @/game/jsx */
 import { Suspense, useMemo } from "react";
 import { CuboidCollider, RigidBody } from "@react-three/rapier";
-import { EntryRing } from "../home/EntryRing";
+import { VenueEntrance } from "../venues/VenueEntrance";
 import { LOW_QUALITY } from "../engine/quality";
 import { useSceneryModel } from "../engine/model-memory";
 import { IndonesianFlagCloth } from "../world/IndonesianFlagCloth";
@@ -67,12 +67,7 @@ export function CawangBase() {
   const gate = gates[0];
   return (
     <>
-      <EntryRing
-        position={gate.position}
-        groundY={ASPHALT_Y}
-        label={gate.label + " · Gratis"}
-        hasAction
-      />
+      <VenueEntrance site={gate} groundY={ASPHALT_Y} />
       <RangeCull x={BASE.x} z={-42} range={210}>
         <OutdoorBatch items={floor} material={asphalt} shadows={false} />
         <Suspense fallback={null}>

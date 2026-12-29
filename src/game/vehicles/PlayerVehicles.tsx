@@ -895,12 +895,8 @@ function ParkedVehicle({
       // Remote poses arrive at 10 Hz without throttle. Hold the last acceleration across packets.
       if (alpha === 1 || Math.abs(target.speed - p.speed) > 6) gearbox.current = undefined;
       remoteGas.current =
-        !gearbox.current || target.speed < p.speed
-          ? 0
-          : target.speed > p.speed
-            ? 0.22
-            : Math.max(0, remoteGas.current - rawDt);
-      throttle = remoteGas.current > 0 ? 1 : 0;
+        !gearbox.current || drop > 0 ? 0 : drop < 0 ? 0.22 : Math.max(0, remoteGas.current - rawDt);
+      throttle = remoteGas.current > 0 ? Math.sign(target.speed) : 0;
       p.speed = target.speed;
       p.gang = target.gang ?? null;
       // Stream only the visual. Start before the 65 m draw range and avoid churn at its edge.

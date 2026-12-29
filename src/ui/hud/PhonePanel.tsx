@@ -1,3 +1,4 @@
+import { openPet } from "@/game/pets/store";
 import { openCommunity, useCommunity } from "@/game/social/community";
 import { loadMissions, missionsReady, useWorldMissions } from "@/game/world-missions/store";
 import { MissionDot } from "./MissionNotifications";
@@ -23,6 +24,7 @@ const APPS = [
     accessible: "Toko Grosir: belanja grosir online, diantar truk",
     color: "#f5b2ac",
   },
+  { id: "pets", label: "Petku", accessible: "Petku, koleksi dan perawatan", color: "#ffe2ab" },
   { id: "ojek", label: "Ojek", accessible: "Ojek, narik penumpang", color: "#a8d9be" },
   { id: "usaha", label: "Usaha", accessible: "Usaha: warung, warteg, kos, ojek", color: "#f8d887" },
   {
@@ -284,6 +286,11 @@ export function PhonePanel() {
 
   const openApp = (id: PhoneAppKind) => {
     if (useDungeon.getState().data?.instance && needsWorld(id)) return;
+    if (id === "pets") {
+      setSheet(null);
+      openPet("collection");
+      return;
+    }
     if (id === "community") {
       const { visit, inbox } = useCommunity.getState();
       if (invites || visit) return openCommunity("people");

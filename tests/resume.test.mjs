@@ -4,6 +4,7 @@ import { readFileSync } from "node:fs";
 import vm from "node:vm";
 import ts from "typescript";
 import { inSeribu, SERIBU_DOCK, SERIBU_SEA, SX } from "../src/game/seribu/model.ts";
+import { petLanding, PET_SPAWN } from "../src/game/pets/layout.ts";
 import { seribuResume } from "../src/game/seribu/resume.ts";
 import { SERIBU_SEATS } from "../src/game/seribu/seats.ts";
 import { RESORT_BEDS } from "../src/game/seribu/beds.ts";
@@ -34,6 +35,7 @@ function setup({ prolog = null, dungeonSpawn = null, gangOk = true, walkingCheck
     window,
     inSeribu,
     seribuResume,
+    petLanding,
     SPAWN,
     post: [-8500, 850.83, -1800],
     walkingCheckpoint,
@@ -68,6 +70,22 @@ test("re-entry teleports back to the last city spot, once per account", async ()
   s.raw().pendingTeleport = null;
   await s.apply(lease({ scene: "city", position: [1, 0.83, 1] }));
   assert.equal(s.game().pendingTeleport, null, "a channel switch keeps the live position");
+});
+
+test("Cung Pet House keeps a safe landing and avoids the nursery, exhibits and invalid points", async () => {
+  const safe = [4603, 0.83, 4597];
+  for (const p of [
+    safe,
+    [4600, 0.83, 4600],
+    [4611, 0.83, 4600],
+    [0, 0.83, 0],
+    [4605, 7, 4600],
+    null,
+  ]) {
+    const s = setup();
+    await s.apply(lease({ scene: "pets", position: p }));
+    assert.deepEqual(s.game().pendingTeleport, p === safe ? safe : PET_SPAWN);
+  }
 });
 
 test("gang and home rebuild the scene first, then return to the exact spot", async () => {

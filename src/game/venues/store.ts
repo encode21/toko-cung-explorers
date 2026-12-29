@@ -16,7 +16,8 @@ import { miniParticipant } from "@/game/minigames/store";
 import { useMissions } from "@/game/missions/store";
 import { useFishing } from "@/game/fishing/store";
 import { createId } from "@/lib/id";
-import { atGate, siteByKey, type Site } from "./layout";
+import { startBuildingWalk } from "../interactions/building-walk";
+import { atGate, siteByKey, venueWalkTarget, type Site, type VenueGate } from "./layout";
 import { useSports, sendSport } from "./sports";
 
 type Visit = NonNullable<ChannelLease["visit"]>;
@@ -30,7 +31,7 @@ type State = {
 };
 const empty = { gate: null, visit: null, busy: false, error: "", request: "", board: null };
 export const useVisit = create<State>(() => empty);
-export function gateReady(site: Site | GbkArena | Gate) {
+export function gateReady(site: VenueGate) {
   const game = useGame.getState(),
     mobility = useMobility.getState();
   return (
@@ -48,6 +49,25 @@ export function gateReady(site: Site | GbkArena | Gate) {
     useChannels.getState().lease?.channel.startsWith("CHANNEL-")
   );
 }
+export function canWalkToVenue(site: VenueGate) {
+  const { gate, busy } = useVisit.getState();
+  return !gate && !busy && !!gateReady(site);
+}
+
+export function walkToVenue(site: VenueGate) {
+  const ready = () => canWalkToVenue(site);
+  startBuildingWalk(
+    venueWalkTarget(site),
+    () => {
+      if (!("sport" in site)) return visitArena(site, true);
+      if (site.sport === "explore") return exploreArena(site);
+      // Ticketed visits still require an explicit purchase after reaching the door.
+      return openGate(site);
+    },
+    ready,
+  );
+}
+
 export function exploreArena(site: GbkArena) {
   if (!gateReady(site) || useVisit.getState().busy) return;
   useGame.setState({ pendingTeleport: site.spawn, waypoint: null, nearby: null });

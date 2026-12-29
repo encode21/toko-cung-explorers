@@ -3,6 +3,8 @@ import { useEffect, useMemo } from "react";
 import { CuboidCollider, RigidBody, TrimeshCollider } from "@react-three/rapier";
 import * as THREE from "three";
 import { OutdoorBatch, type OutdoorPart } from "./OutdoorBatch";
+import { DirectionSigns } from "./DirectionSigns";
+import { semanggiSigns, sudirmanDistance, gatsuDistance } from "./road-signs";
 import { RangeCull } from "./RangeCull";
 import { bridgeY, nearSemanggiRamp, RAMP_WIDTH, SEMANGGI, SEMANGGI_RAMPS } from "./semanggi";
 import { GBK_PARK } from "./gbk-layout";
@@ -168,88 +170,25 @@ function landscape(piers: Deck["piers"]) {
       stone.push({ p: [cx + dx, 6.04, cz + side * 5.7], s: [0.25, 0.17, 2.6], color: "#fff6d0" });
     // Gantries are set back from all exit tapers.
     for (const dx of [-10.3, 10.3]) {
-      stone.push({ p: [cx + dx, 3.35, cz + side * 82], s: [0.24, 6.7, 0.24], color: "#677474" });
-      stone.push({ p: [cx + side * 152, 3.35, cz + dx], s: [0.24, 6.7, 0.24], color: "#677474" });
+      stone.push({
+        p: [cx + dx, 3.35, cz + side * sudirmanDistance],
+        s: [0.24, 6.7, 0.24],
+        color: "#677474",
+      });
+      stone.push({
+        p: [cx + side * gatsuDistance, 3.35, cz + dx],
+        s: [0.24, 6.7, 0.24],
+        color: "#677474",
+      });
     }
-    stone.push({ p: [cx, 6.4, cz + side * 82], s: [21, 0.28, 0.24], color: "#596463" });
-    stone.push({ p: [cx + side * 152, 6.4, cz], s: [0.24, 0.28, 21], color: "#596463" });
+    stone.push({
+      p: [cx, 6.4, cz + side * sudirmanDistance],
+      s: [21, 0.28, 0.24],
+      color: "#596463",
+    });
+    stone.push({ p: [cx + side * gatsuDistance, 6.4, cz], s: [0.24, 0.28, 21], color: "#596463" });
   }
   return { stone, trees, shrubs, lamps };
-}
-
-// One atlas for all four signs. Keep the labels legible without downloading a font.
-const signs = [
-  { x: 4.9, z: -82, yaw: Math.PI, straight: "Senayan", exit: "Slipi" },
-  { x: -4.9, z: 82, yaw: 0, straight: "Thamrin", exit: "Kuningan" },
-  { x: -152, z: -4.9, yaw: -Math.PI / 2, straight: "Kuningan", exit: "Thamrin" },
-  { x: 152, z: 4.9, yaw: Math.PI / 2, straight: "Slipi", exit: "Senayan" },
-];
-function roadSigns() {
-  const canvas = document.createElement("canvas");
-  canvas.width = 1024;
-  canvas.height = 1024;
-  const ctx = canvas.getContext("2d")!;
-  const group = new THREE.Group();
-  const texture = new THREE.CanvasTexture(canvas);
-  texture.colorSpace = THREE.SRGBColorSpace;
-  texture.anisotropy = 4;
-  const panel = new THREE.MeshBasicMaterial({ map: texture });
-  const back = new THREE.MeshStandardMaterial({ color: "#677573", side: THREE.BackSide });
-  signs.forEach(({ x, z, yaw, straight, exit }, i) => {
-    ctx.save();
-    ctx.translate(0, 256 * i);
-    ctx.fillStyle = "#07583f";
-    ctx.fillRect(0, 0, 1024, 256);
-    ctx.lineWidth = 7;
-    ctx.strokeStyle = "#eef3ed";
-    ctx.strokeRect(10, 10, 1004, 236);
-    ctx.fillStyle = "#eef3ed";
-    ctx.textAlign = "center";
-    ctx.font = "bold 56px Arial, sans-serif";
-    ctx.fillText(straight, 740, 106);
-    ctx.fillText(exit, 252, 106);
-    ctx.fillRect(480, 35, 4, 185);
-    ctx.lineWidth = 13;
-    for (const [u, angle] of [
-      [252, -0.73],
-      [740, 0],
-    ] as const) {
-      ctx.save();
-      ctx.translate(u, 174);
-      ctx.rotate(angle);
-      ctx.beginPath();
-      ctx.moveTo(0, 42);
-      ctx.lineTo(0, -37);
-      ctx.moveTo(-32, -5);
-      ctx.lineTo(0, -37);
-      ctx.lineTo(32, -5);
-      ctx.stroke();
-      ctx.restore();
-    }
-    ctx.restore();
-    const plane = new THREE.PlaneGeometry(9.2, 2.3);
-    const uv = plane.getAttribute("uv");
-    for (let k = 0; k < uv.count; k++) uv.setY(k, (3 - i + uv.getY(k)) / 4);
-    for (const mat of [panel, back]) {
-      const mesh = new THREE.Mesh(plane, mat);
-      mesh.position.set(
-        SEMANGGI.x + x + Math.sin(yaw) * 0.18,
-        6.35,
-        SEMANGGI.z + z + Math.cos(yaw) * 0.18,
-      );
-      mesh.rotation.y = yaw;
-      group.add(mesh);
-    }
-  });
-  return {
-    group,
-    dispose: () => {
-      for (const mesh of group.children) (mesh as THREE.Mesh).geometry.dispose();
-      texture.dispose();
-      panel.dispose();
-      back.dispose();
-    },
-  };
 }
 
 export function Semanggi() {
@@ -259,13 +198,11 @@ export function Semanggi() {
       mesh,
       ...landscape(mesh.piers),
       geometry: [geometry(mesh.deck), geometry(mesh.rails), geometry(mesh.finish)],
-      signs: roadSigns(),
     };
   }, []);
   useEffect(
     () => () => {
       scene.geometry.forEach((g) => g.dispose());
-      scene.signs.dispose();
     },
     [scene],
   );
@@ -298,7 +235,7 @@ export function Semanggi() {
         <StreetLamps lamps={scene.lamps} />
         <BoulevardTrees items={scene.trees} snow />
         <Shrubs items={scene.shrubs} snow />
-        <primitive object={scene.signs.group} />
+        <DirectionSigns sites={semanggiSigns} />
       </RangeCull>
       <RigidBody type="fixed" colliders={false} name="SemanggiDecks" userData={{ rampDeck: true }}>
         <TrimeshCollider args={[deck.vertices, deck.indices]} />

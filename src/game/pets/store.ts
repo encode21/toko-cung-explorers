@@ -1,16 +1,21 @@
+import { stopRide } from "./ride";
 import { create } from "zustand";
 import { useAccount } from "@/auth/useSession";
 import { command as syncGame } from "@/game/core/store";
 import { useGang } from "@/game/gang/store";
-import { useWarung } from "@/game/warung/store";
+import { publishKas } from "@/game/warung/publish-kas";
+import type { HomeItem } from "../home/design";
+import { isPetHouse } from "./layout";
 import { worldRequest, WorldApiError } from "@/services/world/client";
 import { useGame } from "@/state/game-store";
-import type { PetData, PetSnapshot } from "./model";
+import type { PetData, PetSnapshot, PetKind } from "./model";
 
 const OUT_KEY = "tokocung-pet-out";
 type State = {
   data: PetData | null;
   panel: boolean;
+  view: "shop" | "collection" | "care" | "food" | "furniture";
+  focus: PetKind | null;
   busy: boolean;
   error: string | null;
   /** Joins walks outside. At home the cat is always around. */
@@ -21,6 +26,8 @@ type State = {
 };
 export const usePets = create<State>(() => ({
   data: null,
+  view: "care",
+  focus: null,
   panel: false,
   busy: false,
   error: null,
@@ -35,12 +42,13 @@ export const petScene: { position: [number, number, number] | null } = { positio
 let generation = 0;
 let mutations = 0;
 export function resetPets() {
+  stopRide();
   generation++;
   petScene.position = null;
   usePets.setState({ data: null, panel: false, busy: false, error: null });
 }
-export function openPet() {
-  usePets.setState({ panel: true, error: null });
+export function openPet(view: State["view"] = "care", focus: PetKind | null = null) {
+  usePets.setState({ panel: true, error: null, view, focus });
   // Kas earned since the last read decides whether food is affordable.
   void loadPets();
 }
@@ -53,12 +61,20 @@ export function rollPet() {
   usePets.setState({ rolledAt: performance.now(), panel: false });
 }
 
-async function request(payload: { action: string; name?: string }) {
+async function request(payload: {
+  action: string;
+  name?: string;
+  kind?: PetKind;
+  requestId?: string;
+  useStock?: boolean;
+  expectedPrice?: number;
+  quantity?: number;
+}) {
   const read = payload.action === "read";
-  if (!read && usePets.getState().busy) return false;
+  if (usePets.getState().busy) return false;
   const ticket = generation;
   // A slow read must not overwrite the result of a later feed or stroke.
-  const revision = read ? mutations : ++mutations;
+  const revision = ++mutations;
   const user = useAccount.getState().user?.id;
   const current = () => ticket === generation && user === useAccount.getState().user?.id;
   if (!read) usePets.setState({ busy: true, error: null });
@@ -66,11 +82,19 @@ async function request(payload: { action: string; name?: string }) {
     const before = usePets.getState().data;
     // The server checks that the player really stands beside the stray.
     const stray = payload.action === "feed" && !before?.adopted;
-    if (stray) await syncGame("pose");
-    const send = () => worldRequest<PetSnapshot>("pets", payload);
+    if (!read && payload.action !== "buyFood" && !payload.kind && before?.kind)
+      payload.kind = before.kind;
+    if (payload.action === "feed" && before?.adopted && (before.foodStock ?? 0) > 0)
+      payload.useStock = true;
+    const needsPose = stray || payload.action === "buy" || payload.action === "buyFood";
+    if (needsPose) await syncGame("pose");
+    const send = () =>
+      current()
+        ? worldRequest<PetSnapshot>("pets", payload)
+        : Promise.reject(new Error("Akun berubah."));
     const next = await send().catch(async (error) => {
       // Pose updates are limited to one per second, so a player who just arrived may need another.
-      if (!stray || !(error instanceof WorldApiError) || error.status !== 422) throw error;
+      if (!needsPose || !(error instanceof WorldApiError) || error.status !== 422) throw error;
       await new Promise((resolve) => setTimeout(resolve, 1050));
       await syncGame("pose");
       return send();
@@ -78,29 +102,99 @@ async function request(payload: { action: string; name?: string }) {
     if (!current() || revision !== mutations) return false;
     const data = next.enabled ? next : null;
     usePets.setState({ data });
-    if (!data || read) return true;
+    if (!data) {
+      if (usePets.getState().panel) usePets.setState({ error: "Fitur pet belum tersedia." });
+      return false;
+    }
+    if (read) return true;
     usePets.setState({ happyAt: performance.now() });
-    const { cash } = data.kas;
-    if (before?.adopted && payload.action === "feed" && cash != null)
-      useWarung.setState((w) =>
-        w.data?.warung ? { data: { ...w.data, warung: { ...w.data.warung, cash } } } : w,
-      );
+    if (payload.action === "buy" || payload.action === "feed" || payload.action === "buyFood")
+      publishKas(data.kas);
+    if (payload.action === "buyFood") return true;
     if (stray) {
-      if (data.adopted) usePets.setState({ panel: true });
+      if (data.adopted) usePets.setState({ panel: true, view: "care" });
       else useGame.getState().setToast(strayMessage(data));
     }
     const unlocked = data.levels.find((l, i) => l.reached && before && !before.levels[i]?.reached);
-    if (unlocked)
+    if (payload.action === "buy" || payload.action === "select") {
+      if (data.adopted) setPetOut(true);
+      useGame
+        .getState()
+        .setToast(
+          data.adopted
+            ? data.egg
+              ? "Telur " + data.name + " ikut bersamamu!"
+              : data.name + " ikut bersamamu!"
+            : "Temui Oyen di depan rumahmu di Kampung.",
+        );
+    } else if (unlocked)
       useGame.getState().setToast(`${data.name} makin sayang! Terbuka: ${unlocked.label}`);
     return true;
   } catch (e) {
-    if (!current() || read) return false;
+    if (!current() || (read && (!usePets.getState().panel || usePets.getState().data)))
+      return false;
     const error = e instanceof Error ? e.message : "Belum bisa. Coba lagi.";
     if (usePets.getState().panel) usePets.setState({ error });
     else useGame.getState().setToast(error);
     return false;
   } finally {
     if (current() && !read) usePets.setState({ busy: false });
+  }
+}
+
+function inPetShop() {
+  const {
+    playerPos: [x, y, z],
+    pendingTeleport,
+  } = useGame.getState();
+  return !pendingTeleport && y >= 0 && y <= 6 && isPetHouse(x, z);
+}
+
+export async function buyPetFood(quantity: number, expectedPrice: number, requestId: string) {
+  const { data } = usePets.getState();
+  if (
+    !inPetShop() ||
+    data?.foodStock == null ||
+    data.guest ||
+    !Number.isSafeInteger(quantity) ||
+    quantity < 1 ||
+    quantity > 99 ||
+    expectedPrice !== data.foodPrice ||
+    !requestId
+  )
+    return false;
+  return request({ action: "buyFood", quantity, expectedPrice, requestId });
+}
+
+// Use the house's regular price quote and receipt. This only adds to storage, never places an item.
+export async function buyPetFurniture(
+  item: HomeItem,
+  quantity: number,
+  expectedPrice: number,
+  requestId: string,
+) {
+  const { busy, data } = usePets.getState();
+  if (busy || !data || item.category !== "pet" || !inPetShop() || !requestId) return false;
+  const ticket = generation;
+  const user = useAccount.getState().user?.id;
+  const current = () => generation === ticket && useAccount.getState().user?.id === user;
+  ++mutations;
+  usePets.setState({ busy: true, error: null });
+  try {
+    const { buyHomeItem, useHomeDesign } = await import("../home/design-store");
+    if (!current() || !inPetShop()) return false;
+    const ok = await buyHomeItem(item, requestId, expectedPrice, quantity);
+    if (!current()) return false;
+    const { kas, error } = useHomeDesign.getState();
+    if (!ok) throw new Error(error || "Cek saldo dan muat ulang harga perabot.");
+    usePets.setState({ data: { ...data, kas } });
+    return true;
+  } catch (e) {
+    if (current())
+      usePets.setState({ error: e instanceof Error ? e.message : "Perabot belum bisa dibeli." });
+    return false;
+  } finally {
+    if (current()) usePets.setState({ busy: false });
   }
 }
 
@@ -113,6 +207,10 @@ export function strayMessage(pet: PetData) {
     : `Dia mulai mengikutimu! Beri makan ${left} hari lagi supaya dia mau ikut pulang.`;
 }
 
+export const petCommand = (
+  action: "buy" | "select" | "hatch" | "bath" | "play" | "rest",
+  kind: PetKind,
+) => request({ action, kind });
 export const loadPets = () => request({ action: "read" });
 export const feedPet = () => request({ action: "feed" });
 export const strokePet = () => request({ action: "stroke" });

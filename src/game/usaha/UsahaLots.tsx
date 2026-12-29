@@ -87,7 +87,7 @@ function ForRentSign({ x, z }: { x: number; z: number }) {
   );
 }
 
-/** Entrance signs on two city ruko lots; entering is done from UsahaHud's prompt. */
+/** Entrance signs on two city ruko lots. Open lots also get an entrance ring in WorldEntryMarkers. */
 export function UsahaLots() {
   const cityV2 = useWarung((s) => s.landmark !== null);
   return (

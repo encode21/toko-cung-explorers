@@ -1,3 +1,4 @@
+import { PET_DESTINATION } from "@/game/pets/layout";
 import { MALL_STOP } from "@/game/mall/layout";
 import { HALLS } from "@/game/entertainment/layout";
 import { EXPANSION_DESTINATIONS, WORKSHOPS } from "@/game/world/expansion-plan";
@@ -35,6 +36,7 @@ export function ExplorePanel() {
   const setSheet = useHud((s) => s.setSheet);
   const destinations = [
     ...VENUE_DESTINATIONS,
+    PET_DESTINATION,
     BEACH_DESTINATION,
     FISHING_DESTINATION,
     MALL_STOP,

@@ -307,18 +307,24 @@ export function roadRoute(from: Location, to: Location, arrivalRadius = 0): Road
 
 const lots = [...VISITOR_PARKING, ...TOWN_PARKING];
 
-export function parkingFor(id: string, destination: Point) {
+export function parkingFor(id: string, destination: Point, from: Point = destination) {
   if (id === "garasi-parkir")
     return { bounds: PARKING.find((p) => p.id === "park-parking")!, entrance: destination };
   if (["usaha-warung", "usaha-kos", "usaha-warteg", "gang-city-shop", "prolog-serve"].includes(id))
     return lots.reduce((a, b) =>
       distance(a.entrance, destination) <= distance(b.entrance, destination) ? a : b,
     );
-  return lots.find((lot) => lot.places.includes(id));
+  // A venue can have several entrances. Stay with the lot the driver is approaching.
+  let nearest: (typeof lots)[number] | undefined;
+  for (const lot of lots) {
+    if (!lot.places.includes(id)) continue;
+    if (!nearest || distance(from, lot.entrance) < distance(from, nearest.entrance)) nearest = lot;
+  }
+  return nearest;
 }
 
 export function parkingRoute(from: Location, destination: Point, id: string) {
-  const lot = parkingFor(id, destination);
+  const lot = parkingFor(id, destination, from);
   if (lot && contains(lot.bounds, from, -0.5)) return [];
   // Keep the drive-through gate and workshop service triggers reachable.
   if (!lot || ["gang-gate", "prolog-gate", "bengkel-jaya", "bengkel-jaya-selatan"].includes(id))

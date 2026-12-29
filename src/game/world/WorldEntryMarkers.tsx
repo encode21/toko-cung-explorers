@@ -1,7 +1,10 @@
 /** @jsxImportSource @/game/jsx */
-import { EntryRing } from "@/game/home/EntryRing";
+import { BuildingEntryRing, EntryRing } from "@/game/home/EntryRing";
+import { startBuildingWalk } from "@/game/interactions/building-walk";
+import { useGame } from "@/state/game-store";
+import { useProlog } from "@/game/prolog/store";
 import { useGang } from "@/game/gang/store";
-import { gangHalte, houseFront, ownPorchWarung } from "@/game/gang/model";
+import { gangHalte, houseFront, ownPorchWarung, usesPrologHomeFacade } from "@/game/gang/model";
 import { useWarung } from "@/game/warung/store";
 import {
   canStartWarungEntry,
@@ -11,6 +14,7 @@ import {
   type WarungEntrance,
 } from "@/game/warung/entrance";
 import { WARUNG_LOTS, lotFront } from "@/game/warung/lots";
+import { canEnterUsaha, startUsahaEntry } from "@/game/usaha/entrance";
 import { USAHA_LOTS, usahaOpen } from "@/game/usaha/model";
 import { useWorldEditor } from "@/game/editor/store";
 import { useDungeon } from "@/game/dungeon/store";
@@ -27,7 +31,7 @@ export type EntryArea = "city" | "gang" | "club" | "mountain" | "none";
 
 function WarungEntryRing({ entrance, label }: { entrance: WarungEntrance; label: string }) {
   return (
-    <EntryRing
+    <BuildingEntryRing
       position={entrance.ring}
       groundY={0.2}
       label={label}
@@ -37,9 +41,28 @@ function WarungEntryRing({ entrance, label }: { entrance: WarungEntrance; label:
   );
 }
 
+function WarehouseEntryRing() {
+  // Unmount inside the store so crossing the ring on the way out cannot pull the player back in.
+  const inside = useGame((s) => s.inside);
+  if (inside) return null;
+  return (
+    <BuildingEntryRing
+      position={[0, 0, WAREHOUSE.minZ - 1.5]}
+      groundY={0.12}
+      rearmRadius={2.4}
+      label="Masuk gudang"
+      // The connected warehouse uses the physical store threshold, without a teleport.
+      onEnter={() => startBuildingWalk([0, 0.83, WAREHOUSE.minZ + 1], () => undefined)}
+    />
+  );
+}
+
 /** Only actual entrances get a ring: empty decorative buildings and unavailable businesses do not. */
 export function WorldEntryMarkers({ area }: { area: EntryArea }) {
   const gang = useGang((s) => s.data);
+  const prologHome = useProlog(
+    (s) => area === "gang" && !!gang && usesPrologHomeFacade(gang, s.data),
+  );
   const lots = useWarung((s) => s.lots);
   const targets = useWorldEditor((s) => s.targets);
   const dungeon = useDungeon((s) => s.data?.config);
@@ -74,7 +97,9 @@ export function WorldEntryMarkers({ area }: { area: EntryArea }) {
         />
         {gang.houses
           .filter(
-            (h) => (!h.inactive && h.warung) || (h.mine && (!h.warung || h.warung === ownShop)),
+            (h) =>
+              (!h.inactive && h.warung) ||
+              (h.mine && !prologHome && (!h.warung || h.warung === ownShop)),
           )
           .map((h) => {
             const shop = h.warung;
@@ -120,7 +145,7 @@ export function WorldEntryMarkers({ area }: { area: EntryArea }) {
         .map((door) => {
           const passage = clubDoorLayout(door);
           return (
-            <EntryRing
+            <BuildingEntryRing
               key={door.id}
               position={passage.marker}
               groundY={passage.marker[1]}
@@ -144,7 +169,7 @@ export function WorldEntryMarkers({ area }: { area: EntryArea }) {
             />
           ))}
           <EntryRing position={STORE_ENTRY_PULSE.position} groundY={0.12} label="Masuk Toko Cung" />
-          <EntryRing position={[0, 0, WAREHOUSE.minZ - 1.5]} groundY={0.12} label="Masuk gudang" />
+          <WarehouseEntryRing />
           {lots.map((card) => {
             const lot = WARUNG_LOTS[card.lot];
             if (!lot) return null;
@@ -159,11 +184,14 @@ export function WorldEntryMarkers({ area }: { area: EntryArea }) {
           {(["warteg", "kos"] as const).filter(usahaOpen).map((kind) => {
             const [x, z] = lotFront(USAHA_LOTS[kind]);
             return (
-              <EntryRing
+              <BuildingEntryRing
                 key={kind}
                 position={[x, 0, z]}
                 groundY={0.2}
                 label={kind === "warteg" ? "Masuk Warteg" : "Masuk Kos-kosan"}
+                hasAction
+                canEnter={() => canEnterUsaha(kind)}
+                onEnter={() => startUsahaEntry(kind)}
               />
             );
           })}

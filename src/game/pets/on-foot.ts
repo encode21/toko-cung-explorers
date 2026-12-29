@@ -9,7 +9,32 @@ import { useBusRide } from "@/game/world/bus-ride";
 import { localLrtRider } from "@/game/world/lrt-ride";
 import { getLocalNetAnim, localBoat } from "@/net/local-pose";
 import { playerId } from "@/net/useWorldChannel";
-
+import { useTravelScene } from "@/ui/hud/travel-loader";
+import { useGame } from "@/state/game-store";
+import { useGameUi } from "@/state/game-ui-store";
+import { usePets } from "./store";
+import { adultPet, usePetRide } from "./ride";
+import { decodePet } from "./model";
+export function petOutdoors() {
+  const game = useGame.getState(),
+    art = useTravelScene.getState().mounted?.art;
+  return (
+    (art === "kota" || art === "gang") &&
+    !game.inside &&
+    !game.sitting &&
+    !game.pendingTeleport &&
+    !useGameUi.getState().showroomWalk &&
+    !useMobility.getState().flying &&
+    localOnFoot()
+  );
+}
+export function rideValid() {
+  const { look } = usePetRide.getState(),
+    { data, out } = usePets.getState();
+  return (
+    look && data && out && adultPet(data) && data.kind === decodePet(look).kind && petOutdoors()
+  );
+}
 export const riding = (id: string) => {
   const { vehicles, carries } = useMobility.getState();
   return (

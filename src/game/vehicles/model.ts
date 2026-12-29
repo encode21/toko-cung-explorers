@@ -15,7 +15,7 @@ import {
 import { chassisLift } from "../assets/cars/wheel-sizing.ts";
 import { getWheelSizes } from "./tuning.ts";
 export { doorAngle, slideDoor, transitionProgress, type CarBoardingPose } from "./boarding.ts";
-import { vehiclePerformance } from "./performance.ts";
+import { REVERSE_SPEED, vehiclePerformance } from "./performance.ts";
 import { bikeFall, fallAnimation, thrownRider } from "./bike-fall.ts";
 import { VEHICLE_DEFINITIONS, vehicleSeatAnchor, type SeatMotion } from "./definitions.ts";
 import type { RiderStyle } from "../garasi/rider-gear";
@@ -284,14 +284,17 @@ export function advanceRide(
   const throttle = Math.max(-1, Math.min(1, input.throttle));
   const boosted = spec.sport && nos && throttle > 0 && !input.brake;
   const topSpeed = (boosted ? spec.nosKmh : spec.topKmh) / 3.6;
-  const target = input.brake ? 0 : throttle * (throttle < 0 ? 3 : topSpeed);
-  const acceleration = spec.acceleration + (boosted ? 2.5 : 0);
+  const target = input.brake ? 0 : throttle * (throttle < 0 ? REVERSE_SPEED : topSpeed);
+  // Keep the first metres predictable even in high-power cars.
+  const acceleration =
+    throttle < 0 ? Math.min(4.5, spec.acceleration) : spec.acceleration + (boosted ? 2.5 : 0);
   // Pull fades toward top speed (drag, taller gears) instead of a constant shove up to the cap.
   const fade = target > p.speed && p.speed > 0 ? 1 - 0.7 * (p.speed / topSpeed) ** 2 : 1;
   // High-speed braking also applies to the superbike. Keep the ojek controls unchanged.
   const brakeRate =
     BASE_BRAKE_RATE + (bike && !spec.sportHandling ? 0 : Math.max(0, p.speed - 25) * 0.5);
-  const step = (input.brake ? brakeRate : target === 0 ? 4 : acceleration * fade) * dt;
+  const coastRate = p.speed < 0 ? 7 : 4;
+  const step = (input.brake ? brakeRate : target === 0 ? coastRate : acceleration * fade) * dt;
   let speed = p.speed + Math.max(-step, Math.min(step, target - p.speed));
   const curvature = rideCurvature(input.steer, speed, bike, spec.sportHandling);
   // Tire scrub bleeds speed under sustained cornering, without slowing small corrections.

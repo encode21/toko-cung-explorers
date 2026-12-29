@@ -4,7 +4,13 @@ import { create } from "zustand";
 import type { ContextAction } from "@/game/interactions/context-action";
 import type { MapDestination } from "@/game/navigation/map-destinations";
 import { useGame } from "@/state/game-store";
-import { houseFront, housePose, ownPorchWarung, usesPrologHomeFacade } from "@/game/gang/model";
+import {
+  homeDoorLayout,
+  houseFront,
+  housePose,
+  ownPorchWarung,
+  usesPrologHomeFacade,
+} from "@/game/gang/model";
 import { useGang, leaveGang } from "@/game/gang/store";
 import { useEnergy, energyCommand } from "@/game/energy/store";
 import { useWarung, warungCommand } from "@/game/warung/store";
@@ -85,8 +91,7 @@ export function porch(): [number, number, number] | null {
   if (!g || g.gang !== g.home.gang) return null;
   if (ownPorchWarung(g) || usesPrologHomeFacade(g, v2()))
     return houseFront(g.home.number, g.layout);
-  const p = housePose(g.home.number, g.layout);
-  return [g.layout.origin[0] + p.x + Math.sin(p.yaw) * 5.6, 0.83, g.layout.origin[2] + p.z + 2.6];
+  return homeDoorLayout(g.home.number, g.layout).ring;
 }
 export function advance(step: PrologStep) {
   return prologCommand("advance", { step });

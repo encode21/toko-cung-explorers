@@ -4,7 +4,7 @@ import tailwind from "@tailwindcss/vite";
 import assert from "node:assert/strict";
 import { fileURLToPath } from "node:url";
 import { brtStop } from "../src/game/world/transjakarta.ts";
-import { SITES } from "../src/game/venues/layout.ts";
+import { SITES, venueWalkTarget } from "../src/game/venues/layout.ts";
 import { RIMS } from "../src/game/vehicles/tuning.ts";
 const { chromium } = await import(process.env.PLAYWRIGHT_MODULE || "playwright");
 const root = fileURLToPath(new URL("..", import.meta.url)).replace(/\/$/, "");
@@ -275,7 +275,8 @@ try {
           return t;
         });
         assert.deepEqual(state.requests, ["mobility", "mobility", "venues", "join"]);
-        assert.deepEqual(state.position, site.returnPoint);
+        const [x, y, z] = venueWalkTarget(site);
+        assert.deepEqual(state.position, [x, y + 0.83, z]);
         console.log(
           "PASS failed sync never charges, fresh gate pose precedes payment and lease refresh",
         );
@@ -537,6 +538,16 @@ try {
     );
   };
   const close = page.getByRole("button", { name: /Keluar Bengkel Jaya/ });
+  const submitDuringExitCheck = async (button) => {
+    // The request must still be pending when X arrives, even on a slow WebGL frame.
+    await page.evaluate(() => (window.serviceTest.holdConfirmation = true));
+    await button.click();
+    await page.waitForFunction(() => !!window.serviceTest.confirm);
+    assert(await close.isDisabled());
+    await page.keyboard.press("x");
+    assert.equal(await page.evaluate(() => window.serviceTest.phase), "quote");
+    await page.evaluate(() => window.serviceTest.confirm());
+  };
   const checkWorkshopHeader = async () => {
     const exit = await close.boundingBox();
     const services = await page.locator(".workshop-services").boundingBox();
@@ -632,8 +643,7 @@ try {
       assert.equal(await page.evaluate(() => window.serviceTest.vehicle.armor), false);
       await page.evaluate(() => (window.serviceTest.failPayment = false));
     }
-    await buyArmor.click();
-    await page.keyboard.press("x");
+    await submitDuringExitCheck(buyArmor);
     await page.getByText(/Armor terpasang/).waitFor();
     assert.equal(await buyArmor.count(), 0);
     const armored = await page.evaluate(() => window.serviceTest);
@@ -665,8 +675,7 @@ try {
       assert(await page.evaluate(() => window.serviceTest.dented));
       await page.evaluate(() => (window.serviceTest.failPayment = false));
     }
-    await pay.click();
-    await page.keyboard.press("x");
+    await submitDuringExitCheck(pay);
     await page.getByText("Perbaikan selesai").waitFor();
     await page.waitForFunction(() => !window.serviceTest.dented);
     assert.equal(await page.locator(".workshop-bill p").textContent(), "Kas usaha");
@@ -694,8 +703,7 @@ try {
       );
       await page.evaluate(() => (window.serviceTest.failPayment = false));
     }
-    await paint.click();
-    await page.keyboard.press("x");
+    await submitDuringExitCheck(paint);
     await page.getByText(/Cat terpasang/).waitFor();
     assert.equal(await page.evaluate(() => window.serviceTest.vehicle.color), "#3b7dd8");
     assert.equal(await page.evaluate(() => window.serviceTest.vehicle.tuning.paintFinish), "doff");
@@ -998,8 +1006,7 @@ try {
       assert(await page.evaluate(() => !window.serviceTest.tuneOrders.length));
       await page.evaluate(() => (window.serviceTest.failInstall = false));
     }
-    await chooseWorkshop("Pasang gratis");
-    await page.keyboard.press("x");
+    await submitDuringExitCheck(install);
     await page.waitForFunction(() => window.serviceTest.tuneOrders.length === 1);
     await install.waitFor();
     assert(await install.isDisabled());
@@ -1223,8 +1230,8 @@ try {
     await page.locator('[data-world-location="kampung"]').click();
     await page.getByRole("button", { name: "Buka legenda peta" }).click();
     const locations = page.locator(".region-index");
-    await locations.getByText("Halte Kampung", { exact: true }).waitFor();
-    await locations.getByText("Toko Benih & Panen", { exact: true }).waitFor();
+    await locations.getByRole("button", { name: /^Halte Kampung\b/ }).waitFor();
+    await locations.getByRole("button", { name: /^Toko Benih & Panen\b/ }).waitFor();
     if (width === 1440) await locations.getByRole("button", { name: /Rizki/ }).click();
     const card = page.locator(".gang-map-house[data-selected=true]");
     assert.equal(await card.getAttribute("title"), "Rizki");

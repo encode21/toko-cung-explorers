@@ -3,7 +3,7 @@ import { inBromo } from "@/game/bromo/model";
 import { useBromoTrip } from "@/game/bromo/trip";
 import { setCarIgnition, useCarControls } from "./car-controls";
 import type { ApproachOrigin } from "./boarding";
-import { rideSpeedLimit, vehiclePerformance } from "./performance";
+import { REVERSE_SPEED, rideSpeedLimit, vehiclePerformance } from "./performance";
 import { useWorkshop, workshopObserver, workshopStop } from "./workshop";
 import type { RideGearbox } from "../audio/ride-engine-params";
 import { topple, type Fall } from "../world/roadside";
@@ -541,7 +541,7 @@ export function handleVehiclePose(raw: unknown) {
     pose.y < -4 ||
     pose.y > (inBromo(pose.x, pose.z) ? 1300 : 20) ||
     Math.abs(pose.yaw) > Math.PI ||
-    pose.speed < -4 ||
+    pose.speed < -REVERSE_SPEED ||
     pose.speed > rideSpeedLimit(v.model) ||
     (pose.gang != null && (!Number.isSafeInteger(pose.gang) || pose.gang === 0))
   )

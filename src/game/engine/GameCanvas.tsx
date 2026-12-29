@@ -58,6 +58,7 @@ import { useWorldEditor } from "@/game/editor/store";
 import { DungeonScene, PrincipalBuilding } from "@/game/dungeon/DungeonScene";
 import { ClubFacade } from "@/game/club/ClubFacade";
 import { ShowroomFacade } from "@/game/showroom/ShowroomFacade";
+import { PetEntrance } from "@/game/pets/PetEntrance";
 import { ShowroomDoor } from "@/game/showroom/ShowroomDoor";
 import { MOTOR_VENUE, NIAGA_VENUE } from "@/game/showroom/layout";
 import { useChannels } from "@/net/channel-store";
@@ -104,6 +105,7 @@ const MountainScene = lazy(() =>
   import("@/game/mountain/MountainScene").then((m) => ({ default: m.MountainScene })),
 );
 const HallInterior = lazy(() => import("../entertainment/HallInterior"));
+const PetInterior = lazy(() => import("@/game/pets/PetInterior"));
 const ShowroomInterior = lazy(() =>
   import("@/game/showroom/ShowroomInterior").then((m) => ({ default: m.ShowroomInterior })),
 );
@@ -235,6 +237,7 @@ export function GameCanvas() {
   const loadingHome = useHomeDesign((s) => home && s.busy && !s.ready && !s.editing);
   const editor = useWorldEditor();
   const club = place?.art === "klub";
+  const petHouse = place?.key.endsWith("/pets");
   const showroom = place?.art === "showroom";
   const showroomVenue = place?.key.endsWith("/niaga") ? NIAGA_VENUE : MOTOR_VENUE;
   // Inside a warung only the room renders: the city is skipped entirely (cheap on phones).
@@ -318,6 +321,11 @@ export function GameCanvas() {
                       <DungeonScene />
                     ) : club ? (
                       <ClubScene />
+                    ) : petHouse ? (
+                      <>
+                        <PetInterior />
+                        <PetEntrance exit />
+                      </>
                     ) : showroom ? (
                       <>
                         <ShowroomInterior venue={showroomVenue} />
@@ -363,6 +371,7 @@ export function GameCanvas() {
                                 <PrincipalBuilding />
                                 <ClubFacade />
                                 <ShowroomFacade />
+                                <PetEntrance />
                                 <ShowroomDoor />
                                 <ShowroomFacade venue={NIAGA_VENUE} />
                                 <ShowroomDoor venue={NIAGA_VENUE} />
@@ -426,7 +435,7 @@ export function GameCanvas() {
                     </StoreInteriorVisibility>
                   )}
                   <RemotePlayers />
-                  {(city || gang || home) && <Pets />}
+                  {(city || gang || home || petHouse) && <Pets />}
                   {(city || bromo) && <BarnFind bromo={bromo} />}
                 </Physics>
               </Suspense>

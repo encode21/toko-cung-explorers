@@ -92,6 +92,9 @@ const plan: [string, number, -1 | 1, number, ...string[]][] = [
   ["lingkar-selatan", 91, 1, 4, "venue-park"],
   ["gudang", 20, -1, 2, "map-warehouse"],
   ["haryono", 315, -1, 3, "venue-gun"],
+  // Flank the Cawang cinema while leaving its central pedestrian entrance clear.
+  ["haryono", 345.6, -1, 3, "venue-cinema"],
+  ["haryono", 378.2, -1, 3, "venue-cinema"],
 ];
 
 export function visitorParking(

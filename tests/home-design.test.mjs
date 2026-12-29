@@ -58,7 +58,10 @@ test("starter items and new suggestions fit each level, including the mezzanine"
     }
   }
   assert.equal(suggestPlacement("table", 1, 3, [], spawn), null);
-  const many = Array.from({length:60},(_,i)=>({...piece(-11+i%5,-9+Math.floor(i/5)),id:String(i)}));
+  const many = Array.from({ length: 60 }, (_, i) => ({
+    ...piece(-11 + (i % 5), -9 + Math.floor(i / 5)),
+    id: String(i),
+  }));
   assert.ok(suggestPlacement("fan", 1, 5, many, spawn));
 });
 
@@ -134,7 +137,14 @@ test("a wall ray returns the storey-local centre and coordinate along each visib
       for (const wall of design.HOME_WALLS) {
         if (floor && wall === "front") continue;
         const side = wall === "left" || wall === "right";
-        const along = wall==="right" && !floor && level>=4 ? 6.5 : side ? center : wall === "back" ? 4.5 : 0;
+        const along =
+          wall === "right" && !floor && level >= 4
+            ? 6.5
+            : side
+              ? center
+              : wall === "back"
+                ? 4.5
+                : 0;
         const item = design.onWall("towel", floor, level, wall, along, 1.1);
         focusItem(item);
         orbit(12, 8);
@@ -228,7 +238,13 @@ function setup(initial = {}) {
     "./edit-view": { useEditView },
     "./model": model,
   };
-  vm.runInNewContext(code, { exports, Error, setTimeout, clearTimeout, require: (id) => modules[id] });
+  vm.runInNewContext(code, {
+    exports,
+    Error,
+    setTimeout,
+    clearTimeout,
+    require: (id) => modules[id],
+  });
   return {
     ...exports,
     read: exports.useHomeDesign.getState,
@@ -425,7 +441,12 @@ test("aquarium checkout sends just cast IDs, restores guest fish and releases th
   assert.equal(s.requests[2].operation, "jobs");
   assert.deepEqual(s.read().displayFish, displayFish);
   const guest = setup();
-  guest.showGuestLayout({ ...STARTER_LAYOUT, level: 4, placements: purchased.placements, displayFish });
+  guest.showGuestLayout({
+    ...STARTER_LAYOUT,
+    level: 4,
+    placements: purchased.placements,
+    displayFish,
+  });
   assert.deepEqual(guest.read().displayFish, displayFish);
   guest.showGuestLayout({ ...STARTER_LAYOUT, level: 4 });
   assert.equal(guest.read().displayFish.catch1, undefined);
@@ -439,7 +460,10 @@ test("aquarium checkout sends just cast IDs, restores guest fish and releases th
   await s.finishDesign();
   assert.equal(s.read().displayFish.catch1, undefined);
   assert.equal(s.requests.at(-1).operation, "jobs");
-  assert.equal(s.requests.at(-2).placements.some((p) => p.catchIds), false);
+  assert.equal(
+    s.requests.at(-2).placements.some((p) => p.catchIds),
+    false,
+  );
 });
 
 test("checkout preserves the draft on failure, retries one receipt per line and saves clean positions", async () => {
@@ -688,6 +712,23 @@ test("undoing the last 30 edits still saves older changes outside the undo histo
   assert.equal(s.requests.at(-1).action, "save");
   assert.deepEqual(s.read().saved.placements, earlier);
   assert.equal(s.designChanged(s.read()), false);
+});
+
+test("a Pet House receipt accepts a newer layout outside the editor without asking for a retry", async () => {
+  const s = setup();
+  await s.loadHomeDesign();
+  const item = homeItem("petguamint");
+  s.responses.push({
+    ...s.data,
+    owned: { ...s.data.owned, [item.id]: 1 },
+    kas: { cash: 310000, savings: 0 },
+    revision: 4,
+  });
+  assert.equal(await s.buyHomeItem(item, createId(), item.price), true);
+  assert.equal(s.read().revision, 4);
+  assert.equal(s.read().conflict, false);
+  assert.equal(inStorage(s.read(), item.id), 1);
+  assert.equal(s.wallet(), 310000);
 });
 
 test("a purchase against a changed layout updates the wallet but leaves the draft for recovery", async () => {
@@ -1528,32 +1569,40 @@ test("finishes preview independently, unlock once per motif and undo by room", a
   assert.equal(s.read().flooring, "oak");
 });
 
-test("aiming at the staircase selects its solid side or the tall wall above it",()=>{
-  for (const level of [4,5]) {
-    const view=editView(level,0,{...viewport,x:5,z:0,y:2.3,yaw:-Math.PI/2,pitch:0,zoom:1.4});
-    const hit=view.surface(...view.point(7.75,-1,1.6));
-    assert.equal(hit.wall,"stairs");
-    near(hit.centerY,1.6);
-    const high=view.surface(...view.point(model.homeRoom(level).w/2,0,5.6));
-    assert.equal(high.wall,"right");
-    near(high.centerY,5.6);
+test("aiming at the staircase selects its solid side or the tall wall above it", () => {
+  for (const level of [4, 5]) {
+    const view = editView(level, 0, {
+      ...viewport,
+      x: 5,
+      z: 0,
+      y: 2.3,
+      yaw: -Math.PI / 2,
+      pitch: 0,
+      zoom: 1.4,
+    });
+    const hit = view.surface(...view.point(7.75, -1, 1.6));
+    assert.equal(hit.wall, "stairs");
+    near(hit.centerY, 1.6);
+    const high = view.surface(...view.point(model.homeRoom(level).w / 2, 0, 5.6));
+    assert.equal(high.wall, "right");
+    near(high.centerY, 5.6);
   }
 });
 
-test("floor taps near the wall keep the nearest fitting grid position on either floor", async()=>{
-  for (const floor of [0,1]){
-    const s=setup({level:4});
+test("floor taps near the wall keep the nearest fitting grid position on either floor", async () => {
+  for (const floor of [0, 1]) {
+    const s = setup({ level: 4 });
     await s.loadHomeDesign();
     s.beginDesign();
     s.changeFloor(floor);
     s.openCatalog("shop");
     s.previewItem(homeItem("vase"));
-    s.positionPiece({kind:"floor",x:-9.66,z:-6.8});
-    assert.equal(s.read().moving.x,-9.6);
-    assert.equal(s.read().moving.floor,floor);
-    assert.equal(s.commitPiece(),true);
+    s.positionPiece({ kind: "floor", x: -9.66, z: -6.8 });
+    assert.equal(s.read().moving.x, -9.6);
+    assert.equal(s.read().moving.floor, floor);
+    assert.equal(s.commitPiece(), true);
     s.previewItem(homeItem("vase"));
-    s.positionPiece({kind:"floor",x:-9.6,z:-6.8});
-    assert.equal(s.commitPiece(),false);
+    s.positionPiece({ kind: "floor", x: -9.6, z: -6.8 });
+    assert.equal(s.commitPiece(), false);
   }
 });

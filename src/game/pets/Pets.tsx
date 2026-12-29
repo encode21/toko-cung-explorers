@@ -1,27 +1,21 @@
-import { useJetSki, remoteJetSki } from "../seribu/jet-ski-ride";
+import { riding, localOnFoot } from "./on-foot";
+import { mountLook, usePetRide } from "./ride";
+import { remoteJetSki } from "../seribu/jet-ski-ride";
 import { useEffect, useRef } from "react";
-import { useGLTF } from "@react-three/drei";
 import { useFrame } from "@react-three/fiber";
 import { Vector3, type Group, type Object3D } from "three";
-import { isSwimAnimation } from "@/game/avatar/swim-clips";
-import { OptionalAsset } from "@/game/engine/OptionalAsset";
 import { LOW_QUALITY } from "@/game/engine/quality";
 import { useGang } from "@/game/gang/store";
 import { useHome } from "@/game/home/store";
-import { miniParticipant } from "@/game/minigames/store";
-import { useTruckRoom } from "@/game/missions/truck-state";
-import { useMobility } from "@/game/mobility/store";
-import { useMountain } from "@/game/mountain/store";
-import { vehicleFor } from "@/game/vehicles/model";
-import { useBusRide } from "@/game/world/bus-ride";
-import { localLrtRider } from "@/game/world/lrt-ride";
-import { getLocalNetAnim, localBoat, setLocalPet } from "@/net/local-pose";
-import { playerId, remoteStates } from "@/net/useWorldChannel";
+import { setLocalPet } from "@/net/local-pose";
+import { remoteStates } from "@/net/useWorldChannel";
 import { useGame } from "@/state/game-store";
-import { CAT_URL, catRig } from "./cat-rig";
+import { companionRig } from "./companion";
 import {
   createFollower,
+  decodePet,
   follow,
+  followStop,
   isPetLook,
   petLook,
   strayPosition,
@@ -32,18 +26,16 @@ import {
 import { inOwnGang, petScene, usePets } from "./store";
 
 type Point = [number, number, number];
-type Cat = { rig: ReturnType<typeof catRig>; body: Follower; look: PetLook; sit: number };
+type Cat = {
+  rig: ReturnType<typeof companionRig>;
+  body: Follower;
+  look: PetLook;
+  sit: number;
+  stop: number;
+};
 const ROLL_SECONDS = 1.1;
 const world = new Vector3();
 
-const riding = (id: string) => {
-  const { vehicles, carries } = useMobility.getState();
-  return (
-    !!vehicleFor(vehicles ?? [], id) ||
-    useTruckRoom.getState().mission?.truck?.driver === id ||
-    carries.some((c) => c.status === "active" && (c.passenger === id || c.carrier === id))
-  );
-};
 /** Named lookups walk the whole scene, so keep each result while it stays mounted. */
 function find(found: Map<string, Object3D>, scene: Object3D, name: string) {
   const known = found.get(name);
@@ -53,27 +45,9 @@ function find(found: Map<string, Object3D>, scene: Object3D, name: string) {
   else found.delete(name);
   return object;
 }
-const localOnFoot = () =>
-  !riding(playerId) &&
-  !localBoat &&
-  !useJetSki.getState().ride &&
-  !localLrtRider() &&
-  !useBusRide.getState().riding &&
-  !useMountain.getState().flight &&
-  !miniParticipant() &&
-  !isSwimAnimation(getLocalNetAnim());
 
-/** Oyen beside the player and the cats of players nearby, in world coordinates. */
+/** Followers, strays and nearby pets share the same models as the catalog. */
 export function Pets() {
-  return (
-    <OptionalAsset>
-      <Cats />
-    </OptionalAsset>
-  );
-}
-
-function Cats() {
-  const { scene: source } = useGLTF(CAT_URL);
   const root = useRef<Group>(null);
   const cats = useRef(new Map<string, Cat>());
   const found = useRef(new Map<string, Object3D>());
@@ -96,14 +70,20 @@ function Cats() {
     const seen = new Set<string>();
     const show = (id: string, look: PetLook, start: () => Follower) => {
       let cat = cats.current.get(id);
-      if (!cat) {
-        cat = { rig: catRig(source, LOW_QUALITY), body: start(), look, sit: 0 };
-        cat.rig.setLook(look);
+      if (!cat || cat.look !== look) {
+        cat?.rig.root.removeFromParent();
+        cat?.rig.dispose();
+        const { kind, stage, accessory } = decodePet(look);
+        const rig = companionRig(kind, stage, accessory);
+        rig.root.traverse((part) => {
+          part.raycast = () => {};
+        });
+        cat = { rig, body: cat?.body ?? start(), look, sit: 0, stop: followStop(kind, stage) };
         cat.rig.root.name = `Pet:${id}`;
         root.current!.add(cat.rig.root);
         cats.current.set(id, cat);
       }
-      if (cat.look !== look) cat.rig.setLook((cat.look = look));
+
       seen.add(id);
       return cat;
     };
@@ -119,7 +99,8 @@ function Cats() {
     const { pendingTeleport, playerPos } = useGame.getState();
     const player = pet && find(found.current, scene, "Player");
     let own: Cat | null = null;
-    if (pet && player && !pendingTeleport) {
+    const mount = usePetRide.getState().look;
+    if (!mount && pet && player && !pendingTeleport) {
       player.getWorldPosition(world);
       const feet: Point = [world.x, world.y - 0.83, world.z];
       const yaw =
@@ -130,7 +111,7 @@ function Cats() {
         if (home.inside ? !home.guest : out && localOnFoot()) {
           // Runs up to greet whoever just came home or entered the world.
           own = show("own", petLook(pet), () => createFollower(feet, yaw, home.inside ? 2 : 4));
-          follow(own.body, feet, yaw, delta);
+          follow(own.body, feet, yaw, delta, own.stop);
         }
       } else if (inOwnGang() && !home.inside) {
         const spot = strayPosition(useGang.getState().data!, pet.spot);
@@ -160,17 +141,22 @@ function Cats() {
       }
     }
     petScene.position = own ? own.body.position : null;
-    setLocalPet(own && pet?.adopted ? own.look : undefined);
+    setLocalPet(mount ?? (own && pet?.adopted ? own.look : undefined));
 
     const range = LOW_QUALITY ? 12 : 40;
     for (const [id, s] of remoteStates) {
-      if (!isPetLook(s.pet) || Math.hypot(s.x - playerPos[0], s.z - playerPos[2]) > range) continue;
+      if (
+        (s.anim === "RideBike" && mountLook(s.pet)) ||
+        !isPetLook(s.pet) ||
+        Math.hypot(s.x - playerPos[0], s.z - playerPos[2]) > range
+      )
+        continue;
       // RemotePlayers already decided who shares this room, floor and gang with us.
       const owner = find(found.current, scene, `remote-${id}`);
       if (!owner?.visible || riding(id) || remoteJetSki(s) !== null) continue;
       const feet: Point = [owner.position.x, owner.position.y, owner.position.z];
       const cat = show(id, s.pet, () => createFollower(feet, owner.rotation.y));
-      follow(cat.body, feet, owner.rotation.y, delta);
+      follow(cat.body, feet, owner.rotation.y, delta, cat.stop);
       draw(cat);
     }
     for (const [id, cat] of cats.current)

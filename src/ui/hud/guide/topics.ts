@@ -36,7 +36,7 @@ export const GUIDE_TOPICS: GuideTopic[] = [
         text: "Dari dalam warung, pilih Kunci & keluar untuk mengunci pintu saat kamu pergi.",
       },
       {
-        text: "Di depan warung sendiri, tombol Kunci mengunci pintu. Tombolnya berubah menjadi Buka untuk membuka kunci. Masuk warung membawa kamu ke dalam.",
+        text: "Di depan warung sendiri, pilih Kunci untuk mengunci pintu atau Buka untuk membuka kunci. Injak lingkaran kuning untuk masuk.",
         action: { waypoint: "usaha-warung", sheet: "warung" },
       },
       {
@@ -92,7 +92,7 @@ export const GUIDE_TOPICS: GuideTopic[] = [
     summary: "Layani pelanggan dan periksa arus kas.",
     steps: [
       {
-        text: "Datangi warung terasmu dan pilih Masuk warung. Siapkan stok, lalu pilih Layani saat pembeli datang. Periksa barang yang diminta sebelum melanjutkan.",
+        text: "Injak lingkaran kuning di depan rumahmu, lalu pilih Warung. Siapkan stok, lalu pilih Layani saat pembeli datang. Periksa barang yang diminta sebelum melanjutkan.",
         action: { waypoint: "usaha-warung", sheet: "warung" },
       },
       {
@@ -198,7 +198,7 @@ export const GUIDE_TOPICS: GuideTopic[] = [
         text: "Tombol Spawn menjalankan Kembali ke spawn. Di kampung, tombol yang sama menjadi Ke Kota. Di gunung, tombol yang sama menjadi Kembali ke pos pendakian terakhir. Setelah summit, tersedia Kembali ke basecamp.",
       },
       {
-        text: "Untuk pulang, lihat Rumahmu pada denah kampung di Peta Dunia. Datangi pintunya dan pilih Masuk rumah. Layar Rumah siap menandai perpindahan ke dalam rumah.",
+        text: "Cari Rumahmu di denah kampung pada Peta Dunia. Injak lingkaran kuning agar karaktermu berjalan masuk. Kalau pintunya menyatu dengan warung, pilih Rumah.",
         action: { sheet: "map" },
       },
       {

@@ -15,6 +15,9 @@ import { useSports } from "@/game/venues/sports";
 import { localGangId } from "@/game/gang/store";
 import { visibleAtHome } from "@/game/social/community";
 import { isHomeRoom } from "@/game/home/model";
+import { PetMount } from "@/game/pets/PetMount";
+import { mountLook } from "@/game/pets/ride";
+import { isPetHouse } from "@/game/pets/layout";
 import { isNiagaRoom, isShowroomRoom } from "@/game/showroom/layout";
 import { hallAt } from "../entertainment/layout";
 import { sameGang } from "@/game/gang/model";
@@ -172,6 +175,7 @@ function RemoteAvatar({
   const [selfie, setSelfie] = useState(false);
   const [rod, setRod] = useState<RodPose | null>(null);
   const [ski, setSki] = useState<SkiIndex | null>(null);
+  const [petMount, setPetMount] = useState<number | null>(null);
   const [mounted, setMounted] = useState(false);
   const mount = useRef<THREE.Group>(null);
   const renderedOutfit = useRef<MountainOutfitId | null>(null);
@@ -207,6 +211,11 @@ function RemoteAvatar({
     const nextSki = riding ? null : remoteJetSki(pose);
     if (nextSki !== ski) setSki(nextSki);
     const horse = pose?.anim === "RideBike" && inBromo(pose.x, pose.z) && !riding;
+    const nextPet =
+      pose?.anim === "RideBike" && !horse && !riding && nextSki === null
+        ? mountLook(pose.pet)
+        : null;
+    if (nextPet !== petMount) setPetMount(nextPet);
     if (horse !== mounted) setMounted(horse);
     if (horse && mount.current && ref.current) alignRemoteHorse(mount.current, ref.current);
   });
@@ -257,6 +266,18 @@ function RemoteAvatar({
                 dancePlayerId={id}
               />
             </JetSkiMount>
+          ) : petMount ? (
+            <PetMount look={petMount} speed={gait} owner={ref}>
+              <BaseAvatarV2
+                playerAvatar
+                remoteGroup={ref}
+                avatar={appearance}
+                character={character}
+                animation="RideBike"
+                sportPose={sitOnHorse}
+                dancePlayerId={id}
+              />
+            </PetMount>
           ) : mounted ? (
             <Suspense fallback={null}>
               <group ref={mount}>
@@ -383,10 +404,11 @@ function MotionClip({
       isMeal(pose);
 
     // Vertical jump travel must not turn a stationary hop into a running gait.
-    const speed = posed
-      ? 0
-      : Math.hypot(g.position.x - prev.current.x, g.position.z - prev.current.z) /
-        Math.max(delta, 0.001);
+    const speed =
+      posed && !(pose === "RideBike" && mountLook(remoteStates.get(id)?.pet))
+        ? 0
+        : Math.hypot(g.position.x - prev.current.x, g.position.z - prev.current.z) /
+          Math.max(delta, 0.001);
     prev.current.copy(g.position);
     speedRef.current = initialized.current
       ? THREE.MathUtils.damp(speedRef.current, Math.min(speed, 7.4), 10, delta)
@@ -450,6 +472,7 @@ export function RemotePlayers() {
         sameGang(localGangId(), s.gangId) &&
         hallAt(s.x, s.y, s.z) === hallAt(localPosition[0], localPosition[1], localPosition[2]) &&
         isShowroomRoom(s.x, s.z) === isShowroomRoom(localPosition[0], localPosition[2]) &&
+        isPetHouse(s.x, s.z) === isPetHouse(localPosition[0], localPosition[2]) &&
         isNiagaRoom(s.x, s.z) === isNiagaRoom(localPosition[0], localPosition[2]) &&
         inSeribu(s.x, s.z) === inSeribu(localPosition[0], localPosition[2]) &&
         inMandalika(s.x, s.z) === inMandalika(localPosition[0], localPosition[2]) &&

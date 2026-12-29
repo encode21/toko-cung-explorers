@@ -3,10 +3,8 @@ import { useGame } from "@/state/game-store";
 import { ArrivalHall } from "./ArrivalHall";
 import { MALANG_ARRIVAL } from "../airport/model";
 import { LampGlow } from "../world/RoadsideProps";
-import { Plang } from "../world/Plang";
 import { slabMaterial } from "../world/slab-material";
 import type { OutdoorPart } from "../world/OutdoorBatch";
-import { terrain } from "./model";
 import { ground } from "./ground";
 import { useMemo } from "react";
 
@@ -38,17 +36,6 @@ export function PakisTerminal() {
       <ArrivalHall />
       <mesh geometry={walk} material={tile} receiveShadow />
       <LampGlow heads={heads} pools={pools} />
-      <Plang
-        text="Tumpang  /  Bromo"
-        sub="Lewat Ngadas    •    Pos Jemplang"
-        mode="post"
-        position={[x + 2, terrain(x + 2, z - 8), z - 8]}
-        rotationY={-0.45}
-        size={0.35}
-        board="#225749"
-        neon
-        twoSided
-      />
     </>
   );
 }

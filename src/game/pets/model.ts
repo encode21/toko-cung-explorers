@@ -9,6 +9,12 @@ export type PetLevel = {
 export type PetData = {
   enabled: true;
   guest: boolean;
+  kind: PetKind;
+  catalog: Record<PetKind, PetItem>;
+  egg: boolean;
+  playedToday: boolean;
+  bathedToday: boolean;
+  restedToday: boolean;
   adopted: boolean;
   name: string;
   trust: number;
@@ -19,20 +25,66 @@ export type PetData = {
   strokedToday: boolean;
   nextDayAt: string;
   foodPrice: number;
+  /** Portions kept for all adopted pets. Older servers do not sell supplies. */
+  foodStock?: number | null;
   /** Metres from the house centre toward the street, and along it. */
   spot: [number, number];
   kas: { cash: number | null; savings: number };
 };
 export type PetSnapshot = { enabled: false } | PetData;
 
-/** What other players see: 1 plain, 2 collar, 3 collar and scarf. The name stays with the owner. */
-export type PetLook = 1 | 2 | 3;
+// Keep the original 1–3 appearances for existing Oyen clients.
+export const kinds = [
+  "oyen",
+  "persia",
+  "shiba",
+  "husky",
+  "panda",
+  "gorila",
+  "naga",
+  "pegasus",
+  "feniks",
+  "naga_merah",
+  "raptor",
+] as const;
+export type PetKind = (typeof kinds)[number];
+export type PetItem = {
+  name: string;
+  price: number;
+  rarity: string;
+  owned: boolean;
+  nickname: string | null;
+  bond: number;
+  egg: boolean;
+};
+export type PetLook = number;
+export const ageNames = ["Bayi", "Junior", "Remaja", "Dewasa"];
+export const levelFor = (bond: number) => Math.min(30, 1 + Math.floor(bond / 15));
+export const stageFor = (bond: number) => {
+  const lv = levelFor(bond);
+  return lv >= 30 ? 3 : lv >= 16 ? 2 : lv >= 6 ? 1 : 0;
+};
+export const appearance = (kind: PetKind, stage: number, accessory = 1) =>
+  kind === "oyen" && stage === 3
+    ? accessory
+    : 4 + kinds.indexOf(kind) * 15 + stage * 3 + accessory - 1;
+export function decodePet(look: PetLook) {
+  const n = look - 4;
+  return look < 4
+    ? { kind: "oyen" as const, stage: 3, accessory: look }
+    : { kind: kinds[Math.floor(n / 15)]!, stage: Math.floor((n % 15) / 3), accessory: (n % 3) + 1 };
+}
 export const isPetLook = (value: unknown): value is PetLook =>
-  value === 1 || value === 2 || value === 3;
+  typeof value === "number" &&
+  Number.isInteger(value) &&
+  value >= 1 &&
+  value < 4 + kinds.length * 15;
 export const hasReward = (pet: PetData, reward: PetLevel["reward"]) =>
   pet.levels.some((l) => l.reward === reward && l.reached);
-export const petLook = (pet: PetData): PetLook =>
-  hasReward(pet, "scarf") ? 3 : hasReward(pet, "collar") ? 2 : 1;
+export const petLook = (pet: PetData): PetLook => {
+  const a = hasReward(pet, "scarf") ? 3 : hasReward(pet, "collar") ? 2 : 1;
+  return pet.kind ? appearance(pet.kind, pet.egg ? 4 : stageFor(pet.bond), a) : a;
+};
 
 /** Mirrors WorldPets::feedStray: the stray only waits at the player's own house. */
 export function strayPosition(
@@ -59,7 +111,14 @@ export type Follower = {
   trail: Point[];
 };
 export const FOLLOW_STOP = 1.25;
-const FOLLOW_START = 2;
+// Room for the muzzle as the dragon lengthens into its travelling pose.
+// Remain within the 2.6m care radius even between recorded footsteps.
+export function followStop(kind: PetKind, stage: number) {
+  if (stage === 4) return FOLLOW_STOP;
+  if (kind === "naga_merah") return 1.52 + 0.215 * stage;
+  if (kind === "raptor" && stage === 3) return 1.55;
+  return FOLLOW_STOP;
+}
 const TELEPORT = 12;
 const MAX_SPEED = 9;
 const distance = (a: Point, b: Point) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
@@ -83,7 +142,13 @@ export function createFollower(target: Point, targetYaw: number, ahead = 0): Fol
 }
 
 /** Walk the owner's own footsteps, so the cat never needs path finding or cuts through a wall. */
-export function follow(f: Follower, target: Point, targetYaw: number, delta: number) {
+export function follow(
+  f: Follower,
+  target: Point,
+  targetYaw: number,
+  delta: number,
+  stop = FOLLOW_STOP,
+) {
   const last = f.trail[f.trail.length - 1] ?? f.position;
   if (distance(last, target) > TELEPORT || distance(f.position, target) > TELEPORT * 2) {
     Object.assign(f, createFollower(target, targetYaw));
@@ -96,10 +161,10 @@ export function follow(f: Follower, target: Point, targetYaw: number, delta: num
     left += distance(from, p);
     from = p;
   }
-  const moving = left > (f.speed > 0 ? FOLLOW_STOP + 0.02 : FOLLOW_START);
-  f.speed = moving ? Math.min(MAX_SPEED, Math.max(0.8, (left - FOLLOW_STOP) * 3)) : 0;
+  const moving = left > stop + (f.speed > 0 ? 0.02 : Math.min(0.75, 2.52 - stop));
+  f.speed = moving ? Math.min(MAX_SPEED, Math.max(0.8, (left - stop) * 3)) : 0;
   f.idle = moving ? 0 : f.idle + delta;
-  let step = Math.min(f.speed * delta, Math.max(0, left - FOLLOW_STOP));
+  let step = Math.min(f.speed * delta, Math.max(0, left - stop));
   while (step > 0 && f.trail.length) {
     const next = f.trail[0]!;
     const gap = distance(f.position, next);

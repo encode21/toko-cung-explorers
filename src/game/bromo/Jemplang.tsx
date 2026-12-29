@@ -122,24 +122,6 @@ for (const [id, , worldX] of postBuildings) {
     );
   }
 }
-// Draw the arrow with the board so it also works with fonts lacking arrow glyphs.
-trim.push({ p: [6.65, 3.52, 24.88], s: [0.095, 0.84, 0.045], color: "#fffef5" });
-for (const side of [-1, 1]) {
-  trim.push(
-    {
-      p: [6.65 + side * 0.14, 3.8, 24.88],
-      s: [0.1, 0.46, 0.045],
-      rz: side * 0.74,
-      color: "#fffef5",
-    },
-    { p: [4 + side * 2.65, 1.75, 25], s: [0.18, 3.5, 0.18], color: "#545951" },
-    { p: [4 + side * 2.65, 0.4, 25], s: [0.45, 0.8, 0.45], color: "#898478" },
-  );
-}
-trim.push(
-  { p: [4, 3.55, 25], s: [7.3, 1.68, 0.16], color: "#ede9d9" },
-  { p: [4, 3.55, 25], s: [7.16, 1.54, 0.2], color: "#155447" },
-);
 
 export function Jemplang() {
   const group = useRef<Group>(null);
@@ -177,12 +159,6 @@ export function Jemplang() {
       <OutdoorBatch items={trim} />
       <Text position={[24, 2.9, 39.9]} rotation-y={Math.PI} fontSize={0.51} color="#fffef5">
         P · Pengunjung
-      </Text>
-      <Text position={[3.55, 3.55, 24.88]} rotation-y={Math.PI} fontSize={0.57} color="#fffef5">
-        Jakarta via GT Pakis
-      </Text>
-      <Text position={[4, 3.55, 25.12]} fontSize={0.6} color="#fffef5">
-        Pos Jemplang
       </Text>
       {postBuildings.map(([id, name, x]) => {
         const menu = stalls.find((s) => s.id === id);

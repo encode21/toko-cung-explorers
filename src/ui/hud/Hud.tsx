@@ -52,6 +52,7 @@ import { DeliveryTracking } from "./DeliveryTracking";
 import { NiagaDealerPanel } from "./NiagaDealerPanel";
 import { useWarung } from "@/game/warung/store";
 import { useHome } from "@/game/home/store";
+import { isPetHouse } from "@/game/pets/layout";
 import { isNiagaRoom, isShowroomRoom } from "@/game/showroom/layout";
 import { UsahaHud } from "./UsahaHud";
 import { WarungSfx } from "@/game/warung/WarungSfx";
@@ -104,7 +105,9 @@ export function Hud() {
   const inHome = useHome((s) => s.inside);
   const inShowroom = useGame(
     (s) =>
-      isShowroomRoom(s.playerPos[0], s.playerPos[2]) || isNiagaRoom(s.playerPos[0], s.playerPos[2]),
+      isPetHouse(s.playerPos[0], s.playerPos[2]) ||
+      isShowroomRoom(s.playerPos[0], s.playerPos[2]) ||
+      isNiagaRoom(s.playerPos[0], s.playerPos[2]),
   );
   const walkingMap = modern && !inHome && !inShowroom;
   const dungeon = useDungeon((s) => !!s.data?.instance);

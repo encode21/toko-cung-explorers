@@ -20,6 +20,7 @@ import { useUsaha, exitUsaha } from "@/game/usaha/store";
 import { useWarung, exitWarung } from "@/game/warung/store";
 import { isMountainPosition } from "@/game/mountain/model";
 import { isNiagaRoom, isShowroomRoom, NIAGA_NAME, SHOWROOM_NAME } from "@/game/showroom/layout";
+import { PET_DOOR, isPetHouse } from "@/game/pets/layout";
 import { exitShowroom } from "@/game/showroom/passage";
 import {
   prepareScene,
@@ -63,6 +64,7 @@ function currentPlace(): TravelPlace {
   const site = siteAt(pos[0], pos[2]);
   if (site && (site.sport === "explore" || useVisit.getState().visit?.venue === site.key))
     return place("venue/" + site.key, "venue", site.label);
+  if (isPetHouse(pos[0], pos[2])) return place("pets", "showroom", "Masuk Cung Pet House");
   if (isShowroomRoom(pos[0], pos[2]))
     return place("showroom", "showroom", `Masuk ${SHOWROOM_NAME}`);
   if (isNiagaRoom(pos[0], pos[2])) return place("niaga", "showroom", `Masuk ${NIAGA_NAME}`);
@@ -107,6 +109,7 @@ function recoverLocation() {
   } else if (place.art === "warung") exitWarung();
   else if (place.art === "usaha") exitUsaha();
   else if (place.art === "gang") leaveGang();
+  else if (place.key.endsWith("/pets")) useGame.getState().requestTeleport([...PET_DOOR]);
   else if (place.art === "showroom") exitShowroom();
   else if (place.art === "klub") {
     useClub.setState({ inside: false, outdoor: false });
@@ -208,6 +211,7 @@ export function useSceneTravel() {
           siteAt(next[0], next[2]) !== siteAt(before[0], before[2]) ||
           isMountainPosition(next[0], next[2]) !== isMountainPosition(before[0], before[2]) ||
           isShowroomRoom(next[0], next[2]) !== isShowroomRoom(before[0], before[2]) ||
+          isPetHouse(next[0], next[2]) !== isPetHouse(before[0], before[2]) ||
           isNiagaRoom(next[0], next[2]) !== isNiagaRoom(before[0], before[2])
         ) {
           reconcile();

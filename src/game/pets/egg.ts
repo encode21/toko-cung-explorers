@@ -1,0 +1,176 @@
+import { type BufferGeometry, CircleGeometry, PlaneGeometry, SphereGeometry, Vector3 } from "three";
+import type { PetKind } from "./model";
+import type { Pieces } from "./pieces";
+
+const cream = "#fff8e6";
+const palette: Record<PetKind, [shell: string, print: string, accent: string]> = {
+  oyen: ["#ffac56", cream, "#f37d35"],
+  persia: [cream, "#ec96ab", "#ffbbcb"],
+  shiba: ["#ffce72", cream, "#ac5732"],
+  husky: ["#91daff", "#ffffff", "#ffffff"],
+  panda: ["#fffdf0", "#474456", "#353345"],
+  gorila: ["#554559", "#efc697", "#392c40"],
+  naga: ["#131933", "#54f9ff", "#196adf"],
+  pegasus: ["#fffaff", "#b092ee", "#ffe08a"],
+  feniks: ["#ff8b2c", "#fff3ac", "#ef4033"],
+  naga_merah: ["#bd282b", "#ffe498", "#ffae2c"],
+  raptor: ["#425978", "#ffdd87", "#182f49"],
+};
+
+// Both the egg and its painted markings use the same tapered sphere and normals.
+function curve(g: BufferGeometry, offset = 0) {
+  const p = g.getAttribute("position"),
+    n = g.getAttribute("normal");
+  const normal = new Vector3();
+  for (let j = 0; j < p.count; j++) {
+    const x = p.getX(j),
+      y = p.getY(j),
+      z = p.getZ(j);
+    const radius = 0.36 * (1 - 0.15 * y);
+    normal.set(x, (0.36 / 0.46) * (y + 0.15 * (1 - 2 * y * y)), z).normalize();
+    n.setXYZ(j, normal.x, normal.y, normal.z);
+    p.setXYZ(
+      j,
+      x * radius + offset * normal.x,
+      y * 0.46 + offset * normal.y,
+      z * radius + offset * normal.z,
+    );
+  }
+  return g;
+}
+
+function printPaw(
+  b: Pieces,
+  color: string,
+  longitude: number,
+  latitude: number,
+  size: number,
+  tilt: number,
+) {
+  // Subdivide the large pad so the triangles follow the curvature at the edges.
+  function pad(x: number, y: number, width: number, height: number, slant: number, main = false) {
+    const g = main ? new PlaneGeometry(2, 2, 6, 6) : new CircleGeometry(1, 12);
+    const p = g.getAttribute("position");
+    for (let j = 0; j < p.count; j++) {
+      // Bend the large pad's square grid into a circle, keeping the centre subdivided.
+      const a = p.getX(j),
+        h = p.getY(j);
+      const u = main ? a * Math.sqrt(1 - 0.5 * h * h) : a;
+      const v = main ? h * Math.sqrt(1 - 0.5 * a * a) : h;
+      const dx = x + width * u + slant * v;
+      const dy = y + height * v * (main && v < 0 ? 1 - 0.28 * (1 - u * u) ** 5 : 1);
+      const lon = longitude + size * (dx * Math.cos(tilt) - dy * Math.sin(tilt));
+      const lat = latitude + size * 0.78 * (dy * Math.cos(tilt) + dx * Math.sin(tilt));
+      p.setXYZ(j, Math.sin(lon) * Math.cos(lat), Math.sin(lat), Math.cos(lon) * Math.cos(lat));
+    }
+    b.geometry(curve(g, 0.003), color);
+  }
+  pad(0, -0.17, 0.36, 0.27, 0, true);
+  for (const side of [-1, 1]) {
+    pad(0.416 * side, 0.088, 0.117, 0.155, 0.058 * side);
+    pad(0.15 * side, 0.312, 0.121, 0.174, 0.021 * side);
+  }
+}
+
+export function eggShell(b: Pieces, kind: PetKind): void {
+  const [shell, print, accent] = palette[kind];
+  b.geometry(curve(new SphereGeometry(1, 32, 20)), shell);
+  printPaw(b, print, 0, -0.055, 0.86, 0.09);
+  printPaw(b, print, Math.PI, 0.04, 0.74, -0.23);
+  for (const i of [-1, 1]) {
+    printPaw(b, print, i * 1.38, kind === "shiba" ? -0.1 : 0.32, 0.54, -i * 0.33);
+    printPaw(b, print, i * 1.98, -0.55, 0.48, i * 0.42);
+    if (kind === "oyen" || kind === "persia") {
+      // Rounded triangular ears with a smaller inset of pink.
+      b.plume(
+        shell,
+        [i * 0.17, 0.25, 0],
+        [i * 0.26, 0.4, 0],
+        [i * 0.296, 0.505, 0],
+        0.113,
+        0.66,
+        [1, 0, 0],
+      );
+      b.plume(
+        "#f58b98",
+        [i * 0.206, 0.329, 0.063],
+        [i * 0.26, 0.396, 0.069],
+        [i * 0.282, 0.46, 0.032],
+        0.055,
+        0.4,
+        [1, 0, 0],
+      );
+    } else if (kind === "shiba") {
+      b.ball(accent, [0.291 * i, 0.25, 0.055], [0.107, 0.179, 0.097], [0.26, 0, i * 0.64]);
+    } else if (kind === "panda" || kind === "gorila") {
+      b.ball(accent, [i * 0.244, 0.325, -0.02], [0.123, 0.129, 0.081]);
+      b.ball(
+        kind === "panda" ? "#68586a" : "#c78777",
+        [i * 0.255, 0.336, 0.03],
+        [0.077, 0.08, 0.04],
+      );
+    } else if (kind === "raptor") {
+      for (const j of [-1, 0, 1]) {
+        const y = j * 0.119;
+        b.plume(
+          accent,
+          [i * 0.25, y, 0.194],
+          [i * 0.411, y + 0.053, 0.047],
+          [i * 0.29, y + 0.084, -0.08],
+          0.04,
+        );
+      }
+    } else if (kind === "naga" || kind === "naga_merah") {
+      if (kind === "naga_merah") {
+        b.plume(
+          accent,
+          [i * 0.207, 0.424, -0.032],
+          [i * 0.341, 0.459, 0],
+          [i * 0.381, 0.536, -0.031],
+          0.036,
+        );
+      }
+      b.plume(
+        accent,
+        [i * 0.148, 0.316, 0],
+        [i * 0.272, 0.414, 0],
+        [i * 0.256, 0.587, -0.12],
+        0.087,
+        0.93,
+        [1, 0, 0],
+      );
+      b.plume(
+        print,
+        [i * 0.186, 0.357, 0.057],
+        [i * 0.267, 0.46, 0.049],
+        [i * 0.256, 0.587, -0.12],
+        0.034,
+        0.87,
+        [1, 0, 0],
+      );
+    } else if (kind === "pegasus" || kind === "feniks") {
+      for (let j = 0; j < 3; j++) {
+        b.plume(
+          j === 1 ? print : kind === "pegasus" ? shell : "#ffca38",
+          [i * 0.29, -0.08, 0.01],
+          [i * 0.46, -0.014 + 0.063 * j, -0.06],
+          [i * (0.493 + 0.035 * j), 0.015 + 0.132 * j, -0.18],
+          0.06,
+        );
+      }
+    }
+  }
+  if (kind === "pegasus") b.ring(accent, [0, 0.417, 0], 0.137, 0.019);
+  if (kind === "feniks" || kind === "gorila" || kind === "naga") {
+    for (let j = -1; j <= 1; j++)
+      b.plume(
+        j ? accent : print,
+        [j * 0.062, 0.398, 0.048],
+        [j * 0.097, 0.506, 0],
+        [j * 0.128, j ? 0.502 : 0.589, -0.097],
+        0.059,
+        0.69,
+        [1, 0, 0],
+      );
+  }
+}

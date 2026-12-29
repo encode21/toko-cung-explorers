@@ -21,6 +21,7 @@ import {
   isMountainPosition,
 } from "@/game/mountain/model";
 import { useMountain } from "@/game/mountain/store";
+import { PET_DESTINATION } from "@/game/pets/layout";
 import { MALL_STOP } from "@/game/mall/layout";
 import { HALLS } from "@/game/entertainment/layout";
 import { CITY_LAKE, EXPANSION_DESTINATIONS } from "@/game/world/expansion-plan";
@@ -54,6 +55,7 @@ import { mapPalette } from "./map-palette";
 const MAP_STOPS = [
   ...SHELVES,
   ...VENUE_DESTINATIONS,
+  PET_DESTINATION,
   MALL_STOP,
   ...HALLS,
   ...EXPANSION_DESTINATIONS,

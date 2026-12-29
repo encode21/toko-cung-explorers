@@ -9,6 +9,8 @@ import {
   rideEngineParams,
   stepGearbox,
 } from "../src/game/audio/ride-engine-params.ts";
+import { advanceTruck, freshTruck } from "../src/game/missions/truck-model.ts";
+import { roomSchema } from "../src/game/missions/schema.ts";
 import { vehicleSound } from "../src/game/audio/vehicle-sound.ts";
 import { SHOWROOM_EXHIBITS } from "../src/game/showroom/models.ts";
 import { combustionRunning } from "../src/game/traffic/traffic-math.ts";
@@ -16,7 +18,11 @@ import { approachingBoundary } from "../src/game/vehicles/boundary.ts";
 import { RIDE_MODELS, VEHICLE_DEFINITIONS } from "../src/game/vehicles/definitions.ts";
 import { EXHAUST_TIPS } from "../src/game/vehicles/exhaust-tips.ts";
 import { advanceRide, bikeModel, rideCurvature } from "../src/game/vehicles/model.ts";
-import { rideSpeedLimit, vehiclePerformance } from "../src/game/vehicles/performance.ts";
+import {
+  REVERSE_SPEED,
+  rideSpeedLimit,
+  vehiclePerformance,
+} from "../src/game/vehicles/performance.ts";
 
 const gas = { throttle: 1, steer: 0, brake: false };
 const start = { x: 0, y: 0, z: 0, speed: 0, yaw: 0 };
@@ -67,10 +73,68 @@ test("each road model and cargo variant reaches its own normal and NOS limits", 
       const stopTime = topKmh <= 126 ? 2 : topKmh <= 220 ? 3 : 4;
       for (let i = 0; i < stopTime * hz; i++) p = tick(true, { ...gas, brake: true });
       assert.equal(p.speed, 0);
-      for (let i = 0; i < 2 * hz; i++) p = tick(true, { ...gas, throttle: -1 });
-      assert.equal(p.speed, -3);
+      for (let i = 0; i < 3 * hz; i++) p = tick(true, { ...gas, throttle: -1 });
+      assert.equal(p.speed, -REVERSE_SPEED);
     }
   }
+});
+
+test("reverse holds one long, lightly loaded gear for cars, bikes and cargo without NOS or bursts", () => {
+  assert.equal(REVERSE_SPEED, 6);
+  for (const model of RIDE_MODELS) {
+    const perf = vehiclePerformance(model);
+    const bike = bikeModel(model);
+    const kind = rideEngineKind(model);
+    const box = createGearbox(kind, 0, perf.topKmh, model);
+    const reverse = { ...gas, throttle: -1 };
+    let p = start;
+    for (let i = 0; i < 600; i++) {
+      p = advanceRide(p, reverse, 1 / 60, i < 240, bike, perf);
+      const previous = box.rpm;
+      stepGearbox(box, p.speed, -1, false, 1 / 60);
+      assert(box.rpm >= previous && box.rpm < 0.36, model);
+      assert.equal(box.gear, 0);
+      assert.equal(box.lift, 0);
+      assert.equal(box.afterfire?.serial ?? 0, 0);
+      if (i >= 180) assert.equal(p.speed, -REVERSE_SPEED);
+    }
+    assert(box.load < 0.2);
+    const joined = createGearbox(kind, p.speed, perf.topKmh, model);
+    assert.equal(joined.gear, 0);
+    assert(Math.abs(box.rpm - joined.rpm) < 0.02, model);
+    for (let i = 0; i < 60; i++) {
+      p = advanceRide(p, { ...gas, throttle: 0 }, 1 / 60, false, bike, perf);
+      stepGearbox(box, p.speed, 0, false, 1 / 60);
+    }
+    assert.equal(p.speed, 0);
+    assert(box.rpm < 0.2);
+  }
+});
+
+test("mission truck can back through the yard and share its full speed", () => {
+  let truck = freshTruck();
+  for (let i = 0; i < 40; i++)
+    truck = advanceTruck(truck, { ...gas, throttle: -1 }, 0.05, () => false);
+  assert.equal(truck.speed, -4.5);
+  const active = {
+    id: "delivery",
+    type: "TRUCK_DELIVERY",
+    sourceEventId: "truck",
+    status: "ACTIVE",
+    acceptedAt: 0,
+    expiresAt: 10,
+    sourceEndedAt: null,
+    progress: 0,
+    carrying: false,
+    lastActionAt: 0,
+    reward: 1,
+    truck,
+  };
+  const session = { revision: 1, active, last: null, finished: [], contribution: 0, updatedAt: 1 };
+  const room = { revision: 1, sessions: { "3e844110-fa5e-4dc0-927b-0679b24568e3": session } };
+  assert(roomSchema.safeParse(room).success);
+  truck.speed = -4.51;
+  assert(!roomSchema.safeParse(room).success);
 });
 
 test("NOS is exclusive to Sport cars, even on sport motorcycles", () => {
@@ -153,7 +217,7 @@ test(
           String.raw`
     require 'app/Services/World/WorldVehicles.php';
     $class = App\Services\World\WorldVehicles::class;
-    $limits = [];
+    $limits = ['reverse'=>$class::REVERSE_SPEED];
     foreach (array_keys($class::CAPACITY) as $model) $limits[$model] = $class::maxPoseSpeed($model);
     echo json_encode($limits);
   `,
@@ -161,6 +225,7 @@ test(
         { cwd: process.env.WORLD_QA_BACKEND, encoding: "utf8" },
       ),
     );
+    assert.equal(REVERSE_SPEED, server.reverse);
     for (const model of RIDE_MODELS) assert.equal(rideSpeedLimit(model), server[model], model);
   },
 );

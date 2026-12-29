@@ -1,6 +1,6 @@
 /** @jsxImportSource @/game/jsx */
 import { CuboidCollider, RigidBody } from "@react-three/rapier";
-import { EntryRing } from "../home/EntryRing";
+import { VenueEntrance } from "../venues/VenueEntrance";
 import { bench, slab } from "../venues/parts";
 import { BuildingDetail } from "./BuildingDetail";
 import { BoulevardTrees } from "./BoulevardTrees";
@@ -89,11 +89,7 @@ export function GbkPark() {
         <LampGlow heads={lights} pools={pools} />
         {GBK_ARENAS.map((a) => (
           <RangeCull key={a.key} x={a.position[0]} z={a.position[2]} range={45}>
-            <EntryRing
-              position={[...a.position]}
-              label={a.label + " · Gratis"}
-              labelMinCameraDistance={9}
-            />
+            <VenueEntrance site={a} labelMinCameraDistance={9} />
           </RangeCull>
         ))}
         <RangeCull x={-368} z={-300} range={50}>

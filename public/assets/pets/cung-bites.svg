@@ -1,0 +1,125 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="480" height="640" viewBox="0 0 480 640">
+  <title>Cung Bites • Pakan kering untuk pet</title>
+  <defs>
+    <linearGradient id="teal" x2="0" y2="1">
+      <stop stop-color="#045e5d"/><stop offset=".3" stop-color="#088b82"/>
+      <stop offset=".59" stop-color="#38c6aa"/><stop offset="1" stop-color="#026264"/>
+    </linearGradient>
+    <linearGradient id="foil">
+      <stop stop-color="#003236" stop-opacity=".5"/><stop offset=".035" stop-color="#003236" stop-opacity=".09"/>
+      <stop offset=".085" stop-color="#fff" stop-opacity=".19"/><stop offset=".21" stop-color="#fff" stop-opacity="0"/>
+      <stop offset=".81" stop-color="#fff" stop-opacity="0"/><stop offset=".92" stop-color="#052731" stop-opacity=".13"/>
+      <stop offset=".974" stop-color="#fff" stop-opacity=".15"/><stop offset="1" stop-color="#003236" stop-opacity=".34"/>
+    </linearGradient>
+    <linearGradient id="gold" x2="0" y2="1">
+      <stop stop-color="#fff394"/><stop offset=".43" stop-color="#ffce43"/><stop offset="1" stop-color="#ff9827"/>
+    </linearGradient>
+    <linearGradient id="fur" x2=".2" y2="1">
+      <stop stop-color="#ffc773"/><stop offset=".6" stop-color="#f3943e"/><stop offset="1" stop-color="#c16024"/>
+    </linearGradient>
+    <linearGradient id="ear" x2="0" y2="1">
+      <stop stop-color="#ba6028"/><stop offset="1" stop-color="#75321e"/>
+    </linearGradient>
+    <linearGradient id="milk" x2="0" y2="1">
+      <stop stop-color="#fffffb"/><stop offset=".73" stop-color="#fff4dc"/><stop offset="1" stop-color="#ffd197"/>
+    </linearGradient>
+    <linearGradient id="kitten" x2=".1" y2="1">
+      <stop stop-color="#aab7c8"/><stop offset="1" stop-color="#627085"/>
+    </linearGradient>
+    <linearGradient id="pellet" x2=".35" y2="1">
+      <stop stop-color="#fda555"/><stop offset=".4" stop-color="#d47432"/><stop offset="1" stop-color="#893c20"/>
+    </linearGradient>
+    <pattern id="crimp" patternUnits="userSpaceOnUse" width="7" height="10">
+      <path fill="#01373d" d="M0 0h2v10H0z"/><path fill="#46d7ba" d="M3 0h2v10H3z"/>
+    </pattern>
+    <path id="star" d="M0-19Q3-3 16 0Q3 3 0 19Q-3 3-16 0Q-3-3 0-19"/>
+    <g id="eye">
+      <ellipse rx="17" ry="20" fill="#442b27"/><ellipse cy="-2" rx="15" ry="17" fill="#261e27"/>
+      <circle cx="-5" cy="-8" r="6" fill="#fff"/><circle cx="8" cy="5" r="3" fill="#fff"/>
+    </g>
+    <g id="bite">
+      <path fill="url(#pellet)" stroke="#8f492c" stroke-width="2" d="M-13 3Q-14-10-6-12Q1-15 12-5Q18 3 9 10Q-10 17-13 3"/>
+      <path d="M-9-4q2-7 9-4" fill="none" stroke="#ffd18a" stroke-width="3" stroke-linecap="round"/>
+      <circle r="2" cx="5" cy="3" fill="#893c20"/>
+    </g>
+    <!-- Lettering drawn as paths so the rack and the HUD share the same wordmark. -->
+    <g id="brand" fill-rule="evenodd">
+      <path fill="#fffdf2" d="M66 29C33-6-6 26 2 70Q10 106 49 90Q67 83 63 67Q59 57 49 64Q23 82 22 53Q22 24 46 42Q59 49 66 29M66 43Q65 35 86 37L84 65Q85 77 94 69L99 38Q107 33 118 37L113 87Q108 92 96 89L94 84Q82 96 69 87Q61 81 66 43M121 40Q133 33 139 37L141 42Q153 30 165 37Q178 41 174 63L171 88Q164 94 151 90L154 60Q153 49 144 56L140 88Q130 93 117 89ZM230 38L224 91Q219 124 179 108Q172 103 180 90Q202 100 205 83Q197 90 183 84Q171 76 177 55Q184 29 207 37L211 40Q219 34 230 38M206 55Q195 46 194 65Q197 74 204 67Z"/>
+      <path fill="url(#gold)" d="M246 17Q299 2 301 29Q302 45 290 51C315 64 297 101 239 89ZM266 32L265 44Q285 44 280 33Q277 29 266 32M263 59L262 73Q283 73 279 62Q276 57 263 59M306 38Q317 33 326 37L321 90Q314 93 301 89ZM308 22C308 7 332 7 329 22C326 36 306 35 308 22M337 27Q345 21 357 23L355 36H367L364 53H353L351 68Q351 76 363 71L362 88Q328 99 330 73L333 53H327L329 38H335ZM410 68L387 70Q388 80 407 72L409 86Q362 104 365 61C368 25 424 24 410 68M386 58L396 56C397 46 387 48 386 58M459 41Q462 46 453 55Q436 47 436 55C438 60 463 60 454 80Q447 99 412 88L417 72Q437 80 436 73C435 69 409 68 416 49Q423 27 459 41"/>
+    </g>
+  </defs>
+  <path fill="url(#teal)" d="M0 0H480V640H0z"/>
+  <path fill="#025856" d="M0 0H480V34H0zM0 613H480V640H0z"/>
+  <path fill="url(#crimp)" opacity=".5" d="M0 1H480V23H0zM0 618H480V639H0z"/>
+  <path stroke="#38b69e" stroke-width="4" d="M0 34H480M0 613H480"/>
+  <path stroke="#053c45" stroke-width="4" d="M0 38H480M0 610H480"/>
+  <path fill="#fff4d8" d="M0 253Q220 144 480 229V489Q258 556 0 497Z"/>
+  <path fill="#ffc347" d="M0 237Q220 138 480 216V231Q249 153 0 257Z"/>
+  <g transform="translate(26 57) rotate(-3 220 70) scale(.94 1.04)" stroke-linejoin="round">
+    <use href="#brand" transform="translate(1 6)" stroke="#064b4d" stroke-width="10"/>
+    <use href="#brand" stroke="#045457" stroke-width="5"/>
+    <use href="#brand"/>
+  </g>
+  <g fill="#f69f31">
+    <use href="#star" x="43" y="290"/>
+    <use href="#star" x="449" y="388"/>
+    <use href="#star" x="231" y="235"/>
+  </g>
+  <!-- Golden puppy -->
+  <g transform="rotate(-7 148 361)">
+    <path fill="url(#ear)" d="M95 255Q52 226 23 343Q8 404 70 376L141 288ZM194 254Q244 231 273 342Q281 384 235 376L165 275Z"/>
+    <path fill="url(#fur)" d="M147 239Q219 238 240 312C270 406 229 446 152 446C70 446 24 400 58 303Q80 240 147 239"/>
+    <path fill="#ffe397" d="M84 274Q126 226 196 261Q155 248 129 258L135 263Q108 262 84 274"/>
+    <path fill="url(#milk)" d="M146 239C167 263 133 304 182 350C257 362 234 442 151 447C62 447 48 374 114 350C153 313 123 274 146 239"/>
+    <path stroke="#ffda85" stroke-width="8" stroke-linecap="round" fill="none" d="M82 300Q89 292 98 292M188 292Q200 289 207 300"/>
+    <use href="#eye" x="97" y="333"/><use href="#eye" x="195" y="333"/>
+    <path fill="#50302b" d="M126 384H169V405Q146 448 126 403Z"/>
+    <path fill="#ff7e89" d="M132 397Q147 391 162 397V412C161 435 131 433 132 411Z"/>
+    <path fill="#ffb2a7" d="M138 411Q145 426 156 411Q151 433 138 411"/>
+    <path fill="#3e2825" d="M126 360C120 342 174 342 166 360C158 380 136 381 126 360"/>
+    <path stroke="#996768" stroke-width="5" stroke-linecap="round" d="M135 355l11-1"/>
+    <path fill="none" stroke="#502f2a" stroke-width="7" stroke-linecap="round" d="M146 373Q124 399 106 378M146 373Q162 398 185 378"/>
+    <g fill="#ff8970"><ellipse cx="80" cy="362" rx="13" ry="7"/><ellipse cx="212" cy="362" rx="13" ry="7"/></g>
+  </g>
+  <!-- Silver tabby -->
+  <g transform="rotate(7 332 355)">
+    <path fill="url(#kitten)" d="M245 330Q228 255 246 222Q252 211 312 258Q336 253 358 260Q411 205 419 226Q433 256 419 324Q473 432 338 447Q198 445 245 330"/>
+    <path fill="#fa9688" d="M257 303Q245 258 253 244L291 270ZM372 270L405 243Q413 255 406 302Z"/>
+    <path fill="#586379" d="M301 262Q312 257 318 258Q325 306 301 262M325 256H342Q333 332 325 256M348 258L363 260Q343 302 348 258M232 348Q282 366 233 365ZM432 349Q392 362 433 365Z"/>
+    <path fill="url(#milk)" d="M334 305Q323 352 280 365Q249 371 233 365Q235 437 333 448Q432 440 433 365Q360 373 334 305"/>
+    <use href="#eye" x="289" y="341"/><use href="#eye" x="379" y="341"/>
+    <path fill="#c55e53" d="M322 364Q322 355 334 355Q353 355 344 367L334 375Z"/>
+    <path fill="none" stroke="#50322d" stroke-width="6" stroke-linecap="round" d="M334 375Q323 391 310 378M334 375Q343 391 359 377"/>
+    <g fill="#ff9685"><ellipse cx="275" cy="372" rx="13" ry="7"/><ellipse cx="399" cy="372" rx="13" ry="7"/></g>
+    <path stroke="#523d35" stroke-width="4" stroke-linecap="round" d="M266 382l-41-5M268 392l-35 5M399 381l39-7M396 392l36 6"/>
+  </g>
+  <path fill="#ffb223" d="M0 448Q119 430 245 457Q389 480 480 413V498H0Z"/>
+  <path fill="url(#teal)" d="M0 465Q125 445 241 470Q395 495 480 431V607H0Z"/>
+  <path fill="#045e5d" d="M0 526Q396 615 480 462V608H0Z"/>
+  <g fill="#fff4d8">
+    <use href="#star" x="61" y="514"/><use href="#star" x="422" y="487"/>
+  </g>
+  <!-- Crunchy kibble -->
+  <g transform="translate(240 478)">
+    <ellipse fill="#073b3d" opacity=".35" rx="114" ry="15" cy="57"/>
+    <path fill="url(#gold)" d="M-119-12Q-116 26-64 51Q0 64 64 51Q116 26 119-12Z"/>
+    <ellipse rx="120" ry="28" cy="-11" fill="#ffed99"/>
+    <ellipse rx="108" ry="21" cy="-12" fill="#6a3521"/>
+    <path fill="#8a3d24" d="M-93-12Q0-99 90-11Z"/>
+    <use href="#bite" x="-85" y="-20"/><use href="#bite" x="-63" y="-34"/>
+    <use href="#bite" x="-39" y="-43"/><use href="#bite" x="-16" y="-31"/>
+    <use href="#bite" x="5" y="-45"/><use href="#bite" x="27" y="-33"/>
+    <use href="#bite" x="50" y="-39"/><use href="#bite" x="72" y="-24"/>
+    <use href="#bite" x="90" y="-18"/><use href="#bite" x="-54" y="-16"/>
+    <use href="#bite" x="-30" y="-8"/><use href="#bite" x="-7" y="-14"/>
+    <use href="#bite" x="17" y="-7"/><use href="#bite" x="38" y="-15"/>
+    <use href="#bite" x="61" y="-11"/>
+    <path stroke="#fff2af" stroke-width="6" stroke-linecap="round" fill="none" d="M-90 11Q-76 32-57 35"/>
+  </g>
+  <g text-anchor="middle" font-family="Arial, sans-serif" font-weight="900">
+    <text x="157" y="581" font-size="26" fill="#fff4d8" letter-spacing="1.4">PAKAN KERING</text>
+    <rect fill="#ffc347" x="284" y="551" width="140" height="39" rx="19"/>
+    <text x="354" y="579" font-size="23" fill="#173e41">1 PORSI</text>
+  </g>
+  <path fill="url(#foil)" d="M0 0H480V640H0Z"/>
+</svg>

@@ -12,6 +12,7 @@ import { useProlog } from "@/game/prolog/store";
 import { inMandalika } from "@/game/mandalika/model";
 import { inBromo } from "@/game/bromo/model";
 import { inAirport } from "@/game/airport/model";
+import { isPetHouse } from "@/game/pets/layout";
 import { isNiagaRoom, isShowroomRoom } from "@/game/showroom/layout";
 import { useBusRide } from "@/game/world/bus-ride";
 import { useCommunity, community, refreshInbox, type Invitation } from "@/game/social/community";
@@ -42,6 +43,7 @@ function requireWalking() {
     inMandalika(x, z) ||
     inBromo(x, z) ||
     inAirport(x, z) ||
+    isPetHouse(x, z) ||
     isNiagaRoom(x, z) ||
     isShowroomRoom(x, z) ||
     busToGangBlocked() ||

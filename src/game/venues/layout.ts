@@ -1,3 +1,5 @@
+import type { Gate } from "../arena/gates";
+import type { Vec3 } from "../world/layout";
 import { GBK_ARENAS, GBK_GATES } from "../world/gbk-layout.ts";
 type Sport = "padel" | "tennis" | "football" | "basketball" | "zoo";
 type XZ = readonly [number, number];
@@ -182,6 +184,13 @@ export function racketCamera(sport: Site["sport"], sign: number) {
 
 export const siteByKey = (key?: string) => SITES.find((s) => s.key === key);
 export const ALL_SITES = [...SITES, ...GBK_ARENAS];
+export type VenueGate = (typeof ALL_SITES)[number] | Gate;
+
+// Local +Z points out of the gate. The nearest solid facade is 2 m behind the ring.
+export function venueWalkTarget({ position: [x, y, z], yaw }: VenueGate): Vec3 {
+  return [x - 1.35 * Math.sin(yaw), y, z - 1.35 * Math.cos(yaw)];
+}
+
 export function siteAt(x: number, z: number) {
   if (Math.abs(x + 3000) > 85) return;
   const site = ALL_SITES[Math.round(z / 300)];

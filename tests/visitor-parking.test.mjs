@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { parkingFor, parkingRoute, roadRoute } from "../src/game/navigation/roads.ts";
+import { CINEMA } from "../src/game/entertainment/layout.ts";
 import { SITES } from "../src/game/venues/layout.ts";
 import { CITY_LAKE, EXPANSION_DESTINATIONS } from "../src/game/world/expansion-plan.ts";
 import {
@@ -53,6 +54,26 @@ test("visitor bays have road access and leave buildings, sidewalks and one anoth
     const end = roadRoute(start, lot.entrance).at(-1);
     assert.ok(end && Math.hypot(end.x - lot.entrance.x, end.z - lot.entrance.z) < 5, label);
     reserved.push(lot.bounds);
+  }
+});
+
+test("both cinema lots serve three cars and the guide uses the nearer entrance", () => {
+  const [x, , z] = CINEMA.position;
+  const destination = { x, z };
+  const lots = VISITOR_PARKING.filter((p) => p.places.includes(CINEMA.id));
+  assert.equal(lots.length, 2);
+  for (const side of [-1, 1]) {
+    const lot = lots.find((p) => Math.sign(p.x - x) === side);
+    assert.ok(lot);
+    assert.equal(lot.count, 3);
+    assert.ok(Math.abs(lot.x - x) > (lot.width + CINEMA.block.w) / 2);
+    assert.ok(!contains(lot.access, destination));
+    const from = { x: x + side * 25, z: lot.entrance.z + 1.6 };
+    assert.equal(parkingFor(CINEMA.id, destination, from), lot);
+    const end = parkingRoute(from, destination, CINEMA.id).at(-1);
+    assert.ok(end && Math.hypot(end.x - lot.entrance.x, end.z - lot.entrance.z) < 5);
+    assert.deepEqual(parkingRoute(lot.entrance, destination, CINEMA.id), []);
+    assert.deepEqual(parkingRoute(lot, destination, CINEMA.id), []);
   }
 });
 

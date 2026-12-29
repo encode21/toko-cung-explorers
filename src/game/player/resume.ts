@@ -1,3 +1,4 @@
+import { petLanding } from "@/game/pets/layout";
 import { inSeribu } from "@/game/seribu/model";
 import { seribuResume } from "@/game/seribu/resume";
 import { inBromo, post, walkingCheckpoint } from "@/game/bromo/model";
@@ -53,6 +54,8 @@ export async function applyResume(lease: ChannelLease) {
       waypoint: null,
       pendingTeleport: besideRoad(walkingCheckpoint(pos) ?? post),
     });
+  } else if (r.scene === "pets") {
+    useGame.setState({ waypoint: null, pendingTeleport: petLanding(pos) });
   } else if (r.scene === "seribu") {
     useGame.setState({ waypoint: null, pendingTeleport: seribuResume(pos) });
   } else if (r.scene === "home") {

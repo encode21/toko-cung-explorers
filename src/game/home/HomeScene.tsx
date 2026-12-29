@@ -4,7 +4,6 @@ import { useFrame } from "@react-three/fiber";
 import { CuboidCollider, RigidBody, type RapierCollider } from "@react-three/rapier";
 import * as THREE from "three";
 import { useGameUi } from "@/state/game-ui-store";
-import { useTouchControls } from "@/hooks/use-touch";
 import { useGame } from "@/state/game-store";
 import { useProlog } from "@/game/prolog/store";
 import {
@@ -17,7 +16,7 @@ import {
   type HomeRoom,
 } from "./model";
 import { leaveHome, useHome } from "./store";
-import { EntryRing } from "./EntryRing";
+import { BuildingEntryRing } from "./EntryRing";
 import { startHomeExitWalk, cancelHomeExitWalk } from "./exit-walk";
 import { Wallpaper, WallBlock } from "./Wallpaper";
 import { HomeBox } from "./HomeFurniture";
@@ -87,7 +86,6 @@ function Block({
 
 function HomeExitDoor({ room, editing }: { room: HomeRoom; editing: boolean }) {
   const frontZ = room.d / 2;
-  const touch = useTouchControls();
   const hinge = useRef<THREE.Group>(null);
   const backdrop = useRef<THREE.Mesh>(null);
   const barrier = useRef<RapierCollider>(null);
@@ -113,7 +111,8 @@ function HomeExitDoor({ room, editing }: { room: HomeRoom; editing: boolean }) {
       !pendingTeleport &&
       (leaving ||
         useGameUi.getState().homeWalk ||
-        (touch && (crossing || nearHomeSpot(playerPos, room.door, open.current ? 2.02 : 1.8))));
+        crossing ||
+        nearHomeSpot(playerPos, room.door, open.current ? 2.02 : 1.8));
     open.current = shouldOpen;
     if (barrier.current?.isEnabled() === shouldOpen) barrier.current.setEnabled(!shouldOpen);
     if (hinge.current) {
@@ -529,7 +528,7 @@ export function HomeScene() {
   return (
     <Wallpaper colors={colors}>
       {exitAllowed && !editing && (
-        <EntryRing
+        <BuildingEntryRing
           key={d}
           position={[HOME_ORIGIN[0] + doorX, 0, HOME_ORIGIN[2] + room.door[1]]}
           rearmRadius={ENTRY_RING_RADIUS}

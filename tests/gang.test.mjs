@@ -59,6 +59,31 @@ test("five shop levels have distinct geometry; a city shop keeps only its home s
   );
   assert.equal(new Set(city).size, 1);
 });
+test("home walks face the actual door on both rows and cross only a swinging facade", () => {
+  for (const number of [1, 2]) {
+    const { x, yaw, z } = model.housePose(number, layout);
+    const local = ([px, , pz]) => [
+      (layout.origin[2] + z - pz) * Math.sin(yaw),
+      (px - layout.origin[0] - x) * Math.sin(yaw),
+    ];
+    const { ring, target } = model.homeDoorLayout(number, layout);
+    const panel = architecture
+      .gangArchitecture({ ...house, number })
+      .trim.find((part) => part.color === "#9d9787");
+    for (const point of [ring, target]) {
+      assert.ok(Math.abs(local(point)[0] - panel.p[0]) < 1e-6);
+    }
+    assert.ok(local(target)[1] > panel.p[2] + 0.35, "keeps the capsule outside the wall");
+    assert.ok(local(ring)[1] - local(target)[1] > 1.8);
+
+    const front = storefront.warungDoorFront();
+    const starter = model.homeDoorLayout(number, layout, front);
+    assert.deepEqual(starter.ring, model.houseFront(number, layout));
+    assert.equal(Math.abs(local(starter.target)[0]), 0);
+    assert.ok(local(starter.target)[1] < front && local(starter.ring)[1] > front);
+  }
+});
+
 test("the prolog starter house shares the current facade before a shop is opened", () => {
   const starter = { ...house, mine: true };
   const prolog = { version: 2, completedAt: null };

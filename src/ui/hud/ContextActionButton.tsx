@@ -3,6 +3,8 @@ import { PurchaseAmount } from "@/ui/game-ui/PurchaseAmount";
 import { useGameSettings, useModernHud } from "@/state/game-settings";
 import { useEasyJobs, fruitSaleValue, fishSaleValue } from "@/game/easyjobs/store";
 import {
+  PawPrint,
+  PlaneLanding,
   LogOut,
   Anchor,
   Ship,
@@ -141,7 +143,7 @@ function OverheadAction({
               <Monitor aria-hidden />
             ) : action.id === "home:tv" ? (
               <Tv aria-hidden />
-            ) : vehicle || action.id === "showroom:gear" ? (
+            ) : vehicle || action.id === "showroom:gear" || action.id.startsWith("pet:house:") ? (
               <ShoppingCart aria-hidden />
             ) : (
               <Hand aria-hidden />
@@ -240,6 +242,8 @@ function ContextObjectIcon({ id, label, title, vehicleIcon, homeDoor }: ContextA
       </svg>
     );
   }
+  if (id === "pet:dismount")
+    return label === "Mendarat" ? <PlaneLanding aria-hidden /> : <PawPrint aria-hidden />;
   if (id === "pulang:window") {
     const opening = label === "Buka";
     return (
@@ -392,9 +396,9 @@ export function ContextActionButton() {
               ) : (
                 <ContextObjectIcon {...action} />
               )}
-              {(shopping || parcel) && touch ? (
+              {(shopping || parcel || action.id === "pet:dismount") && touch ? (
                 <span className="hud-action-caption" aria-hidden>
-                  {parcel ?? "Belanja"}
+                  {action.id === "pet:dismount" ? label : (parcel ?? "Belanja")}
                 </span>
               ) : (
                 !touch &&

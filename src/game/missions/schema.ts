@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { TRUCK_REVERSE_SPEED } from "./truck-model";
 const mission = z
   .object({
     id: z.string().max(220),
@@ -17,7 +18,7 @@ const mission = z
         x: z.number().finite().min(-34).max(26),
         z: z.number().finite().min(-35).max(24),
         yaw: z.number().finite(),
-        speed: z.number().min(-2.5).max(6),
+        speed: z.number().min(-TRUCK_REVERSE_SPEED).max(6),
         loaded: z.number().int().min(0).max(3),
         unloaded: z.number().int().min(0).max(3),
         driver: z.string().max(100).nullable(),

@@ -15,8 +15,17 @@ import {
   FRUIT_STALL,
   FISH_STALL,
   KULI_TRUCK,
+  MARKET_TRUCK,
 } from "../src/game/easyjobs/model.ts";
-import { BUILDING_LOTS, buildingBounds, contains } from "../src/game/world/outdoor-layout.ts";
+import {
+  BUILDING_LOTS,
+  PARKING,
+  ROADS,
+  buildingBounds,
+  contains,
+  intersects,
+  rect,
+} from "../src/game/world/outdoor-layout.ts";
 
 test("fruit regrows only after the cooldown", () => {
   assert.equal(treeReady(undefined, 5), true);
@@ -32,6 +41,26 @@ test("kuli job targets the stalls in order and expires after the time limit", ()
   assert.equal(kuliExpired(job, KULI_TIME_MS + 1), true);
   assert.deepEqual(kuliGuidancePosition(job), KULI_TRUCK);
   assert.deepEqual(kuliGuidancePosition({ ...job, carrying: true }), [101, 0, 4.6]);
+});
+
+test("the market truck leaves the shared pickup ring and the west parking bays clear", () => {
+  const {
+    position: [x, , z],
+    yaw,
+    collision: {
+      half: [width, , length],
+    },
+  } = MARKET_TRUCK;
+  const [px, , pz] = KULI_TRUCK;
+  // Local -Z is the open rear. The player must reach the marker from the stalls.
+  const tailX = x - Math.sin(yaw) * length,
+    tailZ = z - Math.cos(yaw) * length;
+  assert.ok(Math.abs(tailX - px) < 0.01);
+  assert.ok(pz - tailZ > 1.1 && pz - tailZ < 2.8);
+  const footprint = rect(x, z, width * 2, length * 2);
+  for (const area of [...PARKING, ...ROADS, ...BUILDING_LOTS.map(buildingBounds)]) {
+    assert.equal(intersects(footprint, area), false);
+  }
 });
 
 test("empang rule is deterministic, only some gangs, none for temporary gangs", () => {

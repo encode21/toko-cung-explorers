@@ -106,6 +106,7 @@ try {
       "change-car",
       "downshift",
       "tires",
+      "reverse",
       "electric",
     ]) {
       const ctx = new OfflineAudioContext(1, 24000 * 4, 24000);
@@ -158,7 +159,7 @@ try {
         id: "car-1",
         kind: mode === "electric" ? "electric" : "car",
         speed: tires ? 19 : 0,
-        throttle: 1,
+        throttle: mode === "reverse" ? -1 : 1,
         brake: false,
       };
       if (mode === "electric") cueRideStarter(state.id);
@@ -171,6 +172,9 @@ try {
               state.speed = frame < 130 ? 19 : 0;
               state.brake = frame >= 90 && frame < 130;
               state.slip = state.brake ? 1 : frame >= 25 && frame < 70 ? 0.15 : 0;
+            } else if (mode === "reverse") {
+              state.speed = -Math.min(6, frame * 0.09);
+              if (frame === 180) globalThis.probe.audible = false;
             } else state.speed = 27.7;
             if (mode !== "driving" && cues.length && cancelledAt === undefined) {
               cancelledAt = ctx.currentTime;
@@ -192,11 +196,23 @@ try {
         peak = Math.max(peak, Math.abs(value));
         if (cancelledAt !== undefined && i / 24000 > cancelledAt + 0.03) tail += value ** 2;
       });
-      if (tires) {
+      if (tires || mode === "reverse") {
         const rms = (a, b) => {
           const data = rendered.getChannelData(0).subarray(a * 24000, b * 24000);
           return Math.sqrt(data.reduce((sum, sample) => sum + sample * sample, 0) / data.length);
         };
+        if (mode === "reverse") {
+          const held = Array.from({ length: 14 }, (_, i) => rms(2 + i / 10, 2.1 + i / 10));
+          results.push({
+            mode,
+            peak,
+            starts: globalThis.probe.starts,
+            cues,
+            held,
+            tail: rms(3.7, 3.95),
+          });
+          continue;
+        }
         results.push({
           mode,
           peak,
@@ -228,6 +244,17 @@ try {
       continue;
     }
     assert.equal(result.starts, 0, "creating a voice without an ignition request must not crank");
+    if (result.mode === "reverse") {
+      assert.equal(result.cues.length, 0);
+      const low = Math.min(...result.held);
+      assert(
+        low > 0.01 && Math.max(...result.held) < low * 1.2,
+        "continuous reverse without surges",
+      );
+      assert(result.peak < 1 && result.tail === 0, "reverse stops on mute");
+      console.log("PASS: one sustained reverse tone with no shift cue, surges or tail on mute.");
+      continue;
+    }
     if (result.mode === "tires") {
       assert(result.slide > result.roll * 2, "first visible marks are audible without braking");
       assert(result.brake > result.slide * 2, "hard braking rises above a light slide");

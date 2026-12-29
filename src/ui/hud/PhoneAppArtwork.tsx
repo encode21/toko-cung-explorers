@@ -2,6 +2,7 @@ import { PhoneBusinessArtwork } from "./PhoneBusinessArtwork";
 import { HudMenuArtwork } from "./HudMenuArtwork";
 
 export type PhoneAppKind =
+  | "pets"
   | "community"
   | "passport"
   | "racing"
@@ -61,7 +62,22 @@ export function PhoneAppArtwork({ kind }: { kind: PhoneAppKind }) {
       aria-hidden="true"
       focusable="false"
     >
-      <PhoneBusinessArtwork kind={kind} />
+      {kind === "pets" ? (
+        <g fill="#ff984b" stroke="#824531" strokeWidth="2.5" transform="rotate(-12 32 32)">
+          <ellipse cx="12" cy="25" rx="6" ry="9" />
+          <ellipse cx="25" cy="14" rx="6" ry="9" />
+          <ellipse cx="41" cy="14" rx="6" ry="9" />
+          <ellipse cx="54" cy="26" rx="6" ry="9" />
+          <path d="M15 40Q32 11 50 40Q62 63 33 55Q3 64 15 40Z" />
+          <path
+            fill="white"
+            stroke="none"
+            d="M32 49Q19 40 27 37Q30 36 32 39Q37 34 40 39Q42 43 32 49Z"
+          />
+        </g>
+      ) : (
+        <PhoneBusinessArtwork kind={kind} />
+      )}
       {kind === "passport" && (
         <g transform="rotate(-10 32 32)">
           <rect

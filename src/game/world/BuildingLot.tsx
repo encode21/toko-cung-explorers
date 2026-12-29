@@ -4,6 +4,7 @@ import { Text } from "@react-three/drei";
 import { useMemo } from "react";
 import { WARUNG_LOTS } from "@/game/warung/lots";
 import { useWarung } from "@/game/warung/store";
+import { PetFacade } from "@/game/pets/PetFacade";
 import { WorkshopBuilding } from "@/game/vehicles/ServiceBays";
 import { BuildingDetail } from "./BuildingDetail";
 import { OutdoorBatch } from "./OutdoorBatch";
@@ -37,7 +38,9 @@ export function BuildingLot({ lot, label = lot.label }: { lot: Lot; label?: stri
           position={[0, lot.height / 2, 0]}
         />
       </RigidBody>
-      {lot.kind === "workshop" ? (
+      {lot.id === "kampung-shop-2" ? (
+        <PetFacade />
+      ) : lot.kind === "workshop" ? (
         <WorkshopBuilding lot={lot} />
       ) : (
         <BuildingDetail

@@ -2,6 +2,15 @@
 
 **Mak Lari Spider** paling cepat di Cung Motor dengan **330 km/j** saat gas penuh dan **340 km/j** saat NOS aktif. Mobil paling pelan di showroom adalah **Waduh EV** dengan **100 km/j** tanpa NOS.
 
+## Kecepatan mundur
+
+| Kendaraan yang dikemudikan pemain | Mundur (km/j) | Batas gerak (m/detik) |
+|:--|--:|--:|
+| Mobil, motor, jip Bromo dan kendaraan niaga | 21,6 | −6 |
+| Truk khusus misi di area bongkar | 16,2 | −4,5 |
+
+Gigi R tidak memakai NOS. Kecepatan mundur kendaraan jalan divalidasi oleh klien dan server. Truk misi mengikuti simulasi host di area bongkar.
+
 ## Mobil di Cung Motor
 
 Kecepatan normal mengikuti varian acuan di bawah, termasuk pembatas bawaan. Hasil konversi dari mph dibulatkan ke km/j terdekat. NOS dan waktu akselerasi adalah setelan dan hasil simulasi permainan. Mobil harus punya jalan lurus yang cukup panjang untuk mencapai angka puncak.

@@ -80,7 +80,7 @@ test("gearbox climbs one gear at a time with speed; CVT stays in 0", () => {
     last = g;
   }
   assert.equal(last, 5, "default sport gearbox tops out in 6th");
-  assert.equal(rideGear("sport-car", -6), rideGear("sport-car", 6), "reverse uses |speed|");
+  assert.equal(rideGear("sport-car", -6), 0, "reverse never seeds a forward shift");
   assert.equal(rideGear("matic", 9), 0);
 });
 

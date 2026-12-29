@@ -7,7 +7,7 @@ import { OptionalAsset } from "@/game/engine/OptionalAsset";
 import { slab } from "./parts";
 import { OutdoorBatch } from "@/game/world/OutdoorBatch";
 import { RangeCull } from "@/game/world/RangeCull";
-import { EntryRing } from "@/game/home/EntryRing";
+import { VenueEntrance } from "./VenueEntrance";
 import { BasketballEntrance } from "./Basketball";
 import { Landmarks } from "./Landmarks";
 import { SITES, type Site } from "./layout";
@@ -115,12 +115,11 @@ export function VenueFronts() {
         <Front key={v.key} site={v} />
       ))}
       {SITES.map((v) => (
-        <EntryRing
+        <VenueEntrance
           key={v.key}
-          position={[...v.position]}
+          site={v}
           groundY={v.sport === "basketball" ? 0.036 : 0}
           labelMinCameraDistance={v.sport === "basketball" ? 15 : 7}
-          label={v.label + " · " + v.fee}
         />
       ))}
     </group>

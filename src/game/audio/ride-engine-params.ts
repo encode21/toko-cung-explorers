@@ -1,6 +1,6 @@
 import type { VehicleKind } from "../vehicles/definitions";
 import type { MotorcycleModel } from "../vehicles/motorcycles";
-import { vehiclePerformance } from "../vehicles/performance.ts";
+import { REVERSE_SPEED, vehiclePerformance } from "../vehicles/performance.ts";
 
 /** Engine and transmission curves, shared by the dashboard, exhaust and audio. */
 export type RideKind =
@@ -158,6 +158,7 @@ const parkedRevs = {
 
 /** Seed at the right gear for a car that's already moving. */
 export function rideGear(kind: RideKind, speed: number, drive = byKind[kind]) {
+  if (speed < 0) return 0;
   const v = pace(speed);
   let gear = 0;
   while (gear < drive.up.length && v >= drive.up[gear]!) gear++;
@@ -167,7 +168,7 @@ export function rideGear(kind: RideKind, speed: number, drive = byKind[kind]) {
 /** One step at a time with a different downshift threshold to avoid hunting. */
 export function holdRideGear(kind: RideKind, speed: number, current: number, drive = byKind[kind]) {
   const v = pace(speed);
-  if (!drive.up.length || v < 0.05) return 0;
+  if (speed < 0 || !drive.up.length || v < 0.05) return 0;
   if (current < drive.up.length && v >= drive.up[current]!) return current + 1;
   const downshift = drive === v4Transmission ? 0.83 : bikeEngine(kind) ? 0.55 / 0.92 : 0.78;
   if (current > 0 && v < drive.up[current - 1]! * downshift) return current - 1;
@@ -177,9 +178,14 @@ export function holdRideGear(kind: RideKind, speed: number, current: number, dri
 /** Rev-counter needle (0..1) where the orange redline zone starts; the box upshifts only past it. */
 export const RIDE_REDLINE = 0.84;
 
-/** Load the engine actually feels: full on the gas while gaining speed, light once cruising near top speed. */
+// Forward ratios use normalized road speed. R is a single long gear in actual m/s,
+// independent of the model's top speed and the driver's input device.
+const gearSpeed = (speed: number, scale: number) => (speed < 0 ? speed : speed * scale);
+const reversePace = (speed: number) => clamp01(-speed / REVERSE_SPEED);
+
 export const rideLoad = (speed: number, throttle: number) =>
-  clamp01(Math.abs(throttle)) * (1 - 0.6 * pace(speed) ** 2);
+  clamp01(Math.abs(throttle)) *
+  (speed < 0 ? 0.35 - 0.18 * reversePace(speed) : 1 - 0.6 * pace(speed) ** 2);
 
 /** Where the virtual rpm heads: geared engines climb then drop at each shift; a CVT holds revs by throttle. */
 export function rideRpmTarget(
@@ -191,6 +197,7 @@ export function rideRpmTarget(
 ) {
   const load = clamp01(Math.abs(throttle));
   if (kind === "electric") return 0.8 * pace(speed);
+  if (speed < 0) return (kind === "matic" ? 0 : 0.1) + 0.22 * reversePace(speed) + 0.08 * load;
   if (!drive.up.length) return clamp01(0.45 * load + 0.4 * pace(speed));
   const edge = drive.up[gear];
   // Keep sixth close to fifth on the V4, including the transition to full speed.
@@ -203,7 +210,8 @@ export function rideRpmTarget(
 export function createGearbox(kind: RideKind, speed: number, topKmh = 100, model?: string) {
   const scale = 100 / topKmh;
   const drive = byModel.get(model ?? "") ?? byKind[kind];
-  const gear = rideGear(kind, speed * scale, drive);
+  const v = gearSpeed(speed, scale);
+  const gear = rideGear(kind, v, drive);
   const liftDelay =
     model && Object.hasOwn(liftDelays, model)
       ? liftDelays[model as keyof typeof liftDelays]
@@ -213,7 +221,7 @@ export function createGearbox(kind: RideKind, speed: number, topKmh = 100, model
     drive,
     scale,
     gear,
-    rpm: rideRpmTarget(kind, speed * scale, 0, gear, drive),
+    rpm: rideRpmTarget(kind, v, 0, gear, drive),
     load: 0,
     lift: 0,
     upshiftAge: Infinity,
@@ -289,7 +297,8 @@ export function stepGearbox(
   driverInput = true,
 ) {
   const { kind, gear, drive } = box;
-  const v = speed * box.scale;
+  const v = gearSpeed(speed, box.scale);
+  if (speed < 0) box.upshiftAge = Infinity;
   box.upshiftAge += dt;
   const held = holdRideGear(kind, v, gear, drive);
   const bike = bikeEngine(kind);
@@ -353,7 +362,8 @@ export function stepGearbox(
   }
   if (age === 0 && !bike) return; // Preserve the redline on the shift frame even at low FPS.
   let rate = 1.8;
-  if (box.lift > 0) rate = bike ? 6 : 3 / drive.cut;
+  if (speed < 0) rate = 4;
+  else if (box.lift > 0) rate = bike ? 6 : 3 / drive.cut;
   else if (target > box.rpm) rate = bike ? 8 : 15;
   else if (throttle > 0) rate = bike ? 6 : 8;
   box.rpm += (target - box.rpm) * (1 - Math.exp(-rate * dt));

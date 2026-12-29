@@ -1,4 +1,5 @@
 import type { Mission, MissionAction } from "./model";
+export const TRUCK_REVERSE_SPEED = 4.5;
 export const TRUCK_SOURCE = "truck-delivery-v1";
 // Pickup driveway, east of the JPO stairs and short of the crosswalk.
 // Yaw 0 faces the road; the nose stays on the bay (z ≤ 11.8), not on the zebra.
@@ -96,7 +97,7 @@ export function advanceTruck(
   blocked: (t: TruckState) => boolean,
 ): TruckState {
   dt = Math.max(0, Math.min(dt, 0.05));
-  const target = input.brake ? 0 : input.throttle * (input.throttle < 0 ? 2.5 : 6);
+  const target = input.brake ? 0 : input.throttle * (input.throttle < 0 ? TRUCK_REVERSE_SPEED : 6);
   const rate = input.brake || input.throttle === 0 ? 12 : 4;
   const speed =
     Math.abs(target - t.speed) < rate * dt

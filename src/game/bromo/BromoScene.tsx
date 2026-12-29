@@ -5,10 +5,13 @@ import { useBromoTrip } from "./trip";
 import { useFrame, useThree } from "@react-three/fiber";
 import { Suspense, useEffect, useMemo, useRef } from "react";
 import * as T from "three";
+import { useShallow } from "zustand/react/shallow";
 import { useGame } from "@/state/game-store";
 import { conifer } from "../world/conifer";
 import { MountainNatureBatch } from "../mountain/MountainNatureBatch";
 import { Model } from "../world/Model";
+import { bromoSigns } from "./road-signs";
+import { DirectionSigns } from "../world/DirectionSigns";
 import { RangeCull } from "../world/RangeCull";
 import { LampGlow } from "../world/RoadsideProps";
 import { CulledOutdoorBatch, type OutdoorPart } from "../world/OutdoorBatch";
@@ -447,19 +450,7 @@ function signX(x: number, z: number) {
   while (nearRoad(u, z, 7)) u += 4;
   return u;
 }
-function Sign({
-  x,
-  z,
-  label,
-  yaw = 0,
-  scale = 1,
-}: {
-  x: number;
-  z: number;
-  label: string;
-  yaw?: number;
-  scale?: number;
-}) {
+function Sign({ x, z, label, yaw = 0 }: { x: number; z: number; label: string; yaw?: number }) {
   const y = elevation(x, z);
   // Bromo's long camera range is for the caldera, not kilometre-distant lettering.
   const sign = useRef<T.Group>(null);
@@ -468,7 +459,7 @@ function Sign({
       sign.current.visible = camera.position.distanceToSquared(sign.current.position) < 480 ** 2;
   });
   return (
-    <group ref={sign} position={[x, y, z]} rotation-y={yaw} scale={scale}>
+    <group ref={sign} position={[x, y, z]} rotation-y={yaw}>
       <mesh position-y={1.3}>
         <boxGeometry args={[0.18, 2.6, 0.18]} />
         <meshStandardMaterial color="#777369" />
@@ -493,33 +484,17 @@ function Sign({
     </group>
   );
 }
-/** Boards on the right every 480 m, with the distance left to the summit at Penanjakan. */
-const summitSigns = (() => {
-  const road = [...routes.sand, ...routes.summit.slice(1)];
-  const signs: { x: number; z: number; yaw: number; label: string }[] = [];
-  let left = 0;
-  for (let i = road.length - 2; i >= 8; i--) {
-    const [x, z] = road[i]!,
-      [a, b] = road[i + 1]!;
-    left += Math.hypot(a - x, b - z);
-    if (i % 60 !== 12 || atStop(x, z)) continue;
-    const yaw = Math.atan2(a - x, b - z);
-    signs.push({
-      x: x - 8.4 * Math.cos(yaw),
-      z: z + 8.4 * Math.sin(yaw),
-      yaw: yaw + Math.PI,
-      label: `KE PUNCAK ${(left / 1000).toFixed(1).replace(".", ",")} km`,
-    });
-  }
-  return signs;
-})();
-function SummitSigns() {
-  const cx = useGame((s) => Math.round(s.playerPos[0] / 60) * 60),
-    cz = useGame((s) => Math.round(s.playerPos[2] / 60) * 60);
-  return summitSigns
-    .filter(({ x, z }) => Math.hypot(x - cx, z - cz) < 420)
-    .map((sign) => <Sign key={sign.label} {...sign} scale={0.62} />);
+function BromoRoadSigns() {
+  // Keep the same atlas while the set of nearby boards stays unchanged.
+  const sites = useGame(
+    useShallow((s) => {
+      const [cx, , cz] = s.playerPos;
+      return bromoSigns.filter(({ x, z }) => (x - cx) ** 2 + (z - cz) ** 2 < 420 ** 2);
+    }),
+  );
+  return sites.length ? <DirectionSigns sites={sites} ground={elevation} /> : null;
 }
+
 export default function BromoScene() {
   const panorama = useBromoTrip((s) => s.panorama);
   // Leave the tunnel's first frames for the highway. Fetch village models on the way to Pakis.
@@ -575,8 +550,7 @@ export default function BromoScene() {
       <PakisTerminal />
       {summit && <SunriseTerrace />}
       <SeaOfMist />
-      <Sign x={-8488} z={3300} label="Jakarta ↑" />
-      <Sign x={-8511} z={-1737} label="Parkir • Sewa jip" />
+      <BromoRoadSigns />
       <Sign
         x={-8452}
         z={-1844}
@@ -601,7 +575,6 @@ export default function BromoScene() {
       <HorseRide />
       <Sign x={-4960} z={-6357} label="Naik Kuda" />
       <Obstacles />
-      <SummitSigns />
       <group position={[-5610, elevation(-5610, -9650) + 0.02, -9650]}>
         <mesh rotation-x={-Math.PI / 2}>
           <planeGeometry args={[76, 46]} />

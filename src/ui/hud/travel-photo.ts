@@ -23,6 +23,7 @@ const rooms: Record<string, Photo> = {
   cinema: photo("cinema", "Koko Cung di lobi Bioskop Cung"),
   arcade: photo("arcade", "Koko Cung di antara mesin Cung Arcade"),
   bowling: photo("bowling", "Koko Cung di lintasan Cung Bowling"),
+  pets: photo("pets", "Atrium Cung Pet House"),
   niaga: photo("niaga", "Koko Cung di Cung Niaga"),
   ragunan: photo("ragunan", "Koko Cung di Ragunan"),
   tennis: photo("tennis", "Koko Cung di lapangan tenis GBK"),

@@ -8,6 +8,7 @@ import { RelayChannel } from "./relay";
 import { atTrafficHeight } from "@/game/traffic/traffic-math";
 import { localGangId } from "@/game/gang/store";
 import { isMountainPosition } from "@/game/mountain/model";
+import { isPetHouse } from "@/game/pets/layout";
 import { isNiagaRoom, isShowroomRoom } from "@/game/showroom/layout";
 import { localMountainGear, sanitizeMountainGear } from "@/game/mountain/network-gear";
 import { startMinigames } from "@/game/minigames/store";
@@ -105,6 +106,7 @@ function presencePayload() {
       !inBromo(regionPosition[0], regionPosition[2]) &&
       !isMountainPosition(regionPosition[0], regionPosition[2]) &&
       !isShowroomRoom(regionPosition[0], regionPosition[2]) &&
+      !isPetHouse(regionPosition[0], regionPosition[2]) &&
       !isNiagaRoom(regionPosition[0], regionPosition[2]),
     name: profile?.displayName ?? useNet.getState().name,
     userId: profile?.id,
@@ -384,6 +386,7 @@ export function useWorldChannel(room: string, name: string, profile?: PlayerProf
         inBromo(after[0], after[2]) !== inBromo(before[0], before[2]) ||
         isMountainPosition(after[0], after[2]) !== isMountainPosition(before[0], before[2]) ||
         isShowroomRoom(after[0], after[2]) !== isShowroomRoom(before[0], before[2]) ||
+        isPetHouse(after[0], after[2]) !== isPetHouse(before[0], before[2]) ||
         isNiagaRoom(after[0], after[2]) !== isNiagaRoom(before[0], before[2])
       )
         refresh();

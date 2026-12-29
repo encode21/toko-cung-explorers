@@ -9,10 +9,12 @@ import { useHud } from "@/state/hud-store";
 import { showLoader, useTravelScene } from "@/ui/hud/travel-loader";
 import { inVenueRoom, MOTOR_VENUE, showroomWalkStep, venueAt, type ShowroomVenue } from "./layout";
 
+import { isPetHouse, PET_PASSAGE } from "../pets/layout";
+type WalkVenue = ShowroomVenue | typeof PET_PASSAGE;
 type Direction = "enter" | "exit";
 let secondsLeft = 0;
 /** Dealer yang sedang dimasuki/ditinggalkan; satu jalan pintu aktif dalam satu waktu. */
-let walkVenue: ShowroomVenue = MOTOR_VENUE;
+let walkVenue: WalkVenue = MOTOR_VENUE;
 
 function passageAvailable(direction: Direction, venue = walkVenue) {
   const game = useGame.getState();
@@ -33,16 +35,18 @@ function passageAvailable(direction: Direction, venue = walkVenue) {
     !hud.sheet &&
     !hud.principalPanel &&
     (direction === "exit"
-      ? inVenueRoom(venue, game.playerPos[0], game.playerPos[2]) && game.playerPos[1] < 2.5
+      ? (venue.id === "pets"
+          ? isPetHouse(game.playerPos[0], game.playerPos[2])
+          : inVenueRoom(venue, game.playerPos[0], game.playerPos[2])) && game.playerPos[1] < 2.5
       : useTravelScene.getState().mounted?.art === "kota")
   );
 }
 
-export function canStartShowroomWalk(direction: Direction, venue = MOTOR_VENUE) {
+export function canStartShowroomWalk(direction: Direction, venue: WalkVenue = MOTOR_VENUE) {
   return !gameUiBlocked() && passageAvailable(direction, venue);
 }
 
-export function startShowroomWalk(direction: Direction, venue = MOTOR_VENUE) {
+export function startShowroomWalk(direction: Direction, venue: WalkVenue = MOTOR_VENUE) {
   if (!canStartShowroomWalk(direction, venue)) return;
   walkVenue = venue;
   secondsLeft = 3;
@@ -91,7 +95,12 @@ export function showroomWalkSpeed(
 
   cancelShowroomWalk();
   if (direction === "enter") {
-    showLoader(`Masuk ${walkVenue.name}`, "Menyiapkan galeri kendaraan", "showroom", 650);
+    showLoader(
+      `Masuk ${walkVenue.name}`,
+      walkVenue.id === "pets" ? "Menyiapkan ruang bermain" : "Menyiapkan galeri kendaraan",
+      "showroom",
+      650,
+    );
     const game = useGame.getState();
     if (game.waypoint === walkVenue.waypoint) game.setWaypoint(null);
     game.requestTeleport(walkVenue.roomSpawn);

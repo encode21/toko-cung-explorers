@@ -9,7 +9,11 @@ import { hornModel } from "../src/game/audio/vehicle-horns.ts";
 import { distanceGain } from "../src/game/audio/world-acoustics.ts";
 import * as model from "../src/game/vehicles/model.ts";
 import { workshopObserver, workshopStop } from "../src/game/vehicles/workshop.ts";
-import { rideSpeedLimit, vehiclePerformance } from "../src/game/vehicles/performance.ts";
+import {
+  REVERSE_SPEED,
+  rideSpeedLimit,
+  vehiclePerformance,
+} from "../src/game/vehicles/performance.ts";
 import {
   carDriveInput,
   setCarIgnition,
@@ -154,6 +158,7 @@ function setup() {
     useCarControls,
     setCarIgnition,
     cueRideStarter: (id) => ignition.push(id),
+    REVERSE_SPEED,
     rideSpeedLimit,
     vehiclePerformance,
     connectionId: "me",
@@ -354,6 +359,23 @@ test("only a seated driver can turn the car on and boost, and exit always remove
   api.toggleCarEngine(car);
   assert.equal(controls().vehicleId, null);
   assert.equal(api.vehicleEngineOn(car), true);
+});
+
+test("passengers receive full reverse but ignore packets beyond the host limit", () => {
+  const { api, car, packets } = setup();
+  api.publishVehiclePose(car, car.pose, true);
+  car.occupants[0].connectionId = "driver";
+  const send = (seq, speed) =>
+    api.handleVehiclePose({
+      ...packets[0],
+      driver: "driver",
+      seq,
+      pose: { ...car.pose, speed },
+    });
+  send(1, -6);
+  assert.equal(api.remoteVehiclePose(car).speed, -6);
+  send(2, -6.01);
+  assert.equal(api.remoteVehiclePose(car).speed, -6);
 });
 
 test("passengers follow fresh validated ignition hints without changing the server pose", () => {

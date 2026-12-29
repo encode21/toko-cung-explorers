@@ -2,7 +2,7 @@ import type { RidePose } from "../vehicles/model";
 import { getAudioContext } from "./audio-context";
 import { audioBus, useAudioSettings, worldAudioAudible } from "./audio-manager";
 import { engineLayers } from "./engine-layers";
-import { startEngine } from "./ride-engine";
+import { reverseVoice, startEngine } from "./ride-engine";
 import { rideEngineParams, type RideKind } from "./ride-engine-params";
 import { distanceGain } from "./world-acoustics";
 
@@ -15,14 +15,17 @@ function voice(ctx: AudioContext, kind: RideKind) {
   volume.connect(stereo).connect(audioBus("vehicle"));
   const layers = engineLayers(kind);
   const motor = startEngine(ctx, volume, kind, layers);
+  const reverse = reverseVoice(ctx, volume, kind);
   return {
     kind,
     layers,
     motor,
+    reverse,
     volume,
     stereo,
     stop() {
       motor.stop();
+      reverse.stop();
       volume.disconnect();
       stereo.disconnect();
     },
@@ -83,11 +86,9 @@ export function createNearbyEngines() {
         v.stereo.pan.setTargetAtTime(pan, now, 0.06);
         v.volume.gain.setTargetAtTime(level, now, 0.08);
         const load = Math.max(ride.load, ride.rpm * 0.65);
-        v.motor.tune(
-          rideEngineParams(ride.kind, ride.pose.speed, load, false, ride.rpm),
-          load,
-          now,
-        );
+        const params = rideEngineParams(ride.kind, ride.pose.speed, load, false, ride.rpm);
+        v.reverse.mix(params, ride.pose.speed, now);
+        v.motor.tune(params, load, now);
       }
     },
   };

@@ -10,7 +10,17 @@ import { GBK_ARENAS, GBK_GATES } from "../src/game/world/gbk-layout.ts";
 import { BUILDING_LOTS, RESERVED, buildingBounds } from "../src/game/world/outdoor-layout.ts";
 import { BARN } from "../src/game/barn/model.ts";
 import { PARK_AREAS, PARK_BENCHES, POCKET_PARKS } from "../src/game/world/pocket-parks.ts";
+import { BENCH_SEATS } from "../src/game/world/street-props.ts";
 import { nearSemanggiRamp } from "../src/game/world/semanggi.ts";
+
+test("behind the left cinema lot there is no isolated paving, seating or planter", () => {
+  const inPlaza = (x, z) => Math.abs(x - 344.14) < 3.8 && Math.abs(z + 13.54) < 3.8;
+  for (const { p } of [...POCKET_PARKS.paving, ...POCKET_PARKS.beds, ...POCKET_PARKS.hedges]) {
+    assert.ok(!inPlaza(p[0], p[2]));
+  }
+  for (const seat of [...PARK_BENCHES, ...BENCH_SEATS])
+    assert.ok(!inPlaza(seat.position[0], seat.position[2]), seat.id);
+});
 
 test("planting around the city landmarks never stands on a road, pavement or building", () => {
   assert.ok(POCKET_PARKS.trees.length > 100);

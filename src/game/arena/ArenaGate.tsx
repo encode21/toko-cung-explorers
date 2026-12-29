@@ -2,7 +2,7 @@
 import { CuboidCollider, RigidBody } from "@react-three/rapier";
 import { Text } from "@react-three/drei";
 import { RangeCull } from "../world/RangeCull";
-import { EntryRing } from "../home/EntryRing";
+import { VenueEntrance } from "../venues/VenueEntrance";
 import { gates } from "./gates";
 import { CawangBase } from "./CawangBase";
 
@@ -11,11 +11,11 @@ export default function ArenaGate({ bromo }: { bromo: boolean }) {
 }
 function CalderaGate() {
   const gate = gates[1],
-    [x, y, z] = gate.position;
+    [x, , z] = gate.position;
   return (
     <RangeCull x={x} z={z} range={165}>
-      <EntryRing position={gate.position} groundY={y} label={gate.label + " · Gratis"} hasAction />
-      <RigidBody type="fixed" colliders={false} position={gate.position} rotation-y={Math.PI}>
+      <VenueEntrance site={gate} />
+      <RigidBody type="fixed" colliders={false} position={gate.position} rotation-y={gate.yaw}>
         <CuboidCollider args={[5, 3, 1.7]} position={[0, 2.9, -4.6]} />
         <mesh position={[0, 2, -3.2]}>
           <boxGeometry args={[8, 4, 0.6]} />

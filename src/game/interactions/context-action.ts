@@ -12,14 +12,7 @@ import { GBK_ARENAS } from "@/game/world/gbk-layout";
 import { monasStop, MONAS_LEVELS, useLift, visitMonas } from "@/game/venues/monas-lift";
 import { SITES, siteAt, HABITATS, boardX } from "@/game/venues/layout";
 import { gates } from "@/game/arena/gates";
-import {
-  visitArena,
-  useVisit,
-  exploreArena,
-  openGate,
-  gateReady,
-  visitCommand,
-} from "@/game/venues/store";
+import { useVisit, walkToVenue, gateReady, visitCommand } from "@/game/venues/store";
 import { useSports, ownMatch } from "@/game/venues/sports";
 import { prologContextActions } from "@/game/prolog/guidance";
 import { useProlog } from "@/game/prolog/store";
@@ -38,6 +31,7 @@ import { useHomeDesign } from "@/game/home/design-store";
 import { homeInteractions } from "@/game/home/interaction-layout";
 import { useGang } from "@/game/gang/store";
 import { gangContextActions } from "@/game/gang/context-action";
+import { usePetRide, leaveSaddle } from "@/game/pets/ride";
 import { petContextActions } from "@/game/pets/actions";
 import { barnContextActions } from "@/game/barn/actions";
 import { easyJobsContextActions } from "@/game/easyjobs/actions";
@@ -165,6 +159,21 @@ export function contextActions(): ContextAction[] {
     useFishing.getState().open
   )
     return [];
+  const petRide = usePetRide.getState();
+  if (petRide.look) {
+    const actions: ContextAction[] = [
+      {
+        id: "pet:dismount",
+        label: petRide.target === null ? "Turun" : "Mendarat",
+        title: "Tunggangan",
+        priority: 0,
+        distance: 0,
+        busy: petRide.landing,
+        execute: leaveSaddle,
+      },
+    ];
+    return actions;
+  }
   const skiRide = useJetSki.getState().ride;
   if (skiRide)
     return [
@@ -439,13 +448,15 @@ export function contextActions(): ContextAction[] {
         gate.position,
         2,
         useVisit.getState().busy,
-        () => visitArena(gate, true),
+        () => walkToVenue(gate),
       );
   for (const v of GBK_ARENAS)
-    if (gateReady(v)) add(v.id, "Masuk", v.label, v.position, 2, false, () => exploreArena(v));
+    if (gateReady(v)) add(v.id, "Masuk", v.label, v.position, 2, false, () => walkToVenue(v));
   for (const v of SITES)
     if (gateReady(v))
-      add(v.id, "Beli tiket", v.label, v.position, 2, useVisit.getState().busy, () => openGate(v));
+      add(v.id, "Beli tiket", v.label, v.position, 2, useVisit.getState().busy, () =>
+        walkToVenue(v),
+      );
   const c = d.data?.config,
     i = d.data?.instance;
   if (c && i?.status === "ACTIVE") {

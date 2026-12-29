@@ -2,6 +2,7 @@
 import { ENGKEL_YELLOW } from "@/game/vehicles/engkel";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useFrame } from "@react-three/fiber";
+import { CuboidCollider, RigidBody } from "@react-three/rapier";
 import * as THREE from "three";
 import type { Group } from "three";
 import { useGame } from "@/state/game-store";
@@ -10,7 +11,14 @@ import { BoulevardTrees } from "@/game/world/BoulevardTrees";
 import type { OutdoorPart } from "@/game/world/OutdoorBatch";
 import { Plang } from "@/game/world/Plang";
 import { VehicleModel } from "@/game/traffic/VehicleModel";
-import { FRUIT_TREES, KULI_TRUCK, kuliGuidancePosition, treeReady, type V3 } from "./model";
+import {
+  FRUIT_TREES,
+  KULI_TRUCK,
+  MARKET_TRUCK,
+  kuliGuidancePosition,
+  treeReady,
+  type V3,
+} from "./model";
 import { PasarScene } from "@/game/pasar/PasarScene";
 import { useEasyJobs } from "./store";
 
@@ -138,19 +146,11 @@ const orchard = FRUIT_TREES.map(({ x, z, fruit }, i): OutdoorPart => ({
   color: fruit === "Mangga" ? "#a8c06f" : "#92ae80",
 }));
 
-const crate = (
-  <mesh castShadow>
-    <boxGeometry args={[0.6, 0.45, 0.5]} />
-    <meshStandardMaterial color="#c8a063" />
-  </mesh>
-);
-
 export function EasyJobsScene() {
   const pickedAt = useEasyJobs((s) => s.pickedAt),
     kuli = useEasyJobs((s) => s.kuli),
     [now, setNow] = useState(Date.now);
-  const carried = useRef<Group>(null),
-    marker = useRef<Group>(null);
+  const marker = useRef<Group>(null);
   useEffect(() => {
     const t = setInterval(() => setNow(Date.now()), 1000);
     return () => clearInterval(t);
@@ -158,16 +158,7 @@ export function EasyJobsScene() {
   const muted = useGame((s) => s.guidanceMuted);
   const guidance = useWorldGuidanceTarget();
   const target = kuli ? kuliGuidancePosition(kuli) : null;
-  const player = useRef<THREE.Object3D | null>(null);
-  useFrame(({ clock, scene }) => {
-    if (carried.current) {
-      carried.current.visible = !!kuli?.carrying;
-      // Follow the live avatar every frame; `playerPos` only syncs ~7x/s and made the crate stutter.
-      if (!player.current?.parent) player.current = scene.getObjectByName("Player") ?? null;
-      if (player.current) player.current.getWorldPosition(carried.current.position);
-      else carried.current.position.fromArray(useGame.getState().playerPos);
-      carried.current.position.y += 0.75;
-    }
+  useFrame(({ clock }) => {
     if (marker.current) marker.current.position.y = 0.06 + Math.sin(clock.elapsedTime * 4) * 0.03;
   });
   return (
@@ -177,9 +168,17 @@ export function EasyJobsScene() {
       {FRUIT_TREES.map((t) => (
         <FruitTree key={t.id} {...t} ready={treeReady(pickedAt[t.id], now)} />
       ))}
-      {/* Truk logistik yang mengirim kebutuhan pasar; kuli bongkar karung dari baknya. */}
-      {/* Parked nose to the west, tailgate on the pickup point facing the stalls. */}
-      <group position={[KULI_TRUCK[0] - 2.2, 0, KULI_TRUCK[2]]} rotation-y={-Math.PI / 2}>
+      <RigidBody
+        name="MarketTruck"
+        type="fixed"
+        colliders={false}
+        position={MARKET_TRUCK.position}
+        rotation={[0, MARKET_TRUCK.yaw, 0]}
+      >
+        <CuboidCollider
+          args={MARKET_TRUCK.collision.half}
+          position={[0, MARKET_TRUCK.collision.centerY, 0]}
+        />
         <VehicleModel kind="truck" emptyBed cargoOpen color={ENGKEL_YELLOW} />
         {[-0.35, 0.35].map((x) =>
           [-2.44, -1.84].map((z) => (
@@ -189,11 +188,11 @@ export function EasyJobsScene() {
             </mesh>
           )),
         )}
-      </group>
+      </RigidBody>
       <Plang
         mode="post"
         text="LOGISTIK PASAR · JADI KULI"
-        position={[KULI_TRUCK[0] + 2.4, 0, KULI_TRUCK[2] - 2.5]}
+        position={[KULI_TRUCK[0] - 3.3, 0, KULI_TRUCK[2] - 1.6]}
         size={0.25}
         board="#3f5a35"
         twoSided
@@ -206,9 +205,6 @@ export function EasyJobsScene() {
           </mesh>
         </group>
       )}
-      <group ref={carried} visible={false}>
-        {crate}
-      </group>
     </group>
   );
 }

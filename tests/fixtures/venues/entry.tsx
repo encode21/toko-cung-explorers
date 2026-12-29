@@ -2,7 +2,6 @@ import { WorldMap } from "@/ui/minimap/WorldMap";
 import { useGang } from "@/game/gang/store";
 import type { GangData } from "@/game/gang/model";
 import { GameModal } from "@/ui/game-ui/GamePanel";
-import { LandscapeOrientationGuard } from "@/ui/game-ui/LandscapeOrientationGuard";
 import { MountainHud } from "@/ui/hud/MountainHud";
 import { boardHelicopter, landHelicopter, useMountain } from "@/game/mountain/store";
 import { CITY_HELIPAD, MOUNTAIN_HELIPAD, type WorldLocation } from "@/game/mountain/model";
@@ -57,6 +56,8 @@ import { useNet } from "@/net/net-store";
 import { useChannels } from "@/net/channel-store";
 import { useControls } from "@/game/player/control-state";
 import { contextActions } from "@/game/interactions/context-action";
+import { buildingWalkSpeed } from "@/game/interactions/building-walk";
+import { Vector3 } from "three";
 import { SpendingNotice } from "@/ui/hud/SpendingNotice";
 import { showSpending } from "@/state/spending";
 import { receiveTicket } from "@/game/traffic/police";
@@ -66,7 +67,7 @@ import { ActionDock } from "@/ui/hud/ActionDock";
 import "@/ui/hud/mobile-controls.css";
 import VenueScene from "@/game/venues/VenueScene";
 import { basketballCamera } from "@/game/venues/basketball-motion";
-import { SITES, racketCamera } from "@/game/venues/layout";
+import { SITES, racketCamera, venueWalkTarget, type ALL_SITES } from "@/game/venues/layout";
 import { GBK_ARENAS } from "@/game/world/gbk-layout";
 import { sportMessage, useSports } from "@/game/venues/sports";
 import { footballCamera } from "@/game/venues/football-motion";
@@ -150,6 +151,32 @@ function PhysicsCheck({ v }) {
   });
   return null;
 }
+// This fixture has no Player body. Exercise the start and arrival frames explicitly.
+function enterVenue(v: (typeof ALL_SITES)[number]) {
+  useGame.setState({
+    playerPos: v.returnPoint,
+    playerGrounded: true,
+    pendingTeleport: null,
+    overlay: "none",
+  });
+  const enter = contextActions().find((a) => a.id === v.id);
+  if (!enter) throw Error("Missing door " + v.key);
+  enter.execute();
+  const move = new Vector3();
+  const [x, , z] = v.returnPoint;
+  const speed = buildingWalkSpeed({ x, z }, 1 / 60, move, true);
+  const target = venueWalkTarget(v);
+  if (
+    speed <= 0 ||
+    move.dot(new Vector3(target[0] - x, 0, target[2] - z)) <= 0 ||
+    useGame.getState().pendingTeleport ||
+    useVisit.getState().gate
+  )
+    throw Error("Expected a walk before admission at " + v.key);
+  useGame.setState({ playerPos: [target[0], target[1] + 0.83, target[2]] });
+  buildingWalkSpeed({ x: target[0], z: target[2] }, 1 / 60, move, true);
+}
+
 function render(key: string, mode = "scene") {
   const v = SITES.find((s) => s.key === key);
   document.body.dataset.ready = "";
@@ -161,11 +188,8 @@ function render(key: string, mode = "scene") {
         recoverVisit();
         if (useGame.getState().pendingTeleport !== prev.returnPoint) throw new Error("Wrong exit");
       }
-      useGame.setState({ playerPos: v.returnPoint, pendingTeleport: null, overlay: "none" });
       useWarung.setState({ data: { warung: { cash: key === "ragunan" ? 16040104 : 16093804 } } });
-      const gate = contextActions().find((a) => a.id === v.id);
-      if (!gate) throw new Error("No interaction at " + key);
-      gate.execute();
+      enterVenue(v);
     } else if (mode === "scene") {
       arrive({ venue: v.key, visitId: key, courts: v.courts });
       if (useGame.getState().pendingTeleport !== v.spawn) throw new Error("Wrong spawn");
@@ -397,8 +421,12 @@ function showWorkshop(
   useMobility.setState({ vehicles: [vehicle], error: "" });
   syncDamage([vehicle]);
   root.render(
-    // Keep the viewport mounted when opening Garage. Game UI lives inside it.
-    <div className="world-viewport" data-compact={window.innerHeight < 500}>
+    // Match render("garage"): keep the portal host mounted while replacing the workshop.
+    <div
+      className="world-viewport game-ui"
+      data-game-ui-root
+      data-compact={window.innerHeight < 500}
+    >
       <Canvas
         key={`workshop-${index}-${driving}-${healthy}-${vehicle.model}`}
         camera={{ fov: 53 }}
@@ -425,9 +453,7 @@ function showWorkshop(
           </Physics>
         </Suspense>
       </Canvas>
-      <LandscapeOrientationGuard>
-        <WorkshopHud />
-      </LandscapeOrientationGuard>
+      <WorkshopHud />
     </div>,
   );
 }
@@ -532,10 +558,7 @@ async function travelCheck() {
   recoverVisit();
   await travel("kota");
   for (const v of GBK_ARENAS) {
-    useGame.setState({ playerPos: v.returnPoint, pendingTeleport: null, overlay: "none" });
-    const enter = contextActions().find((a) => a.id === v.id);
-    if (!enter) throw Error("Missing door " + v.key);
-    enter.execute();
+    enterVenue(v);
     if (
       useGame.getState().pendingTeleport !== v.spawn ||
       useVisit.getState().visit ||

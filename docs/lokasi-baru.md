@@ -12,10 +12,23 @@ Contoh penerapan ada di [Kepulauan Seribu](kepulauan-seribu.md).
 4. Tambahkan penanganan di [applyResume](../src/game/player/resume.ts). Validasi tiga angka posisi, batas peta, ketinggian, dan ruang bagi karakter. Pakai koordinat pusat kapsul pemain. Selesaikan pemuatan area sebelum menempatkan pemain. Jangan menimpa spawn prolog, dungeon, atau kunjungan aktif yang diatur server.
 5. Pilih posisi aman terdekat saat titik terakhir berada di kendaraan, kursi, air, atau benda yang dapat berpindah. Hindari mengambil alih kursi atau memulihkan sewa yang sudah berakhir. Alihkan koordinat rusak ke titik cadangan lokasi.
 6. Tambahkan catatan lokasi, tes, dan [catatan rilis](catatan-rilis.md). Jalankan perubahan server dan game bersama saat rilis. Pastikan pemain versi lama tetap mendapat titik masuk yang aman.
+7. Untuk bangunan dengan lingkaran kuning, ikuti [standar pintu otomatis](../style-game.md#pintu-bangunan-dan-lingkaran-kuning). Uji langkah menuju ambang tanpa menekan tombol aksi di desktop dan perangkat sentuh. Pastikan posisi pulang dan posisi yang dipulihkan tidak memicu masuk ulang.
 
 ## Bioskop Cung, Cung Arcade, dan Cung Bowling
 
 Ketiganya memakai koordinat Jakarta yang sudah tersimpan di lokasi server `city`. Saat masuk atau melanjutkan permainan, [pemilih lokasi](../src/game/engine/use-scene-travel.ts) memeriksa posisi tujuan lewat [hallAt](../src/game/entertainment/layout.ts). Di luar gedung cukup muat fasad dan penghalang gedung. Di dalam, muat hanya ruangan tujuan selama layar perpindahan tampil. Jika posisi lama terhalang perabot, gunakan `roomSpawn`. Saat keluar atau jika pemuatan gagal, gunakan `cityReturn` di trotoar. Jaga kedua titik di luar jangkauan lingkaran agar pemain tidak langsung berpindah kembali.
+
+## Cung Pet House
+
+Lokasi bebas `pets` memakai bekas Kopi Tetangga di sebelah Toko Cung. Lingkaran masuk ada di (-23,15 / 0,895 / 6,885). Pintu geser terbuka saat pemain mendekat. Berjalan kaki ke lingkaran kuning untuk melewati pintu secara otomatis, baik di desktop maupun perangkat sentuh. Atrium satu lantai berpusat di (4600 / 0 / 4600) dengan radius dinding 17,6 m dan plafon 9,2 m. Pemain kembali lewat pintu selatan. Server menyimpan posisi per akun melalui pose biasa. Klien memulihkan posisi berjalan di lantai yang aman. Titik di dalam pajangan, di udara, atau di luar ruangan kembali ke (4600 / 0,83 / 4611,65). Jalankan pembaruan layanan lebih dulu agar posisi, pembelian pet, dan makanan di area yang diperluas dikenali hingga radius 19 m.
+
+Rilis layanan dengan migrasi `2027_01_16_100000_expand_world_pet_collection` sebelum klien. Harga dan kepemilikan berasal dari layanan. Oyen memakai ID lama dan tetap tersedia lewat sistem adopsi.
+
+Atrium memuat pajangan dan model hanya saat pemain masuk. Gunakan `zones`, `eggX`, dan `retailDisplays` di `src/game/pets/layout.ts` untuk menyelaraskan posisi model, interaksi dan lorong. Setiap telur membuka jenis pet yang sesuai. Lima habitat dan toko berbagi enam sisi atrium. Sisi ketujuh untuk pintu geser menuju kota, dengan lingkaran keluar di (4600 / 0,83 / 4614,6) dan ambang di (4600 / 0,83 / 4616,5). Pemain yang keluar di lorong aman depan dua rak bisa kembali ke posisi belanja terakhir. Rak di sebelah kanan pintu membuka Makanan atau Perabot, sedangkan meja Mira membuka katalog. Lingkaran keluar tetap bebas dari aksi belanja.
+
+Jalankan migrasi layanan `2027_01_18_100000_create_world_pet_food_purchases.php` sesudah migrasi koleksi dan sebelum merilis klien toko. Aksi `pets.buyFood` memeriksa lokasi, akun, harga satuan dan jumlah 1–99. Ulangi permintaan yang terputus dengan `requestId` yang sama. Jika `foodStock` belum tersedia, pembelian makanan dinonaktifkan. Semua pet peliharaan memakai stok bersama. Saat `useStock` aktif dan stok sudah habis di perangkat lain, muat ulang tanpa mendebit uang. Saat stok terlihat kosong, pemain tetap bisa membayar satu porsi seperti biasa. Adopsi Oyen tidak berubah.
+
+Perabot memakai katalog harga dan aksi `home.buy` yang sama dengan Atur rumah. Pembelian menambah inventori tanpa mengubah penempatan di rumah. Cek posisi interaksi dan geometri dengan `node --import tsx --test tests/pet-house.test.mjs`.
 
 ## Perilaku saat masuk kembali
 

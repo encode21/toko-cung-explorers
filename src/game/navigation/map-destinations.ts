@@ -1,3 +1,4 @@
+import { PET_DESTINATION } from "@/game/pets/layout";
 import { MALL_STOP } from "@/game/mall/layout";
 import { HALLS } from "../entertainment/layout";
 import { SPEEDBOAT_DOCKS } from "@/game/seribu/speedboat-docks";
@@ -77,6 +78,7 @@ export type WaypointId =
   | "venue-helicopter"
   | "venue-club"
   | typeof SHOWROOM_WAYPOINT
+  | typeof PET_DESTINATION.id
   | typeof NIAGA_WAYPOINT
   | "venue-concert"
   | "venue-nelayan"
@@ -274,6 +276,12 @@ export const MAP_DESTINATIONS: MapDestination[] = [
     icon: "truck",
     position: NIAGA_VENUE.entry.marker,
     marker: [NIAGA_LOT.x, NIAGA_LOT.z],
+  },
+  {
+    ...PET_DESTINATION,
+    detail: "Temukan teman baru di sebelah Toko Cung.",
+    icon: "store",
+    marker: [-18, 5],
   },
   ...VENUE_DESTINATIONS.map((v): MapDestination => ({ ...v, icon: "music" })),
   {

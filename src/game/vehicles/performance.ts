@@ -1,6 +1,9 @@
 import type { VehicleKind } from "./definitions";
 import type { MotorcycleModel } from "./motorcycles";
 
+// Shared with the reverse gear curve and the multiplayer pose validator (m/s).
+export const REVERSE_SPEED = 6;
+
 // Normal top speeds in km/h (Cung Motor references in docs/kecepatan-kendaraan.md).
 // Initial pull in m/s² remains tuned for the game.
 // Only Sport cars have a 10 km/h reserve for NOS.

@@ -16,6 +16,8 @@ export type VenueWindow = Window & {
     bodyKitFees: number[];
     failPayment?: boolean;
     failInstall?: boolean;
+    holdConfirmation?: boolean;
+    confirm?: () => void;
     stopped?: unknown;
     shutter?: number;
     dented?: boolean;
@@ -42,6 +44,16 @@ const paints = (
     ["putih", "Putih", "#ffffff", 15000],
   ] as const
 ).map(([id, name, color, price]) => ({ id, name, color, price }));
+// Keep an in-flight write pending until the browser has exercised the exit shortcut.
+async function waitForConfirmation(shop: NonNullable<VenueWindow["serviceTest"]>) {
+  if (!shop.holdConfirmation) return;
+  shop.holdConfirmation = false;
+  await new Promise<void>((resolve) => {
+    shop.confirm = resolve;
+  });
+  delete shop.confirm;
+}
+
 export async function worldRequest(action: string, body: VenueRequest) {
   const shop = (window as VenueWindow).serviceTest;
   if (shop && action === "garasi") {
@@ -87,7 +99,7 @@ export async function worldRequest(action: string, body: VenueRequest) {
   if (shop && action === "mobility" && body.action === "vehicle-repair") {
     if (shop.failPayment) throw Error("Kas usaha tidak cukup untuk servis.");
     shop.payments.push([body.vehicleId, body.damageAt, body.repairFee]);
-    await new Promise((resolve) => setTimeout(resolve, 300));
+    await waitForConfirmation(shop);
     shop.cash -= shop.vehicle.damage!.fee;
     shop.vehicle = { ...shop.vehicle, damage: null, repairedAt: 11 };
     return {
@@ -103,7 +115,7 @@ export async function worldRequest(action: string, body: VenueRequest) {
       throw Error("Biaya armor berubah.");
     if (shop.failPayment || shop.cash < armorPrice)
       throw Error("Kas usaha tidak cukup untuk armor.");
-    await new Promise((resolve) => setTimeout(resolve, 300));
+    await waitForConfirmation(shop);
     shop.armorOrders.push([vehicleId, armorFee]);
     if (!shop.vehicle.armor) shop.cash -= armorPrice;
     shop.vehicle = { ...shop.vehicle, armor: true };
@@ -132,7 +144,7 @@ export async function worldRequest(action: string, body: VenueRequest) {
     if (!paint && paintId !== "stock") throw Error("Cat tidak tersedia.");
     if (paintFee !== (shop.owned.includes(paintId) ? 0 : (paint?.price ?? 0)))
       throw Error("Biaya cat berubah.");
-    await new Promise((resolve) => setTimeout(resolve, 300));
+    await waitForConfirmation(shop);
     if (paintFee) {
       shop.owned.push(paintId);
       shop.cash -= paintFee;
@@ -171,7 +183,7 @@ export async function worldRequest(action: string, body: VenueRequest) {
       tuning.plateTheme = shop.vehicle.tuning.plateTheme;
       if (shop.vehicle.tuning.plateRearOnly) tuning.plateRearOnly = true;
     }
-    await new Promise((resolve) => setTimeout(resolve, 300));
+    await waitForConfirmation(shop);
     if (typeof body.bodyKitFee === "number") {
       shop.bodyKitFees.push(body.bodyKitFee);
       shop.cash -= body.bodyKitFee;

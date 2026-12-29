@@ -1,0 +1,173 @@
+.pet-book {
+  height: min(530px, calc(100% - 20px));
+}
+.pet-catalog {
+  display: grid;
+  grid-template-columns: minmax(162px, 31%) minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr) auto;
+  gap: 9px;
+  overflow: hidden;
+}
+.pet-index {
+  grid-row: 1/3;
+  overflow: auto;
+  scrollbar-width: thin;
+  padding-right: 4px;
+}
+.pet-index button {
+  color: #643e31;
+  width: 100%;
+  background: #fcf4e9;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-height: 55px;
+  padding: 6px 9px;
+  border-radius: 16px;
+  margin-bottom: 5px;
+  border: 2px solid transparent;
+  text-align: left;
+  cursor: pointer;
+}
+.pet-index button[aria-pressed="true"] {
+  border-color: #37bcd3;
+  background: #e0f7f8;
+  color: #105970;
+}
+.pet-index button > span {
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  width: 35px;
+  height: 35px;
+  flex: none;
+}
+.pet-index button > div {
+  min-width: 0;
+  flex: 1;
+}
+.pet-index strong,
+.pet-index small {
+  display: block;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.pet-index strong {
+  font-size: 14px;
+}
+.pet-index small {
+  font-size: 12px;
+}
+.pet-show {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  padding: 10px 14px;
+  border-radius: 18px;
+}
+.pet-show-title,
+.pet-ages,
+.pet-buy,
+.pet-buy .game-button {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.pet-show-title {
+  justify-content: space-between;
+  font-size: clamp(15px, 2.3vw, 23px);
+  color: #603f33;
+}
+.pet-show-title span {
+  font-size: 12px;
+  font-weight: 800;
+  padding: 4px 10px;
+  background: white;
+  border-radius: 99px;
+}
+.pet-stage {
+  position: relative;
+  min-height: 0;
+  min-width: 0;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .pet-stage[data-hatched] canvas {
+    animation: pet-hatch 0.66s ease-out;
+  }
+  @keyframes pet-hatch {
+    0% {
+      transform: scale(0.45);
+      opacity: 0.2;
+    }
+    60% {
+      transform: scale(1.17);
+    }
+    100% {
+      transform: scale(1);
+    }
+  }
+}
+.pet-stage:before {
+  content: "";
+  position: absolute;
+  inset: 76% 25% 6%;
+  background: radial-gradient(ellipse, #6d535536, transparent 68%);
+}
+.pet-ages {
+  justify-self: center;
+  background: #ffffffb8;
+  padding: 3px;
+  border-radius: 20px;
+  gap: 1px;
+}
+.pet-ages button {
+  min-width: 46px;
+  cursor: pointer;
+  min-height: 38px;
+  border-radius: 18px;
+  font-weight: 750;
+  color: #704536;
+  padding: 0 clamp(5px, 1vw, 13px);
+  border: none;
+  background: transparent;
+}
+.pet-ages button[aria-pressed="true"] {
+  background: #ffe09b;
+  color: #69401f;
+}
+.pet-buy {
+  padding: 3px 2px;
+  gap: 8px;
+}
+.pet-buy > span {
+  flex: 1;
+  line-height: 1.35;
+  font-size: 13px;
+  font-weight: 600;
+}
+.pet-book .pet-buy .game-button {
+  justify-content: center;
+  min-width: 92px;
+  min-height: 44px;
+  padding: 4px 15px;
+}
+@media (max-height: 430px) {
+  .pet-catalog {
+    padding: 7px;
+    gap: 5px;
+  }
+  .pet-show {
+    padding: 6px 10px;
+  }
+  .pet-buy > span {
+    font-size: 12px;
+  }
+  .pet-book .pet-buy .game-button {
+    padding: 3px 9px;
+  }
+  .pet-index button {
+    min-height: 50px;
+  }
+}

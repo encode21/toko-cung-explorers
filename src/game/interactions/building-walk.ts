@@ -3,6 +3,7 @@ import { useWorldEditor } from "@/game/editor/store";
 import { ENTRY_RING_RADIUS } from "@/game/home/model";
 import { useMobility } from "@/game/mobility/store";
 import { localOnFoot } from "@/game/pets/on-foot";
+import { usePetRide } from "@/game/pets/ride";
 import { useControls } from "@/game/player/control-state";
 import { resetTouchDrive } from "@/game/player/touch-drive";
 import type { Vec3 } from "@/game/world/layout";
@@ -51,6 +52,7 @@ function passageAvailable() {
     !hud.sheet &&
     !hud.principalPanel &&
     !useMobility.getState().flying &&
+    !usePetRide.getState().look &&
     localOnFoot()
   );
 }

@@ -1,3 +1,6 @@
+import { Feather } from "lucide-react";
+import { usePetRide, hasWings } from "@/game/pets/ride";
+import { decodePet } from "@/game/pets/model";
 import { useCinemaIntro } from "@/game/entertainment/cinema-intro";
 import { useJetSki } from "@/game/seribu/jet-ski-ride";
 import { talk } from "@/game/voice/vehicle-voice";
@@ -81,6 +84,9 @@ export function MobileControls() {
   const landed = useFishing((s) => s.revealStarted !== null);
   const surface = useRef<HTMLDivElement>(null);
   const moveZone = useRef<HTMLDivElement>(null);
+  const petRide = usePetRide();
+  const wingedPet = petRide.look && hasWings(decodePet(petRide.look).kind);
+  const petJump = wingedPet ? (petRide.target === null ? "Terbang" : "Naik") : null;
   const jumpBtn = useRef<HTMLDivElement>(null);
   const punchBtn = useRef<HTMLButtonElement>(null);
   const lookZone = useRef<HTMLDivElement>(null);
@@ -587,7 +593,7 @@ export function MobileControls() {
                   ? "Terbang naik"
                   : fishing
                     ? fishingLabel
-                    : "Loncat"
+                    : (petJump ?? "Loncat")
           }
           className="mobile-action-disc pointer-events-none absolute z-40 inline-flex items-center justify-center touch-none"
           style={{
@@ -604,6 +610,13 @@ export function MobileControls() {
               <FishingActionIcon pull={pull} />
               {fishingError ? <span>Coba lagi</span> : pull && <span>Tarik</span>}
             </>
+          ) : petJump ? (
+            <span
+              style={{ display: "grid", justifyItems: "center", fontSize: 12, fontWeight: 800 }}
+            >
+              <Feather aria-hidden size={22} />
+              {petJump}
+            </span>
           ) : (
             <ArrowBigUp fill="currentColor" strokeWidth={1} aria-hidden />
           )}

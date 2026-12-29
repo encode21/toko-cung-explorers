@@ -1,0 +1,237 @@
+import { Group, MathUtils } from "three";
+import type { CatPose } from "./cat-rig";
+import { Pieces, disposeParts, petHeart } from "./pieces";
+import { dragonBody, dragonHead, dragonTail, dragonWings, midnight } from "./dragon";
+import { coat, cream, furBody, furHead, furTail, type Furry } from "./fur";
+
+type Kind = Furry | "naga";
+const sides = [-1, 1];
+
+function leg(body: Group, kind: Kind, height: number, cat: boolean, side: number, front: boolean) {
+  const dragon = kind === "naga";
+  const fur = dragon ? midnight : coat[kind],
+    upper = new Pieces(),
+    lower = new Pieces();
+  const x = side * (cat ? 0.122 : 0.135),
+    z = (front ? 1 : -1) * (dragon ? 0.346 : cat ? 0.202 : 0.288);
+  const footY = dragon ? 0.047 : 0.053,
+    length = (height - footY) * (front ? 0.524 : 0.555);
+  const width = cat ? 0.084 : front ? 0.094 : 0.115;
+  upper.loft(
+    fur,
+    [
+      [0, width * 1.35, 0, 0, 0],
+      [0, width * 0.667, 0, width * 0.882, width * 1.21],
+      [0, -0.041, 0, width, width * 1.348],
+      [0, -length * 0.692, 0.007, width * 0.75, width * 0.827],
+      [0, -length, 0, 0.058, 0.059],
+      [0, -length - 0.048, 0, 0, 0],
+    ],
+    10,
+  );
+  if (dragon) {
+    for (let j = 0; j < 3; j++) {
+      const r = 0.039 - 0.006 * j;
+      upper.box(
+        j === 1 ? "#5dffff" : "#449bfd",
+        [side * (width - 0.002), -0.014 - 0.047 * j, j === 1 ? 0.052 : 0],
+        [0.012, r, r],
+        0.001,
+        [0.755, 0, 0],
+      );
+    }
+  }
+  const thigh = upper.attach(body, [x, 0, z]);
+  const sock = dragon ? midnight : cream;
+  lower.loft(
+    fur,
+    [
+      [0, 0.046, 0, 0, 0],
+      [0, 0.001, 0, 0.06, 0.063],
+      [0, -length * 0.462, front ? 0.01 : -0.029, 0.047, 0.051],
+      [0, -length, 0, 0.04, 0.046],
+    ],
+    10,
+  );
+  if (!dragon)
+    lower.loft(
+      sock,
+      [
+        [0, -length * 0.52, front ? 0.011 : -0.029, 0.048, 0.052],
+        [0, -length * 0.841, 0, 0.056, 0.052],
+        [0, -length, 0, 0.054, 0.047],
+      ],
+      10,
+    );
+  else if (front)
+    for (const a of [0.65, 0.79])
+      lower.tube("#3cc4da", [0, -length * a, 0.005], 0.048, 0.046, 0.014, [-0.36, 0, 0], 10);
+  const foot = new Pieces();
+  foot.ball(sock, [0, 0, 0.021], [0.066, footY, 0.084]);
+  for (const j of [-1, 0, 1])
+    foot.ball(sock, [j * 0.037, -0.012, 0.079 - Math.abs(j) * 0.011], [0.029, 0.032, 0.041]);
+  const shin = lower.attach(thigh, [0, -length, 0]);
+  const paw = foot.attach(shin, [0, -length, 0]);
+  paw.name = (front ? "Front" : "Rear") + (side > 0 ? "Left" : "Right") + "Paw";
+  return { thigh, shin, paw, front, side, length, footY, z };
+}
+
+function wear(b: Pieces, dragon: boolean, cat: boolean, mounted: boolean, accessory: number) {
+  if (accessory > 1) {
+    const y = dragon ? 0.304 : cat ? 0.128 : 0.188,
+      z = dragon ? 0.4 : cat ? 0.26 : 0.322;
+    const r = dragon ? 0.178 : 0.208,
+      red = accessory === 3;
+    b.ring(red ? "#ed304c" : "#09a899", [0, y, z], r, red ? 0.038 : 0.027, [1.254, 0, 0]);
+    if (red)
+      b.plume(
+        "#ed304c",
+        [0, y - 0.047, z + r],
+        [0, y - 0.123, z + r + 0.027],
+        [0.063, y - 0.216, z + r + 0.035],
+        0.081,
+        0.31,
+        [1, 0, 0],
+      );
+    b.ball("#ffca49", [0, y - 0.085, z + r + 0.018], [0.042, 0.045, 0.029]);
+  }
+  if (mounted) {
+    b.box("#994539", [0, 0.235, -0.072], [0.442, 0.136, 0.44], 0.052);
+    b.box("#522f3b", [0, 0.291, -0.072], [0.407, 0.093, 0.416], 0.043);
+    for (const i of sides) {
+      b.box("#f9bf52", [i * 0.201, 0.22, -0.072], [0.046, 0.076, 0.429], 0.021);
+      b.ball("#ffcd55", [i * 0.21, 0.212, 0.107], [0.045, 0.05, 0.047]);
+    }
+  }
+}
+
+export function quadrupedRig(
+  kind: Kind,
+  stage: number,
+  accessory: number,
+  mounted: boolean,
+  size: number,
+) {
+  const dragon = kind === "naga",
+    cat = kind === "oyen" || kind === "persia",
+    baby = (3 - stage) / 3;
+  const height = dragon ? 0.575 : cat ? 0.322 : 0.449;
+  const root = new Group(),
+    pivot = new Group(),
+    b = new Pieces();
+  root.scale.setScalar(size);
+  root.add(pivot);
+  if (dragon) dragonBody(b, mounted);
+  else furBody(b, kind, cat);
+  wear(b, dragon, cat, mounted, accessory);
+  const body = b.attach(pivot, [0, height, 0]);
+  const { head, eyes } = dragon ? dragonHead(body) : furHead(body, kind, cat, stage);
+  head.scale.setScalar(1 + baby * 0.139);
+  const { tail, tip } = dragon ? dragonTail(body) : furTail(body, kind, cat);
+  const wings = dragon && mounted ? dragonWings(body) : [];
+  const legs = sides.flatMap((i) => [
+    leg(body, kind, height, cat, i, true),
+    leg(body, kind, height, cat, i, false),
+  ]);
+  const showHeart = petHeart(root, height + (dragon ? 1.15 : 1), 0.18);
+  let phase = 0,
+    pace = 0,
+    air = 0;
+  return {
+    root,
+    body,
+    saddleHeight: 0.338,
+    dispose: () => disposeParts(root),
+    animate(t: number, dt: number, { speed, sit, roll, happy }: CatPose, flying = false) {
+      const dtSafe = Math.min(dt, 0.08);
+      pace = MathUtils.damp(pace, Math.abs(speed) / root.scale.x, 14, dtSafe);
+      air = MathUtils.damp(air, flying && wings.length ? 1 : 0, 7, dtSafe);
+      const running = Math.min(1, pace * 0.35),
+        moving = Math.min(1, pace * 2) * (1 - air);
+      const rest = 1 - moving,
+        nap = sit * rest * (1 - air);
+      // Alternate diagonal pairs in a trot and gather both hind legs for a bound at speed.
+      const bound = MathUtils.smoothstep(pace, 2.2, 5.5);
+      const reach = height * (0.228 + 0.302 * running) * moving;
+      phase =
+        (phase + dtSafe * Math.min(26, (Math.PI * pace) / Math.max(0.08, 2 * reach)) * moving) %
+        (Math.PI * 2);
+      const bounce = (1 - bound) * Math.sin(phase) ** 2 + bound * (0.5 + 0.5 * Math.sin(phase));
+      const breath = Math.sin(t * 2.93);
+      const spin = MathUtils.smoothstep(roll, 0, 1) * 2 * Math.PI;
+      pivot.rotation.z = spin;
+      pivot.position.y = height * (1 - Math.cos(spin));
+      const happyHop = happy < 0.75 ? 0.16 * Math.abs(Math.sin(happy * 8.38)) : 0;
+      const y =
+        height +
+        0.006 * breath +
+        height * (0.059 + 0.092 * bound) * moving * bounce -
+        height * (cat ? 0.143 : 0.294) * nap;
+      body.position.y = y + happyHop + air * (0.061 + 0.063 * Math.sin(t * 5));
+      body.rotation.x =
+        -(cat ? 0.188 : 0.367) * nap +
+        0.063 * air +
+        moving * (0.032 * Math.sin(2 * phase) + 0.115 * bound * Math.cos(phase));
+      body.rotation.y = 0.048 * moving * Math.sin(phase);
+      body.scale.y = 1 + 0.012 * breath * rest;
+      head.rotation.y = (mounted ? 0.047 : 0.218) * rest * Math.sin(1.61 * t);
+      head.rotation.z = 0.075 * rest * Math.cos(t * 1.78);
+      head.rotation.x =
+        (cat ? 0.149 : 0.275) * nap +
+        0.041 * breath +
+        0.083 * moving * Math.sin(phase * 2 - 0.67) -
+        0.078 * air;
+      eyes.scale.y = 1 - 0.97 * Math.max(0, 1 - Math.abs(((t + 0.42) % 3.91) - 1.566) / 0.084);
+      const wag = dragon ? 2.22 : cat ? 3.13 : 6.4;
+      tail.rotation.y =
+        (dragon ? 0.265 : cat ? 0.342 : 0.531) * Math.sin(wag * t) +
+        moving * 0.142 * Math.sin(phase) +
+        (cat ? nap * 0.88 : 0);
+      tail.rotation.x =
+        (dragon
+          ? 0.161
+          : cat
+            ? 0.672
+            : kind === "shiba"
+              ? stage === 3
+                ? 0.308
+                : -0.435
+              : -0.219) +
+        0.128 * Math.sin(t * 3) -
+        moving * (dragon ? 0.218 : 0.323) +
+        nap * (cat ? -0.88 : 0.34);
+      tip.rotation.y = 0.295 * Math.sin(t * wag - 0.774);
+      tip.rotation.x = 0.135 * Math.sin(t * 3 - 1.051) + air * 0.16;
+      for (const { thigh, shin, paw, front, side, length, footY, z } of legs) {
+        const step = phase + (front ? 0 : Math.PI) + (side === 1 ? Math.PI - 2.477 * bound : 0);
+        const lift = Math.max(0, Math.sin(step));
+        const stride = -Math.cos(step) * reach;
+        // Solve each knee in the plane of travel, compensating for spine pitch at the hip.
+        const down =
+          (y - z * Math.sin(body.rotation.x) - footY) / body.scale.y -
+          0.29 * height * lift * moving;
+        const forward = stride + nap * (front ? 0.03 : 0.164) + (front ? 0.014 : -0.02);
+        const bend =
+          Math.acos(MathUtils.clamp(Math.hypot(down, forward) / (2 * length), 0, 1)) *
+          (front ? 1 : -1);
+        const angle = -Math.atan2(forward, down) + bend - body.rotation.x;
+        thigh.rotation.x = MathUtils.lerp(angle, front ? 0.236 : 1.18, air);
+        shin.rotation.x = MathUtils.lerp(-2 * bend, front ? 0.857 : -0.506, air);
+        // Keep the sole flat through stance, then fold the paw during recovery.
+        paw.rotation.x = MathUtils.lerp(
+          -body.rotation.x - thigh.rotation.x - shin.rotation.x + 0.5 * lift * moving,
+          -0.44,
+          air,
+        );
+      }
+      wings.forEach((wing, j) => {
+        const i = j === 0 ? -1 : 1;
+        wing.visible = air > 0.015;
+        wing.scale.setScalar(air * 1.36);
+        wing.rotation.y = i * ((1 - air) * 1.14 + 0.148 * Math.sin(t * 5 + 0.882));
+        wing.rotation.z = i * (0.166 + 0.697 * Math.sin(t * 5));
+      });
+      showHeart(t, happy);
+    },
+  };
+}

@@ -15,8 +15,8 @@ import {
   type UsahaKind,
   type UsahaSnapshot,
 } from "@/game/usaha/model";
+import { startUsahaEntry } from "@/game/usaha/entrance";
 import {
-  enterUsaha,
   exitUsaha,
   openUsahaPanel,
   resetUsahaRoom,
@@ -391,7 +391,7 @@ export function UsahaHud() {
               aria-label={`Aksi ${near === "warteg" ? "Warteg" : "Kos-kosan"}`}
             >
               {owned?.[near] ? (
-                <button type="button" className="warung-cta" onClick={() => enterUsaha(near)}>
+                <button type="button" className="warung-cta" onClick={() => startUsahaEntry(near)}>
                   Masuk
                 </button>
               ) : (
@@ -399,7 +399,7 @@ export function UsahaHud() {
                   <button
                     type="button"
                     className="warung-secondary"
-                    onClick={() => enterUsaha(near)}
+                    onClick={() => startUsahaEntry(near)}
                   >
                     Lihat dalam
                   </button>

@@ -293,7 +293,10 @@ function plant({ x: cx, z: cz, reach, squares, step = 10.5, free }: Area) {
   const plazas = open
     .sort((a, b) => Math.hypot(a.x - cx, a.z - cz) - Math.hypot(b.x - cx, b.z - cz))
     .filter((p, i, all) => all.slice(0, i).every((q) => Math.hypot(p.x - q.x, p.z - q.z) > 18))
-    .slice(0, squares);
+    .slice(0, squares)
+    // Keep the rear of the cinema's west lot clear. Preserve the other bench IDs.
+    .map((spot, index) => ({ ...spot, index }))
+    .filter(({ x, z }) => Math.abs(x - 344.14) > 3.8 || Math.abs(z + 13.54) > 3.8);
   const paving = plazas.flatMap(({ x, z }) => [
     { p: [x, -0.07, z], s: [7.6, 0.1, 7.6], color: "#8f8a80" } as OutdoorPart,
     ...Array.from({ length: 25 }, (_, i): OutdoorPart => {
@@ -344,7 +347,7 @@ export const POCKET_PARKS = {
 
 /** Benches face the middle of their square. */
 export const PARK_BENCHES = planted.flatMap(({ area, plazas }) =>
-  plazas.map(({ x, z }, i): BenchSpot => ({
+  plazas.map(({ x, z, index: i }): BenchSpot => ({
     id: `bench-${area.id}-${i}`,
     label: "Bangku " + area.label,
     position: [x, -0.005, z - 2.4],

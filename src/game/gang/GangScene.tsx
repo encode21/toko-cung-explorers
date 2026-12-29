@@ -21,6 +21,7 @@ import { useProfile } from "@/identity/profile-store";
 import {
   gangText,
   gangName,
+  homeDoorLayout,
   housePose,
   GANG_SIDEWALK_EDGE,
   ownPorchWarung,
@@ -45,9 +46,9 @@ import { Halte } from "./Halte";
 import { Empang } from "@/game/easyjobs/Empang";
 import { gangHasEmpang } from "@/game/easyjobs/model";
 import { Flood } from "@/game/weather/Flood";
-import { EntryRing } from "@/game/home/EntryRing";
+import { BuildingEntryRing } from "@/game/home/EntryRing";
 import { enterHome } from "@/game/home/store";
-import { porch } from "@/game/prolog/pulang/steps";
+import { startBuildingWalk } from "@/game/interactions/building-walk";
 import { useProlog } from "@/game/prolog/store";
 import { CITY_HALTE_OFFSET, GANG_HALTE_LOCAL } from "./model";
 import { naturalGroundMaterial } from "@/game/world/natural-ground";
@@ -256,17 +257,41 @@ export function GangGate() {
   );
 }
 /** Houses without an on-site shop keep their home ring; combined buildings share the shop door. */
-function HomeDoorRing({ data }: { data: GangData }) {
-  if (ownPorchWarung(data)) return null;
-  const door = porch();
-  return door ? <EntryRing position={door} label="Masuk rumah" onEnter={enterHome} /> : null;
+function HomeDoorRing({ data, prologHome }: { data: GangData; prologHome: boolean }) {
+  if (data.gang !== data.home.gang || ownPorchWarung(data)) return null;
+  const door = homeDoorLayout(
+    data.home.number,
+    data.layout,
+    prologHome ? warungDoorFront() : undefined,
+  );
+  const canEnter = () => {
+    const { inside, data: live, board, customize } = useGang.getState();
+    return (
+      inside === data.gang &&
+      live?.home.gang === inside &&
+      live.home.number === data.home.number &&
+      !board &&
+      !customize &&
+      !ownPorchWarung(live)
+    );
+  };
+  return (
+    <BuildingEntryRing
+      position={door.ring}
+      label="Masuk rumah"
+      canEnter={canEnter}
+      onEnter={() => startBuildingWalk(door.target, enterHome, canEnter)}
+    />
+  );
 }
 export function GangScene() {
   const data = useGang((s) => s.data);
   const prolog = useProlog((s) => s.data);
-  return data ? (
+  if (!data) return null;
+  const prologHome = usesPrologHomeFacade(data, prolog);
+  return (
     <>
-      <GangStreet data={data} prologHome={usesPrologHomeFacade(data, prolog)} />
+      <GangStreet data={data} prologHome={prologHome} />
       <DeliveryFleet area="gang" />
       <DeliveryVehicles area="gang" />
       <mesh
@@ -280,9 +305,9 @@ export function GangScene() {
         <planeGeometry args={[14, 22]} />
         <meshStandardMaterial color="#393d3b" />
       </mesh>
-      <HomeDoorRing data={data} />
+      <HomeDoorRing data={data} prologHome={prologHome} />
     </>
-  ) : null;
+  );
 }
 function GangStreet({ data, prologHome }: { data: GangData; prologHome: boolean }) {
   const profileName = useProfile((s) => s.profile?.displayName.trim());

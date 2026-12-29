@@ -576,6 +576,12 @@ export async function buyHomeItem(
     requestId,
   });
   if (!data) return false;
+  // A shop purchase outside the editor has no draft to protect. Even a newer layout
+  // in the receipt is a successful purchase, so never ask the player to pay again.
+  if (!s.editing && !read().editing) {
+    accept(data);
+    return true;
+  }
   // Buying does not commit edits. Keep the entire current layout draft intact.
   publishKas(data.kas);
   const conflict = data.revision !== s.revision || data.level !== s.level;

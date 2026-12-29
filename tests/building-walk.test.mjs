@@ -18,6 +18,7 @@ test("a building entrance walks to the threshold once, with normal input locked"
   const { gameUiBlocked, doorWalkActive, useGameUi } = await load("state/game-ui-store");
   const { useChannels } = await load("net/channel-store");
   const { useControls } = await load("game/player/control-state");
+  const { usePetRide } = await load("game/pets/ride");
   const { useHud } = await load("state/hud-store");
   useGame.setState({ playerGrounded: true, overlay: "none", pendingTeleport: null });
   useChannels.setState({ playing: true });
@@ -41,9 +42,10 @@ test("a building entrance walks to the threshold once, with normal input locked"
     assert.equal(walk.touchedBuildingRing(p, [1.1, 0.83, 1.25]), false);
   });
 
-  await t.test("jump, menu and teleport prevent entry", () => {
+  await t.test("jump, mount, menu and teleport prevent entry", () => {
     for (const [store, patch] of [
       [useGame, { playerGrounded: false }],
+      [usePetRide, { look: {} }],
       [useHud, { sheet: "camera" }],
       [useGame, { pendingTeleport: target }],
       [useGameUi, { traveling: true }],
@@ -90,5 +92,26 @@ test("a building entrance walks to the threshold once, with normal input locked"
     assert.equal(visits, 1);
     assert.equal(doorWalkActive(), false);
     useGame.setState({ pendingTeleport: null });
+  });
+
+  await t.test("the Toko Cung approach works without a touchscreen or F", async () => {
+    const { StoreEntryCamera } = await load("game/player/store-entry-camera");
+    const { STORE_ENTRY_PULSE } = await load("game/world/layout");
+    const [x, , z] = STORE_ENTRY_PULSE.position;
+    const camera = new StoreEntryCamera();
+    const options = {
+      inside: false,
+      canPlay: true,
+      continuous: true,
+      reducedMotion: false,
+      delta: 1 / 60,
+    };
+    camera.observe({ x, y: 0.83, z: z + 2 }, options);
+    camera.observe({ x, y: 0.83, z: z + 0.88 }, options);
+    assert.ok(camera.walkSpeed({ x, z }, options.delta, move) > 0);
+    assert.ok(move.z < 0);
+    assert.equal(useGameUi.getState().storeWalk, true);
+    camera.interrupt();
+    assert.equal(doorWalkActive(), false);
   });
 });

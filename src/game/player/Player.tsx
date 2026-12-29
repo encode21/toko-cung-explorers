@@ -23,6 +23,11 @@ import { useSailingView } from "@/game/fleet/use-voyage";
 import { useBromoTrip } from "@/game/bromo/trip";
 import { CRATER_RISE_LIMIT, CRATER_SUPPORT_MARGIN, craterStairVelocity } from "@/game/bromo/crater";
 import { craterLook, craterOrbit, craterPitch, createCraterGaze } from "@/game/bromo/crater-view";
+import { PetMount } from "@/game/pets/PetMount";
+import { rideValid } from "@/game/pets/on-foot";
+import { decodePet } from "@/game/pets/model";
+import { usePetRide, liftPet, flightSpeed, stopRide, hasWings } from "@/game/pets/ride";
+import { sitOnHorse } from "@/game/avatar/saddle-pose";
 import { horseRide } from "@/game/bromo/horse";
 import { inMandalika, MANDALIKA_DOCK } from "../mandalika/model";
 import { inAirport } from "../airport/model";
@@ -59,14 +64,7 @@ import { useHomeDesign, changeFloor } from "@/game/home/design-store";
 import { homeSpawn } from "@/game/home/design";
 import { useEditView } from "@/game/home/edit-view";
 import { stairVelocity } from "@/game/home/loft";
-import {
-  ENTRY_RING_RADIUS,
-  HOME_ORIGIN,
-  homeRoom,
-  HOME_SOFA,
-  isHomeRoom,
-  nearHomeSpot,
-} from "@/game/home/model";
+import { HOME_ORIGIN, homeRoom, HOME_SOFA, isHomeRoom } from "@/game/home/model";
 import { settleSeat } from "./seat-motion";
 import { nearbyHomeSeat } from "@/game/home/seats";
 import { homeInteractions } from "@/game/home/interaction-layout";
@@ -140,7 +138,7 @@ import { MIN_SPLASH_DEPTH } from "@/game/swimming/splash-pool";
 import { FishingTackle } from "@/game/fishing/FishingTackle";
 import { fishingSite, fightMs, flightMs } from "@/game/fishing/float";
 import { closeFishing, fishingAction, useFishing } from "@/game/fishing/store";
-import { easyJobAnimation } from "@/game/easyjobs/store";
+import { easyJobAnimation, useEasyJobs } from "@/game/easyjobs/store";
 import { HeldFish } from "@/game/fishing/HeldFish";
 import { atFishingSpot, TACKLE_VENDOR } from "@/game/fishing/model";
 import {
@@ -168,6 +166,7 @@ import { useGameplayZoom } from "./useGameplayZoom";
 import { useCameraZoom } from "./camera-zoom";
 import { KioskCameraFocus } from "./kiosk-camera";
 import { StoreEntryCamera } from "./store-entry-camera";
+import { isPetHouse, PET_CEILING, PET_DOOR } from "@/game/pets/layout";
 import { ShowroomEntryCamera, skipShowroomIntro } from "@/game/showroom/entry-camera";
 import { ShowroomCatalogCamera } from "@/game/showroom/catalog-camera";
 import {
@@ -199,13 +198,14 @@ import {
   interactionGroups,
   type RapierRigidBody,
 } from "@react-three/rapier";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type RefObject } from "react";
 import * as THREE from "three";
 import { danceFor, isClubDoorReturn, useClub, stopDanceOnMove } from "@/game/club/store";
 import { cancelClubDoorWalk, clubDoorWalkSpeed } from "@/game/club/venue-actions";
 import { companionPose } from "@/game/club/performers";
 import { clubSeatById } from "@/game/club/venue-layout";
 import { connectionId } from "@/net/channel-store";
+import { HeldCarton } from "@/game/avatar/HeldCarton";
 import { BaseAvatarV2 } from "@/game/avatar/BaseAvatarV2";
 import type { AvatarAnimation } from "@/game/avatar/avatar-source";
 import { INTERACTABLES } from "@/game/interactions/interactables";
@@ -323,6 +323,17 @@ function mountedHomeSpawn(position: [number, number, number]) {
 function CarriedRod() {
   const rod = useFishingPose((s) => (s.rod?.mode === "carry" ? s.rod : null));
   return rod && <RodDisplay {...rod} />;
+}
+
+function PlayerParcels({ animation }: { animation: RefObject<AvatarAnimation | undefined> }) {
+  const carrying = useEasyJobs((s) => !!s.kuli?.carrying);
+  if (carrying && !isDungeonRoom()) return <HeldCarton name="KuliCarton" animation={animation} />;
+  return (
+    <>
+      {!isDungeonRoom() && <MissionParcel />}
+      <CarriedBoxes />
+    </>
+  );
 }
 
 export function Player() {
@@ -505,6 +516,7 @@ export function Player() {
   );
   const sailing = useSailingView();
   const jetSki = useJetSki((s) => s.ride);
+  const petMount = usePetRide((s) => s.look);
   const onHorse = useBromoTrip((s) => s.horse);
   // The avatar is hidden inside the bus or LRT; its name must not stay behind on the street.
   const onBus = useBusRide((s) => s.riding);
@@ -733,6 +745,10 @@ export function Player() {
     const lastWalk = walkVelocity.current;
     walkVelocity.current = { x: 0, z: 0 };
     const ridingVehicle = ownVehicle();
+    if (usePetRide.getState().look && !rideValid()) {
+      stopRide();
+      rb.setGravityScale(1, true);
+    }
     syncCarDriver(ridingVehicle);
     const service = useWorkshop.getState().service;
     const cabin =
@@ -976,7 +992,8 @@ export function Player() {
     const prolog = useProlog.getState();
     const position = rb.translation();
     const gallery = venueAt(position.x, position.z);
-    const inShowroom = gallery !== null;
+    const inPetHouse = isPetHouse(position.x, position.z);
+    const inShowroom = gallery !== null || inPetHouse;
     showroomEntryCamera.observe(
       gallery?.id === "motor" &&
         useChannels.getState().playing &&
@@ -1107,7 +1124,7 @@ export function Player() {
       const targetGate = ALL_SITES.find(
         (v) => Math.hypot(target[0] - v.returnPoint[0], target[2] - v.returnPoint[2]) < 0.1,
       );
-      if (targetSite) yaw.current = 0;
+      if (targetSite || isPetHouse(target[0], target[2])) yaw.current = 0;
       const cityPier = SPEEDBOAT_DOCKS.city.spawn;
       if (target[0] === cityPier[0] && target[2] === cityPier[2]) {
         yaw.current = -Math.PI / 2;
@@ -1148,6 +1165,7 @@ export function Player() {
         warungTarget ||
         isGangPosition(target[0], target[2]) ||
         isShowroomRoom(target[0], target[2]) ||
+        isPetHouse(target[0], target[2]) ||
         isNiagaRoom(target[0], target[2]) ||
         // Home rooms (F5 prolog) are off the city grid too; snapping drops the player into the void.
         isHomeRoom(target[0], target[2]);
@@ -1190,7 +1208,8 @@ export function Player() {
             ((sidewalkHall ||
               isWarungDoorReturn(target) ||
               isClubDoorReturn(target) ||
-              isShowroomDoorReturn(target)) &&
+              isShowroomDoorReturn(target) ||
+              (target[0] === PET_DOOR[0] && target[2] === PET_DOOR[2])) &&
               !blocked(targetXZ))
           ? targetXZ
           : (findNearestWalkablePosition(targetXZ, blocked, WALKABLE) ?? targetXZ);
@@ -1608,7 +1627,8 @@ export function Player() {
             id: ridingVehicle ? ridingVehicle.id : "delivery-truck",
             kind: engineKind,
             model: ridingVehicle?.model,
-            speed: departure || speed,
+            // Keep the speedometer unsigned, but let the audio distinguish R from first.
+            speed: departure || (drivingTruck ? drivingTruck.speed : t.speed < 0 ? -speed : speed),
             // Passengers hear the driver's gas through the acceleration they feel.
             throttle: departure
               ? Math.min(0.44, departure / 9)
@@ -1949,6 +1969,10 @@ export function Player() {
         }
       }
     }
+    if (inPetHouse && position.y < -3) {
+      game.requestTeleport([...PET_DOOR]);
+      return;
+    }
     if (warungRoom && rb.translation().y < -5) {
       // A second fall within 10 s means the room has no floor (scene not built): leave instead of looping in the void.
       if (clock.elapsedTime - warungRescueAt.current < 10) {
@@ -2276,6 +2300,15 @@ export function Player() {
       !!floor &&
       (floor.timeOfImpact <= sole || !!stairSupport || ramp === true || !!belt) &&
       vel.y <= supportedRiseLimit;
+    if (recovering && usePetRide.getState().look) stopRide();
+    const ridingLook = usePetRide.getState().look;
+    const onPet = !!ridingLook;
+    if (ridingLook && hasWings(decodePet(ridingLook).kind)) {
+      if (useControls.getState().consumeJump() && !locked) liftPet(wp.y);
+      jump.current.anticipation = 0;
+    }
+    const petVy = onPet ? flightSpeed(wp.y, vel.y, grounded, delta) : null;
+    if (onPet) speed = (petVy !== null ? 10 : running ? 8 : 6.4) * Math.max(0.25, analog);
     const previousSwim = swim.current;
     const controls = useControls.getState();
     const wantsJump = !locked && controls.jumpQueued;
@@ -2283,7 +2316,14 @@ export function Player() {
     const beneath = !!water && water.surface - wp.y > 0.42;
     const phase = swimPhase(
       previousSwim,
-      carried || flying || sitting || recovering || race ? null : water,
+      carried ||
+        flying ||
+        sitting ||
+        recovering ||
+        race ||
+        (petVy !== null && !usePetRide.getState().landing)
+        ? null
+        : water,
       wp.y - STAND_Y,
       vel.y,
       grounded,
@@ -2306,7 +2346,9 @@ export function Player() {
     }
     // A seated pose or buoyancy controls height directly. A water jump uses normal gravity.
     rb.setGravityScale(
-      swimming || carried || flying || race || (sitting && !!sittingBench) ? 0 : 1,
+      petVy !== null || swimming || carried || flying || race || (sitting && !!sittingBench)
+        ? 0
+        : 1,
       true,
     );
     if (phase !== "dry") speed = SWIM_SPEED * analog;
@@ -2436,7 +2478,8 @@ export function Player() {
       const travelZ = walk.z + (riding ? riding.side * (riding.up ? BELT_SPEED : -BELT_SPEED) : 0);
       const gliding = walk.x !== 0 || walk.z !== 0;
       let verticalSpeed = rb.linvel().y;
-      if (waterLaunch) verticalSpeed = SWIM_JUMP_SPEED;
+      if (petVy !== null && !swimming) verticalSpeed = petVy;
+      else if (waterLaunch) verticalSpeed = SWIM_JUMP_SPEED;
       else if (swimming && water)
         verticalSpeed = swimVerticalVelocity(
           wp.y,
@@ -2557,7 +2600,9 @@ export function Player() {
     )
       avatarAnimation.current = "CarryBox";
     const flightVertical = locked ? 0 : mobility.vertical || Number(k.jump) - Number(k.descend);
-    if (carried) avatarAnimation.current = "Piggyback";
+    if (swimming && onPet) stopRide();
+    if (onPet && !swimming) avatarAnimation.current = "RideBike";
+    else if (carried) avatarAnimation.current = "Piggyback";
     else if (flying) avatarAnimation.current = flightAnimation(move.length(), flightVertical);
     if (race) avatarAnimation.current = race.hopping ? "Jump" : "Idle";
     const saluting = miniResult !== undefined && performance.now() - miniResult < RESULT_DELAY;
@@ -2605,6 +2650,7 @@ export function Player() {
       last ? Math.hypot(footPos.x - last.x, footPos.z - last.z) : 0,
       delta,
       grounded &&
+        !onPet &&
         !swimming &&
         !airborne &&
         !sitting &&
@@ -2746,14 +2792,8 @@ export function Player() {
     syncTimer.current += delta;
     const inside = playerInsideStore(p);
     // Publish the first footfall inside the ring immediately, even on a quick side approach.
-    const touchedHomeExit =
-      inHome &&
-      onFoot &&
-      !locked &&
-      nearHomeSpot([p.x, p.y, p.z], room.door, ENTRY_RING_RADIUS) &&
-      !nearHomeSpot(game.playerPos, room.door, ENTRY_RING_RADIUS);
     const touchedDoor = onFoot && !locked && touchedBuildingRing(p, game.playerPos);
-    if (touchedHomeExit || touchedDoor || inside !== game.inside || syncTimer.current > 0.15) {
+    if (touchedDoor || inside !== game.inside || syncTimer.current > 0.15) {
       syncTimer.current = 0;
       useGame
         .getState()
@@ -2900,7 +2940,7 @@ export function Player() {
           : isDungeonRoom()
             ? 11
             : inShowroom
-              ? gallery.room.height - 0.25
+              ? (gallery?.room.height ?? PET_CEILING) - 0.25
               : indoor
                 ? STORE.wallHeight - 0.25
                 : Infinity;
@@ -2908,15 +2948,19 @@ export function Player() {
     // Follow the capsule through the waterline, including the return to the surface.
     const immersion =
       swimming && water ? THREE.MathUtils.smoothstep(water.surface - shown.y, 0.18, 1.04) : 0;
-    const baseDist = closeUp
-      ? 2.6
-      : saluting
-        ? 3.35
-        : isDungeonRoom()
-          ? 6.6
-          : indoor
-            ? CAM_DIST_IN
-            : CAM_DIST;
+    const baseDist = onPet
+      ? petVy === null
+        ? 5.7
+        : 7.3
+      : closeUp
+        ? 2.6
+        : saluting
+          ? 3.35
+          : isDungeonRoom()
+            ? 6.6
+            : indoor
+              ? CAM_DIST_IN
+              : CAM_DIST;
     const targetDist =
       THREE.MathUtils.lerp(baseDist, 3.7, immersion) * useCameraZoom.getState().distance;
     camDist.current = faceStorefront
@@ -2924,13 +2968,15 @@ export function Player() {
       : THREE.MathUtils.lerp(camDist.current, targetDist, 1 - Math.exp(-4 * delta));
 
     // Keep the whole body visible when construction collision shortens the camera boom.
-    const targetLift = isDungeonRoom()
-      ? 1.1
-      : clubStairs
-        ? 0.32
-        : indoor
-          ? 0.55
-          : 0.42 - 0.32 * immersion;
+    const targetLift = onPet
+      ? 1.17
+      : isDungeonRoom()
+        ? 1.1
+        : clubStairs
+          ? 0.32
+          : indoor
+            ? 0.55
+            : 0.42 - 0.32 * immersion;
     focusLift.current = faceStorefront
       ? targetLift
       : THREE.MathUtils.damp(focusLift.current, targetLift, 5, delta);
@@ -3277,13 +3323,17 @@ export function Player() {
           !inTransit &&
           !atVehicleSide &&
           !inMatch &&
-          miniResult === undefined && <LocalPlayerNameBadge height={2.2 - PLAYER_VISUAL_DROP} />}
+          miniResult === undefined && (
+            <LocalPlayerNameBadge height={(petMount ? 3.35 : 2.2) - PLAYER_VISUAL_DROP} />
+          )}
         {!touringCinema && !sailing && !onHorse && !inTransit && (
-          <PlayerChatBubble local senderId={playerId} height={2.48 - PLAYER_VISUAL_DROP} />
+          <PlayerChatBubble
+            local
+            senderId={playerId}
+            height={(petMount ? 3.63 : 2.48) - PLAYER_VISUAL_DROP}
+          />
         )}
         <group ref={visual} position={[0, -0.83, 0]}>
-          {!isDungeonRoom() && <MissionParcel />}
-          <CarriedBoxes />
           <DungeonParcel />
           <group name="CharacterVisual" ref={avatarVisual} scale={1}>
             {jetSki ? (
@@ -3298,6 +3348,17 @@ export function Player() {
                   dancePlayerId={connectionId}
                 />
               </JetSkiMount>
+            ) : petMount ? (
+              <PetMount look={petMount} speed={gait}>
+                <BaseAvatarV2
+                  playerAvatar
+                  avatar={avatar}
+                  character={profile?.equippedCharacter}
+                  animation="RideBike"
+                  sportPose={sitOnHorse}
+                  dancePlayerId={connectionId}
+                />
+              </PetMount>
             ) : (
               <BaseAvatarV2
                 playerAvatar
@@ -3314,6 +3375,7 @@ export function Player() {
               />
             )}
           </group>
+          <PlayerParcels animation={avatarAnimation} />
           <Flashlight />
           <MountainSummitBoard />
           <HeldFish />

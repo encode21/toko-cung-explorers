@@ -1,0 +1,490 @@
+import { Group, MathUtils, MeshBasicMaterial } from "three";
+import type { CatPose } from "./cat-rig";
+import { Pieces, disposeParts, petHeart } from "./pieces";
+
+const hide = "#465977",
+  back = "#283858",
+  belly = "#96afc3",
+  charcoal = "#121928",
+  claw = "#202438",
+  amber = "#ffc63c";
+const sides = [-1, 1];
+const tau = Math.PI * 2;
+const starLight = new MeshBasicMaterial({ vertexColors: true, toneMapped: false });
+
+function torso(mounted: boolean) {
+  const b = new Pieces();
+  b.loft(
+    hide,
+    [
+      [0, 0.043, -0.342, 0.025, 0.025],
+      [0, 0.023, -0.234, 0.155, 0.154],
+      [0, 0.006, -0.1, 0.209, 0.2],
+      [0, -0.006, 0.1, 0.211, 0.221],
+      [0, -0.025, 0.269, 0.171, 0.196],
+      [0, 0.009, 0.413, 0.113, 0.144],
+      [0, 0.041, 0.479, 0, 0],
+    ],
+    16,
+    (x, y, z) => {
+      if (y < -0.11) return [belly, MathUtils.smoothstep(-y, 0.11, 0.202)];
+      const ridge = 0.128 - 0.052 * Math.cos(40 * z - y * 4) - 0.048 * Math.abs(x);
+      return [back, MathUtils.smoothstep(y, ridge - 0.028, ridge + 0.023)];
+    },
+  );
+  if (mounted) {
+    b.ball("#265162", [0, 0.16, -0.066], [0.24, 0.081, 0.255]);
+    b.ball("#a75b36", [0, 0.205, -0.063], [0.218, 0.057, 0.226]);
+    b.ball("#743b32", [0, 0.247, -0.23], [0.19, 0.063, 0.07]);
+    for (const i of sides) b.ball(amber, [i * 0.235, 0.161, -0.067], [0.012, 0.027, 0.027]);
+  }
+  return b;
+}
+
+function neckRig(body: Group, accessory: number, mounted: boolean) {
+  const b = new Pieces();
+  b.loft(
+    hide,
+    [
+      [0, -0.14, -0.032, 0.105, 0.109],
+      [0, -0.048, 0.035, 0.142, 0.196],
+      [0, 0.076, 0.108, 0.144, 0.181],
+      [0, 0.208, 0.165, 0.122, 0.145],
+      [0, 0.342, 0.184, 0.112, 0.129],
+      [0, 0.455, 0.199, 0.124, 0.132],
+      [0, 0.51, 0.26, 0.094, 0.1],
+    ],
+    14,
+    (_, y, z) => {
+      if (z > 0.208) return [belly, MathUtils.smoothstep(z, 0.215, 0.291)];
+      return [back, 1 - MathUtils.smoothstep(z, 0.064, 0.138)];
+    },
+  );
+  if (accessory > 1) {
+    b.ring(
+      accessory === 3 ? "#df4149" : "#18b5a4",
+      [0, 0.245, 0.169],
+      0.135,
+      accessory === 3 ? 0.034 : 0.017,
+      [1.77, 0, 0],
+    );
+    b.ball(amber, [0, 0.172, 0.32], [0.04, 0.043, 0.031]);
+    if (accessory === 3)
+      b.plume(
+        "#d6303b",
+        [0.12, 0.248, 0.108],
+        [0.196, 0.204, 0.049],
+        [0.215, 0.111, -0.059],
+        0.057,
+      );
+  }
+  const neck = b.attach(body, [0, 0.05, mounted ? 0.3 : 0.254]);
+  neck.name = "Neck";
+  return neck;
+}
+
+function face(neck: Group, stage: number) {
+  const skull = new Pieces(),
+    eyes = new Pieces(),
+    chin = new Pieces();
+  skull.loft(
+    hide,
+    [
+      [0, 0.043, -0.157, 0.03, 0.028],
+      [0, 0.069, -0.081, 0.149, 0.151],
+      [0, 0.065, 0.064, 0.212, 0.198],
+      [0, 0.036, 0.211, 0.186, 0.166],
+      [0, 0.007, 0.329, 0.159, 0.113],
+      [0, -0.008, 0.469, 0.146, 0.104],
+      [0, -0.042, 0.584, 0.123, 0.081],
+      [0, -0.06, 0.64, 0.073, 0.052],
+      [0, -0.068, 0.655, 0, 0],
+    ],
+    16,
+    (_, y, z) =>
+      y < -0.071
+        ? [charcoal, MathUtils.smoothstep(-y, 0.071, 0.103)]
+        : [back, 0.46 * MathUtils.smoothstep(y + 0.21 * z, 0.147, 0.269)],
+  );
+  // Lower jaw pivots at the cheek. The dark edge of the mouth stays with the upper snout.
+  chin.loft(
+    belly,
+    [
+      [0, 0.025, -0.108, 0.072, 0.039],
+      [0, 0.001, 0.013, 0.173, 0.092],
+      [0, -0.011, 0.163, 0.171, 0.075],
+      [0, -0.031, 0.326, 0.128, 0.048],
+      [0, -0.043, 0.485, 0.113, 0.041],
+      [0, -0.041, 0.536, 0.083, 0.03],
+      [0, -0.04, 0.561, 0.02, 0.014],
+    ],
+    14,
+  );
+  chin.ball("#8a424d", [0, -0.013, 0.317], [0.091, 0.021, 0.169]);
+  for (const i of sides) {
+    skull.ball(charcoal, [i * 0.107, -0.022, 0.592], [0.014, 0.013, 0.038], [0.42, -i * 0.48, 0]);
+    // A dark swept mask behind each amber eye, with a small raised brow.
+    skull.plume(
+      back,
+      [i * 0.101, 0.16, -0.054],
+      [i * 0.245, 0.138, 0.123],
+      [i * 0.135, 0.068, 0.316],
+      0.076,
+      0.38,
+    );
+    skull.plume(
+      hide,
+      [i * 0.087, 0.177, -0.045],
+      [i * 0.204, 0.214, 0.152],
+      [i * 0.148, 0.097, 0.32],
+      0.033,
+      0.87,
+    );
+    const tilt: [number, number, number] = [0.21, -i * 0.345, 0];
+    eyes.ball(charcoal, [i * 0.197, 0, 0.142], [0.032, 0.063, 0.102], tilt);
+    eyes.ball(amber, [i * 0.216, 0.003, 0.159], [0.024, 0.049, 0.062], tilt);
+    eyes.ball("#151725", [i * 0.237, 0.004, 0.171], [0.009, 0.048, 0.022], tilt);
+    eyes.ball("#fffde2", [i * 0.243, 0.025, 0.185], [0.009, 0.011, 0.011]);
+    skull.plume(
+      charcoal,
+      [i * 0.157, -0.047, 0.114],
+      [i * 0.176, -0.081, 0.246],
+      [i * 0.124, -0.105, 0.478],
+      0.012,
+      0.6,
+    );
+    for (const z of [0.356, 0.44]) {
+      skull.tube(
+        "#fff5d1",
+        [i * (0.085 - (z - 0.35) * 0.037), -0.102, z],
+        0.015,
+        0.001,
+        0.067,
+        [0, 0, i * 0.13],
+        6,
+      );
+    }
+  }
+  const head = skull.attach(neck, [0, 0.46, 0.21]);
+  head.name = "Head";
+  const young = 1 - stage / 3;
+  head.scale.set(1 + 0.14 * young, 1 + 0.14 * young, 1 - 0.18 * young);
+  const gaze = eyes.attach(head, [0, 0.111, 0]),
+    jaw = chin.attach(head, [0, -0.096, 0.068]);
+  jaw.name = "Jaw";
+  return { head, gaze, jaw };
+}
+
+function tailRig(body: Group, stage: number) {
+  const b = new Pieces();
+  b.loft(
+    hide,
+    [
+      [0, 0.008, 0.11, 0.119, 0.144],
+      [0, 0.013, -0.04, 0.146, 0.141],
+      [0, 0.045, -0.227, 0.119, 0.111],
+      [0, 0.074, -0.486, 0.087, 0.081],
+      [0, 0.14, -0.743, 0.056, 0.053],
+      [0, 0.23, -0.946, 0.029, 0.03],
+      [0, 0.253, -1.092, 0.001, 0.002],
+    ],
+    12,
+    (_, y, z) => [back, MathUtils.smoothstep(y, 0.03 - z * 0.157, 0.135 - z * 0.161)],
+  );
+  // Two quadrature waves bend the entire taper as a continuous surface.
+  const tail = b.mesh(),
+    geo = tail.geometry;
+  const verts = geo.getAttribute("position");
+  geo.morphTargetsRelative = true;
+  geo.morphAttributes.position = [0, Math.PI / 2].map((phase) => {
+    const offset = verts.clone();
+    for (let j = 0; j < verts.count; j++) {
+      const d = Math.max(0, -verts.getZ(j));
+      offset.setXYZ(
+        j,
+        0.282 * d * d * Math.sin(phase - 2.88 * d),
+        0.087 * d * d * Math.cos(phase - 3.63 * d),
+        0,
+      );
+    }
+    return offset;
+  });
+  tail.updateMorphTargets();
+  tail.scale.z = 0.772 + 0.076 * stage;
+  tail.name = "Tail";
+  tail.position.set(0, 0.022, -0.219);
+  body.add(tail);
+  return tail;
+}
+
+function forelimb(body: Group, side: number) {
+  const b = new Pieces(),
+    hand = new Pieces();
+  b.loft(
+    hide,
+    [
+      [0, 0.046, -0.014, 0.008, 0.01],
+      [0, 0, 0, 0.048, 0.055],
+      [0, -0.066, 0.021, 0.059, 0.057],
+      [side * 0.023, -0.127, 0.142, 0.041, 0.041],
+      [side * 0.033, -0.158, 0.247, 0.042, 0.036],
+      [side * 0.033, -0.26, 0.277, 0.049, 0.054],
+      [side * 0.033, -0.304, 0.274, 0.037, 0.033],
+    ],
+    9,
+  );
+  for (const j of [-1, 0, 1]) {
+    hand.plume(
+      claw,
+      [j * 0.025, 0.01, 0],
+      [j * 0.055, -0.084, 0.028],
+      [j * 0.053, -0.118 + Math.abs(j) * 0.024, -0.056],
+      0.024,
+      0.77,
+      [0, 0, 1],
+    );
+  }
+  const arm = b.attach(body, [side * 0.122, -0.028, 0.311]);
+  const wrist = hand.attach(arm, [side * 0.033, -0.284, 0.277]);
+  return { arm, wrist, side };
+}
+
+const femur = 0.382,
+  tibia = 0.333,
+  heel = 0.256;
+function hindlimb(pivot: Group, side: number) {
+  const thigh = new Pieces(),
+    shin = new Pieces(),
+    hock = new Pieces(),
+    toes = new Pieces();
+  thigh.loft(
+    hide,
+    [
+      [0, 0.111, 0, 0.021, 0.037],
+      [0, 0.045, 0, 0.109, 0.14],
+      [0, -0.084, 0, 0.128, 0.163],
+      [0, -0.218, 0.011, 0.101, 0.132],
+      [0, -0.33, 0, 0.066, 0.082],
+      [0, -femur, 0, 0.056, 0.058],
+    ],
+    12,
+  );
+  shin.loft(
+    hide,
+    [
+      [0, 0.052, 0, 0.033, 0.038],
+      [0, 0, 0, 0.069, 0.079],
+      [0, -0.124, -0.002, 0.079, 0.088],
+      [0, -0.258, 0, 0.046, 0.05],
+      [0, -tibia, 0, 0.055, 0.061],
+    ],
+    10,
+  );
+  hock.loft(
+    hide,
+    [
+      [0, 0.047, 0, 0.024, 0.026],
+      [0, 0, 0, 0.063, 0.062],
+      [0, -0.132, 0.004, 0.039, 0.044],
+      [0, -heel, 0, 0.056, 0.06],
+    ],
+    9,
+  );
+  toes.ball(hide, [0, 0.057, 0.036], [0.091, 0.055, 0.109]);
+  for (const j of [-1, 0, 1]) {
+    const lifted = j === -side;
+    const z = 0.124 - 0.029 * Math.abs(j);
+    const y = lifted ? 0.117 : 0.056;
+    toes.ball(
+      hide,
+      [j * 0.064, lifted ? 0.081 : 0.05, z - 0.031],
+      [0.047, 0.045, 0.083],
+      [lifted ? -0.54 : 0, j * 0.26, 0],
+    );
+    toes.loft(
+      claw,
+      [
+        [j * 0.064, y - 0.014, z - 0.019, 0.025, 0.025],
+        [j * 0.078, y + 0.009, z + 0.026, 0.038, 0.039],
+        [j * 0.094, y + 0.006, z + 0.079, 0.028, 0.026],
+        [j * 0.101, lifted ? 0.043 : 0.006, z + 0.123, 0.001, 0.001],
+      ],
+      8,
+    );
+  }
+  const upper = thigh.attach(pivot, [0, 0, 0]),
+    lower = shin.attach(pivot, [0, 0, 0]),
+    ankle = hock.attach(pivot, [0, 0, 0]),
+    foot = toes.attach(pivot, [0, 0, 0]);
+  foot.name = side === 1 ? "FootLeft" : "FootRight";
+  const x = side * 0.151;
+  function stride(
+    body: Group,
+    cycle: number,
+    duty: number,
+    span: number,
+    moving: number,
+    rush: number,
+  ) {
+    const u = (cycle + (side === 1 ? 0.5 : 0)) % 1;
+    // Match the ground velocity at both ends of the airborne return.
+    const swing = Math.max(0, (u - duty) / (1 - duty));
+    const flight = Math.sin(swing * Math.PI) ** 2;
+    const step =
+      u < duty
+        ? 0.5 - u / duty
+        : MathUtils.smoothstep(swing, 0, 1) -
+          0.5 +
+          ((1 - duty) / duty) * swing * (1 - swing) * (2 * swing - 1);
+    const lift = moving * flight;
+    const z = -0.062 + span * step + side * 0.051 * (1 - moving);
+    const y = lift * (0.115 + 0.043 * rush);
+    foot.position.set(x, y, z);
+    foot.rotation.x = lift * 0.315 * Math.sin(tau * swing);
+    // Work up from each planted foot to its heel, then solve the knee in the sagittal plane.
+    const incline = 0.34 + step * span * 0.76 + lift * 0.34;
+    ankle.rotation.x = -incline;
+    const az = z - heel * Math.sin(incline),
+      ay = y + 0.065 + heel * Math.cos(incline);
+    ankle.position.set(x, ay, az);
+    const hy = body.position.y,
+      hz = -0.046;
+    const d = Math.hypot(az - hz, hy - ay);
+    const knee =
+      Math.atan2(az - hz, hy - ay) +
+      Math.acos(MathUtils.clamp((femur * femur + d * d - tibia * tibia) / (2 * femur * d), -1, 1));
+    const ky = hy - femur * Math.cos(knee),
+      kz = hz + femur * Math.sin(knee);
+    upper.position.set(x, hy, hz);
+    upper.rotation.x = -knee;
+    lower.position.set(x, ky, kz);
+    lower.rotation.x = -Math.atan2(az - kz, ky - ay);
+  }
+  return stride;
+}
+
+function shimmer(body: Group, index: number) {
+  const b = new Pieces();
+  const color = ["#ff91da", "#fff596", "#7bfbff"][index]!;
+  for (const i of sides) {
+    b.tube(color, [0, i * 0.03, 0], i < 0 ? 0.021 : 0, i > 0 ? 0.021 : 0, 0.06, [0, 0, 0], 4);
+    b.tube(
+      color,
+      [0, 0, i * 0.029],
+      i < 0 ? 0.019 : 0,
+      i > 0 ? 0.019 : 0,
+      0.058,
+      [Math.PI / 2, 0, 0],
+      4,
+    );
+    b.tube(
+      color,
+      [i * 0.029, 0, 0],
+      i < 0 ? 0.019 : 0,
+      i > 0 ? 0.019 : 0,
+      0.058,
+      [0, 0, -Math.PI / 2],
+      4,
+    );
+  }
+  const star = b.mesh(starLight);
+  body.add(star);
+  return star;
+}
+
+export function raptorRig(stage: number, accessory: number, mounted: boolean, size: number) {
+  const root = new Group(),
+    pivot = new Group();
+  root.scale.setScalar(size);
+  root.add(pivot);
+  const body = torso(mounted).attach(pivot, [0, 0.758, 0]);
+  const neck = neckRig(body, accessory, mounted);
+  const { head, gaze, jaw } = face(neck, stage);
+  const tail = tailRig(body, stage);
+  const legs = sides.map((i) => hindlimb(pivot, i)),
+    arms = sides.map((i) => forelimb(body, i));
+  const stars = [0, 1, 2].map((i) => shimmer(body, i));
+  const showHeart = petHeart(root, 1.75, 0.58);
+  let cycle = 0,
+    pace = 0;
+  return {
+    root,
+    body,
+    saddleHeight: 0.267,
+    dispose: () => disposeParts(root),
+    animate(t: number, dt: number, { speed, sit, roll, happy }: CatPose) {
+      showHeart(t, happy);
+      const delta = Math.min(dt, 0.08);
+      pace = MathUtils.damp(pace, Math.min(9, Math.abs(speed) / root.scale.x), 13, delta);
+      const moving = Math.min(1, pace / 1.15),
+        rush = MathUtils.smoothstep(pace, 1.1, 5.8);
+      const rest = sit * (1 - moving);
+      const stance = 0.593 - 0.235 * rush;
+      const stride = 0.707 + 0.12 * rush;
+      cycle = (cycle + (delta * pace * stance) / (stride * Math.max(0.08, moving))) % 1;
+      const phase = cycle * tau,
+        step = Math.sin(phase),
+        bounce = Math.cos(phase * 2 - stance * tau);
+      const joy = happy < 1 ? Math.sin(Math.PI * happy) ** 2 : 0;
+      const breath = Math.sin(t * 2.29);
+      const flip = tau * MathUtils.smoothstep(roll, 0, 1);
+      pivot.rotation.z = flip;
+      pivot.position.y = 0.83 * (1 - Math.cos(flip));
+      body.position.y =
+        0.758 +
+        0.009 * breath -
+        0.067 * rest -
+        0.046 * rush +
+        0.042 * joy +
+        moving * (0.021 - 0.065 * rush) * bounce;
+      body.rotation.set(
+        0.094 * rush + 0.016 * breath - 0.077 * joy,
+        0.051 * moving * step,
+        0.028 * moving * step,
+      );
+      for (const strideLeg of legs) strideLeg(body, cycle, stance, stride * moving, moving, rush);
+      for (const { side, arm, wrist } of arms) {
+        arm.rotation.x =
+          0.056 * breath +
+          side * moving * 0.336 * Math.sin(phase - 0.37) +
+          0.148 * rush -
+          0.368 * joy;
+        wrist.rotation.x =
+          0.12 * Math.sin(t * 2.29 - 0.48) + side * 0.28 * moving * Math.sin(phase - 1.09);
+      }
+      const glance = (Math.sin(1.34 * t) + 0.47 * Math.sin(2.13 * t)) * (1 - 0.82 * moving);
+      neck.rotation.set(
+        0.289 * rush + 0.044 * breath + 0.064 * rest - 0.094 * joy,
+        0.11 * glance,
+        0,
+      );
+      head.rotation.set(
+        -0.86 * (neck.rotation.x + body.rotation.x) +
+          0.032 * moving * bounce +
+          0.042 * Math.sin(t * 1.64),
+        0.19 * glance,
+        0.085 * Math.sin(1.71 * t) * rest + 0.117 * joy,
+      );
+      gaze.scale.y =
+        1 - 0.972 * MathUtils.smoothstep(0.119 - Math.abs(((t + 0.83) % 3.87) - 1), 0, 0.119);
+      jaw.rotation.x = -0.003 + 0.009 * breath + 0.067 * rush + 0.146 * joy;
+      const sway = t * 2.18 + 0.42 * moving * step,
+        flex = 1 - 0.43 * rush;
+      tail.morphTargetInfluences![0] = flex * Math.cos(sway);
+      tail.morphTargetInfluences![1] = flex * Math.sin(sway);
+      tail.rotation.x = -body.rotation.x + 0.041 * breath;
+      for (const [j, star] of stars.entries()) {
+        const u = (t * 0.7 + j / 3) % 1;
+        const pulse = Math.max(0, Math.sin((Math.PI * u) / 0.59)) ** 2;
+        star.visible = pulse > 0.02;
+        star.position.set(
+          j === 1 ? 0.264 : -0.257,
+          0.068 + u * 0.32,
+          0.083 - j * 0.271 - u * 0.238,
+        );
+        star.scale.setScalar(pulse);
+        star.rotation.set(0, t * 1.36 + j, 0.35 * Math.sin(t * 2.19));
+      }
+    },
+  };
+}

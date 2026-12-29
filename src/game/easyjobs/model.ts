@@ -1,9 +1,19 @@
+import { VEHICLE_DEFINITIONS } from "../vehicles/definitions.ts";
+
 export type V3 = [number, number, number];
 
 /** Market front strip (z 2..12, south of the ruko row at z -11..-1), clear of the main road at z 20. Customer spots at Buah Bu Sri / Ikan Pak Darman (see game/pasar/model.ts). */
 export const FRUIT_STALL: V3 = [101, 0, 9.2];
 export const FISH_STALL: V3 = [113, 0, 9.2];
+// Both the porter job and the mayor's grocery pickup use this spot on the server.
 export const KULI_TRUCK: V3 = [90, 0, 9];
+// Park facing north, leaving the entire pickup ring clear behind the tailgate.
+const { collision } = VEHICLE_DEFINITIONS.truck;
+export const MARKET_TRUCK = {
+  position: [KULI_TRUCK[0], 0, KULI_TRUCK[2] - collision.half[2] - 1.25] as V3,
+  yaw: Math.PI,
+  collision,
+};
 export const KULI_STALLS: V3[] = [
   [101, 0, 3],
   [113, 0, 3],

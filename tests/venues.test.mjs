@@ -1,7 +1,17 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { PerspectiveCamera, Vector3 } from "three";
-import { racketCamera, SITES, siteAt, atGate, HABITATS } from "../src/game/venues/layout.ts";
+import {
+  racketCamera,
+  SITES,
+  ALL_SITES,
+  siteAt,
+  atGate,
+  HABITATS,
+  venueWalkTarget,
+} from "../src/game/venues/layout.ts";
+import { ENTRY_RING_RADIUS } from "../src/game/home/model.ts";
+import { gates, returnPoint, arenaGate } from "../src/game/arena/gates.ts";
 import { servicePose } from "../src/game/vehicles/workshop.ts";
 import { BUILDING_LOTS } from "../src/game/world/outdoor-layout.ts";
 import { MONAS, inMonasMuseum, WORKSHOPS } from "../src/game/world/expansion-plan.ts";
@@ -122,8 +132,26 @@ test("both PvP cameras clear the back posts and frame the full playable area", (
   }
 });
 
-test("arena exits land on their own unlocked gate, including Bromo elevation", async () => {
-  const { gates, returnPoint, arenaGate } = await import("../src/game/arena/gates.ts");
+test("venue walks go beyond the ring towards the door and remain in admission range", () => {
+  for (const site of [...ALL_SITES, ...gates]) {
+    const [x, y, z] = venueWalkTarget(site);
+    const [gx, gy, gz] = site.position;
+    assert.equal(y, gy);
+    assert.ok(atGate(site, [x, y + 0.83, z]), site.key);
+    assert.ok(Math.hypot(x - gx, z - gz) > ENTRY_RING_RADIUS + 0.18, site.key);
+    if (!site.marker) {
+      assert.equal(x, gx);
+      assert.equal(Math.sign(z - gz), site.key === "gun" ? -1 : 1);
+      continue;
+    }
+    const [cx, cz] = site.marker;
+    assert.ok(Math.hypot(x - cx, z - cz) < Math.hypot(gx - cx, gz - cz), site.key);
+    const [w, d] = site.size;
+    assert.ok(Math.abs(x - cx) > w / 2 + 0.4 || Math.abs(z - cz) > d / 2 + 0.4, site.key);
+  }
+});
+
+test("arena exits land on their own unlocked gate, including Bromo elevation", () => {
   const exits = { gun: [298, 0.83, -46], sword: [-4900, 635.83, -6400] };
   for (const gate of gates) {
     const p = returnPoint(gate);

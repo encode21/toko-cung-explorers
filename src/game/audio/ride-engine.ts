@@ -46,6 +46,7 @@ interface Voice {
   race?: ReturnType<typeof spider.start>;
   gtr?: ReturnType<typeof startGtrEngine>;
   kind: RideKind;
+  reverse: ReturnType<typeof reverseVoice>;
   engine: Engine | undefined;
   recording: AudioBuffer | EngineLayer[] | undefined;
   tires: GainNode;
@@ -99,6 +100,76 @@ function volume(ctx: AudioContext, level = 0) {
   const gain = ctx.createGain();
   gain.gain.value = level;
   return gain;
+}
+
+// Fade from the real idle into a sustained firing tone. A single oscillator
+// keeps its phase when R is held, even when the sample banks have short loops.
+export function reverseVoice(ctx: AudioContext, output: AudioNode, kind: RideKind) {
+  let tone: OscillatorNode | undefined;
+  let level: GainNode;
+  let noise: AudioBufferSourceNode;
+  let drift: BiquadFilterNode;
+  let depth: GainNode;
+  let exhaust: BiquadFilterNode;
+  let texture: GainNode;
+  let quietSince = Infinity;
+  function stop() {
+    if (!tone) return;
+    tone.stop();
+    noise.stop();
+    for (const node of [tone, level, noise, drift, depth, exhaust, texture]) node.disconnect();
+    tone = undefined;
+  }
+  return {
+    stop,
+    mix(p: EngineParams, speed: number, now: number) {
+      if (kind === "electric" || (!tone && speed >= 0)) return;
+      quietSince = speed < 0 ? Infinity : Math.min(quietSince, now);
+      if (now - quietSince > 0.4) return stop();
+      if (!tone) {
+        const spec = rideEngineVoice(kind);
+        tone = ctx.createOscillator();
+        const partials = new Float32Array([
+          0,
+          spec.chug,
+          1,
+          0.16,
+          spec.harm,
+          0.08,
+          0.21,
+          0.04,
+          0.11,
+          0,
+          0.06,
+        ]);
+        tone.setPeriodicWave(ctx.createPeriodicWave(new Float32Array(partials.length), partials));
+        tone.frequency.value = p.pitch / 2;
+        level = volume(ctx);
+        tone.connect(level).connect(output);
+        // Subtle irregular pitch drift, without a periodic throttle or limiter pulse.
+        noise = ctx.createBufferSource();
+        noise.buffer = sharedNoise(ctx);
+        noise.loop = true;
+        drift = ctx.createBiquadFilter();
+        drift.frequency.value = 23;
+        depth = volume(ctx, 480);
+        noise.connect(drift).connect(depth).connect(tone.detune);
+        exhaust = ctx.createBiquadFilter();
+        exhaust.type = "bandpass";
+        exhaust.Q.value = 1.5;
+        texture = volume(ctx, 0.94);
+        noise.connect(exhaust).connect(texture).connect(level);
+        noise.start();
+        tone.start();
+      }
+      const mix = Math.min(1, Math.max(0, -speed / 3));
+      tone.frequency.setTargetAtTime(p.pitch / 2, now, 0.075);
+      exhaust.frequency.setTargetAtTime(p.pitch * 3.5, now, 0.08);
+      level.gain.setTargetAtTime(p.motor * mix * 1.25, now, 0.07);
+      // Preserve a little of the model's recorded timbre under the continuous tone.
+      p.motor *= 1 - 0.68 * mix;
+    },
+  };
 }
 
 export function startEngine(
@@ -282,6 +353,7 @@ function start(ctx: AudioContext, kind: RideKind): Voice {
   scrapeSrc.connect(flutter).connect(drift).connect(squealFilter.frequency);
   return {
     kind,
+    reverse: reverseVoice(ctx, bus, kind),
     engine: undefined,
     recording: undefined,
     tires,
@@ -317,6 +389,7 @@ function stop() {
   if (voice) {
     voice.starter?.stop();
     voice.engine?.stop();
+    voice.reverse.stop();
     voice.race?.stop();
     voice.raptor?.stop();
     voice.gtr?.stop();
@@ -511,6 +584,7 @@ function playRide(ctx: AudioContext, state: RideAudioState, box: RideGearbox, la
   p.motor *= 1 - 0.65 * lift;
   p.cutoff *= 1 - 0.4 * lift;
   if (flare) p.motor *= flare.volume;
+  voice.reverse.mix(p, state.speed, now);
   voice.raptor?.tune(box, state.throttle, p.motor, now, launch);
   voice.gtr?.tune(box, launch, state.throttle, p.motor, now);
   if (voice.race && !voice.engine) {

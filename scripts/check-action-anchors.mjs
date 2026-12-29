@@ -268,7 +268,13 @@ let dailyInRange = true;
 const core = { busy: false };
 const noActions = () => [];
 const mobility = { carries: [], vehicles: [] };
+const venueLayout = await tsImport("../src/game/venues/layout.ts", import.meta.url);
 const mocks = {
+  "@/game/seribu/jet-ski-ride": { useJetSki: store({}), nearbyJetSki: () => null },
+  "@/game/seribu/sunbeds": { nearbyLounger: () => null },
+  "@/game/seribu/beds": { nearbyResortBed: () => null },
+  "@/net/net-store": { remoteStates: remotes },
+  "@/game/pets/ride": { usePetRide: store({}) },
   "@/game/share/christmas-card": { christmasSeason: () => false },
   "@/game/world/snowmen": {},
   "@/game/photo/photo-store": {},
@@ -285,8 +291,8 @@ const mocks = {
   "@/game/airport/charter": { charterContextActions: noActions },
   "@/game/bromo/actions": { bromoContextActions: noActions },
   "@/game/bromo/camp-actions": { campActions: noActions },
-  "@/game/world/gbk-layout": { GBK_ARENAS: [] },
-  "@/game/arena/gates": { gates: [] },
+  "@/game/world/gbk-layout": await tsImport("../src/game/world/gbk-layout.ts", import.meta.url),
+  "@/game/arena/gates": await tsImport("../src/game/arena/gates.ts", import.meta.url),
   "@/game/mall/actions": { mallActions: noActions },
   "@/game/entertainment/layout": await tsImport(
     "../src/game/entertainment/layout.ts",
@@ -297,12 +303,18 @@ const mocks = {
     import.meta.url,
   ),
   "@/game/venues/monas-lift": { monasStop: () => -1 },
-  "@/game/venues/layout": { siteAt: () => null, SITES: [] },
-  "@/game/venues/store": {},
+  "@/game/venues/layout": venueLayout,
+  "@/game/venues/store": {
+    useVisit: store({ busy: false }),
+    gateReady: (site) => venueLayout.atGate(site, game.playerPos),
+    walkToVenue: (site) => {
+      invoked = site.key;
+    },
+  },
   "@/game/venues/sports": {},
   "@/game/prolog/guidance": { prologContextActions: noActions },
   "@/game/prolog/store": { useProlog: store({ data: null }) },
-  "@/game/prolog/pulang/steps": { prologHomeActions: noActions },
+  "@/game/prolog/pulang/steps": { prologHomeActions: noActions, usePulang: store({}) },
   "@/game/home/context-action": { homeContextActions: noActions },
   "@/game/home/seats": { HOME_COMPUTER_SEAT: { id: "pc" } },
   "@/game/home/design-store": { useHomeDesign: store({ editing: false }) },
@@ -315,7 +327,10 @@ const mocks = {
   "@/game/delivery/niaga": { niagaContextActions: noActions },
   "@/game/delivery/cargo": { boardWithParcels: () => {}, stowedCargo: () => null },
   "@/game/delivery/store": { trackedSelfOrder: () => undefined },
-  "@/game/delivery/fleet-actions": { deliveryPileActions: noActions },
+  "@/game/delivery/fleet-actions": {
+    deliveryAdminActions: noActions,
+    deliveryPileActions: noActions,
+  },
   "@/game/showroom/sales": {
     showroomSalesContextActions: noActions,
     useShowroomSales: store({ open: false }),
@@ -442,6 +457,16 @@ const flatten = (raw) => {
 };
 const { ARCADE, CABINETS, LANES } = mocks["@/game/entertainment/layout"];
 const origin = game.playerPos;
+// The manual shortcut must use the very same gate walk as stepping on the ring.
+for (const site of [...venueLayout.ALL_SITES, ...mocks["@/game/arena/gates"].gates]) {
+  const [x, y, z] = site.position;
+  game.playerPos = [x, y + 0.83, z];
+  const id = site.id ?? "battle:" + site.key;
+  assert.equal(resolver.contextActions().filter((a) => a.id === id).length, 1, id);
+  await resolver.performContextAction(id);
+  assert.equal(invoked, site.key, id);
+}
+invoked = null;
 game.playerPos = CABINETS[0].play;
 const arcade = resolver.currentContextAction();
 assert.equal(arcade.id, ARCADE.id);
@@ -599,10 +624,24 @@ assert.equal(
   "completed or out-of-range quest cannot execute from stale button",
 );
 game.nearby = null;
-for (const [step, label] of [["piles", "Muat"], ["take", "Ambil dus"], ["handover", "Serahkan"]]) {
+for (const [step, label] of [
+  ["piles", "Muat"],
+  ["take", "Ambil dus"],
+  ["handover", "Serahkan"],
+]) {
   const id = `delivery-${step}:10`;
   mocks["@/game/delivery/fleet-actions"].deliveryPileActions = () => [
-    { id, label, title: "Teh Euis", priority: 0, distance: 1, busy: false, execute: () => { invoked = id; } },
+    {
+      id,
+      label,
+      title: "Teh Euis",
+      priority: 0,
+      distance: 1,
+      busy: false,
+      execute: () => {
+        invoked = id;
+      },
+    },
   ];
   const nodes = flatten(ContextActionButton());
   assert(nodes.some((n) => n.type === "ParcelArt"));

@@ -84,6 +84,22 @@ export function houseFront(n: number, layout: GangData["layout"]): [number, numb
   const p = housePose(n, layout);
   return [layout.origin[0] + p.x + Math.sin(p.yaw) * 8, 0.83, layout.origin[2] + p.z];
 }
+/** A regular house has a solid front and an offset door. The starter shop doors swing open. */
+export function homeDoorLayout(n: number, layout: GangData["layout"], shopFront?: number) {
+  const p = housePose(n, layout);
+  const facing = Math.sin(p.yaw);
+  // The 10 m house in cityArchitecture places the door at +24% of the width, in local space.
+  const z = layout.origin[2] + p.z - facing * (shopFront === undefined ? 2.4 : 0);
+  const at = (depth: number): [number, number, number] => [
+    layout.origin[0] + p.x + facing * depth,
+    0.83,
+    z,
+  ];
+  return {
+    ring: shopFront === undefined ? at(5.6) : houseFront(n, layout),
+    target: at(shopFront === undefined ? 3.05 : shopFront - 0.65),
+  };
+}
 /** The prolog house uses the current starter facade before the player opens a shop. */
 export function usesPrologHomeFacade(
   data: GangData,
