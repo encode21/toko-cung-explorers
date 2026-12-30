@@ -126,7 +126,8 @@ test("an awakening stays local and map changes restore poses and shared material
   tick();
   scene.debug.trigger("awakening");
   for (let i = 0; i < 95; i++) tick();
-  assert.ok(local.rig.root.children[0].position.y > 0.25);
+  const root = local.rig.root;
+  assert.ok(Math.abs(root.children[0].position.y * root.scale.y - 0.3) < 1e-5);
   assert.equal(remote.rig.root.children[0].position.y, 0);
   assert.notEqual(regalia[0].material, regalia[1].material);
   assert.ok(regalia[0].material.emissiveIntensity > regalia[1].material.emissiveIntensity);

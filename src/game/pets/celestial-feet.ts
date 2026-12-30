@@ -61,7 +61,15 @@ export function celestialFeet(model: Object3D) {
       for (const { chain } of legs) for (const { joint, bind } of chain) joint.position.copy(bind);
       corrected = false;
     },
-    apply(phase: number, stride: number, walk: number, run: number, yaw: number, distance: number) {
+    apply(
+      phase: number,
+      stride: number,
+      walk: number,
+      run: number,
+      yaw: number,
+      distance: number,
+      scale: number,
+    ) {
       const turn = previous - yaw;
       previous = yaw;
       const stepping = walk + run;
@@ -109,12 +117,15 @@ export function celestialFeet(model: Object3D) {
         // leg. Unwind the correction while the paw is clear of the floor.
         const stretch = delta.length();
         const settling = !distance && stepping < 0.25;
-        const release = stretch > 0.095 || !near || settling;
+        // On a long walking stride the outside paw travels farther through
+        // a turn. Keep it planted across the bend until the true toe-off.
+        const limit = walk === 1 && distance > 0 && scale > 1 ? 0.125 : 0.095;
+        const release = stretch > limit || !near || settling;
         const remaining = settling ? Math.hypot(point.x - leg.rest.x, point.z - leg.rest.z) : 0;
         const clearance = release
           ? 0.018 *
             MathUtils.smoothstep(Math.max(stretch, offset.length(), remaining), 0.001, 0.024)
-          : 0.018 * MathUtils.smoothstep(stretch, 0.055, 0.095);
+          : 0.018 * MathUtils.smoothstep(stretch, limit - 0.04, limit);
         if (release) delta.copy(offset).multiplyScalar(0.5);
         offset.copy(delta);
         leg.planted = near;

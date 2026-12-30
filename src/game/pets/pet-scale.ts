@@ -2,7 +2,7 @@ import { Group, type Object3D } from "three";
 import type { CatPose } from "./cat-rig";
 import { CAT_WORLD_SCALE, isCat } from "./catCoats";
 import { eggShell } from "./egg";
-import type { PetKind } from "./model";
+import { largeAdult, type PetKind } from "./model";
 import { Pieces, disposeParts } from "./pieces";
 // Peak visible height at unit scale in the idle cycle. Ignore the hover
 // offset and reaction effects. A hatchling is one fifth of a 1.554 m avatar.
@@ -45,6 +45,8 @@ export function petScale(stage: number, kind: PetKind = "oyen") {
 /** Keep the same proportions in the world on foot and in the hand.
  * Catalog previews keep a separate display scale. */
 export function worldScale<T extends { root: Group }>(rig: T, kind: PetKind, stage: number) {
+  const adult = largeAdult(kind, stage);
+  if (adult) rig.root.scale.multiplyScalar(adult.scale);
   if (isCat(kind) && stage !== 4) rig.root.scale.multiplyScalar(CAT_WORLD_SCALE);
   if (kind === "kirana") rig.root.scale.multiplyScalar([1, 1.08, 1.23, 1.48][stage] ?? 1);
   if (kind === "gorila") rig.root.scale.multiplyScalar([1, 1.14, 1.43, 1.82][stage] ?? 1);

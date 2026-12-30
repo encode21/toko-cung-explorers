@@ -3,7 +3,7 @@ import type { ContextAction } from "@/game/interactions/context-action";
 import { useHome } from "@/game/home/store";
 import { useGame } from "@/state/game-store";
 import { CAT_WORLD_SCALE, isCat } from "./catCoats";
-import { petLook, stageFor } from "./model";
+import { largeAdult, petLook, stageFor } from "./model";
 import { trickFrame, trickHold } from "./tricks";
 import { petOutdoors } from "./on-foot";
 import { petTravelMode, petTravelLabel, mountPet, usePetRide } from "./ride";
@@ -12,9 +12,8 @@ import { closePet, feedPet, openPet, petScene, setPetOut, usePets } from "./stor
 const REACH = 2.6;
 // Top of Kirana's horns in the world at each age, with clearance for the hand.
 const kiranaMarker = [0.37, 1.11, 1.56, 2.19] as const;
-// Keep the hand clear of the dragon’s crest at every age.
-const celestialMarker = [0.38, 1.17, 2.05, 2.76] as const;
-const dragonMarker = [0.38, 1.17, 1.52, 1.89] as const;
+// Both hatchlings share the same height until the four-legged stage.
+const dragonMarker = [0.38, 1.17, 1.52] as const;
 // Ear tips in metres before the world reduction, independent of the waving tail.
 const catEarHeight = [0.31, 0.78, 0.91, 1] as const;
 function shopAction(p: readonly [number, number, number]): ContextAction | null {
@@ -85,18 +84,16 @@ export function petContextActions(): ContextAction[] {
 
   // The stray uses the adult Oyen model until adopted.
   const stage = data.adopted ? stageFor(data.bond) : 3;
-  const markerHeight =
-    !data.adopted || (isCat(data.kind) && !data.egg)
-      ? catEarHeight[stage] * CAT_WORLD_SCALE + 0.055
-      : data.kind === "kirana" && !data.egg
-        ? kiranaMarker[stage]
-        : data.kind === "celestial" && !data.egg
-          ? celestialMarker[stage]
-          : data.kind === "naga" && !data.egg
-            ? dragonMarker[stage]
-            : data.kind === "feniks" && stage === 3 && !data.egg
-              ? 2.32
-              : 0.85;
+  let markerHeight = 0.85;
+  if (!data.adopted || (isCat(data.kind) && !data.egg))
+    markerHeight = catEarHeight[stage] * CAT_WORLD_SCALE + 0.055;
+  else if (!data.egg) {
+    // Above the tallest horns the touch target would leave the phone's safe area.
+    if (largeAdult(data.kind, stage)) markerHeight = 2.76;
+    else if (data.kind === "kirana") markerHeight = kiranaMarker[stage];
+    else if (stage !== 3 && (data.kind === "naga" || data.kind === "celestial"))
+      markerHeight = data.kind === "celestial" && stage === 2 ? 2.05 : dragonMarker[stage];
+  }
   const anchor = () => {
     const at = petScene.position;
     if (!at) return null;

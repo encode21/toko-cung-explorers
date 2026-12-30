@@ -167,19 +167,35 @@ export type Follower = {
   /** Previous distance from the last recorded point to the owner. */
   unsampled: number;
 };
+// Adult scale multiplier, following distance and ground camera distance (metres).
+// Catalog framing and the GLB bind pose use the original scale.
+// Keep resting distance below the 2.6 m interaction radius, including follow slack.
+export const adultSizes = {
+  naga: { scale: 1.65, stop: 2.15, camera: 7.95 },
+  naga_merah: { scale: 1.35, stop: 2.45, camera: 9.25 },
+  naga_mecha: { scale: 1.45, stop: 2.23, camera: 7.5 },
+  celestial: { scale: 1.35, stop: 2.35, camera: 7.5 },
+  feniks: { scale: 1.4, stop: 2.2, camera: 7.5 },
+} as const;
+export function largeAdult(kind: PetKind, stage: number) {
+  if (stage !== 3 || !(kind in adultSizes)) return undefined;
+  return adultSizes[kind as keyof typeof adultSizes];
+}
+
 export const FOLLOW_STOP = 1.25;
 // Room for the muzzle as the dragon lengthens into its travelling pose.
 // Remain within the 2.6m care radius even between recorded footsteps.
 export function followStop(kind: PetKind, stage: number) {
   if (stage === 4) return FOLLOW_STOP;
+  const adult = largeAdult(kind, stage);
+  if (adult) return adult.stop;
   if (isBreed(kind) && stage === 3) return 1.46;
   if (kind === "naga_merah") return 1.52 + 0.215 * stage;
-  if (kind === "naga_mecha") return [FOLLOW_STOP, 1.38, 1.61, 1.86][stage] ?? FOLLOW_STOP;
+  if (kind === "naga_mecha") return [FOLLOW_STOP, 1.38, 1.61][stage] ?? FOLLOW_STOP;
   if (kind === "gorila" && stage >= 2) return stage === 3 ? 2.19 : 1.67;
-  if (kind === "celestial" && stage >= 2) return stage === 3 ? 1.87 : 1.49;
+  if (kind === "celestial" && stage === 2) return 1.49;
   if (kind === "kirana" && stage === 3) return 1.75;
   if (kind === "raptor" && stage === 3) return 1.55;
-  if (kind === "feniks" && stage === 3) return 1.65;
   return FOLLOW_STOP;
 }
 const TELEPORT = 12;

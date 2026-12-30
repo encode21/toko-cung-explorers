@@ -4,7 +4,7 @@ import { celestialMounts } from "./celestial-scene";
 import { useFrame, useThree } from "@react-three/fiber";
 import { Group, MathUtils, Vector3 } from "three";
 import { PLAYER_VISUAL_DROP } from "../world/street-props";
-import { decodePet, type PetLook } from "./model";
+import { decodePet, largeAdult, type PetLook } from "./model";
 import { worldPetRig, positionRider } from "./hybrid";
 import { PetAnimationClock, petInView, petLodDistance, petShadows } from "./pet-lod";
 import { useRenderBudget } from "@/game/engine/AdaptiveQuality";
@@ -33,6 +33,9 @@ export function PetMount({
     model.root.userData["localPet"] = !owner;
     return model;
   }, [kind, accessory, coat, owner]);
+  // Measured from the head pivot, including the tail during a dive.
+  const growth = largeAdult(kind, 3)?.scale ?? 1;
+  const radius = kind === "naga_merah" ? 6.5 * growth : 6.5;
   const at = useMemo(() => new Vector3(), []);
   const animation = useMemo(() => new PetAnimationClock(rig.root.id), [rig]);
   const pose = useMemo<CatPose>(() => ({ speed: 0, roll: 0, sit: 0, happy: Infinity }), []);
@@ -98,7 +101,7 @@ export function PetMount({
     // owner is hidden by the room controller or the entire pair is outside view.
     const distance = rig.root.getWorldPosition(at).distanceTo(camera.position);
     const visible =
-      local || (!!owner.current?.visible && petInView(camera, clock.elapsedTime, at, 6.5));
+      local || (!!owner.current?.visible && petInView(camera, clock.elapsedTime, at, radius));
     rig.root.visible = visible;
     const transition = flying !== lastFlight.current || jumping !== pose.jumping;
     lastFlight.current = flying;
@@ -109,7 +112,8 @@ export function PetMount({
       pose.speed = speed.current;
       pose.flight = flight;
       pose.heading = yaw;
-      pose.distance = petLodDistance(distance, tier, local, true);
+      // Keep local detail when the larger mount pushes the chase camera back.
+      pose.distance = petLodDistance(local ? distance / growth : distance, tier, local, true);
       rig.animate(clock.elapsedTime, visualDt, pose, flying);
     }
     if (visible) petShadows(rig.root, tier, local, distance);

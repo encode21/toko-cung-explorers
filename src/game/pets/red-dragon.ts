@@ -316,6 +316,8 @@ export function redDragonRig(stage: number, wearsCollar: boolean, mounted: boole
     else {
       offset.copy(bones[middle]!.position).negate();
       offset.y += elevation;
+      // Grow the long body behind the muzzle instead of pushing its head into the owner.
+      if (stage === 3) offset.z -= (length / 2 + 0.8) * (1 - size / root.scale.z);
     }
     for (const bone of bones) bone.position.add(offset);
     body.position.copy(bones[middle]!.position);

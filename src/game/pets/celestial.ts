@@ -105,7 +105,9 @@ function instantiate(asset: Template, wearsCollar: boolean, mounted: boolean, bo
   function pose(dt: number, p: CatPose, scale: number, flying: boolean, yaw: number) {
     const speed = p.speed / scale;
     const move = smoothstep(speed, 0.02, 0.82);
-    const run = smoothstep(speed, 1.96, 3.28);
+    // Longer legs slow the stride, but the adult must finish its transition
+    // to gallop at the same player speed before locking the galloping paws.
+    const run = smoothstep(Math.max(speed, p.speed), 1.96, 3.28);
     const length = lerp(1.24, 2.88, run);
     const cadence = Math.min(speed / length, 3.25);
     const stride = cadence ? speed / cadence : length;
@@ -181,7 +183,7 @@ function instantiate(asset: Template, wearsCollar: boolean, mounted: boolean, bo
           turn.setFromAxisAngle(axis, angle * (wing ? airborne * stroke.dive : tuck)),
         );
       }
-    feet.apply(phase, stride, walkWeight, runWeight, yaw, speed * dt);
+    feet.apply(phase, stride, walkWeight, runWeight, yaw, speed * dt, scale);
     const lift = (frame?.lift ?? 0) / scale;
     if (frame) gesture?.apply(frame, idleWeight, restWeight, lift);
     if (seat) {

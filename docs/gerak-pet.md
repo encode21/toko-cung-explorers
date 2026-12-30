@@ -44,6 +44,8 @@ Di kota atau gang, periksa aksi **Tunggangi** setelah pet menetas dan mencapai l
 
 Bandingkan pet saat mengikuti, ditunggangi, dan setelah turun. Gunakan skala dewasa yang sama untuk ketiganya. Periksa juga aksesorinya. Kalung toska harus mengikuti leher saat pet menunduk. Saat hadiah syal terbuka, pastikan kalung merah tidak muncul di katalog, pada pendamping, atau saat ditunggangi.
 
+Di dunia game, periksa [skala dewasa](../src/game/pets/model.ts) saat menapak, naik, terbang cepat, dan mendarat. Pengali terhadap model katalog adalah 1,65 untuk Naga Biru, 1,35 untuk Naga Merah dan Celestial Dragon, 1,45 untuk Naga Mecha, serta 1,4 untuk Feniks Emas. Terapkan hanya pada akar model di [worldScale](../src/game/pets/pet-scale.ts). Penunggang tetap berukuran normal. Pada layar 844 × 390, pastikan tombol **Rawat** masih terjangkau ketika pet berhenti dan kamera memperlihatkan arah gerak saat kamu naik.
+
 ### Celestial Dragon
 
 Bandingkan Bayi dan Junior dengan Naga Biru dari samping. Tinggi puncak saat diam sekitar 31 cm dan 108 cm. Kedua tangan terangkat saat berjalan dan mengejar. Kedua tahap ini memakai GLB tersendiri di `public/assets/pets/celestial/0` dan `public/assets/pets/celestial/1`. Pertahankan tanduk emas, safir dahi, sayap kecil, dan ekor membulat. Lingkaran kepala dan zirah baru muncul mulai Remaja.
@@ -68,7 +70,7 @@ Jalankan `node --import tsx --test tests/pet-dragon.test.mjs tests/pet-stroke.te
 
 ### Feniks Emas
 
-Di level 30, skala Feniks Emas bertambah 25% dan bentang sayapnya mencapai sekitar 5,23 m. Putar model di **Info Pet** dan periksa ujung sayap saat mengepak. Setelah turun dari pelana, pastikan ekor terlihat, tombol **Rawat** berada di atas kepala, dan jarak istirahat 1,65 m masih memungkinkan pemain menungganginya kembali.
+Di level 30, skala Feniks Emas di dunia game menjadi 1,75 dan bentang sayapnya mencapai sekitar 7,3 m. Putar model di **Info Pet** dan periksa ujung sayap saat mengepak. Setelah turun dari pelana, pastikan ekor terlihat, tombol **Rawat** bisa diketuk, dan jarak istirahat 2,2 m masih memungkinkan pemain menungganginya kembali.
 
 ### Kirana
 

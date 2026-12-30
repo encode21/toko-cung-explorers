@@ -192,7 +192,9 @@ export function mechaRig(stage: number, wearsCollar: boolean, mounted: boolean, 
     const delta = Math.min(0.08, dt);
     gait.advance(speed / root.scale.x, delta);
     const { pace, wave: phase, run } = gait;
-    air = damp(air, flying || (!mounted && pace > 4.15) ? 1 : 0, 5, delta);
+    // The chase takeoff threshold is independent of the adult's longer stride.
+    const chasing = !mounted && pace * root.scale.x > 4.15 * size;
+    air = damp(air, flying || chasing ? 1 : 0, 5, delta);
     const move = gait.moving * (1 - air);
     rest = damp(rest, sit * (1 - air) * (1 - move), 6, delta);
     const flap = stroke.advance(

@@ -24,6 +24,7 @@ import { besideRoad } from "@/game/bromo/offroad";
 import { useBromoTrip } from "@/game/bromo/trip";
 import { CRATER_RISE_LIMIT, CRATER_SUPPORT_MARGIN, craterStairVelocity } from "@/game/bromo/crater";
 import { craterLook, craterOrbit, craterPitch, createCraterGaze } from "@/game/bromo/crater-view";
+import { decodePet, largeAdult } from "@/game/pets/model";
 import { PetMount } from "@/game/pets/PetMount";
 import { petFlightBoundary, rideValid } from "@/game/pets/on-foot";
 import {
@@ -532,6 +533,7 @@ export function Player() {
   const sailing = useSailingView();
   const jetSki = useJetSki((s) => s.ride);
   const petMount = usePetRide((s) => s.look);
+  const largeMount = petMount ? largeAdult(decodePet(petMount).kind, 3) : undefined;
   const heldByGorilla = isGorillaCarry(petMount);
   const mountLabels = useRef<THREE.Group>(null);
   const onHorse = useBromoTrip((s) => s.horse);
@@ -3027,10 +3029,12 @@ export function Player() {
     // Follow the capsule through the waterline, including the return to the surface.
     const immersion =
       swimming && water ? THREE.MathUtils.smoothstep(water.surface - shown.y, 0.18, 1.04) : 0;
+    // Frame the tail on the ground and lift the view with the saddle in flight.
     const baseDist = onPet
       ? petVy === null
-        ? 5.7
-        : 7.3 + (reducedCameraMotion.current ? 0 : petFlight.wind * 1.15)
+        ? (largeMount?.camera ?? 5.7)
+        : (largeMount ? largeMount.camera + 0.65 : 7.3) +
+          (reducedCameraMotion.current ? 0 : petFlight.wind * 1.15)
       : closeUp
         ? 2.6
         : saluting
@@ -3048,7 +3052,7 @@ export function Player() {
 
     // Keep the whole body visible when construction collision shortens the camera boom.
     const targetLift = onPet
-      ? 1.17
+      ? 1.17 + ((largeMount?.scale ?? 1) - 1) * (petVy === null ? 0.25 : 1.25)
       : isDungeonRoom()
         ? 1.1
         : clubStairs

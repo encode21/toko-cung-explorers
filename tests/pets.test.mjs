@@ -5,7 +5,8 @@ import { Box3, Group, Vector3 } from "three";
 import { catCoat, catCoats, isCat } from "../src/game/pets/catCoats.ts";
 import { breeds, dogCoats, dogCoat } from "../src/game/pets/dogCoats.ts";
 import { tricksFor, trickFrame, tricks, animatePet } from "../src/game/pets/tricks.ts";
-import { companionRig, positionRider, worldPetRig } from "../src/game/pets/companion.ts";
+import { worldPetRig as livePet } from "../src/game/pets/hybrid.ts";
+import { companionRig, petScale, positionRider, worldPetRig } from "../src/game/pets/companion.ts";
 import assert from "node:assert/strict";
 import {
   appearance,
@@ -260,8 +261,8 @@ test("every scarf look uses the plain mesh and keeps the other collar distinct",
   }
 });
 
-test("only an adult phoenix grows by 25% and keeps room for its beak", () => {
-  for (const [stage, scale] of [1.554 / 5 / 1.355, 0.73, 0.88, 1.25, 0.84].entries()) {
+test("only the adult phoenix gets the larger wingspan and keeps room for its beak", () => {
+  for (const [stage, scale] of [1.554 / 5 / 1.355, 0.73, 0.88, 1.75, 0.84].entries()) {
     const rig = worldPetRig("feniks", stage, 3);
     try {
       assert.deepEqual(rig.root.scale.toArray(), [scale, scale, scale]);
@@ -276,6 +277,49 @@ test("only an adult phoenix grows by 25% and keeps room for its beak", () => {
       assert.ok(stop < 2.6);
     } finally {
       rig.dispose();
+    }
+  }
+});
+
+test("larger adult dragons and phoenix keep their in-world scale through landing and LOD swaps", async () => {
+  const seat = new Group();
+  const growth = { naga: 1.65, naga_merah: 1.35, naga_mecha: 1.45, celestial: 1.35, feniks: 1.4 };
+  for (const [kind, multiplier] of Object.entries(growth)) {
+    for (const stage of [0, 1, 2, 4]) {
+      const young = livePet(kind, stage, 1);
+      assert.equal(young.root.scale.x, petScale(stage, kind));
+      young.dispose();
+    }
+    const expected = petScale(3, kind) * multiplier;
+    const follower = livePet(kind, 3, 1);
+    const mount = livePet(kind, 3, 1, true);
+    try {
+      const pose = { speed: 0, roll: 0, sit: 0, happy: Infinity, distance: 3 };
+      await Promise.all([follower.ready, mount.ready]);
+      follower.animate(0, 1 / 60, pose);
+      assert.deepEqual(follower.root.scale.toArray(), [expected, expected, expected], kind);
+      let time = 0;
+      for (const distance of [3, 14, 40, 3]) {
+        const flying = distance !== 3;
+        pose.distance = distance;
+        pose.speed = flying ? 13 : 0;
+        mount.animate(time, 0, pose, flying);
+        await mount.ready;
+        for (let i = 0; i < 60; i++) mount.animate((time += 1 / 60), 1 / 60, pose, flying);
+        assert.equal(mount.root.userData.loadError, undefined, kind);
+        assert.equal(
+          mount.root.userData.lod,
+          distance === 3 ? 0 : distance === 14 ? 1 : kind === "celestial" ? 3 : 2,
+          kind,
+        );
+        assert.ok(mount.root.scale.equals(follower.root.scale), kind);
+        positionRider(seat, mount);
+        assert.deepEqual(seat.scale.toArray(), [1, 1, 1]);
+        assert.ok(seat.position.y > 1.3 && seat.position.y < 3, kind);
+      }
+    } finally {
+      follower.dispose();
+      mount.dispose();
     }
   }
 });
@@ -429,6 +473,7 @@ test("Velociraptor breathes at rest, takes alternating steps and keeps planted f
 test("new companions stop clear of the owner while still within pet care reach", () => {
   for (const kind of [
     "raptor",
+    "naga",
     "naga_merah",
     "naga_mecha",
     "gorila",

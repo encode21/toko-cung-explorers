@@ -1,3 +1,7 @@
+import { adultSizes } from "./model";
+
+const adultScale = adultSizes.celestial.scale;
+
 // Distances and visual lifts are in world metres. Timings use the simulation
 // clock, never wall time. Low/Medium/High caps are shared by the whole scene.
 export type Tier = 0 | 1 | 2;
@@ -30,8 +34,8 @@ export const celestial = {
   relax: [2, 4],
   blink: [3, 7],
   shimmer: [18, 30],
-  scale: [0.19, 0.51, 0.74, 1],
-  height: [0.31, 1.08, 1.88, 2.63],
+  scale: [0.19, 0.51, 0.74, adultScale],
+  height: [0.31, 1.08, 1.88, 2.63 * adultScale],
 } as const;
 export const schedule = {
   // min delay, max delay, min duration, max duration

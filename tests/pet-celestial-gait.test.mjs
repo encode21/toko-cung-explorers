@@ -87,8 +87,10 @@ for (const [stage, mounted, mode] of [
         const contacts = [];
         let supported = 0,
           previousBend;
-        for (let i = 0; i < 2 * fps; i++) {
-          const turn = i < fps ? 0 : i < 1.5 * fps ? 0.18 : -0.18;
+        // Allow two complete strides even for the longer adult legs at 1.2 m/s.
+        const frames = (order === walk ? 3 : 2) * fps;
+        for (let i = 0; i < frames; i++) {
+          const turn = i < frames / 2 ? 0 : i < frames * 0.75 ? 0.18 : -0.18;
           const { support, slip, low, bend } = step(speed, turn, (name) =>
             contacts.push({ name, frame: i }),
           );
@@ -101,7 +103,7 @@ for (const [stage, mounted, mode] of [
           if (support) supported++;
         }
         assert.ok(
-          supported >= 2 * fps * (order === walk ? 1 : 0.65),
+          supported >= frames * (order === walk ? 1 : 0.65),
           "missing support at " + message,
         );
         assert.ok(contacts.length >= 8, "missing footfalls at " + message);

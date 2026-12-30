@@ -2,6 +2,12 @@
 
 ## 30 Desember 2026
 
+### Naga dan Feniks dewasa
+
+- Game-Fix: Naga dan Feniks Emas dewasa kini lebih besar saat menemanimu maupun saat ditunggangi.
+
+Saat mencapai level 30, Naga Biru, Naga Merah, Naga Mecha, Celestial Dragon, dan Feniks Emas tampil lebih besar. Kamera ikut menjauh saat kamu naik agar sayap dan ekor lebih mudah terlihat.
+
 ### Pet di tempat ramai
 
 - Game-Fix: Pet yang sama kini lebih cepat muncul bersama saat banyak pemain berkumpul.

@@ -119,6 +119,7 @@ test("distant riders share only the requested asset and retain their seat throug
   const seat = new Group(),
     last = wing.quaternion.clone();
   const span = [];
+  const scale = rig.root.scale.x;
   let previous;
   for (let i = 0; i < 210; i++) {
     const flying = i >= 30 && i < 135;
@@ -135,12 +136,12 @@ test("distant riders share only the requested asset and retain their seat throug
       assert.ok(point(rig, name).distanceTo(point(control, name)) < 1e-5, name);
     assert.ok(point(rig, "Seat").distanceTo(seat.position) < 1e-5);
     assert.ok(point(rig, "DragonSaddle").distanceTo(seat.position) < 1e-5);
-    assert.ok(seat.position.y > 0.84 && seat.position.y < 1.06);
+    assert.ok(seat.position.y / scale > 0.84 && seat.position.y / scale < 1.06);
     if (previous) assert.ok(previous.distanceTo(seat.position) < 0.035, "rider jumped");
     previous = seat.position.clone();
     if (i === 29 || i === 209 || (i >= 78 && i < 134 && i % 6 === 0)) {
       const box = weightedBounds(rig, (name) => name.startsWith("Wing"))();
-      span.push(box.max.x - box.min.x);
+      span.push((box.max.x - box.min.x) / scale);
     }
   }
   assert.ok(

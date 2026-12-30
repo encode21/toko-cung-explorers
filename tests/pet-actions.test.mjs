@@ -76,7 +76,11 @@ test("care actions track cat growth and leave dog and egg markers alone", async 
   assert.equal(marker("husky", 435), 0.85);
   assert.equal(marker("feniks", 435, true), 0.85);
   assert.equal(marker("feniks", 434), 0.85);
-  assert.ok(marker("feniks", 435) > 2.04);
+  for (const kind of ["naga", "naga_mecha", "naga_merah", "celestial", "feniks"]) {
+    const y = marker(kind, 435);
+    assert.ok(y > 2.7 && y <= 2.8, kind + " stays inside the landscape touch area");
+    assert.equal(marker(kind, 435, true), 0.85);
+  }
   assert.equal(marker("kirana", 0, true), 0.85);
   const kirana = [0, 75, 225, 435].map((bond) => marker("kirana", bond));
   assert.ok(kirana.every((h, i) => !i || kirana[i - 1] < h));

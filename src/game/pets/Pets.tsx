@@ -20,11 +20,13 @@ import { worldPetRig } from "./hybrid";
 import type { CatPose } from "./cat-rig";
 import { PetAnimationClock, petInRange, petInView, petLodDistance, petShadows } from "./pet-lod";
 import {
+  adultSizes,
   createFollower,
   decodePet,
   follow,
   followStop,
   isPetLook,
+  largeAdult,
   petLook,
   stageFor,
   strayPosition,
@@ -83,7 +85,7 @@ function follower(
       appearance,
       body,
       stop,
-      radius,
+      radius: kind === "naga_merah" && stage === 3 ? radius * adultSizes.naga_merah.scale : radius,
       seen: true,
       inRange: false,
       animation: new PetAnimationClock(cats.size + 1),
@@ -230,9 +232,9 @@ export function Pets() {
           let greeting = yaw;
           let resetYaw = yaw;
           if (
-            (pet.kind === "kirana" || pet.kind === "feniks" || pet.kind === "celestial") &&
             !pet.egg &&
-            stageFor(pet.bond) === 3
+            stageFor(pet.bond) === 3 &&
+            (pet.kind === "kirana" || largeAdult(pet.kind, 3))
           ) {
             resetYaw = player.userData["orbitYaw"]?.current ?? yaw;
             greeting = resetYaw + (pet.kind === "feniks" ? 0.7 * Math.PI : Math.PI / 2);
