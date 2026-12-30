@@ -21,6 +21,7 @@ import { reducedMotion } from "../vehicles/visual";
 import {
   canExploreBromo,
   elevation,
+  malangVillage,
   routes,
   landmarks,
   nearRoad,
@@ -39,6 +40,7 @@ import { PakisTerminal } from "./PakisTerminal";
 import { Terrain } from "./Terrain";
 import { CemoroRoadside } from "./CemoroRoadside";
 import { GroundCover } from "./GroundCover";
+import { MalangRoadside } from "./MalangRoadside";
 import { TollCars } from "./TollCars";
 import { TollRails } from "./TollRails";
 import { SandTracks } from "./SandTracks";
@@ -145,9 +147,7 @@ function Roadside() {
               color: "#e9e5da",
             });
           const village =
-            (road === routes.malang &&
-              (Math.abs(z - 1320) < 200 || Math.abs(z + 810) < 130 || Math.abs(z - 380) < 130)) ||
-            (road === routes.cemoro && z < -7580);
+            (road === routes.malang && malangVillage(z)) || (road === routes.cemoro && z < -7580);
           // The concrete markers that guide jeeps across the sand sea.
           if (road === routes.sand && s === 1 && z < -4400 && x < -3700) {
             const [a, b] = [x + 11 * Math.cos(angle), z - 11 * Math.sin(angle)];
@@ -504,6 +504,9 @@ export default function BromoScene() {
   const panorama = useBromoTrip((s) => s.panorama);
   // Leave the tunnel's first frames for the highway. Fetch village models on the way to Pakis.
   const approachingPakis = useGame((s) => s.playerPos[2] < 2950);
+  const malang = useGame(
+    (s) => s.playerPos[2] < 2650 && s.playerPos[2] > -2150 && s.playerPos[0] < -7700,
+  );
   // Stage each landmark on its own approach, well outside its walkable area.
   const cemoro = useGame((s) => Math.hypot(s.playerPos[0] + 4000, s.playerPos[2] + 7510) < 1100);
   const crater = useGame((s) => Math.hypot(s.playerPos[0] + 5437, s.playerPos[2] + 5750) < 800);
@@ -550,6 +553,7 @@ export default function BromoScene() {
         <Model url="/assets/bromo/horizon-1.glb" groundAlign={false} />
       </Suspense>
       <Roadside />
+      {malang && <MalangRoadside />}
       <GroundCover />
       <TollGate booth="pakis" />
       <PakisTerminal />

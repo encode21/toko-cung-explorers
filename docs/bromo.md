@@ -72,6 +72,8 @@ Pilih **Pulang** di atas layar atau **Pulang ke Jakarta** di peta Bromo.
 
 ## Pratinjau dalam game
 
+[Trail MX di tikungan Ngadas](qa/bromo/trail-ngadas.png) memperlihatkan jalan aspal antara Pakis dan Pos Jemplang. Periksa marka dan vegetasi di kedua sisi jalan dengan `node scripts/check-bromo-scene.mjs jalan-tumpang jalan-ngadas`.
+
 [Gerbang Pakis](qa/bromo/pakis.png) · [Peta](qa/bromo/map.png) · [Patungan](qa/bromo/patungan.png) · [Jip di Lautan Pasir](qa/bromo/sand.png) · [Ford F-150 Raptor](qa/bromo/raptor.png) · [Penanjakan pukul 05.55](qa/bromo/sunrise.png) · [Pura Luhur Poten](qa/bromo/poten.png) · [Tangga kawah](qa/bromo/tangga.png) · [Savana](qa/bromo/savana.png) · [Camping](qa/bromo/camping.png) · [Menu di HP](qa/bromo/menu-hp.png) · [Dingklik](qa/bromo/dingklik.png) · [Cemoro Lawang](qa/bromo/cemoro-lawang.png)
 
 ## Data dan aset

@@ -20,7 +20,7 @@ import { useAsset } from "./asset";
 import { parked, postBuildings, postZ, tables, trackStalls } from "./places";
 import { atStop, spot } from "./track";
 import { tribune } from "./viewpoint";
-import { elevation, nearRoad, poten, routes, type Point } from "./model";
+import { elevation, malangVillage, nearRoad, poten, routes, type Point } from "./model";
 
 /** x, z, yaw and an optional height above the ground. */
 type Place = [x: number, z: number, yaw: number, lift?: number];
@@ -161,8 +161,7 @@ function layout() {
     homes[kind]!.push([x, z, yaw]);
   };
   routes.malang.forEach(([, z], i) => {
-    const village = Math.abs(z - 1320) < 200 || Math.abs(z + 810) < 130 || Math.abs(z - 380) < 130;
-    if (village && i % 2 === 0)
+    if (malangVillage(z) && i % 2 === 0)
       for (const side of [-1, 1]) build(routes.malang, i, side * 17, Math.floor(rng() * 2));
   });
   routes.cemoro.forEach(([, z], i) => {

@@ -1,17 +1,12 @@
 import type { RidePose } from "./model";
+import type { MotorcycleModel } from "./motorcycles";
 
-/** Full steering reaches half the racing lean at 12 m/s, approaching 50° at speed. */
-export function panigaleVisual(
-  speed: number,
-  steer: number,
-  previous: number,
-  dt: number,
-  wheelbase: number,
-) {
-  const target = ((50 * Math.PI) / 180) * steer * (speed ** 2 / (speed ** 2 + 12 ** 2));
-  const roll = speed > 0 ? previous + (target - previous) * (1 - Math.exp(-10 * dt)) : 0;
-  // The GLB's rounded rear and front tyres sink by about 13.5 and 6.5 cm × (1 − cos θ).
+/** The tyres roll onto their shoulders as the frame banks. */
+export function motorcycleVisual(model: MotorcycleModel, roll: number, wheelbase: number) {
   const edge = 1 - Math.cos(roll);
+  if (model !== "cung-eclipse")
+    return { roll, lift: (model === "sport-bike" ? 0.075 : 0.1) * edge, pitch: 0 };
+  // The Panigale's rear and front tyre profiles differ by 7 cm.
   return { roll, lift: 0.1 * edge, pitch: (0.07 * edge) / wheelbase };
 }
 

@@ -19,6 +19,7 @@ import { REVERSE_SPEED, vehiclePerformance } from "./performance.ts";
 import { bikeFall, fallAnimation, thrownRider } from "./bike-fall.ts";
 import { VEHICLE_DEFINITIONS, vehicleSeatAnchor, type SeatMotion } from "./definitions.ts";
 import type { RiderStyle } from "../garasi/rider-gear";
+import type { MotorcycleModel } from "./motorcycles";
 import type { VehicleTuning } from "./tuning";
 export type RideModel = (typeof import("./definitions").RIDE_MODELS)[number];
 export type RidePose = {
@@ -253,17 +254,43 @@ export const BASE_BRAKE_RATE = 18;
 export const RIDE_TOP_SPEED = vehiclePerformance().topKmh / 3.6;
 
 /** Smooth the driver's input locally; the network pose contains only the resulting motion. */
-export function rideSteering(current: number, input: number, dt: number, bike: boolean) {
+export function rideSteering(current: number, input: number, dt: number, bike: boolean, speed = 0) {
   const stick = Math.max(-1, Math.min(1, input));
-  const target = stick * (0.72 + 0.28 * stick * stick);
+  // Quick manoeuvres at walking pace, finer corrections around centre at speed.
+  const fast = bike ? speed ** 2 / (speed ** 2 + 12 ** 2) : 0;
+  const response = bike ? 0.86 - 0.4 * fast : 0.72;
+  const target = stick * (response + (1 - response) * stick * stick);
   const unwind = target * current < 0 || Math.abs(target) < Math.abs(current);
-  const rate = (unwind ? 13 : 6) * (bike ? 1.3 : 1);
+  const rate = bike ? (unwind ? 16 : 10 - 4 * fast) : unwind ? 13 : 6;
   return current + (target - current) * (1 - Math.exp(-rate * dt));
 }
 
 /** Full lock stays useful for parking, but the same input describes a wider arc at speed. */
-export const rideCurvature = (steer: number, speed: number, bike: boolean, sport = false) =>
-  Math.max(-1, Math.min(1, steer)) / ((bike ? 3.6 : 5.1) + (sport ? 0.015 : 0.021) * speed * speed);
+export function rideCurvature(steer: number, speed: number, bike: boolean, sport = false) {
+  const radius = bike
+    ? 3.6 + (sport ? 0.025 : 0.033) * speed * speed
+    : 5.1 + (sport ? 0.015 : 0.021) * speed * speed;
+  return Math.max(-1, Math.min(1, steer)) / radius;
+}
+
+/** Signed lean and tyre slip relative to the road, independent of camera and motion settings. */
+export function motorcycleTurn(
+  model: MotorcycleModel,
+  speed: number,
+  steer: number,
+  previous: number,
+  dt: number,
+) {
+  if (speed <= 0) return { lean: 0, slip: 0 };
+  const racing = model === "cung-eclipse";
+  const limit = ((racing ? 50 : model === "sport-bike" ? 38 : 32) * Math.PI) / 180;
+  const full = limit * (speed ** 2 / (speed ** 2 + (racing ? 144 : 81)));
+  const target = Math.atan(steer * Math.tan(full));
+  const lean = previous + (target - previous) * (1 - Math.exp(-10 * dt));
+  // Only the last part of the lean range breaks traction. Unwinding restores it smoothly.
+  const slip = Math.sign(lean) * ease(0.74, 0.92, Math.abs(lean) / limit);
+  return { lean, slip };
+}
 
 /** A shared 0..1 tire load for sound, rubber marks and smoke. */
 export function rideTireSlip(speed: number, braking: boolean, curvature: number) {
@@ -274,7 +301,7 @@ export function rideTireSlip(speed: number, braking: boolean, curvature: number)
 
 export function advanceRide(
   p: RidePose,
-  input: { throttle: number; steer: number; brake: boolean },
+  input: { throttle: number; steer: number; brake: boolean; bikeSlip?: number },
   dt: number,
   nos = false,
   bike = false,
@@ -300,13 +327,17 @@ export function advanceRide(
   // Tire scrub bleeds speed under sustained cornering, without slowing small corrections.
   const lateral = speed * speed * Math.abs(curvature);
   speed -= Math.sign(speed) * Math.min(8, Math.max(0, lateral - 7.5) * 0.4) * dt;
-  const turn = speed * curvature * dt;
+  // A sliding bike turns less and travels outward relative to the frame.
+  // Rotate the displacement instead of adding sideways speed to it.
+  const slip = bike && speed > 0 ? (input.bikeSlip ?? 0) : 0;
+  const turn = speed * curvature * dt * (1 - 0.2 * Math.abs(slip));
+  const travel = p.yaw - turn / 2 + slip * (Math.PI / 60);
   const angle = p.yaw - turn;
   const yaw = Math.atan2(Math.sin(angle), Math.cos(angle));
   return {
-    x: p.x + Math.sin(p.yaw - turn / 2) * speed * dt,
+    x: p.x + Math.sin(travel) * speed * dt,
     y: p.y,
-    z: p.z + Math.cos(p.yaw - turn / 2) * speed * dt,
+    z: p.z + Math.cos(travel) * speed * dt,
     yaw,
     speed,
   };

@@ -69,6 +69,8 @@ Harga di katalog membuka [Konfirmasi Pembelian](../src/ui/hud/PurchaseConfirmati
 - [Transmisi enam percepatan](../src/game/audio/ride-engine-params.ts) naik gigi saat gas penuh pada 110, 161, 207, 246 dan 282 km/j dengan jeda 120 ms. [Performa](kecepatan-kendaraan.md#motor-di-cung-motor) 318,4 km/j tanpa NOS. Batas posisi server 88,45 m/detik. Saat rilis, perbarui katalog dan validasi server sebelum klien.
 - Saat menikung, [kemiringan Ducati](../src/game/vehicles/visual.ts) mengikuti kecepatan dan arah setang hingga 50°. Bodi, pengendara dan penumpang miring bersama. Koreksi tinggi dan sudut depan menjaga kedua ban tetap di aspal. Motor kembali tegak saat berhenti atau mundur. Pengurangan gerakan menonaktifkan efek ini. Animasi jatuh tetap diutamakan.
 
+**Kemudi motor roda dua.** Saat pelan, setang merespons lebih cepat untuk bermanuver. Saat laju naik, gerakan kecil di sekitar posisi tengah menjadi lebih halus dan radius belok membesar. Ducati tetap lebih lincah pada kecepatan yang sama. Batas rebah Vespa dan PCX 32°, Trail MX 38°, dan Ducati 50°. Ban mulai kehilangan cengkeraman pada 74% batas rebah dan mencapai selip maksimum pada 92%. Lintasan melebar ke luar tikungan sampai motor kembali tegak. Kemiringan melintang jalan tidak memicu selip. Saat mundur atau berhenti, motor tegak. Pengurangan gerakan hanya mematikan animasi rebah.
+
 #### Perlengkapan dan kontak trotoar
 
 - Vespa, PCX, Trail MX, dan Ducati mengabaikan permukaan bertanda `sidewalk` saat maju, mundur, dan bergeser. [Trotoar kota dan distrik](../src/game/world/DistrictRoadColliders.tsx) serta [trotoar Jakarta](../src/game/world/JakartaScene.tsx) tidak memicu benturan, biaya kerusakan, atau pengendara jatuh. Objek di atasnya tetap padat. Jangan menandai pembatas bus atau bangunan sebagai trotoar.
@@ -342,6 +344,8 @@ Saat aset atau kursi berubah, jalankan juga `node --import tsx scripts/check-veh
 
 
 ## Riwayat perubahan
+
+- **30 Desember 2026** — [Kemudi dan selip motor](../src/game/vehicles/model.ts) memakai sudut rebah yang juga menggerakkan [bodi dan kedua kursi](../src/game/vehicles/PlayerVehicles.tsx). Saat selip penuh, respons belok berkurang 20% dan arah gerak menyimpang 3° ke luar tikungan. ID, batas laju dan aturan jatuh tetap. Periksa `tests/ride-steering.test.mjs`, `tests/motorcycles.test.mjs` dan `tests/vehicle-scene-handoff.test.mjs`.
 
 - **30 Desember 2026** — Truk misi **Supir Pengiriman** di depan Toko Cung dihapus bersama paket, area bongkar dan tabrakannya, karena misinya sudah tidak relevan dan truknya menambah beban gambar. Truk Kulakan, truk logistik Pasar Cung dan bodi `truck` tetap dipakai. `scripts/check-truck-browser.mjs` ikut dihapus.
 - **30 Desember 2026** — HP kini memakai bodi sederhana yang sama dengan tablet untuk kendaraan jauh melalui prop `phones` di [TabletDetail](../src/game/world/TabletDetail.tsx). Mobil warga berganti di 19 m dari kamera, motor parkir di 36 m, truk pengiriman tanpa misi di 32 m, dan kendaraan pajangan di 28 m. Mobil pemain, angkot, bus, fasad gedung dan helikopter di HP tidak berubah. Uji dengan `npm run check:mobil` dan `QA_TRAFFIC=1 node scripts/check-city-refresh-browser.mjs`. ID, setelan, fisika dan batas laju tetap.

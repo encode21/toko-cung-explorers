@@ -2,6 +2,14 @@
 
 ## 30 Desember 2026
 
+### Naik motor dan jalan menuju Bromo
+
+- Game-New: Kalau motor terlalu miring, ban mulai selip dan motor melebar ke luar tikungan.
+- Game-Fix: Motor lebih mudah berbelok saat pelan dan lebih stabil saat melaju kencang.
+- Game-Fix: Jalan dari Pakis menuju Pos Jemplang kini lebih rindang dengan rumpun pakis, pepohonan, dan marka kuning di tengah aspal.
+
+Kurangi gas sebelum tikungan tajam. Kalau motor mulai melebar, luruskan setang sedikit agar ban kembali mencengkeram jalan.
+
 ### Map baru dan ronde bom di Gun
 
 - Game-New: Tiga map baru: Vila Lux, Downtown, dan Burning Hall.

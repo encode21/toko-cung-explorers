@@ -106,7 +106,12 @@ const sections = {
     [-9, "#3f4143", 1],
     [0, "#3f4143", 1],
   ]),
-  malang: asphalt(4.2),
+  malang: mirror([
+    [-5.3, "#393423", 0],
+    [-4.35, "#4a4030", 0.9],
+    [-4.2, "#323336", 1],
+    [0, "#3a3c41", 1],
+  ]),
   summit: asphalt(2.9),
   cemoro: asphalt(2.9),
   // Two worn pairs of jeep tracks with loose sand between them.
@@ -153,7 +158,8 @@ const paved = {
     white=max(stripe(w-4.3,.065)*dash(13.,5.),stripe(w-7.45,.075));
     tracks=max(wheel(w,2.6),wheel(w,5.9));`),
   mountain: pavedMaterial(`
-    white=max(stripe(w,.06)*dash(8.,3.),stripe(w-3.85,.06));
+    paint=stripe(w,.075);
+    white=stripe(w-3.85,.075);
     tracks=wheel(w,1.95);`),
   lane: pavedMaterial(`tracks=wheel(w,1.4);`),
 };
@@ -299,6 +305,14 @@ function roadMeshes() {
       name === "malang"
         ? route.findIndex(([, z]) => z <= 2300)
         : (pavedFrom[name as keyof typeof pavedFrom] ?? 0);
+    // Smooth the painted bends between the original road samples, before
+    // paveRoad cuts them to the same terrain triangles as the wheels.
+    const bends =
+      name === "malang"
+        ? new T.CatmullRomCurve3(route.map(([x, z]) => new T.Vector3(x, 0, z)))
+            .getPoints((route.length - 1) * 3)
+            .map(({ x, z }): Point => [x, z])
+        : null;
     let start = 0;
     for (let i = 0; i < route.length - 1;) {
       const end = Math.min(i + 90, i < first ? first : route.length - 1);
@@ -306,14 +320,14 @@ function roadMeshes() {
         i < first
           ? sections[name === "malang" ? "highway" : "sand"]
           : sections[name as keyof typeof routes];
-      // Malang gets its extra vertices at actual terrain seams instead of every two metres.
-      const piece = ribbon(route.slice(i, end + 1), section, i, name === "malang" ? 10 : 2, start);
+      const path = bends && i >= first ? bends.slice(i * 3, end * 3 + 1) : route.slice(i, end + 1);
+      const piece = ribbon(path, section, i, name === "malang" ? 10 : 2, start);
       if (section !== sections.sand && section !== sections.walk)
         piece.userData["paved"] =
           section === sections.highway ? "toll" : section === sections.malang ? "mountain" : "lane";
       parts.push(piece);
-      for (let k = i; k < end; k++)
-        start += Math.hypot(route[k + 1]![0] - route[k]![0], route[k + 1]![1] - route[k]![1]);
+      for (let k = 1; k < path.length; k++)
+        start += Math.hypot(path[k]![0] - path[k - 1]![0], path[k]![1] - path[k - 1]![1]);
       i = end;
     }
     return parts;

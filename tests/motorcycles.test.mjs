@@ -16,12 +16,12 @@ import {
 import { VEHICLE_DEFINITIONS } from "../src/game/vehicles/definitions.ts";
 import { vehicleParts, STAGED_VEHICLES } from "../src/game/assets/vehicles.ts";
 import { motorcycleGeometries } from "../src/game/assets/motorcycle-geometry.ts";
-import { rideAnimation } from "../src/game/vehicles/model.ts";
-import { panigaleVisual } from "../src/game/vehicles/visual.ts";
+import { motorcycleTurn, rideAnimation } from "../src/game/vehicles/model.ts";
+import { motorcycleVisual } from "../src/game/vehicles/visual.ts";
 
 test("the Panigale banks progressively, unwinds through centre and stays upright in reverse", () => {
   const step = (speed, steer, roll = 0, dt = 1 / 60) =>
-    panigaleVisual(speed, steer, roll, dt, 1.61586).roll;
+    motorcycleTurn("cung-eclipse", speed, steer, roll, dt).lean;
   const hold = (speed, steer, hz = 60) => {
     let roll = 0;
     for (let i = 0; i < hz; i++) roll = step(speed, steer, roll, 1 / hz);
@@ -124,9 +124,9 @@ for (const model of ["sport-bike", "cung-eclipse"]) {
         assert(hub.children.some((part) => part.material.name === "Rubber"));
         assert.deepEqual(hub.position.toArray(), def.wheels[index]);
         assert(Math.abs(new Box3().setFromObject(hub, true).min.y) < 0.005);
-        if (model !== "cung-eclipse") continue;
         for (const steer of [-1, -0.5, 0.5, 1]) {
-          const bank = panigaleVisual(88, steer, 0, 1, def.wheels[1][2] - def.wheels[0][2]);
+          const { lean } = motorcycleTurn(model, 88, steer, 0, 1);
+          const bank = motorcycleVisual(model, lean, def.wheels[1][2] - def.wheels[0][2]);
           scene.position.y = bank.lift;
           scene.rotation.set(bank.pitch, 0, bank.roll, "YXZ");
           scene.updateMatrixWorld(true);

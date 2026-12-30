@@ -21,6 +21,7 @@ export function MountainNatureBatch({
   distance = 0,
   minimumDistance = 0,
   leafMap,
+  skyExposure = 1,
   snow = false,
 }: {
   items: OutdoorPart[];
@@ -32,6 +33,8 @@ export function MountainNatureBatch({
   distance?: number;
   minimumDistance?: number;
   leafMap?: THREE.Texture;
+  /** Less skylight reaches plants under a closed canopy. */
+  skyExposure?: number;
   /** City winter: white on top of the foliage. */
   snow?: boolean;
 }) {
@@ -174,7 +177,7 @@ export function MountainNatureBatch({
         }
       }
     }
-    uniforms.sky.value = 1 - 0.77 * sceneLighting.street;
+    uniforms.sky.value = skyExposure * (1 - 0.77 * sceneLighting.street);
     uniforms.time.value = clock.elapsedTime;
     uniforms.strength.value = wind && !reducedMotion() ? 0.055 : 0;
   });

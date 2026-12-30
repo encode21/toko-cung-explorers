@@ -70,6 +70,7 @@ import { queueSocialHit, setRemoteSocialAnim } from "@/game/social/social-action
 import {
   advanceRide,
   bikeModel,
+  motorcycleTurn,
   rideCurvature,
   rideSteering,
   rideTireSlip,
@@ -117,7 +118,7 @@ import {
 } from "./plunge";
 import { emitSurfaceSplash } from "@/game/swimming/splash-pool";
 import { VEHICLE_DEFINITIONS, type VehicleKind } from "./definitions";
-import { panigaleVisual, reducedMotion, rideVisual } from "./visual";
+import { motorcycleVisual, reducedMotion, rideVisual } from "./visual";
 import {
   createGearbox,
   rideEngineKind,
@@ -323,6 +324,7 @@ function ParkedVehicle({
     let nitro = 0;
     let throttle = 0;
     let driverInput = false;
+    let corner: ReturnType<typeof motorcycleTurn> | undefined;
     let rocks: ReturnType<typeof rockContact> = null;
     let remoteAir = false;
     let recovered = false;
@@ -383,6 +385,7 @@ function ParkedVehicle({
         trail.current = { unsafe: 0 };
         gearbox.current = undefined;
         steering.current = 0;
+        lean.current = 0;
       }
       // Older poses followed the seabed even on asphalt, leaving the body buried in the road.
       const onRoad = ROADS.some((road) => contains(road, p));
@@ -406,10 +409,14 @@ function ParkedVehicle({
         cancelVehicleBoost();
         nos = false;
       }
-      steering.current = stopping ? 0 : rideSteering(steering.current, input.steer, dt, bike);
+      steering.current = stopping
+        ? 0
+        : rideSteering(steering.current, input.steer, dt, bike, p.speed);
       throttle = stopping || !engineOn ? 0 : input.throttle;
       if (nos && throttle >= 0) nitro = Math.min(1, boostLeft / 180);
       const flying = explorer && hops.current.air > 0;
+      if (bikeModel(v.model) && !stopping && !flying)
+        corner = motorcycleTurn(v.model, p.speed, steering.current, lean.current, dt);
       const shove = shoves.get(v.id);
       if (shove) {
         shoves.delete(v.id);
@@ -420,6 +427,7 @@ function ParkedVehicle({
         {
           throttle,
           steer: flying ? 0 : steering.current,
+          bikeSlip: corner?.slip ?? 0,
           brake: stopping || input.brake,
         },
         dt * crashTimeScale(clock.elapsedTime - recoilAt.current),
@@ -1020,25 +1028,21 @@ function ParkedVehicle({
       if (!local) box.rpm = remoteEngineRpm(v) ?? box.rpm;
     }
     const reduced = reducedMotion();
-    const panigale =
-      v.model === "cung-eclipse"
-        ? panigaleVisual(
-            driving && !fall && !reduced && !airborne ? p.speed : 0,
-            steer,
-            lean.current,
-            dt,
-            wheelbase,
-          )
-        : undefined;
-    lean.current = panigale?.roll ?? 0;
-    const pitch = roadAngle + (panigale?.pitch ?? 0);
+    if (!driving || fall || airborne || rocks || p.speed <= 0) corner = undefined;
+    else if (!local && bikeModel(v.model))
+      corner = motorcycleTurn(v.model, p.speed, steer, lean.current, dt);
+    lean.current = corner?.lean ?? 0;
+    const leaning = bikeModel(v.model)
+      ? motorcycleVisual(v.model, reduced ? 0 : lean.current, wheelbase)
+      : undefined;
+    const pitch = roadAngle + (leaning?.pitch ?? 0);
     // The shell and both seats share the bank. A crash rotates the whole bike instead.
-    const shellRoll = explorer === "cung-raptor" || (panigale && !fall);
+    const shellRoll = explorer === "cung-raptor" || (bike && !fall);
     visual.current?.rotation.set(pitch + kick, p.yaw, shellRoll ? 0 : roll, "YXZ");
     renderedVehicleMotion.set(v.id, {
       gearbox: gearbox.current,
-      ...(panigale ?? rideVisual(p, clock.elapsedTime, bike, steer, reduced)),
-      ...(bank ? { roll: bank + lean.current } : {}),
+      ...(leaning ?? rideVisual(p, clock.elapsedTime, bike, steer, reduced)),
+      ...(bank ? { roll: bank + (leaning?.roll ?? 0) } : {}),
       ...(rocks ? { lift: 0, roll: rocks.roll, wheelOffsets: rocks.wheelOffsets } : {}),
       pitch,
       steeringInput: steer,
@@ -1046,7 +1050,12 @@ function ParkedVehicle({
       braking,
       nitro: p.speed >= 0 ? nitro : 0,
       slip:
-        visible && !vehicleTransitioning(v) ? rideTireSlip(p.speed, braking, steer * maxCurve) : 0,
+        visible && !vehicleTransitioning(v)
+          ? Math.max(
+              Math.abs(corner?.slip ?? 0),
+              rideTireSlip(p.speed, braking, bike ? 0 : steer * maxCurve),
+            )
+          : 0,
     });
     trafficVehicles.set(`ride-${v.id}`, {
       x: p.x,

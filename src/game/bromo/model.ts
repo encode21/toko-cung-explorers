@@ -7,6 +7,8 @@ import { useToll, type BoothId } from "./toll.ts";
 
 export type Point = [number, number];
 export const routes = roads as Record<"malang" | "sand" | "summit" | "cemoro" | "walk", Point[]>;
+export const malangVillage = (z: number) =>
+  Math.abs(z - 1320) < 200 || Math.abs(z + 810) < 130 || Math.abs(z - 380) < 130;
 export const post = [-8500, 850.83, -1800] as const;
 export const stairsGuide = { x: -5417.8, z: -5799 } as const;
 export const landmarks = [

@@ -1,5 +1,5 @@
 import * as T from "three";
-import { cemoroFarmland, onPlain, plainSand, terrain } from "./model.ts";
+import { cemoroFarmland, malangVillage, nearRoad, onPlain, plainSand, terrain } from "./model.ts";
 
 /** Split each asphalt quad at the 10 m grid and its NW–SE diagonals. Every resulting
  * face lies on a single terrain triangle, including the wide shoulders at Pakis. */
@@ -133,6 +133,12 @@ export function ground(x0: number, z0: number, nx: number, nz: number, step: num
       if (farm) {
         const plot = Math.abs(Math.sin(Math.floor(x / 60) * 12.99 + Math.floor(z / 50) * 78.23));
         c.lerp(plot > 0.66 ? leaf : plot > 0.33 ? soil : meadow, 0.5);
+      }
+      // The canopy gives way to cultivated plots at the villages.
+      if (z > -1710 && z < 2210 && x < -8000 && nearRoad(x, z, 30)) {
+        const edge = nearRoad(x, z, 13);
+        c.lerp(brush, edge ? 0.92 : 0.55).lerp(soil, 0.17 + variation);
+        if (!malangVillage(z)) c.multiplyScalar(edge ? 0.46 : 0.72);
       }
       c.toArray(colors, k * 3);
     }

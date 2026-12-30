@@ -3,10 +3,61 @@ import { rideEngineParams } from "../src/game/audio/ride-engine-params.ts";
 import assert from "node:assert/strict";
 import {
   advanceRide,
+  motorcycleTurn,
+  rideCurvature,
   rideSteering,
   rideTireSlip,
   RIDE_TOP_SPEED,
 } from "../src/game/vehicles/model.ts";
+import { MOTORCYCLES } from "../src/game/vehicles/motorcycles.ts";
+
+test("deep lean progressively widens a motorcycle turn without adding speed", () => {
+  for (const model of Object.keys(MOTORCYCLES)) {
+    const turn = (speed, steer) => motorcycleTurn(model, speed, steer, 0, 1);
+    assert.equal(turn(5, 1).slip, 0);
+    assert.equal(turn(25, 0.5).slip, 0);
+    const { lean, slip } = turn(25, 1);
+    assert(slip > turn(18, 1).slip && slip <= 1);
+    assert.equal(turn(25, -1).slip, -slip);
+    assert.equal(motorcycleTurn(model, 25, 0, lean, 0.2).slip, 0);
+    assert.equal(motorcycleTurn(model, -5, 1, lean, 0.05).slip, 0);
+    const start = { x: 0, y: 0, z: 0, yaw: 0, speed: 25 };
+    const step = (bikeSlip) =>
+      advanceRide(start, { throttle: 1, steer: 1, brake: false, bikeSlip }, 1 / 30, false, true);
+    const planted = step(0),
+      sliding = step(slip);
+    assert(sliding.yaw < 0 && sliding.yaw > planted.yaw);
+    assert(sliding.x > planted.x);
+    assert(Math.abs(Math.hypot(sliding.x, sliding.z) - planted.speed / 30) < 1e-9);
+  }
+});
+
+test("bike steering keeps parking lock but cushions corrections and short taps at speed", () => {
+  assert.equal(rideCurvature(1, 0, true), 1 / 3.6);
+  assert(rideCurvature(1, 25, true, true) > rideCurvature(1, 25, true));
+  const tap = (speed, input, hz) => {
+    let pose = { x: 0, y: 0, z: 0, yaw: 0, speed };
+    let steer = 0;
+    for (let i = 0; i < hz; i++) {
+      steer = rideSteering(steer, i < hz / 10 ? input : 0, 1 / hz, true, pose.speed);
+      pose = advanceRide(
+        pose,
+        { throttle: speed / RIDE_TOP_SPEED, steer, brake: false },
+        1 / hz,
+        false,
+        true,
+      );
+    }
+    assert(Math.abs(steer) < 0.001);
+    return pose.yaw;
+  };
+  const fast = tap(25, 1, 60);
+  assert(fast < -0.04 && fast > -0.06);
+  assert(tap(5, 1, 60) < fast);
+  assert.equal(tap(25, -1, 60), -fast);
+  assert(Math.abs(tap(25, 0.3, 60)) < Math.abs(fast) * 0.2);
+  assert(Math.abs(tap(25, 1, 30) - tap(25, 1, 120)) < 0.001);
+});
 
 test("braking and cornering share a bounded tire-slip signal", () => {
   assert.equal(rideTireSlip(3, true, 0), 0);

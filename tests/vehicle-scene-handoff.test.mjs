@@ -6,7 +6,7 @@ import { boundaryDepth, bromoWarning } from "../src/game/vehicles/boundary.ts";
 import * as toll from "../src/game/bromo/toll.ts";
 import * as track from "../src/game/bromo/track.ts";
 import { rideSpeedLimit, vehiclePerformance } from "../src/game/vehicles/performance.ts";
-import { panigaleVisual } from "../src/game/vehicles/visual.ts";
+import { motorcycleVisual } from "../src/game/vehicles/visual.ts";
 import {
   createGearbox,
   rideEngineKind,
@@ -225,7 +225,7 @@ function setup(inside, world = { castShape: () => null, intersectionWithShape: (
     remoteEngineRpm: () => undefined,
     remoteVehiclePose: (v) => driverPoses.get(v.id) ?? v.pose,
     rideVisual: () => ({ lift: 0, roll: 0 }),
-    panigaleVisual,
+    motorcycleVisual,
     reducedMotion: () => false,
   });
   return {
@@ -1399,7 +1399,7 @@ function bromoDrive(x, z, yaw, kind = "bromo-jeep", speed = 17) {
   const car = {
     id: "trail",
     model: kind,
-    personal: kind === "cung-raptor",
+    personal: kind === "cung-raptor" || kind === "sport-bike",
     pose: { x, z, y: bromo.elevation(x, z), yaw, speed },
     revision: 1,
     occupants: [{ seat: 0, connectionId: "me", status: "active" }],
@@ -1415,6 +1415,26 @@ function bromoDrive(x, z, yaw, kind = "bromo-jeep", speed = 17) {
     },
   };
 }
+
+test("Bromo: Trail MX loses grip only in deep turns and recovers on a banked road", () => {
+  for (const steer of [-1, 1]) {
+    const { s, frame } = bromoDrive(-8236, 997.6, Math.PI, "sport-bike", 24);
+    s.useVehicleInput.setState({ steer });
+    assert.equal(frame().motion.slip, 0);
+    for (let i = 0; i < 16; i++) frame();
+    const { motion, p } = frame();
+    assert(motion.roll * steer > 0.4);
+    assert(motion.slip > 0.4);
+    const next = frame().p;
+    // Measure outward drift relative to the heading halfway through this frame.
+    const mid = (p.yaw + next.yaw) / 2;
+    const sideways = (next.x - p.x) * Math.cos(mid) - (next.z - p.z) * Math.sin(mid);
+    assert(sideways * steer > 0.01);
+    s.useVehicleInput.setState({ steer: 0 });
+    for (let i = 0; i < 10; i++) frame();
+    assert.equal(frame().motion.slip, 0);
+  }
+});
 
 test("Bromo: a Jeep can clear an open shoulder, land and keep driving away from the road", () => {
   for (const fps of [20, 30, 60]) {
