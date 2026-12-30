@@ -45,6 +45,11 @@ function mix(a: Pose, b: Pose, w: number) {
   );
 }
 
+// Keep the elbow out and slightly behind the grip so the pommel clears the cuff.
+export function tankerSwordArm(rise: number): Arm {
+  return [-0.79 + rise, 1.02, 0.23, 1, 2.08, -0.48];
+}
+
 const open: Arm = [0.08, 0.12, 0.47, 0.64, 0, 0];
 const point: Arm = [1.43, -0.24, 0.16, 0.22, 0, 0];
 const staffHigh: Arm = [1.77, -0.36, 0.49, 0.54, 0.24, -1.38];
@@ -103,7 +108,7 @@ export function roleMotion(
   const breath = Math.sin(time * (dual ? 2.85 : tank ? 1.8 : 2.2));
   const rise = breath * 0.035;
   const rest = tank
-    ? pose(-0.16, 0.045, 0.055, 0.44, [0.24 + rise, -0.12, 0.42, 0.8, 2.08, -0.87], shield)
+    ? pose(-0.16, 0.045, 0.055, 0.44, tankerSwordArm(rise), shield)
     : dual
       ? pose(
           0.23,

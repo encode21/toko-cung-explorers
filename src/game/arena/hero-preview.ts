@@ -1,5 +1,6 @@
 import { MathUtils, Vector3, type Object3D } from "three";
 import { readParachuteGrip } from "../avatar/hand-grip";
+import { tankerSwordArm } from "./role-motion";
 import { braceArm, fitSwordHand, reach, swordHand, shieldHand } from "./two-hands";
 
 const { smoothstep, lerp, clamp } = MathUtils;
@@ -32,6 +33,7 @@ export function heroPose(
   const release = smoothstep(time, 0.54, 0.87);
   const settle = smoothstep(time, 0.87, 1.46);
   const lift = windup - settle;
+  const brace = windup - release;
   if (role === "Mage" || role === "Support") {
     const tilt = role === "Mage" ? 0.17 : -0.48;
     blade.rotation.set(
@@ -73,10 +75,11 @@ export function heroPose(
     offhand!.rotation.set(0.15, 0, -angle);
   } else if (tank) {
     // Brace the shield, then plant the tip at the floor, including on shorter avatars.
+    const [raise, yaw, spread, bend] = tankerSwordArm(breath * 0.02);
     scene
       .getObjectByName(swordHand + "Arm")!
-      .rotation.set(-0.51 - windup * 0.65 + release * 0.65, -0.12, -0.49, "YXZ");
-    scene.getObjectByName(swordHand + "Elbow")!.rotation.set(-1.03, 0, 0);
+      .rotation.set(-raise - 0.34 * brace, yaw - 0.26 * brace, -spread - 0.14 * brace, "YXZ");
+    scene.getObjectByName(swordHand + "Elbow")!.rotation.set(-bend - 0.12 * brace, 0, 0);
     arm(shieldHand, 0.07 - 0.13 * lift, -0.23 + 0.21 * lift + 0.012 * breath, 0.27 + 0.1 * lift);
     offhand!.rotation.set(-0.12, 0.41 - lift * 0.35, -0.08 + lift * 0.16);
   } else {
@@ -110,7 +113,7 @@ export function heroPose(
   if (offhand) readParachuteGrip(scene, shieldHand, body, offhand.position);
   if (tank) {
     const planted = Math.acos(clamp((0.035 - blade.position.y) / (1.56 * blade.scale.y), -1, 0));
-    blade.rotation.set(0, 0.74, planted - 0.52 * (windup - release), "YXZ");
+    blade.rotation.set(0, 0.86, planted - 0.52 * brace, "YXZ");
   }
   fitSwordHand(scene, blade, 0);
   if (offhand) fitSwordHand(scene, offhand, 0, shieldHand);

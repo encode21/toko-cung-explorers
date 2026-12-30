@@ -31,6 +31,7 @@ Pilih **Granat** atau **Asap**. Ketuk **Lempar** atau klik singkat untuk melempa
 
 ### Gerakan hero Gua Kaldera
 
+- Game-Fix: Saat diam, Tanker menggenggam pedang di samping paha kanan dengan perisai tetap di depan.
 - Game-Fix: Kedua tangan hero kini memakai sarung tangan senada di lobi dan saat bertarung.
 - Game-Fix: Fighter menurunkan siku saat mencabut pedang agar gagang tetap bebas dari pergelangan.
 - Game-Fix: Mage, Tanker, Assassin, dan Support kini punya gerakan khas saat bersiaga, menyerang, dan memakai jurus.

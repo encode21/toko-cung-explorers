@@ -123,6 +123,14 @@ test("the Kaldera party is centred with space between adjacent heroes", () => {
   }
 });
 
+function checkTankerGrip(scene, blade) {
+  const elbow = scene.getObjectByName(swordHand + "Elbow").getWorldPosition(new Vector3());
+  const wrist = scene.getObjectByName(swordHand + "Wrist").getWorldPosition(new Vector3());
+  const axis = new Vector3(0, 1, 0).applyQuaternion(blade.getWorldQuaternion(new Quaternion()));
+  assert.ok(wrist.y < elbow.y, "Tanker wrist below elbow");
+  assert.ok(wrist.sub(elbow).angleTo(axis) > 0.75, "Tanker pommel clear of cuff");
+}
+
 test("Fighter draws from the sheath and both long blades idle low without clipping the floor", async () => {
   const { scene } = await chibi();
   const body = new Group(),
@@ -135,7 +143,7 @@ test("Fighter draws from the sheath and both long blades idle low without clippi
   blade.add(glove);
   blade.scale.setScalar(0.71);
   const palm = new Vector3();
-  for (const height of [1.48, 1.74]) {
+  for (const height of [1.48, 1.74, 1.9]) {
     scene.scale.setScalar(height / 2.45);
     for (const role of ["Fighter", "Tanker"]) {
       const tank = role === "Tanker";
@@ -152,17 +160,16 @@ test("Fighter draws from the sheath and both long blades idle low without clippi
           const shoulder = scene.getObjectByName("LeftArm").getWorldPosition(new Vector3());
           assert.ok(elbow.x < shoulder.x && elbow.y < shoulder.y);
           assert.ok(palm.z > elbow.z && palm.y < shoulder.y);
-          if (tank) assert.ok(palm.z > elbow.z + 0.1);
-          else {
-            assert.ok(Math.abs(palm.z - shoulder.z) < 0.05, "idle beside the thigh");
-            assert.ok(palm.y < elbow.y - 0.1 && palm.x < elbow.x);
-          }
+          assert.ok(Math.abs(palm.z - shoulder.z) < 0.05, "idle beside the thigh");
+          assert.ok(palm.y < elbow.y - 0.1, "grip below the elbow");
+          if (!tank) assert.ok(palm.x < elbow.x);
         }
         // With the camera behind the +Z-facing rig, local -X is screen right.
         if (i > 45) assert.ok(palm.x < 0 && (!tank || shield.position.x > 0));
         const tip = blade.localToWorld(new Vector3(0, 1.56, 0));
         assert.ok(tip.y >= 0 && tip.y < palm.y);
         if (tank) {
+          checkTankerGrip(scene, blade);
           assert.ok(readParachuteGrip(scene, "Right", body, palm));
           assert.ok(palm.distanceTo(shield.position) < 1e-6);
           if (i >= 30) assert.ok(Math.abs(tip.y - 0.035) < 1e-5);
@@ -406,6 +413,7 @@ test("role rigs keep both grips and clear the floor through spells, strikes and 
         }
         const end = main.localToWorld(new Vector3(0, tank ? 1.56 : dual ? 0.823 : -0.62, 0));
         assert.ok(end.y > 0, role + " " + action + " " + end.y);
+        if (tank && !action) checkTankerGrip(scene, main);
       }
     }
     rig.restore();
