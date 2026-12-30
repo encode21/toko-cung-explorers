@@ -1,13 +1,13 @@
-import { eyeHeight, rayMap, weapons } from "../../../relay/arena-world.mjs";
+import { eyeHeight, rayMap, smoked, weapons } from "../../../relay/arena-world.mjs";
 import type { Match } from "./store";
 
 /**
  * How much a finger slows down near an opponent, from 1 (not at all) to 0.45 (right on them).
- * It never moves the view by itself, and never reacts to someone behind a wall.
+ * It never moves the view by itself, and never reacts to someone behind a wall or smoke.
  */
 export function aimFriction(m: Match, id: string, yaw: number, pitch: number) {
   const p = m.players.find((v) => v.id === id);
-  if (!p || p.hp <= 0) return 1;
+  if (!p || p.hp <= 0 || p.hold) return 1;
   const eye = { x: p.x, y: p.y + eyeHeight(p), z: p.z };
   let grip = 0;
   for (const v of m.players) {
@@ -23,7 +23,12 @@ export function aimFriction(m: Match, id: string, yaw: number, pitch: number) {
       Math.atan2(y, Math.hypot(x, z)) - pitch,
     );
     const near = 1 - off / (Math.atan(0.9 / d) + 0.035);
-    if (near > grip && rayMap(m.map, eye, { x: x / d, y: y / d, z: z / d }) >= d) grip = near;
+    if (
+      near > grip &&
+      rayMap(m.map, eye, { x: x / d, y: y / d, z: z / d }) >= d &&
+      !smoked(m.smokes ?? [], eye, { x: v.x, y: eye.y + y, z: v.z })
+    )
+      grip = near;
   }
   return 1 - 0.55 * Math.min(1, grip * 1.6);
 }

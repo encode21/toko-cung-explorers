@@ -191,7 +191,8 @@ function SoundSettings() {
   );
 }
 
-export function GameSettingsPanel() {
+/** `arena` leaves out driving and the links to World panels, which cannot open there. */
+export function GameSettingsPanel({ arena }: { arena?: boolean }) {
   const settings = useGameSettings();
   const touch = useTouchControls();
   const profile = useProfile((state) => state.profile);
@@ -311,7 +312,7 @@ export function GameSettingsPanel() {
         </section>
       </div>
       <div className="game-settings-column">
-        <DrivingSettings />
+        {!arena && <DrivingSettings />}
         <section className="settings-card" aria-label="Pemain">
           <h3 className="settings-card-title">Pemain</h3>
           <div className="settings-copy-row">
@@ -334,12 +335,20 @@ export function GameSettingsPanel() {
           )}
           <div className="settings-divider" />
           <div className="settings-shortcuts">
-            <button type="button" className="settings-action" onClick={() => setSheet("profile")}>
-              Profil karakter
-            </button>
-            <button type="button" className="settings-action" onClick={() => setSheet("help")}>
-              Panduan kontrol
-            </button>
+            {!arena && (
+              <>
+                <button
+                  type="button"
+                  className="settings-action"
+                  onClick={() => setSheet("profile")}
+                >
+                  Profil karakter
+                </button>
+                <button type="button" className="settings-action" onClick={() => setSheet("help")}>
+                  Panduan kontrol
+                </button>
+              </>
+            )}
             <a className="settings-action" href="/kredit" target="_blank" rel="noopener noreferrer">
               Kredit aset
             </a>
@@ -422,13 +431,15 @@ export function GameSettingsPanel() {
             onChange={() => settings.update({ diagnostics: !settings.diagnostics })}
           />
         </section>
-        <button
-          type="button"
-          className="settings-action settings-action-secondary"
-          onClick={() => setSheet("phone")}
-        >
-          Kembali ke handphone
-        </button>
+        {!arena && (
+          <button
+            type="button"
+            className="settings-action settings-action-secondary"
+            onClick={() => setSheet("phone")}
+          >
+            Kembali ke handphone
+          </button>
+        )}
       </div>
     </div>
   );

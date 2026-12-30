@@ -7,6 +7,7 @@ import {
   leanOf,
   loud,
   rayMap,
+  smoked,
   usable,
   weapons,
 } from "./arena-world.mjs";
@@ -58,6 +59,7 @@ export function newBrain(yaw) {
     goal: "",
     rethink: 0,
     nade: 5 + Math.random() * 6,
+    lob: 0,
     t: Math.random() * 9,
     way: Math.random() < 0.5 ? 1 : -1,
     step: 1,
@@ -178,7 +180,7 @@ export function think(m, p, b) {
     const t = body(v);
     const d = Math.max(0.1, Math.hypot(t.x - eye.x, t.y - eye.y, t.z - eye.z));
     const dir = { x: (t.x - eye.x) / d, y: (t.y - eye.y) / d, z: (t.z - eye.z) / d };
-    return rayMap(m.map, eye, dir) >= d;
+    return rayMap(m.map, eye, dir) >= d && !smoked(m.smokes, eye, t);
   };
   foes.sort((a, c) => far(a) - far(c));
   const visible = foes.find(sight);
@@ -305,14 +307,16 @@ export function think(m, p, b) {
   const fire =
     !!onTarget && b.seen > s.react && far(visible) < w.range && Math.sin(b.t * 5) > s.rest;
   // Lob a grenade at someone it has watched for a moment. 19 m/s against a fall of 18 m/s².
+  // Hold that angle until it has left the hand.
   let pitch = clamp(b.pitch, -1.42, 1.42);
   b.nade -= DT;
   const gap2 = visible ? distance(visible, p) : 0;
   if (s.nade && b.nade <= 0 && !use && onTarget && b.seen > 0.9 && gap2 > 7 && gap2 < 18) {
     b.nade = s.nade * (1 + Math.random());
     press.nade = true;
-    pitch = Math.asin(Math.min(1, (18 * gap2) / 361)) / 2 - 0.12;
+    b.lob = Math.asin(Math.min(1, (18 * gap2) / 361)) / 2 - 0.12;
   }
+  if (p.hold) pitch = b.lob;
   let x = 0,
     z = 0;
   if (heading !== null) {
@@ -331,7 +335,7 @@ export function think(m, p, b) {
     crouch: s.cover && !!visible && heading === null && !use && far(visible) > 9,
     jump: b.fly > 0,
     use,
-    fire: fire && !press.nade,
+    fire: !press.nade && (fire || p.hold > 0),
     // Aiming slows the legs, so only raise the sights for a target that is not right here.
     aim: !!visible && !b.hide && far(visible) > 6,
   };

@@ -4,7 +4,11 @@ import { Mesh } from "three";
 import { useSceneryModel } from "../engine/model-memory";
 import { markSurfaces, modelOf, surfaceMaterial } from "./surface";
 
-/** The Blender model of a gun map, see art/arena/fields.py. Only the chosen one loads. */
+/**
+ * The Blender model of a gun map, see art/arena/fields.py. Only the chosen one loads.
+ * Hidden, it loads without joining the scene: there is one copy, and a lobby that unmounts
+ * would otherwise pull it out of the match that just started.
+ */
 export function Field({
   id,
   size,
@@ -31,5 +35,5 @@ export function Field({
       material.dispose();
     };
   }, [scene, id, size]);
-  return <primitive object={scene} visible={visible} dispose={null} />;
+  return visible ? <primitive object={scene} dispose={null} /> : null;
 }

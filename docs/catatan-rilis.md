@@ -2,6 +2,27 @@
 
 ## 30 Desember 2026
 
+### Lobi baru Markas Cawang
+
+- Game-New: Markas Cawang punya menu utama baru: **Buat Lobby**, **Find Lobby**, **Score** dan **Settings**.
+- Game-New: Pilih mode, map, lalu ukuran tim dari 1 lawan 1 sampai 5 lawan 5 sebelum lobby dibuka.
+- Game-New: Ketuk slot kosong di lobby untuk menambah bot atau mengajak teman yang sedang online.
+
+Teman di luar Markas Cawang mendapat kabar di layar. Setelah sampai, lobby kamu muncul paling atas di **Find Lobby**. Pemain yang masuk otomatis menggantikan bot saat timnya penuh.
+
+### Granat, bom asap, dan HUD baru di Markas Cawang
+
+- Game-New: Bom asap menutup pandangan lawan dan bot selama 12 detik. Tekan **B** di komputer atau tombol awan di HP.
+- Game-New: Badge yang kamu dapat selama pertandingan kini tampil di dekat profilmu, lengkap dengan jumlahnya.
+- Game-New: Layar pembuka menampilkan nama map dan tips sampai map siap dimainkan.
+- Game-Fix: Granat kini diambil dulu ke tangan, lalu dilempar dengan tombol tembak. Ledakannya juga lebih terasa.
+- Game-Fix: Tangan dan lengan saat memegang senjata serta isi ulang kini utuh dan lebih detail.
+- Game-Fix: Jongkok kini memakai **Ctrl**. Tombol **C** tetap bisa dipakai.
+- Game-Fix: Huruf dan tombol di layar pertandingan lebih mudah dibaca.
+- Game-Fix: Bangunan di map tidak lagi hilang saat pertandingan dimulai dari lobby.
+
+Tekan **G** untuk granat, lalu klik untuk melempar. Tekan **F** untuk kembali ke senjata tanpa melempar.
+
 ### Naga dan Feniks dewasa
 
 - Game-Fix: Naga dan Feniks Emas dewasa kini lebih besar saat menemanimu maupun saat ditunggangi.

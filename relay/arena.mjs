@@ -3,7 +3,7 @@ import {
   DT,
   gunModes,
   gunTeamSize,
-  gunRoomLimit,
+  gunSpectators,
   duelModes,
   fields,
   gunMaps,
@@ -28,26 +28,33 @@ const actions = [
   "ultimate",
   "parry",
   "nade",
+  "smoke",
 ];
 /** How long a dropped player keeps the slot. Only 1v1 waits, so there it is shared by the whole match. */
 const HOLD = 30000;
 const waits = (m) => m.mode !== "hunt" && m.size === 1;
 const number = (v, limit) => (Number.isFinite(v) ? clamp(v, -limit, limit) : 0);
+const seated = (m, t) => m.players.filter((p) => p.team === t).length;
+/** No seat left, not even one held by a bot, and no room to watch. */
+const full = (m) =>
+  m.players.filter((p) => !p.bot && p.team >= 0).length >= 2 * m.seats &&
+  seated(m, -1) >= gunSpectators;
 function allowed(r, a) {
   const m = r.match;
   if (m.phase !== "lobby" && !(m.phase === "play" && m.mode === "hunt" && m.stage < 3))
     return false;
-  if (m.players.length >= (m.gun ? gunRoomLimit : m.mode === "hunt" ? 5 : 2)) return false;
+  if (m.gun ? full(m) : m.players.length >= (m.mode === "hunt" ? 5 : 2)) return false;
   return m.access === "public" || r.invites.has(a.id);
 }
 function balanced(m) {
   const count = (t) => m.players.filter((p) => p.team === t).length;
   return (
     m.mode === "hunt" ||
-    (count(0) > 0 && count(0) === count(1) && count(0) <= (m.gun ? gunTeamSize : 1))
+    (count(0) > 0 && count(0) === count(1) && count(0) <= (m.gun ? m.seats : 1))
   );
 }
-export function createArena(send, book) {
+/** `reach` finds the socket of a player anywhere in that channel. */
+export function createArena(send, book, reach) {
   const groups = new Map();
   /** Tk. 5 and Tk. 6 open up once the boss before them fell, at this difficulty or a harder one. */
   const opened = (id, level, stage) =>
@@ -63,7 +70,6 @@ export function createArena(send, book) {
       error,
       outfit: a.outfit,
       kit: a.kit,
-      team: a.team,
     };
     if (book && a.room?.match.phase !== "play") {
       if (a.group.gun) payload.career = book.gunner(a.id);
@@ -82,7 +88,9 @@ export function createArena(send, book) {
             id: m.id,
             mode: m.mode,
             host: m.players.find((p) => p.id === m.host)?.name,
-            count: m.players.length,
+            // A newcomer takes the seat of a bot, so only people count.
+            count: m.players.filter((p) => !m.gun || (!p.bot && p.team >= 0)).length,
+            seats: m.seats,
             field: m.field,
             level: m.level,
             from: m.from ?? 0,
@@ -90,7 +98,8 @@ export function createArena(send, book) {
             invited: r.invites.has(a.id),
           });
       }
-    } else if (a.room.match.access === "friends" && a.room.match.host === a.id) {
+    } else if (m.host === a.id && (m.access === "friends" || (m.gun && m.phase === "lobby"))) {
+      payload.invited = [...a.room.invites];
       payload.available = [...a.group.members.values()]
         .filter((v) => v.ws && !v.room)
         .map((v) => ({ id: v.id, name: v.name, invited: a.room.invites.has(v.id) }));
@@ -230,9 +239,11 @@ export function createArena(send, book) {
     const count = (t) => m.players.filter((v) => v.team === t).length;
     let team = m.mode === "hunt" || count(0) <= count(1) ? 0 : 1;
     if (m.gun) {
-      if (a.team !== undefined && count(a.team) < gunTeamSize) team = a.team;
-      if (count(team) >= gunTeamSize) team = -1;
-      a.team = undefined;
+      if (count(team) >= m.seats) {
+        const bot = m.players.findLast((v) => v.bot && v.team >= 0);
+        team = bot?.team ?? -1;
+        if (bot) m.players.splice(m.players.indexOf(bot), 1);
+      }
     }
     a.player = {
       ...fighter(a.id, a.name, team, a.kit),
@@ -346,6 +357,11 @@ export function createArena(send, book) {
               ? d.field
               : gunMaps[0].id
             : undefined,
+          seats: g.gun
+            ? Number.isInteger(d.seats) && d.seats >= 1 && d.seats <= gunTeamSize
+              ? d.seats
+              : gunTeamSize
+            : undefined,
           level: d.mode === "hunt" ? ([0, 1, 2].includes(d.level) ? d.level : 1) : 0,
         },
         invites: new Set(),
@@ -359,9 +375,6 @@ export function createArena(send, book) {
       const room = [...g.rooms].find((x) => x.match.id === d.id);
       if (!room || !allowed(room, a)) return state(a, "Ruang sudah terkunci atau penuh.");
       join(a, room);
-    } else if (!m && g.gun && d.action === "assign" && d.id === a.id && [0, 1].includes(d.team)) {
-      a.team = d.team;
-      return state(a);
     } else if (m?.phase === "lobby" && d.action === "ready") p.ready = !p.ready;
     else if (
       d.action === "assign" &&
@@ -371,22 +384,17 @@ export function createArena(send, book) {
       [-1, 0, 1].includes(d.team)
     ) {
       const v = m.players.find((v) => v.id === d.id);
-      if (
-        d.team >= 0 &&
-        v?.team !== d.team &&
-        m.players.filter((p) => p.team === d.team).length >= gunTeamSize
-      )
+      if (d.team >= 0 && v?.team !== d.team && seated(m, d.team) >= m.seats)
         return state(a, "Tim itu sudah penuh. Pindahkan satu pemain ke penonton dulu.");
+      if (d.team < 0 && v?.team !== -1 && seated(m, -1) >= gunSpectators)
+        return state(a, "Tempat penonton sudah penuh.");
       if (v && v.team !== d.team) {
         v.team = d.team;
         v.ready = !!v.bot || v.id === m.host;
       }
     } else if (host && d.action === "bot" && m.gun && m.phase === "lobby") {
-      const count = (t) => m.players.filter((v) => v.team === t).length;
-      if (m.players.length >= gunRoomLimit || count(0) + count(1) >= 2 * gunTeamSize)
-        return state(a, "Ruang atau kedua tim sudah penuh.");
-      const team = [0, 1].includes(d.team) ? d.team : count(0) <= count(1) ? 0 : 1;
-      if (count(team) >= gunTeamSize) return state(a, "Tim itu sudah penuh.");
+      const team = [0, 1].includes(d.team) ? d.team : seated(m, 0) <= seated(m, 1) ? 0 : 1;
+      if (seated(m, team) >= m.seats) return state(a, "Tim itu sudah penuh.");
       m.players.push(newBot(m, team, Math.floor(Math.random() * 4)));
     } else if (
       host &&
@@ -410,9 +418,15 @@ export function createArena(send, book) {
       m.players = m.players.filter((v) => !v.bot || v.id !== d.id);
     else if (host && d.action === "invite" && m.access === "friends" && g.members.has(d.id))
       r.invites.add(d.id);
-    else if (host && d.action === "start" && m.phase === "lobby") {
-      if (!balanced(m))
-        return state(a, "Atur dua tim seimbang dengan maksimal lima pemain per tim.");
+    else if (host && d.action === "invite" && m.gun && m.phase === "lobby") {
+      if (typeof d.id !== "string" || r.invites.has(d.id)) return;
+      const guest = g.members.get(d.id);
+      const far = guest ? null : reach?.(ws.session.channel, d.id);
+      if (guest ? guest.room : !far) return state(a, "Pemain itu sedang tidak bisa diajak.");
+      r.invites.add(d.id);
+      if (far) send(far, { t: "bc", event: "arena_invite", payload: { name: a.name } });
+    } else if (host && d.action === "start" && m.phase === "lobby") {
+      if (!balanced(m)) return state(a, "Isi kedua tim sama banyak dulu.");
       if (m.players.some((v) => v.team >= 0 && !v.ready && v.id !== a.id))
         return state(a, "Tunggu semua pemain siap.");
       // The host may have changed since the boss was picked.

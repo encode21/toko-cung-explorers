@@ -116,6 +116,21 @@ export function spreadOf(w, p, aim, map) {
 export const loud = (p) => p.speed > 6.8 && !p.vy && !p.slide;
 /** Thrown from the hand, bounces, then bursts. Walls shield. */
 export const grenade = { fuse: 1.7, radius: 5.5, damage: 90, cooldown: 9 };
+/** `grow` is how long the cloud takes to fill its radius. */
+export const smoke = { fuse: 1.3, radius: 3.6, last: 12, grow: 1.1, cooldown: 20 };
+/** Seconds to swap the gun for a grenade, to swing the arm, and what is left of the swing on release. */
+export const toss = { draw: 0.45, swing: 0.5, release: 0.28 };
+/** Whether a smoke cloud hides `to` from `from`. */
+export const smoked = (clouds, from, to) =>
+  clouds.some((c) => {
+    const r = smoke.radius * Math.min(1, (smoke.last - c.ttl) / smoke.grow, c.ttl / 1.5) * 0.9;
+    const x = to.x - from.x,
+      y = to.y - from.y,
+      z = to.z - from.z;
+    const at = { x: c.x - from.x, y: c.y + 1.1 - from.y, z: c.z - from.z };
+    const k = clamp((at.x * x + at.y * y + at.z * z) / (x * x + y * y + z * z || 1), 0, 1);
+    return Math.hypot(at.x - x * k, at.y - y * k, at.z - z * k) < r;
+  });
 export const botLevels = ["Mudah", "Normal", "Sulit"];
 export const huntLevels = [
   {
@@ -311,7 +326,7 @@ export const badges = {
 };
 export const gunModes = ["capture", "deathmatch", "elimination", "bomb"];
 export const gunTeamSize = 5;
-export const gunRoomLimit = 12;
+export const gunSpectators = 2;
 export const duelModes = ["best", "life", "duel"];
 export const DT = 1 / 30;
 /** Capture zones and bomb sites share this radius. Seconds for the bomb mode. */
@@ -529,7 +544,7 @@ export function motion(p, i, map, gun, dt) {
   const sn = Math.sin(p.yaw),
     cs = Math.cos(p.yaw);
   if (gun) {
-    p.ads = !!i.aim && p.reload <= 0;
+    p.ads = !!i.aim && p.reload <= 0 && !p.hold;
     p.crouch += (Number(p.slide > 0 || !!i.crouch) - p.crouch) * (1 - Math.exp(-dt * 19));
     // Peeking belongs to the maps fought on foot.
     const lean = !map.air && grounded && p.slide <= 0 && p.dash <= 0 ? (i.lean ?? 0) : 0;

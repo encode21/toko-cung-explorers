@@ -31,15 +31,19 @@ import { controls, gunView, movement } from "./input";
 import { Battleground } from "./Battleground";
 import { Field } from "./Field";
 import { Guardian, Hero } from "./Actors";
-import { Gun } from "./Weapons";
+import { Gun, useGunModel } from "./Weapons";
 import { newTrigger, pullTrigger, punch, reloadPose, spring, swapTrigger } from "./gun-motion";
 import { createPrediction } from "./prediction";
 import { ArenaLineup } from "./ArenaLineup";
-import { FieldHands } from "./Gunner";
+import { useGear } from "./Gunner";
+import { FieldHands, GrenadeHands, useHands } from "./Hands";
+import { useSceneryModel } from "../engine/model-memory";
+import { modelOf } from "./surface";
 import { sound, warmBlade } from "./sounds";
 import { DungeonEffects } from "./DungeonEffects";
 import { Shots, type Eject } from "./Shots";
 import { Bomb, Grenade, Zone } from "./Objectives";
+import { Smoke } from "./Smoke";
 import { useReplay, type Clip } from "./replay";
 
 function EffectView({
@@ -61,7 +65,7 @@ function EffectView({
   const kit = p?.slot ? 4 : (p?.kit ?? 0);
   const own = e.actor === id;
   const dungeon = m.mode === "hunt";
-  const placed = e.kind === "boom" || e.kind === "blast";
+  const placed = ["boom", "blast", "smoke"].includes(e.kind);
   // Your own shot already sounded on the trigger. The relay only confirms the hit.
   const heard =
     own && e.kind === "hit" ? (e.head ? "head" : "mark") : own && e.kind === "shot" ? "" : e.kind;
@@ -134,7 +138,7 @@ function EffectView({
       </Suspense>
     );
   }
-  if (dungeon || e.ends || placed || e.kind === "throw") return null;
+  if (dungeon || e.ends || placed || e.kind === "throw" || e.kind === "pin") return null;
   if (["hook", "bolt"].includes(e.kind) && p) {
     // Seen from behind the gun, begin past the muzzle.
     const view = m.gun && e.actor === eyes;
@@ -274,6 +278,7 @@ function Battle({ m, id, view }: { m: Match; id: string; view?: string | undefin
     flash: 0,
     sprint: 0,
     reload: 0,
+    away: 0,
     switchAt: 0,
     yaw: 0,
     pitch: 0,
@@ -438,6 +443,7 @@ function Battle({ m, id, view }: { m: Match; id: string; view?: string | undefin
     const tapped = movement.press["fire"];
     const swapping = movement.press["swap"];
     const loading = movement.press["reload"];
+    const arming = movement.press["nade"] || movement.press["smoke"];
     movement.press = {};
     const body = sim ?? p;
     const rig = cameraMotion.current;
@@ -452,13 +458,22 @@ function Battle({ m, id, view }: { m: Match; id: string; view?: string | undefin
       // Show the shot on the trigger. The relay still decides ammo, hits and damage.
       const now = performance.now();
       const ready =
-        self && p.hp > 0 && p.reload <= 0 && !busy && !m.pause && m.intro <= 0 && m.breakTime <= 0;
-      if (swapping) {
+        self &&
+        p.hp > 0 &&
+        p.reload <= 0 &&
+        !p.hold &&
+        !busy &&
+        !m.pause &&
+        m.intro <= 0 &&
+        m.breakTime <= 0;
+      // With a grenade in hand this only puts it away.
+      if (swapping && !p.hold) {
         rig.switchAt = now + 200;
         swapTrigger(trigger.current, now, p.slot);
       }
       // Give the relay time to answer a reload before showing another shot.
-      if (loading && p.ammo[p.slot]! < weapons[kit]!.ammo) trigger.current.next = now + 250;
+      if (p.hold || arming || (loading && p.ammo[p.slot]! < weapons[kit]!.ammo))
+        trigger.current.next = now + 250;
       if (p.hp <= 0) {
         trigger.current = newTrigger();
         rig.flash = rig.climb = rig.lift = 0;
@@ -604,7 +619,10 @@ function Battle({ m, id, view }: { m: Match; id: string; view?: string | undefin
       }
     } else if (hand.current) {
       const aiming =
-        (self ? controls.aim : p.ads) && p.reload <= 0 && performance.now() >= rig.switchAt;
+        (self ? controls.aim : p.ads) &&
+        p.reload <= 0 &&
+        !p.hold &&
+        performance.now() >= rig.switchAt;
       rig.aim += (Number(aiming) - rig.aim) * blend;
       if (self) gunView.zoom = rig.aim * (kit === 3 ? 1.25 : 1);
       const reload = reloadPose(kit, p.reload);
@@ -623,7 +641,8 @@ function Battle({ m, id, view }: { m: Match; id: string; view?: string | undefin
       spring(rig.swayY, trail(pitch - rig.pitch), 19, still ? 1 : 0.6, dt);
       rig.yaw = yaw;
       rig.pitch = pitch;
-      hand.current.visible = !scoped;
+      rig.away += (Number(p.hold > 0) - rig.away) * (1 - Math.exp(-dt * 13));
+      hand.current.visible = !scoped && rig.away < 0.93;
       // Steps only sway the gun on the ground.
       const walking = body.vy === 0 && !body.slide ? Math.min(1, body.speed / 6) : 0;
       rig.step += (walking - rig.step) * (1 - Math.exp(-dt * 11));
@@ -640,7 +659,8 @@ function Battle({ m, id, view }: { m: Match; id: string; view?: string | undefin
                 bob -
                 rig.sprint * 0.067 +
                 rig.reload * 0.075 -
-                holster * 0.36,
+                holster * 0.36 -
+                rig.away * 0.5,
               -0.535 + recoil * 1.3 - rig.reload * 0.062,
             )
             .applyQuaternion(cam.quaternion),
@@ -648,7 +668,12 @@ function Battle({ m, id, view }: { m: Match; id: string; view?: string | undefin
       hand.current.quaternion.copy(cam.quaternion);
       hand.current.rotateY(hip * 0.132 + rig.sprint * 0.31 + rig.reload * 0.32);
       hand.current.rotateX(
-        hip * 0.071 + recoil * 0.8 - rig.sprint * 0.25 + rig.reload * 0.25 - holster * 0.35,
+        hip * 0.071 +
+          recoil * 0.8 -
+          rig.sprint * 0.25 +
+          rig.reload * 0.25 -
+          holster * 0.35 -
+          rig.away * 0.7,
       );
       hand.current.rotateZ(hip * rig.roll * 0.8 - rig.reload * 0.72 + rig.sprint * 0.18);
     }
@@ -687,7 +712,9 @@ function Battle({ m, id, view }: { m: Match; id: string; view?: string | undefin
       {m.gun && p && p.team >= 0 && p.hp > 0 && (
         <group ref={hand}>
           <Gun kit={p.slot ? 4 : p.kit} player={p} />
-          <FieldHands player={p} />
+          <Suspense fallback={null}>
+            <FieldHands player={p} />
+          </Suspense>
           <group
             ref={muzzle}
             visible={false}
@@ -713,6 +740,11 @@ function Battle({ m, id, view }: { m: Match; id: string; view?: string | undefin
           </group>
         </group>
       )}
+      {m.gun && p && p.team >= 0 && p.hp > 0 && p.hold > 0 && (
+        <Suspense fallback={null}>
+          <GrenadeHands key={p.hold} player={p} still={still} />
+        </Suspense>
+      )}
       {m.gun &&
         m.players
           .filter((v) => v.hook && v.hp > 0 && v.team >= 0)
@@ -724,7 +756,12 @@ function Battle({ m, id, view }: { m: Match; id: string; view?: string | undefin
         <Zone key={z.id} z={z} />
       ))}
       {m.nades.map((n) => (
-        <Grenade key={n.id} n={n} />
+        <Suspense key={n.id} fallback={null}>
+          <Grenade n={n} />
+        </Suspense>
+      ))}
+      {m.smokes?.map((c) => (
+        <Smoke key={c.id} c={c} />
       ))}
       {m.bomb && <Bomb bomb={m.bomb} />}
       {m.mode === "hunt" ? (
@@ -746,6 +783,22 @@ function Battle({ m, id, view }: { m: Match; id: string; view?: string | undefin
       )}
     </>
   );
+}
+/** Says when everything seen in the first seconds has loaded and been drawn a few times. */
+function Ready({ m, id }: { m: Match; id: string }) {
+  const p = m.players.find((v) => v.id === id);
+  useSceneryModel(modelOf(m.field ?? "", m.size));
+  useGunModel(p?.kit ?? 0);
+  useGunModel(4);
+  useHands();
+  useGear(p?.outfit ?? 0);
+  const frames = useRef(0);
+  const key = m.id + "/" + m.game;
+  useFrame(() => {
+    if (++frames.current === 4) useArena.setState({ ready: key });
+  });
+  useEffect(() => () => useArena.setState({ ready: "" }), []);
+  return null;
 }
 /** Plays the recorded seconds through the opponent's eyes, slowing for the last shot. */
 function Playback({ clip, id, end }: { clip: Clip; id: string; end: () => void }) {
@@ -825,6 +878,11 @@ export default function ArenaScene({ gun, id }: { gun: boolean; id: string }) {
         stage={Math.min(m?.stage ?? 0, 3)}
         dungeon={m?.mode === "hunt"}
       />
+      {m?.gun && (
+        <Suspense fallback={null}>
+          <Ready key={m.id + "/" + m.game} m={m} id={id} />
+        </Suspense>
+      )}
       {m &&
         (clip ? (
           <Playback key="replay" clip={clip} id={id} end={end} />

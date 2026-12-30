@@ -61,6 +61,7 @@ import { Ability, DungeonIcon, MiniRadar, Scope, Vitals, RifleIcon } from "./Com
 import { BladeButton } from "./BladeButton";
 import { KalderaBoard } from "./KalderaBoard";
 import { ArenaLobby } from "./ArenaLobby";
+import { MapLoader } from "./MapLoader";
 import { DungeonLobby } from "./DungeonLobby";
 import { BadgePop, BadgeRow, CareerBoard, KillFeed, Scoreboard, badgeTier } from "./GunBadges";
 import "./arena.css";
@@ -318,6 +319,7 @@ export function ArenaPanel({ gun, id, send, exit }: PanelProps) {
       onContextMenu={(e) => e.preventDefault()}
     >
       {play && p && <CombatHud m={room} p={p} send={send} mobile={mobile} />}
+      {play && gun && <MapLoader key={room.id + "/" + room.game} m={room} />}
       {play && menu && (
         <div className="battle-backdrop">
           <section className="game-panel battle-panel battle-small">
@@ -325,13 +327,13 @@ export function ArenaPanel({ gun, id, send, exit }: PanelProps) {
             <div className="battle-options">
               {gun ? (
                 <p>
-                  WASD bergerak · Shift lari · Tahan C jongkok, saat lari slide ·{" "}
+                  WASD bergerak · Shift lari · Tahan Ctrl (atau C) jongkok, saat lari slide ·{" "}
                   {room.map.air
-                    ? "Spasi lompat / jet, pantul di dinding, lepas kait · Q dash · E kait"
-                    : "Spasi lompat · Q / E mengintip · V dash"}{" "}
-                  · F ganti · R isi ulang · G granat · Tahan X pasang / jinakkan bom · Klik kanan
-                  bidik. Berhenti atau jongkok supaya tembakan lebih akurat. Langkah lari terdengar
-                  lawan. Tahan Tab untuk papan skor.
+                    ? "Spasi lompat / jet, pantul di dinding, lepas kait · Q / V menghindar · E kait"
+                    : "Spasi lompat · Q / E mengintip · V menghindar"}{" "}
+                  · F ganti · R isi ulang · G granat · B bom asap, lalu klik untuk melempar · Tahan
+                  X pasang / jinakkan bom · Klik kanan bidik. Berhenti atau jongkok supaya tembakan
+                  lebih akurat. Langkah lari terdengar lawan. Tahan Tab untuk papan skor.
                 </p>
               ) : (
                 <SwordGuide mobile={mobile} kit={p?.kit ?? 0} hunt={hunt} />
@@ -755,6 +757,7 @@ function CombatHud({
       kit={p.kit}
       cd={cd}
       air={!!air}
+      on={p.hold > 0 && p.hold === ["", "nade", "smoke"].indexOf(key)}
     />
   );
   const peek = (
@@ -955,6 +958,11 @@ function CombatHud({
         <>
           {p.flash > 0 && <div className="battle-hit" />}
           {enabled && m.intro <= 0 && <UseBomb m={m} p={p} mobile={mobile} />}
+          {gun && !fallen && p.hold > 0 && !p.throw && (
+            <div className="battle-hint">
+              {mobile ? "Tekan Tembak untuk melempar" : "Klik untuk melempar · F untuk batal"}
+            </div>
+          )}
           {gun && !fallen && <HitFrom m={m} id={p.id} />}
           {gun && !fallen && scope < 0 && (
             <div
@@ -1024,7 +1032,8 @@ function CombatHud({
                 {touch("swap", "Ganti")}
                 {touch("reload", "Isi")}
                 {touch("nade", "Granat", p.nadeCD)}
-                {touch("aim", "Bidik")}
+                {touch("smoke", "Asap", p.smokeCD)}
+                {mobile && touch("aim", "Bidik")}
                 {air ? touch("hook", "Kait", p.hookCD) : !mobile && peek}
                 {touch("slide", "Jongkok / slide", p.moveCD)}
                 {touch("jump", air ? "Jet" : "Lompat")}
@@ -1038,8 +1047,8 @@ function CombatHud({
                 {touch("lock", locked ? "Lepas" : "Kunci")}
               </>
             )}
-            {touch("dash", gun ? "Dash" : "Hindar", p.moveCD)}
-            {touch("fire", gun ? "Tembak" : "Serang")}
+            {touch("dash", "Hindar", p.moveCD)}
+            {(mobile || !gun) && touch("fire", gun ? (p.hold ? "Lempar" : "Tembak") : "Serang")}
           </div>
         </>
       )}

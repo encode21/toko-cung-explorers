@@ -116,6 +116,22 @@ export function BadgePop({ list }: { list: string[] }) {
     </div>
   );
 }
+/** Every badge of this match, kept above your profile while you play. */
+export function Earned({ p }: { p: Fighter }) {
+  const list = Object.keys(badges).filter((id) => p.badges?.[id]);
+  if (!list.length) return null;
+  return (
+    <div className="gun-earned" aria-label="Badge pertandingan ini">
+      {list.slice(0, 7).map((id) => (
+        // A new count is a new element, so it pops again.
+        <span key={id + p.badges![id]} title={badges[id]!.name}>
+          <BadgeIcon id={id} size={24} />
+          {p.badges![id]! > 1 && <b>{p.badges![id]}</b>}
+        </span>
+      ))}
+    </div>
+  );
+}
 export const badgeTier = (id: string) => looks[id]?.[1] ?? 0;
 
 type Fall = {

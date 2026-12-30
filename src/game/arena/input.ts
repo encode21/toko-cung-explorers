@@ -76,7 +76,8 @@ export function action(key: string, down: boolean) {
     controls[key] = down;
   if (down) {
     controls.press[key] = true;
-    if (key === "fire" || key === "swap" || key === "reload") movement.press[key] = true;
+    if (key === "fire" || key === "swap" || key === "reload" || key === "nade" || key === "smoke")
+      movement.press[key] = true;
     if (key === "dash" || key === "slide" || key === "jump") {
       movement.press[key] = true;
       movement.seq = seq + 1;
@@ -103,6 +104,8 @@ export function bindCombat(
     ? {
         Space: "jump",
         ShiftLeft: "run",
+        ControlLeft: "slide",
+        // Windows closes the tab on Ctrl+W, so this one stays as well.
         KeyC: "slide",
         KeyQ: m.air ? "dash" : "leanLeft",
         KeyE: m.air ? "hook" : "leanRight",
@@ -110,6 +113,7 @@ export function bindCombat(
         KeyR: "reload",
         KeyF: "swap",
         KeyG: "nade",
+        KeyB: "smoke",
         KeyX: "use",
       }
     : {
@@ -123,15 +127,17 @@ export function bindCombat(
         KeyR: "parry",
       };
   const key = (e: KeyboardEvent) => {
-    if (e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (e.metaKey || e.altKey || (e.ctrlKey && !m.gun)) return;
     const down = e.type === "keydown";
-    if (e.code === "Escape" && down) {
+    if (e.code === "Escape" && down && !e.repeat) {
       useArena.setState({ menu: true });
       return;
     }
     if (!binds[e.code] && !["KeyW", "KeyA", "KeyS", "KeyD", "Digit1", "Digit2"].includes(e.code))
       return;
+    // Crouching holds Ctrl, so keep the browser from saving or bookmarking the page.
     e.preventDefault();
+    if (e.repeat) return;
     if (down) held.add(e.code);
     else held.delete(e.code);
     controls.x = +held.has("KeyD") - +held.has("KeyA");
@@ -181,6 +187,11 @@ export function bindCombat(
   window.addEventListener("mouseup", up);
   window.addEventListener("keydown", key, true);
   window.addEventListener("keyup", key, true);
+  // The one shortcut a page cannot stop: at least ask before Ctrl+W closes the match.
+  const leaving = (e: BeforeUnloadEvent) => {
+    if (m.gun && held.has("ControlLeft")) e.preventDefault();
+  };
+  window.addEventListener("beforeunload", leaving);
   window.addEventListener("blur", release);
   return () => {
     clearInterval(timer);
@@ -190,6 +201,7 @@ export function bindCombat(
     window.removeEventListener("mouseup", up);
     window.removeEventListener("keydown", key, true);
     window.removeEventListener("keyup", key, true);
+    window.removeEventListener("beforeunload", leaving);
     window.removeEventListener("blur", release);
     document.removeEventListener("pointerlockchange", unlock);
     if (m.gun && document.pointerLockElement) document.exitPointerLock();

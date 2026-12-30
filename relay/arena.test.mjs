@@ -1,3 +1,4 @@
+import { newBrain, think } from "./bots.mjs";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mkdtempSync, rmSync } from "node:fs";
@@ -582,19 +583,6 @@ for (const size of [1, 4, 5])
     assert.equal(m.winner, 0);
     assert.equal(m.score[0], 4);
   });
-test("a team picked before creating a room is visible to both players", () => {
-  const { send, join, users } = setup("gun", 2);
-  send(0, "assign", { id: "p0", team: 1 });
-  assert.equal(users[0].data.team, 1);
-  send(0, "create", { mode: "capture" });
-  join(1);
-  for (const user of users)
-    assert.deepEqual(
-      user.data.room.players.map((p) => p.team),
-      [1, 0],
-    );
-});
-
 test("a guest can change their own lobby team and watch, but cannot move another player", () => {
   const { send, join, room } = setup("gun", 2);
   send(0, "create", { mode: "capture" });
@@ -1208,6 +1196,12 @@ test("a grenade hurts the other team by distance, not through walls, and then co
   const blow = () => {
     m.nades = [];
     tick(m, input({ nade: true }));
+    assert.equal(p.hold, 1);
+    steps(m, 40);
+    assert.equal(m.nades.length, 0, "it stays in the hand until the trigger");
+    tick(m, input({ fire: true }));
+    steps(m, 8);
+    assert.equal(p.fired, 0, "the gun stays silent");
     assert.equal(m.nades.length, 1);
     Object.assign(m.nades[0], { x: 0, y: 0.2, z: 0, vx: 0, vy: 0, vz: 0 });
     tick(m, input({ nade: true }));
@@ -1985,6 +1979,48 @@ test("the pistol follows a sniper shot at once, but swapping never shortens the 
   assert.ok(ticks * DT >= weapons[3].delay, "sniper after " + ticks * DT);
 });
 
+test("a smoke opens where it lands, hides people from bots and clears again", () => {
+  const m = match("deathmatch"),
+    [p, foe] = m.players;
+  m.map.boxes = [];
+  Object.assign(p, { x: 0, y: 0, z: 12, smokeCD: 0, nadeCD: 0 });
+  Object.assign(foe, { x: 0, y: 0, z: -4 });
+  tick(m, input({ smoke: true }));
+  tick(m, input({ swap: true }));
+  assert.deepEqual([p.hold, p.slot, p.smokeCD], [0, 0, 0], "put away unused, same gun");
+  tick(m, input({ smoke: true }));
+  steps(m, 15);
+  tick(m, input({ fire: true }));
+  steps(m, 9);
+  assert.equal(m.nades.length, 1);
+  assert.ok(p.smokeCD > 19 && !p.nadeCD, "each has its own wait");
+  Object.assign(m.nades[0], { x: 0, y: 0.2, z: 4, vx: 0, vy: 0, vz: 0 });
+  steps(m, 80);
+  assert.equal(m.nades.length, 0);
+  assert.equal(m.smokes.length, 1);
+  assert.equal(p.hold, 0);
+  assert.equal(foe.hp, 100);
+  const seen = () => {
+    const b = newBrain(0);
+    think(m, p, b);
+    return b.target === foe.id;
+  };
+  Object.assign(p, { x: 0, y: 0, z: 12 });
+  Object.assign(foe, { x: 0, y: 0, z: -4 });
+  assert.equal(seen(), false);
+  foe.x = 12;
+  assert.equal(seen(), true, "only what is behind the cloud");
+  foe.x = 0;
+  steps(m, 12 * 30);
+  assert.equal(m.smokes.length, 0);
+  assert.equal(seen(), true);
+  p.nadeCD = 0;
+  tick(m, input({ nade: true }));
+  assert.equal(p.hold, 1);
+  tick(m, input({ hook: true }));
+  assert.equal(p.hold, 0, "the grapple frees the hand");
+});
+
 test("a grenade turns back on the step it meets a wall", () => {
   const m = match("deathmatch");
   m.map.boxes = [{ x: 5, z: 0, w: 2, d: 20, h: 6, kind: "roof" }];
@@ -2296,4 +2332,68 @@ test("a boss opens for direct fights once the one before it fell, and every figh
   assert.equal(book.fights("p9").length, 20);
   assert.equal(book.fights("p9")[0].ticks, 29);
   book.close();
+});
+test("a gun lobby keeps its team size, gives a bot's seat to a person and invites across World", () => {
+  const sent = [];
+  const far = { far: true };
+  const arena = createArena(
+    (ws, msg) =>
+      msg.event === "arena_invite" ? sent.push([ws, msg.payload]) : (ws.data = msg.payload),
+    undefined,
+    (channel, id) => (channel === "local" && id === "friend" ? far : undefined),
+  );
+  arena.close();
+  const users = [0, 1, 2, 3, 4].map((i) => {
+    const ws = {
+      session: { channel: "local", player: "p" + i, name: "User" + i, connection: "c" + i },
+    };
+    arena.auth(ws, { venue: "gun", visitId: "v" + i });
+    return ws;
+  });
+  const send = (i, action, args) => arena.command(users[i], { action, ...args });
+  const teams = () => users[0].arena.room.match.players.map((p) => p.id + p.team).join(" ");
+  for (const seats of [0, 6, 2.5, "3", undefined]) {
+    send(0, "create", { mode: "capture", seats });
+    assert.equal(users[0].arena.room.match.seats, 5);
+    send(0, "leave");
+  }
+  send(0, "create", { mode: "capture", seats: 2 });
+  const id = users[0].arena.room.match.id;
+  for (let i = 0; i < 4; i++) send(0, "bot", { team: 1 });
+  send(0, "bot", { team: 0 });
+  assert.equal(teams(), "p00 bot-11 bot-21 bot-30");
+  const listed = users[1].data.rooms[0];
+  assert.deepEqual([listed.count, listed.seats], [1, 2], "bots leave their seats open");
+  for (const i of [1, 2, 3, 4]) send(i, "join", { id });
+  assert.equal(teams(), "p00 p10 p21 p31 p4-1", "people take the bots' seats, then watch");
+  send(0, "assign", { id: "p4", team: 1 });
+  assert.equal(users[4].arena.player.team, -1, "a full team stays full");
+  send(4, "leave");
+  send(1, "invite", { id: "friend" });
+  assert.equal(sent.length, 0, "only the host invites");
+  for (const guest of ["friend", "friend", "nobody", "p4", 7]) send(0, "invite", { id: guest });
+  assert.deepEqual(sent, [[far, { name: "User0" }]], "one notice per room");
+  assert.deepEqual(users[0].data.invited, ["friend", "p4"]);
+  assert.equal(users[4].data.rooms[0].invited, true);
+});
+test("spectators and bots never lock people out of a small gun lobby", () => {
+  const { send, room, users } = setup("gun", 6);
+  send(0, "create", { mode: "capture", seats: 1 });
+  const teams = () =>
+    room()
+      .players.map((p) => p.id + p.team)
+      .join(" ");
+  for (const i of [1, 2, 3]) {
+    send(i, "join", { id: room().id });
+    if (i < 3) send(i, "assign", { id: "p" + i, team: -1 });
+  }
+  assert.equal(teams(), "p00 p1-1 p2-1 p31");
+  send(3, "assign", { id: "p3", team: -1 });
+  assert.equal(users[3].arena.player.team, 1, "only two may watch");
+  assert.equal(users[4].data.rooms.length, 0, "every seat is taken by a person");
+  send(3, "leave");
+  send(0, "bot", { team: 1 });
+  assert.equal(users[4].data.rooms.length, 1);
+  send(4, "join", { id: room().id });
+  assert.equal(teams(), "p00 p1-1 p2-1 p41");
 });

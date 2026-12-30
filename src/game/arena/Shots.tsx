@@ -21,11 +21,13 @@ const COUNT = {
   streak: 36,
   spark: 150,
   puff: 64,
+  soot: 40,
   hole: 64,
   shell: 24,
   flash: 10,
   flare: 40,
   ring: 4,
+  scorch: 8,
 };
 type Kind = keyof typeof COUNT;
 type Pools = Record<Kind, { bits: Bit[]; next: number }>;
@@ -62,14 +64,21 @@ for (let i = 0; i < 32 * 32; i++) {
   glow.set([255, 175 * t ** 4, 100 * t ** 9, 255 * t * t], i * 4);
 }
 
-// Dust and smoke: a soft, slightly ragged ball.
-const smoke = new Uint8Array(32 * 32 * 4);
-for (let i = 0; i < 32 * 32; i++) {
-  const x = (i % 32) - 15.5,
-    y = (i >> 5) - 15.5;
-  const ragged = 1 + 0.16 * Math.sin(Math.atan2(y, x) * 5) + 0.1 * Math.sin(x * 0.7) * Math.cos(y);
-  const t = Math.max(0, 1 - (Math.hypot(x, y) / 15.5) * ragged);
-  smoke.set([255, 255, 255, 255 * Math.min(1, t * 1.7) ** 1.6], i * 4);
+// Dust and smoke: soft lumps around a denser middle.
+export const PUFF = 64;
+export const smoke = new Uint8Array(PUFF * PUFF * 4);
+for (let i = 0; i < PUFF * PUFF; i++) {
+  const x = ((i % PUFF) + 0.5) / PUFF - 0.5,
+    y = ((i / PUFF) | 0) / PUFF - 0.5;
+  let clear = 1;
+  for (let n = 0; n < 11; n++) {
+    const a = n * 2.4,
+      r = 0.075 * Math.sqrt(n);
+    const d = Math.hypot(x - Math.sin(a) * r, y - Math.cos(a) * r) / (0.15 + 0.035 * ((n * 3) % 4));
+    clear *= 1 - 0.6 * Math.max(0, 1 - d * d) ** 1.5;
+  }
+  const rim = Math.min(1, Math.max(0, 0.5 - Math.hypot(x, y)) * 9);
+  smoke.set([255, 255, 255, 255 * (1 - clear) * rim], i * 4);
 }
 
 /** The relay only stops bullets on boxes. Here they also stop on the floor and the outer wall. */
@@ -107,7 +116,7 @@ function land(from: Vector3, to: Vector3, map: ArenaMap) {
   return { point, kind, normal: normal.lengthSq() ? normal : null };
 }
 
-/** Tracers, sparks, dust, bullet holes, shells, muzzle flashes and blasts in eight draw calls. */
+/** Tracers, sparks, dust, bullet holes, shells, muzzle flashes and blasts in ten draw calls. */
 export function Shots({
   m,
   eyes,
@@ -153,6 +162,7 @@ export function Shots({
       bit.size = size;
       // A reused slot must not keep the colour of its last owner.
       if (!color && kind === "puff") color = DUST;
+      if (!color && kind === "soot") color = "#3b332d";
       if (color) {
         tint.set(color);
         // Hot sparks are brighter than white, chips and dust are not.
@@ -209,11 +219,24 @@ export function Shots({
       if (e.kind === "boom" || e.kind === "blast") {
         const big = e.kind === "blast" ? 2.2 : 1;
         const core = new Vector3(e.x, e.y + 0.4, e.z);
+        // One white-hot frame, then fire, then black smoke that hangs over the scorched ground.
+        add("flare", core, 0.11, 13 * big);
+        add("scorch", at.set(e.x, ground(e, map) + 0.03, e.z), 16, 1.9 * big);
+        for (let n = 14; n--;) {
+          const a = Math.random() * Math.PI * 2,
+            r = Math.random() * 0.9 * big;
+          at.set(Math.sin(a) * r, Math.random() * 1.1 * big, Math.cos(a) * r).add(core);
+          add("soot", at, 1.5 + Math.random() * 1.4, (0.55 + Math.random() * 0.5) * big).v.set(
+            Math.sin(a) * 0.9,
+            0.8 + Math.random() * 1.1,
+            Math.cos(a) * 0.9,
+          );
+        }
         add("flare", core, 0.32 * big, 5.3 * big);
         add("ring", at.set(e.x, ground(e, map) + 0.06, e.z), 0.42, 6.5 * big);
         if (self) {
           const near = 1 - camera.position.distanceTo(core) / (15 * big);
-          impact.power = Math.max(impact.power, 0.05 * near);
+          impact.power = Math.max(impact.power, 0.085 * near);
         }
         // Heavy bits of the ground, thrown wide.
         for (let n = 12; n--;)
@@ -369,6 +392,8 @@ export function Shots({
           // The rim glows for a moment, then stays black.
           if (b.age < 0.5)
             mesh.setColorAt(i, tint.lerpColors(ember, cold, Math.min(1, b.age / 0.3)));
+        } else if (kind === "scorch") {
+          matrix.compose(b.p, FLAT, scale.setScalar(b.size * Math.min(1, (1 - k) * 5)));
         } else if (kind === "ring") {
           const spread = 1 - (1 - k) ** 3;
           matrix.compose(b.p, FLAT, scale.setScalar(Math.max(0.01, b.size * spread)));
@@ -379,7 +404,9 @@ export function Shots({
         } else if (kind === "flash") {
           matrix.compose(b.p, camera.quaternion, scale.setScalar(b.size * (1 - k * 0.6)));
         } else {
-          if (kind !== "puff") b.v.y -= 11 * dt;
+          const cloud = kind === "puff" || kind === "soot";
+          if (!cloud) b.v.y -= 11 * dt;
+          else if (kind === "soot") b.v.multiplyScalar(Math.exp(-dt * 0.9));
           b.p.addScaledVector(b.v, dt);
           if (kind === "shell") {
             const floor = ground(b.p, map) + 0.03;
@@ -391,10 +418,11 @@ export function Shots({
             b.q.multiply(spin);
             matrix.compose(b.p, b.q, scale.setScalar(1));
           } else {
-            const size =
-              kind === "puff" ? b.size * 3 * Math.sin(Math.PI * (0.2 + k * 0.8)) : b.size * (1 - k);
+            const size = cloud
+              ? b.size * 3 * Math.sin(Math.PI * (0.2 + k * 0.8))
+              : b.size * (1 - k);
             scale.setScalar(size);
-            if (kind === "puff") b.q.copy(camera.quaternion);
+            if (cloud) b.q.copy(camera.quaternion);
             if (kind === "spark" && b.q.w !== 1) scale.set(size * 0.46, size * 0.46, size * 3.6);
             matrix.compose(b.p, b.q, scale);
           }
@@ -446,7 +474,41 @@ export function Shots({
       <instancedMesh {...pool("puff")}>
         <planeGeometry />
         <meshBasicMaterial transparent opacity={0.5} depthWrite={false}>
-          <dataTexture attach="map" args={[smoke, 32, 32]} magFilter={LinearFilter} needsUpdate />
+          <dataTexture
+            attach="map"
+            args={[smoke, PUFF, PUFF]}
+            magFilter={LinearFilter}
+            needsUpdate
+          />
+        </meshBasicMaterial>
+      </instancedMesh>
+      <instancedMesh {...pool("soot")}>
+        <planeGeometry />
+        <meshBasicMaterial transparent opacity={0.72} depthWrite={false}>
+          <dataTexture
+            attach="map"
+            args={[smoke, PUFF, PUFF]}
+            magFilter={LinearFilter}
+            needsUpdate
+          />
+        </meshBasicMaterial>
+      </instancedMesh>
+      <instancedMesh {...pool("scorch")}>
+        <planeGeometry args={[2, 2]} />
+        <meshBasicMaterial
+          color="#17110d"
+          transparent
+          opacity={0.75}
+          depthWrite={false}
+          polygonOffset
+          polygonOffsetFactor={-2}
+        >
+          <dataTexture
+            attach="map"
+            args={[smoke, PUFF, PUFF]}
+            magFilter={LinearFilter}
+            needsUpdate
+          />
         </meshBasicMaterial>
       </instancedMesh>
       <instancedMesh {...pool("hole")}>

@@ -86,6 +86,14 @@ function shot(ctx: AudioContext, kit: number) {
   shots.set(kit, buffer);
   return buffer;
 }
+let noise: AudioBuffer | undefined;
+function hiss(ctx: AudioContext) {
+  if (noise) return noise;
+  noise = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
+  const out = noise.getChannelData(0);
+  for (let i = 0; i < out.length; i++) out[i] = Math.random() * 2 - 1;
+  return noise;
+}
 /** Metal clicks for a reload: magazine out, magazine in, bolt home. */
 function clicks(ctx: AudioContext, seconds: number, bus: AudioNode, level: number) {
   for (const [part, freq, gainAt] of [
@@ -215,6 +223,33 @@ export function sound(kind: string, kit: number, own: boolean, ear?: Ear) {
     pan.pan.value = own ? 0 : (ear?.pan ?? 0) * 0.85;
     source.connect(filter).connect(gain).connect(pan).connect(bus);
     source.start(0, 0, 0.12);
+    return;
+  }
+  if (kind === "pin" || kind === "clink" || kind === "throw" || kind === "smoke") {
+    // Pin and bounce are small metal, a throw is a swish, and a smoke hisses for a while.
+    const [from, to, length, level] = {
+      pin: [3600, 5200, 0.09, 0.5],
+      clink: [2900, 2300, 0.1, 0.6],
+      throw: [500, 1500, 0.22, 0.8],
+      smoke: [5200, 2600, 2.4, 0.5],
+    }[kind] as [number, number, number, number];
+    const source = ctx.createBufferSource(),
+      filter = ctx.createBiquadFilter(),
+      gain = ctx.createGain(),
+      pan = ctx.createStereoPanner(),
+      at = ctx.currentTime;
+    source.buffer = hiss(ctx);
+    source.loop = true;
+    filter.type = "bandpass";
+    filter.Q.value = kind === "pin" || kind === "clink" ? 9 : 0.9;
+    filter.frequency.setValueAtTime(from, at);
+    filter.frequency.exponentialRampToValueAtTime(to, at + length);
+    gain.gain.setValueAtTime(level * near, at);
+    gain.gain.exponentialRampToValueAtTime(0.0001, at + length);
+    pan.pan.value = own || !ear ? 0 : ear.pan * 0.8;
+    source.connect(filter).connect(gain).connect(pan).connect(bus);
+    source.start(at, Math.random());
+    source.stop(at + length);
     return;
   }
   if (kind === "badge") {

@@ -227,3 +227,54 @@
   align-items: center;
   gap: 5px;
 }
+
+.gun-earned {
+  position: absolute;
+  left: 0;
+  bottom: calc(100% + 6px);
+  display: flex;
+  gap: 4px;
+}
+.gun-earned span {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 54px;
+  height: 34px;
+  border-radius: 3px;
+  background: var(--ink);
+  animation: gun-earned 0.5s cubic-bezier(0.2, 1.6, 0.4, 1);
+}
+.gun-earned svg {
+  width: 52px;
+  height: auto;
+}
+.battle-vitals .gun-earned b {
+  position: absolute;
+  right: 1px;
+  bottom: -2px;
+  font-size: 15px;
+  letter-spacing: 0;
+  text-shadow:
+    0 0 2px #10141d,
+    0 1px 2px #10141d;
+}
+/* The stick sits right above the profile on phones. */
+.battle:has(.battle-pad.mobile) .gun-earned {
+  left: calc(100% + 6px);
+  bottom: 0;
+  flex-wrap: wrap-reverse;
+  width: calc(100vw - 600px);
+  min-width: 54px;
+}
+@keyframes gun-earned {
+  from {
+    transform: scale(2);
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .gun-earned span {
+    animation: none;
+  }
+}

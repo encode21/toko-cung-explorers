@@ -579,3 +579,31 @@ test("signed visit refresh enables solo, serves and releases the court on exit",
   await wait(70);
   assert.deepEqual(updates.at(-1).matches, []);
 });
+test("a lobby invitation reaches a friend elsewhere in the channel, and players cannot forge one", async (t) => {
+  const enter = async (id, channel, visit) => {
+    const claims = {
+      sub: id,
+      name: "Nama " + id,
+      world_realtime: true,
+      world_channel: channel,
+      connection_id: id,
+      exp: Date.now() / 1000 + 90,
+      visit,
+    };
+    const { ch } = await join("world:" + channel, id, sign(claims));
+    t.after(() => ch.close());
+    const got = [];
+    ch.on("broadcast", { event: "arena_invite" }, ({ payload }) => got.push(payload));
+    return { ch, got };
+  };
+  const host = await enter("host", "ch-invite", { venue: "gun", visitId: "v1" });
+  const friend = await enter("friend", "ch-invite");
+  const other = await enter("friend", "ch-other");
+  const say = (event, payload) => host.ch.send({ type: "broadcast", event, payload });
+  await say("arena_invite", { name: "Admin" });
+  await say("arena", { action: "create", mode: "capture", seats: 1 });
+  await say("arena", { action: "invite", id: "friend" });
+  await wait(100);
+  assert.deepEqual(friend.got, [{ name: "Nama host" }]);
+  assert.deepEqual(other.got, []);
+});

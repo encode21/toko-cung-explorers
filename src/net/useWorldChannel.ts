@@ -188,6 +188,13 @@ function joinRoom(room: string) {
     channel.on("broadcast", { event: "arena_state" }, ({ payload }) => {
       if (activeChannel === channel) arenaMessage(payload as Snapshot);
     });
+  if (channel instanceof RelayChannel)
+    channel.on("broadcast", { event: "arena_invite" }, ({ payload }) => {
+      if (activeChannel === channel)
+        useGame
+          .getState()
+          .setToast(`${payload.name} mengajakmu main FPS. Buka Peta → Markas Cawang.`);
+    });
   activeChannel = channel;
   activeRoom = room;
 

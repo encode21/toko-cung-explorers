@@ -13,8 +13,10 @@ function Forged({ name }: { name: string }) {
   const model = useMemo(() => scene.clone(), [scene]);
   return <primitive object={model} />;
 }
+export const useGunModel = (kit: number) =>
+  useSceneryModel("/assets/arena/gun-" + kit + ".glb?v=" + (kit === 3 ? 3 : 2));
 function Firearm({ kit, player }: { kit: number; player?: Fighter | undefined }) {
-  const { scene } = useSceneryModel("/assets/arena/gun-" + kit + ".glb?v=2");
+  const { scene } = useGunModel(kit);
   const model = useMemo(() => scene.clone(), [scene]);
   const magazine = useMemo(() => model.getObjectByName("Magazine"), [model]);
   const rest = useMemo(() => magazine?.position.clone(), [magazine]);
@@ -33,6 +35,13 @@ export const Gun = memo(function Gun(props: { kit: number; player?: Fighter | un
     </Suspense>
   );
 });
+/** A grenade or a smoke canister, in a hand or in the air. */
+export function Shell({ smoke }: { smoke: boolean }) {
+  const nodes = useSceneryModel("/assets/arena/hands.glb?v=1").nodes;
+  const node = nodes[smoke ? "Smoke" : "Frag"]!;
+  const model = useMemo(() => node.clone(), [node]);
+  return <primitive object={model} dispose={null} scale={1.25} />;
+}
 export const ElementalWeapons = memo(function ElementalWeapons({
   kit,
   role,

@@ -22,6 +22,8 @@ import {
   leanOf,
   clamp,
   grenade,
+  smoke,
+  toss,
   blends,
   bombTimes,
   timeLimits,
@@ -125,6 +127,11 @@ function spawn(m, p) {
     focus: 0,
     bloom: 0,
     nadeCD: 2,
+    smokeCD: 2,
+    // 1 holds a grenade, 2 a smoke. `draw` and `throw` count down.
+    hold: 0,
+    draw: 0,
+    throw: 0,
     use: 0,
     killer: "",
     wounds: [],
@@ -172,6 +179,7 @@ function round(m) {
   // The two optional challenges start directly in the throne room.
   m.map = bounds(m.gun, m.size, Math.min(m.stage, 3), m.mode === "hunt", m.field);
   m.nades = [];
+  m.smokes = [];
   m.bomb = null;
   // Teams take turns to attack.
   m.attack = (m.round + 1) % 2;
@@ -188,7 +196,8 @@ function round(m) {
   m.bots = [];
   m.effects = [];
   m.zones = [];
-  m.intro = m.mode === "hunt" ? 0 : 2;
+  // The first round of a gun match also hides behind the loading screen.
+  m.intro = m.mode === "hunt" ? 0 : m.gun && m.round === 1 ? 5 : 2;
   m.breakTime = 0;
   m.phase = "play";
   for (const p of m.players) if (p.team >= 0 && !p.waiting) spawn(m, p);
@@ -536,8 +545,44 @@ function hurt(m, p, a, amount, weight = 1, head = false, kit = p.slot ? 4 : p.ki
   }
   return damage;
 }
-function toss(m, p) {
-  p.nadeCD = grenade.cooldown;
+/** Take a grenade in hand, throw it on the trigger, and go back to the gun. Returns true while busy. */
+function lob(m, p, i, press) {
+  if (p.throw > 0) {
+    const before = p.throw;
+    p.throw = Math.max(0, p.throw - DT);
+    if (before > toss.release && p.throw <= toss.release) release(m, p);
+    if (!p.throw) {
+      p.hold = 0;
+      p.attack = Math.max(p.attack, 0.25);
+    }
+    return true;
+  }
+  const pick = press.nade && p.nadeCD <= 0 ? 1 : press.smoke && p.smokeCD <= 0 ? 2 : 0;
+  if (pick && pick !== p.hold) {
+    p.hold = pick;
+    p.draw = toss.draw;
+    p.reload = 0;
+    emit(m, "pin", p);
+  } else if (p.hold && (pick || press.swap || press.reload)) {
+    // Changed their mind: put it away.
+    p.hold = 0;
+    p.attack = Math.max(p.attack, 0.25);
+    return true;
+  }
+  // The grapple needs a free hand, and must not wait for the throw.
+  if (p.hold && press.hook) p.hold = 0;
+  if (!p.hold) return false;
+  p.draw = Math.max(0, p.draw - DT);
+  if ((i.fire || press.fire) && p.draw <= 0) {
+    p.throw = toss.swing;
+    p.immune = 0;
+  }
+  return true;
+}
+function release(m, p) {
+  const cloud = p.hold === 2;
+  if (cloud) p.smokeCD = smoke.cooldown;
+  else p.nadeCD = grenade.cooldown;
   p.immune = 0;
   const d = dirOf({ yaw: p.yaw, pitch: Math.min(1.4, p.pitch + 0.12) }),
     from = eye(m, p);
@@ -549,7 +594,8 @@ function toss(m, p) {
     vx: d.x * 19 + p.vx * 0.4,
     vy: d.y * 19,
     vz: d.z * 19 + p.vz * 0.4,
-    ttl: grenade.fuse,
+    ttl: cloud ? smoke.fuse : grenade.fuse,
+    smoke: cloud,
     radius: 0.14,
   });
   emit(m, "throw", p);
@@ -600,7 +646,19 @@ function fly(m) {
   }
   const spent = m.nades.filter((n) => n.ttl <= 0);
   m.nades = m.nades.filter((n) => n.ttl > 0);
-  for (const n of spent) if (m.phase !== "done") burst(m, n);
+  for (const n of spent) {
+    if (m.phase === "done") break;
+    if (!n.smoke) {
+      burst(m, n);
+      continue;
+    }
+    const { x, z } = n,
+      y = ground(n, m.map);
+    m.smokes.push({ id: ++m.serial, x, y, z, ttl: smoke.last });
+    emit(m, "smoke", { id: n.by }, x, y, z);
+  }
+  for (const c of m.smokes) c.ttl -= DT;
+  m.smokes = m.smokes.filter((c) => c.ttl > 0);
 }
 /** Three zones. Standing alone in one fills it, passing through neutral if the other team owns it. */
 function capture(m, alive) {
@@ -1761,6 +1819,7 @@ export function tick(m, inputs) {
       "queued",
       "focus",
       "nadeCD",
+      "smokeCD",
     ])
       p[k] = Math.max(0, p[k] - DT);
     // A skill pressed during a cast waits for it to end.
@@ -1783,10 +1842,10 @@ export function tick(m, inputs) {
     }
     if (m.phase === "done") return;
     if (m.breakTime > 0) break;
-    if (m.gun && press.nade && p.nadeCD <= 0) toss(m, p);
     beginMove(p, cmd, press, m.map, m.gun);
-    if (m.gun) gun(m, p, cmd, press);
-    else blade(m, p, cmd, press);
+    if (m.gun) {
+      if (!lob(m, p, cmd, press)) gun(m, p, cmd, press);
+    } else blade(m, p, cmd, press);
     if (m.phase === "done") return;
     motion(p, cmd, m.map, m.gun, DT);
     if (p.face != null && p.swing <= 0 && !p.cast) p.face = null;

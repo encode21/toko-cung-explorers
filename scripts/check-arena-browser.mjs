@@ -95,7 +95,7 @@ try {
           ...(venue === "gun" ? { gun: "1" } : {}),
         }),
     );
-    await page.locator(".cave-go, .prep-go").waitFor({ timeout: 40000 });
+    await page.locator(".cave-go, .prep-menu").waitFor({ timeout: 40000 });
     return page;
   }
   async function checkPad(page) {
@@ -547,6 +547,15 @@ try {
   const a = await open("p1", "gun");
   const b = await open("p2", "gun", true);
   await shot(a, "gun-lobby", 1100);
+  // The mode, the map and the team size are picked before the room opens.
+  await click(a, "Buat Lobby");
+  await a.getByRole("button", { name: /^Capture Point/ }).click();
+  await a.getByRole("button", { name: /^Markas Cawang/ }).click();
+  await click(a, "2 vs 2");
+  await shot(a, "gun-create");
+  await a.locator(".prep-create .prep-go").click();
+  await click(b, "Find Lobby");
+  await b.locator(".prep-room", { hasText: "Pemain p1" }).click();
   await click(b, "Kostum");
   for (let outfit = 0; outfit < 5; outfit++) {
     await b.waitForFunction((n) => (window.arena.getState().data.outfit ?? 0) === n, outfit);
@@ -559,9 +568,6 @@ try {
   await b.setViewportSize({ width: 1024, height: 768 });
   await shot(b, "gun-tablet");
   await b.setViewportSize({ width: 844, height: 390 });
-  await click(a, "Buat ruang");
-  await click(b, "Ruang");
-  await b.getByText(/Pemain p1 · Capture Point/).click();
   await click(b, "Tim Blue");
   await a.waitForFunction(() => window.arena.getState().data.room.players[1].team === 0);
   for (const page of [a, b]) await page.locator(".prep-tag").nth(1).waitFor();
@@ -569,7 +575,14 @@ try {
   await click(b, "Tim Red");
   await a.waitForFunction(() => window.arena.getState().data.room.players[1].team === 1);
   await click(b, "Siap");
-  await click(a, "Bot");
+  await a.getByRole("button", { name: "Isi slot Blue" }).click();
+  await click(a, "Isi semua slot");
+  await a.waitForFunction(() => window.arena.getState().data.room.players.length === 4);
+  for (const n of [1, 2]) {
+    await click(a, "Atur Bot " + n);
+    await click(a, "Hapus bot");
+  }
+  await a.getByRole("button", { name: "Isi slot Blue" }).click();
   await click(a, "Sulit");
   await click(a, "Tutup");
   await b.waitForFunction(() => window.arena.getState().data.room.level === 2);
@@ -580,6 +593,10 @@ try {
   await a.waitForSelector(".battle-cross");
   await b.waitForSelector(".battle-pad .is-fire");
   await a.waitForFunction(() => window.arena.getState().data.room.intro <= 0);
+  for (const page of [a, b]) {
+    await page.locator(".battle-loader").waitFor({ state: "detached", timeout: 20000 });
+    assert.ok(await page.evaluate(() => window.metrics.field()), "the map stays after the lobby");
+  }
   const gunSpawn = await b.evaluate(() => window.arena.getState().data.room.players[0].z);
   await a.keyboard.down("w");
   await a.waitForTimeout(450);
@@ -684,7 +701,7 @@ try {
   await a.waitForFunction(() => window.arena.getState().data.room.pause > 0);
   await a.getByLabel("Menu arena").click();
   await click(a, "Keluar pertandingan");
-  await a.getByText("Buat ruang", { exact: true }).waitFor();
+  await a.getByText("Buat Lobby", { exact: true }).waitFor();
   // Freeze the three zones, a grenade and a planted bomb to inspect them on a computer and a phone.
   const c = await open("p1", "gun", true);
   for (const mode of ["capture", "bomb"]) {
@@ -718,6 +735,7 @@ try {
     ]) {
       await page.evaluate((room) => window.arena.setState({ data: { room } }), g);
       await page.waitForSelector(mode === "capture" ? ".battle-zones" : ".battle-use");
+      await page.locator(".battle-loader").waitFor({ state: "detached", timeout: 20000 });
       await shot(page, label);
     }
     await checkPad(c);

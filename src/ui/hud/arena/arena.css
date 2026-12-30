@@ -513,13 +513,6 @@
 .battle-sword .battle-score.boss .battle-poise.down i {
   background: #fff3b0;
 }
-.battle-unbot {
-  min-width: 44px;
-  min-height: 44px;
-  padding: 0;
-  display: grid;
-  place-items: center;
-}
 .battle-focus {
   position: absolute;
   left: 50%;
@@ -845,6 +838,22 @@
   color: white;
   font: bold 10px sans-serif;
 }
+.battle-gun .desktop .battle-action kbd {
+  font: 800 11px var(--hud-font);
+}
+.battle-gun .desktop .battle-action svg {
+  transform: translateY(-2px);
+}
+.battle-gun .desktop .battle-action em {
+  position: absolute;
+  inset: auto 0 1px;
+  z-index: 2;
+  color: white;
+  font: 700 10.5px / 1.1 var(--hud-font);
+  text-align: center;
+  text-transform: uppercase;
+  text-shadow: 0 1px 2px black;
+}
 .battle-gun .desktop .battle-action {
   max-width: 56px;
   max-height: 56px;
@@ -944,7 +953,7 @@
   right: calc(2.85 * var(--unit));
   bottom: calc(1.45 * var(--unit));
 }
-.battle-gun .battle-pad.mobile :is(.is-reload, .is-swap, .is-nade) {
+.battle-gun .battle-pad.mobile :is(.is-reload, .is-swap, .is-nade, .is-smoke) {
   --size: 46px;
   --slop: 3px;
   bottom: -63px;
@@ -955,6 +964,23 @@
 }
 .battle-gun .battle-pad.mobile .is-nade {
   right: calc(265px + 0.1 * var(--unit));
+}
+.battle-gun .battle-pad.mobile .is-smoke {
+  right: calc(317px + 0.1 * var(--unit));
+}
+.battle-hint {
+  position: absolute;
+  left: 50%;
+  top: 36%;
+  transform: translateX(-50%);
+  padding: 4px 12px;
+  border-radius: 3px;
+  background: var(--ink);
+  color: white;
+  font-size: 14px;
+  font-weight: 700;
+  white-space: nowrap;
+  pointer-events: none;
 }
 .battle-sword .battle-pad .battle-action {
   border: 2px solid #dfc594;
@@ -1156,9 +1182,109 @@
     --unit: 44px;
     gap: 2px;
   }
-  .battle-gun .desktop .is-fire,
-  .battle-gun .desktop .is-aim {
-    display: none;
+}
+
+/* A narrow military face for everything in Cawang. The adjustment keeps it as tall as the old one. */
+.battle-gun,
+.battle-gun .game-panel {
+  --hud-font: "Barlow Condensed", "Plus Jakarta Sans", ui-sans-serif, system-ui;
+  font-family: var(--hud-font);
+  font-size-adjust: 0.55;
+  letter-spacing: 0.015em;
+}
+.battle-loader {
+  position: absolute;
+  inset: 0;
+  z-index: 60;
+  overflow: hidden;
+  color: white;
+  background: #0b1019;
+  text-transform: uppercase;
+  pointer-events: none;
+}
+.battle-loader img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  animation: battle-loader 9s ease-out both;
+}
+.battle-loader::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(90deg, #070b13e6, #070b1380 38%, transparent 70%),
+    linear-gradient(transparent 55%, #070b13f2);
+}
+.battle-loader > div,
+.battle-loader footer {
+  position: absolute;
+  z-index: 1;
+  left: max(4vw, var(--game-edge-left));
+  right: max(4vw, var(--game-edge-right));
+}
+.battle-loader > div {
+  bottom: clamp(74px, 19vh, 150px);
+  padding-left: 14px;
+  border-left: 5px solid var(--element);
+}
+.battle-loader small {
+  color: #ffb27d;
+  font-size: clamp(14px, 2.6vh, 20px);
+  font-weight: 700;
+  letter-spacing: 0.1em;
+}
+.battle-loader strong {
+  display: block;
+  font-size: clamp(42px, 13vh, 104px);
+  font-weight: 800;
+  font-style: italic;
+  line-height: 0.92;
+}
+.battle-loader p {
+  font-size: clamp(14px, 2.6vh, 20px);
+  text-transform: none;
+}
+.battle-loader footer {
+  bottom: max(20px, var(--game-edge-bottom));
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  padding-bottom: 12px;
+  font-size: clamp(13px, 2.2vh, 17px);
+}
+.battle-loader footer span {
+  text-transform: none;
+}
+.battle-loader footer i {
+  position: absolute;
+  inset: auto 0 0;
+  height: 4px;
+  background: var(--element);
+  transform-origin: left;
+  transform: scaleX(0.85);
+  animation: battle-loading 2.4s ease-out;
+  transition: transform 0.25s;
+}
+.battle-loader footer i[data-ready] {
+  transform: none;
+}
+@keyframes battle-loader {
+  from {
+    transform: scale(1.07);
+  }
+}
+@keyframes battle-loading {
+  from {
+    transform: scaleX(0.02);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .battle-loader img,
+  .battle-loader footer i {
+    animation: none;
   }
 }
 

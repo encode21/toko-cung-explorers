@@ -1,0 +1,216 @@
+/** @jsxImportSource @/game/jsx */
+import { useEffect, useMemo, useRef } from "react";
+import { useFrame } from "@react-three/fiber";
+import {
+  type Camera,
+  Color,
+  Group,
+  MathUtils,
+  Mesh,
+  type MeshStandardMaterial,
+  type Object3D,
+  Vector3,
+} from "three";
+import { toss } from "../../../relay/arena-world.mjs";
+import { useSceneryModel } from "../engine/model-memory";
+import { fieldColors, useGear } from "./Gunner";
+import { reloadPose } from "./gun-motion";
+import type { Fighter } from "./store";
+
+export const useHands = () => useSceneryModel("/assets/arena/hands.glb?v=1").nodes;
+
+const { lerp, smoothstep } = MathUtils;
+const FORWARD = new Vector3(0, 0, -1);
+const way = new Vector3(),
+  goal = new Vector3(),
+  swing = new Vector3();
+/** Elbows stay with the body, below the view, so a sleeve never ends on screen. */
+const elbows = { left: new Vector3(-0.34, -0.6, 0.1), right: new Vector3(0.36, -0.62, 0.12) };
+
+/** The pieces of hands.glb in the colours of one outfit. */
+function useKit(outfit = 0) {
+  const nodes = useHands();
+  const { nodes: gear } = useGear(outfit);
+  const kit = useMemo(() => {
+    const [cloth, trim, glove] = fieldColors(outfit);
+    const paint: Record<string, string> = { Cloth: cloth, Trim: trim, Glove: glove };
+    const mine = new Map<string, MeshStandardMaterial>();
+    const get = (name: string) => {
+      const piece = nodes[name]!.clone();
+      piece.traverse((o) => {
+        if (!(o instanceof Mesh)) return;
+        const base = o.material as MeshStandardMaterial;
+        const color = paint[base.name];
+        if (!color) return;
+        if (!mine.has(base.name)) {
+          const own = base.clone();
+          own.color = new Color(color);
+          mine.set(base.name, own);
+        }
+        o.material = mine.get(base.name)!;
+      });
+      return piece;
+    };
+    const arm = () => {
+      const sleeve = get("Forearm");
+      // The badge keeps its own packed scale, so shrink a group around it.
+      const cuff = new Group().add(gear["FieldCuff"]!.clone());
+      cuff.scale.setScalar(0.64);
+      cuff.position.z = 0.21;
+      cuff.rotation.x = -Math.PI / 2;
+      sleeve.add(cuff);
+      return sleeve;
+    };
+    return { get, arm, mine };
+  }, [nodes, gear, outfit]);
+  useEffect(
+    () => () => {
+      for (const material of kit.mine.values()) material.dispose();
+    },
+    [kit],
+  );
+  return kit;
+}
+/** Lay a forearm between a wrist and the elbow that stays with the camera. */
+function bend(arm: Object3D, wrist: Vector3, side: keyof typeof elbows, camera: Camera) {
+  way.copy(elbows[side]).applyQuaternion(camera.quaternion).add(camera.position);
+  arm.parent!.updateWorldMatrix(true, false);
+  arm.parent!.worldToLocal(way);
+  arm.position.copy(wrist);
+  arm.quaternion.setFromUnitVectors(FORWARD, way.sub(wrist).negate().normalize());
+}
+
+/** Where the middle of each handguard is. */
+const guard = [0.33, 0.27, 0.36, 0.36, 0];
+
+export function FieldHands({ player: p }: { player: Fighter }) {
+  const kit = p.slot ? 4 : p.kit,
+    pistol = kit === 4;
+  const { get, arm } = useKit(p.outfit);
+  const parts = useMemo(
+    () => ({
+      grip: get("RightGrip"),
+      support: get("LeftSupport"),
+      cup: get("LeftCup"),
+      mag: get("LeftMag"),
+      right: arm(),
+      left: arm(),
+    }),
+    [get, arm],
+  );
+  const wrist = useMemo(() => new Vector3(), []);
+  const nodes = useHands();
+  useFrame(({ camera }, dt) => {
+    const { grip, drop } = reloadPose(kit, p.reload);
+    const hold = pistol ? parts.cup : parts.support;
+    const busy = grip > 0.45;
+    parts.support.visible = !pistol && !busy && !p.hook;
+    parts.cup.visible = pistol && !busy && !p.hook;
+    parts.mag.visible = busy && !p.hook;
+    parts.left.visible = !p.hook;
+    goal.copy(nodes[hold.name]!.position);
+    goal.z -= guard[kit]!;
+    // Round the outside of the gun on the way to the magazine.
+    const out = Math.sin(Math.PI * grip);
+    way.copy(nodes["LeftMag"]!.position);
+    way.y += (pistol ? -0.17 : -0.125) - drop * 0.24;
+    way.z += (pistol ? 0.04 : -0.13) + drop * 0.045;
+    goal.lerp(way, grip);
+    goal.x -= out * 0.05;
+    goal.y -= out * 0.03;
+    wrist.lerp(goal, wrist.lengthSq() ? 1 - Math.exp(-34 * dt) : 1);
+    for (const hand of [parts.support, parts.cup, parts.mag]) hand.position.copy(wrist);
+    bend(parts.left, wrist, "left", camera);
+    bend(parts.right, parts.grip.position, "right", camera);
+  });
+  return (
+    <>
+      {Object.entries(parts).map(([name, part]) => (
+        <primitive key={name} object={part} dispose={null} />
+      ))}
+    </>
+  );
+}
+
+const rest = new Vector3(0.17, -0.17, -0.47),
+  below = new Vector3(0.24, -0.62, -0.36),
+  back = new Vector3(0.33, 0.03, -0.24),
+  far = new Vector3(0.05, 0.05, -0.74),
+  after = new Vector3(-0.12, -0.5, -0.55);
+
+/** The grenade comes up, the left hand pulls the ring, and the right arm throws it overhand. */
+export function GrenadeHands({ player: p, still }: { player: Fighter; still: boolean }) {
+  const { get, arm } = useKit(p.outfit);
+  const root = useRef<Group>(null),
+    right = useRef<Group>(null),
+    left = useRef<Group>(null);
+  const parts = useMemo(
+    () => ({
+      closed: get("RightNade"),
+      open: get("RightOpen"),
+      shell: get(p.hold === 2 ? "Smoke" : "Frag"),
+      pull: get("LeftMag"),
+      ring: get("Ring"),
+      sleeve: arm(),
+      other: arm(),
+    }),
+    [get, arm, p.hold],
+  );
+  const clock = useRef({ draw: toss.draw, swing: 0, time: 0 });
+  const wrist = useMemo(() => new Vector3(), []);
+  useFrame(({ camera }, dt) => {
+    const c = clock.current;
+    c.time += dt;
+    // Snapshots come 15 times a second. Run the clock locally and never behind them.
+    c.draw = Math.min(Math.max(0, c.draw - dt), p.draw + 0.12);
+    c.swing = p.throw > 0 ? Math.max(c.swing + dt, toss.swing - p.throw) : 0;
+    root.current!.position.copy(camera.position);
+    root.current!.quaternion.copy(camera.quaternion);
+    const t = 1 - c.draw / toss.draw;
+    const s = c.swing / toss.swing,
+      let_go = 1 - toss.release / toss.swing;
+    const wind = smoothstep(s, 0, let_go * 0.55);
+    const cast = smoothstep(s, let_go * 0.55, let_go);
+    const down = smoothstep(s, let_go, 1);
+    swing.lerpVectors(below, rest, smoothstep(t, 0, 0.5));
+    if (!still) swing.y += Math.sin(c.time * 2.1) * 0.004;
+    swing.lerp(back, wind).lerp(far, cast).lerp(after, down);
+    const hand = right.current!;
+    hand.position.copy(swing);
+    hand.rotation.set(
+      lerp(lerp(0.3, 1.25, wind), -0.55, cast) - down * 0.5,
+      lerp(0.42, 0.1, wind),
+      lerp(0.12, -0.2, wind),
+    );
+    const gone = s >= let_go;
+    parts.closed.visible = parts.shell.visible = !gone;
+    parts.open.visible = gone;
+    bend(parts.sleeve, parts.closed.position, "right", camera);
+    // The left hand meets the ring, then rips it out to the side.
+    const meet = smoothstep(t, 0.15, 0.5),
+      rip = smoothstep(t, 0.62, 0.9);
+    const puller = left.current!;
+    puller.visible = t < 1 && !c.swing;
+    puller.position
+      .set(-0.3, -0.5, -0.4)
+      .lerp(goal.set(rest.x - 0.035, rest.y + 0.075, rest.z + 0.01), meet)
+      .lerp(goal.set(-0.24, -0.16, -0.42), rip);
+    puller.rotation.set(0.2, -0.5 - rip * 0.4, -0.35);
+    wrist.copy(parts.pull.position);
+    bend(parts.other, wrist, "left", camera);
+  });
+  return (
+    <group ref={root}>
+      <group ref={right}>
+        {(["closed", "open", "shell", "sleeve"] as const).map((k) => (
+          <primitive key={k + parts[k].uuid} object={parts[k]} dispose={null} />
+        ))}
+      </group>
+      <group ref={left}>
+        {(["pull", "ring", "other"] as const).map((k) => (
+          <primitive key={k + parts[k].uuid} object={parts[k]} dispose={null} />
+        ))}
+      </group>
+    </group>
+  );
+}

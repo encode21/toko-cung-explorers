@@ -103,7 +103,11 @@ export function createRelay({
   const send = (ws, msg) => ws.readyState === 1 && ws.send(JSON.stringify(msg));
   const sports = createSports(send);
   const book = createKalderaBook(kalderaPath);
-  const arena = createArena(send, book);
+  const arena = createArena(send, book, (channel, player) =>
+    [...(rooms.get(`world:${channel}`) ?? [])].find(
+      (ws) => ws.session.player === player && ws.readyState === 1 && !ws.arena,
+    ),
+  );
   const filterFishingPose = (pose, session) => {
     if (pose?.rod != null) pose.rod = publicRod(pose, session);
     // Inventory signs a species record for this connection. Never forward the proof.
@@ -250,7 +254,7 @@ export function createRelay({
     if (s.tokens < 1) return send(ws, { t: "ack", ref: m.ref, status: "rate limited" });
     s.tokens -= 1;
     if (m.t === "bc" && typeof m.event === "string") {
-      if (m.event === "sports_state" || m.event === "arena_state") return;
+      if (["sports_state", "arena_state", "arena_invite"].includes(m.event)) return;
       if (m.event === "arena") return arena.command(ws, m.payload);
       if (m.event === "sports") return sports.command(ws, m.payload);
       if (m.event === "state" && ws.arena) return;

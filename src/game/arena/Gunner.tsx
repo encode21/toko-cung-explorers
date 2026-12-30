@@ -7,8 +7,9 @@ import { DEFAULT_EXPLORER } from "@/identity/explorer";
 import { BaseAvatarV2 } from "../avatar/BaseAvatarV2";
 import { readParachuteGrip } from "../avatar/hand-grip";
 import { useSceneryModel } from "../engine/model-memory";
+import { toss } from "../../../relay/arena-world.mjs";
 import { reach } from "./two-hands";
-import { Gun } from "./Weapons";
+import { Gun, Shell } from "./Weapons";
 import { reloadPose } from "./gun-motion";
 import { type Fighter } from "./store";
 
@@ -20,8 +21,9 @@ const fabrics = [
   ["#606f41", "#c2bb81", "#304537"],
   ["#bd252a", "#ffbd43", "#451424"],
 ] as const;
-const fieldColors = (outfit = 0) => fabrics[outfit] ?? fabrics[0];
-const useGear = (outfit: number) => useSceneryModel("/assets/arena/outfit-" + outfit + ".glb");
+export const fieldColors = (outfit = 0) => fabrics[outfit] ?? fabrics[0];
+export const useGear = (outfit: number) =>
+  useSceneryModel("/assets/arena/outfit-" + outfit + ".glb");
 
 function fieldAvatar(avatar: AvatarConfig, outfit: number) {
   const config = avatar.explorer ?? DEFAULT_EXPLORER;
@@ -59,6 +61,9 @@ type Stance = {
   load: number;
   ready: number;
   kick: number;
+  /** How far the gun is put away for a grenade, and how far the arm has swung. */
+  stow: number;
+  swing: number;
 };
 function gunPose(
   scene: Object3D,
@@ -66,7 +71,7 @@ function gunPose(
   held: Group,
   kit: number,
   p: Fighter | undefined,
-  { crouch, aim, pitch, load, ready, kick }: Stance,
+  { crouch, aim, pitch, load, ready, kick, stow, swing }: Stance,
 ) {
   const slide = MathUtils.smoothstep(crouch, 0, 1);
   if (slide > 0) {
@@ -90,6 +95,23 @@ function gunPose(
   const right = scene.getObjectByName("RightArm"),
     left = scene.getObjectByName("LeftArm");
   if (!right || !left) return;
+  if (stow > 0.5) {
+    // Back over the shoulder, then forward past the head.
+    const wind = MathUtils.smoothstep(swing, 0, 0.25),
+      cast = MathUtils.smoothstep(swing, 0.25, 0.48);
+    body.worldToLocal(right.getWorldPosition(target));
+    target.x -= 0.03;
+    target.y += MathUtils.lerp(MathUtils.lerp(-0.06, 0.27, wind), 0.12, cast);
+    target.z += MathUtils.lerp(MathUtils.lerp(0.24, -0.13, wind), 0.3, cast);
+    reach(scene, "Right", body, target);
+    if (readParachuteGrip(scene, "Right", body, palm)) held.position.copy(palm);
+    held.rotation.set(0, 0, 0);
+    body.worldToLocal(left.getWorldPosition(target));
+    target.y += MathUtils.lerp(-0.12, 0.08, wind * (1 - cast));
+    target.z += 0.25;
+    reach(scene, "Left", body, target);
+    return;
+  }
   const jog = Math.min(1, (p?.speed ?? 0) / 8) * (1 - aim) * (1 - slide);
   const pistol = kit === 4;
   const { grip, drop } = reloadPose(kit, p?.reload ?? 0);
@@ -141,7 +163,16 @@ export function Gunner({ avatar, kit, outfit, player: p, speed }: Props) {
   );
   const body = useRef<Group>(null),
     held = useRef<Group>(null);
-  const state = useRef({ aim: 0, pitch: 0, crouch: 0, load: 0, ready: 0, kick: 0 });
+  const state = useRef({
+    aim: 0,
+    pitch: 0,
+    crouch: 0,
+    load: 0,
+    ready: 0,
+    kick: 0,
+    stow: 0,
+    swing: 0,
+  });
   useEffect(
     () => () => {
       for (const part of pieces) part.removeFromParent();
@@ -156,6 +187,8 @@ export function Gunner({ avatar, kit, outfit, player: p, speed }: Props) {
     r.kick = MathUtils.damp(r.kick, Math.min(1, (p?.swing ?? 0) / 0.12), 36, dt);
     r.pitch = MathUtils.damp(r.pitch, p?.pitch ?? 0.05, 21, dt);
     r.crouch = MathUtils.damp(r.crouch, p?.crouch ?? 0, 28, dt);
+    r.stow = MathUtils.damp(r.stow, Number((p?.hold ?? 0) > 0), 14, dt);
+    r.swing = p?.throw ? Math.max(r.swing + dt / toss.swing, 1 - p.throw / toss.swing) : 0;
     r.load = MathUtils.damp(r.load, reloadPose(kit, p?.reload ?? 0).raise, 24, dt);
     body.current!.position.y = -0.43 * r.crouch;
   });
@@ -173,84 +206,14 @@ export function Gunner({ avatar, kit, outfit, player: p, speed }: Props) {
     <group ref={body}>
       <BaseAvatarV2 playerAvatar avatar={uniform} speed={speed ?? 0} sportPose={pose} />
       <group ref={held}>
-        <Gun kit={kit} player={p} />
+        {p?.hold ? (
+          p.throw > 0 && p.throw <= toss.release ? null : (
+            <Shell smoke={p.hold === 2} />
+          )
+        ) : (
+          <Gun kit={kit} player={p} />
+        )}
       </group>
     </group>
-  );
-}
-
-function FieldCuff({ outfit }: { outfit: number }) {
-  const { nodes } = useGear(outfit);
-  const cuff = useMemo(() => nodes["FieldCuff"]!.clone(), [nodes]);
-  return <primitive object={cuff} dispose={null} />;
-}
-
-export function FieldHands({ player: p }: { player: Fighter }) {
-  const [cloth, trim, glove] = fieldColors(p.outfit);
-  const support = useRef<Group>(null);
-  const kit = p.slot ? 4 : p.kit,
-    pistol = kit === 4;
-  useFrame((_, dt) => {
-    const arm = support.current;
-    if (!arm) return;
-    const { grip, drop } = reloadPose(kit, p.reload);
-    const lerp = MathUtils.lerp;
-    const z = pistol ? -0.043 : kit === 1 ? -0.217 : -0.295;
-    arm.position.lerp(
-      target.set(
-        lerp(pistol ? -0.049 : -0.036, -0.03, grip),
-        lerp(pistol ? -0.091 : -0.017, (pistol ? -0.179 : -0.125) - drop * 0.24, grip),
-        lerp(z, (pistol ? 0.035 : -0.126) + drop * 0.045, grip),
-      ),
-      1 - Math.exp(-30 * dt),
-    );
-    arm.rotation.z = MathUtils.damp(arm.rotation.z, 0.26 - grip * 0.68, 28, dt);
-  });
-  return (
-    <>
-      <group position={[0.025, -0.084, 0.009]} rotation-x={-0.3}>
-        <mesh>
-          <capsuleGeometry args={[0.063, 0.073, 4, 10]} />
-          <meshStandardMaterial color={glove} />
-        </mesh>
-        <mesh position={[0.06, -0.118, 0.061]} rotation-x={-0.63} rotation-z={0.4}>
-          <capsuleGeometry args={[0.072, 0.19, 4, 10]} />
-          <meshStandardMaterial color={cloth} />
-        </mesh>
-      </group>
-      <group ref={support} visible={!p.hook} position={[-0.036, -0.017, -0.27]}>
-        <mesh position={[-0.037, -0.042, 0.016]} rotation-z={-0.52}>
-          <capsuleGeometry args={[0.055, 0.08, 4, 10]} />
-          <meshStandardMaterial color={glove} />
-        </mesh>
-        <mesh position={[-0.014, 0.016, 0.041]} rotation-x={0.64}>
-          <capsuleGeometry args={[0.024, 0.067, 4, 8]} />
-          <meshStandardMaterial color={glove} />
-        </mesh>
-        {[0, 1, 2, 3].map((i) => (
-          <mesh key={i} rotation-z={1.3} position={[0.038, -0.049, -0.059 + i * 0.029]}>
-            <capsuleGeometry args={[0.014, 0.091, 3, 8]} />
-            <meshStandardMaterial color={glove} />
-          </mesh>
-        ))}
-        <group position={[-0.143, -0.186, 0.164]} rotation={[-0.79, 0, -0.4]}>
-          <mesh>
-            <cylinderGeometry args={[0.071, 0.097, 0.342, 12]} />
-            <meshStandardMaterial color={cloth} />
-          </mesh>
-          <mesh position-y={0.109}>
-            <cylinderGeometry args={[0.083, 0.085, 0.084, 12]} />
-            <meshStandardMaterial color="#1e2430" />
-          </mesh>
-          <mesh position-y={0.141}>
-            <cylinderGeometry args={[0.084, 0.085, 0.016, 12]} />
-            <meshStandardMaterial color={trim} />
-          </mesh>
-          <Suspense fallback={null}>
-            <FieldCuff outfit={p.outfit ?? 0} />
-          </Suspense>
-        </group>
-      </group>
-    </>
   );
 }

@@ -3,6 +3,7 @@ import {
   Anchor,
   ArrowLeftRight,
   Bomb,
+  Cloud,
   ChevronsDown,
   ChevronsRight,
   ChevronsUp,
@@ -34,9 +35,17 @@ import {
 import { useProfile } from "@/identity/profile-store";
 import { ProfilePhotoPortrait } from "@/ui/profile/ProfilePhotoPortrait";
 import { GameButton } from "@/ui/game-ui/GamePanel";
+import { Earned } from "./GunBadges";
 import { action, controls, sprinting, touchLook } from "@/game/arena/input";
 import type { Fighter, Match } from "@/game/arena/store";
-import { grenade, weapons, ZONE, swords, swordCooldown } from "../../../../relay/arena-world.mjs";
+import {
+  grenade,
+  smoke,
+  weapons,
+  ZONE,
+  swords,
+  swordCooldown,
+} from "../../../../relay/arena-world.mjs";
 
 const elements = [
   [Flame, Waves],
@@ -47,8 +56,8 @@ const elements = [
 ];
 const keys: Record<string, string> = {
   hook: "E",
-  jump: "␣",
-  slide: "C",
+  jump: "Spasi",
+  slide: "Ctrl",
   leanLeft: "Q",
   leanRight: "E",
   dash: "Q",
@@ -56,6 +65,7 @@ const keys: Record<string, string> = {
   aim: "M2",
   swap: "F",
   nade: "G",
+  smoke: "B",
   ultimate: "X",
   one: "Q",
   two: "E",
@@ -75,6 +85,7 @@ const icons: Record<string, typeof Shield> = {
   aim: Focus,
   swap: ArrowLeftRight,
   nade: Bomb,
+  smoke: Cloud,
   parry: Shield,
   lock: LockKeyhole,
 };
@@ -102,6 +113,7 @@ export function Ability({
   kit,
   small,
   air = true,
+  on = false,
 }: {
   name: string;
   label: string;
@@ -112,6 +124,8 @@ export function Ability({
   small: boolean;
   /** The map with jet and grapple, where Q and E are taken. */
   air?: boolean;
+  /** The grenade in your hand right now. */
+  on?: boolean;
 }) {
   const Icon =
     name === "fire"
@@ -132,9 +146,11 @@ export function Ability({
             ? 2.2
             : name === "nade"
               ? grenade.cooldown
-              : name === "parry"
-                ? 2
-                : 1.65;
+              : name === "smoke"
+                ? smoke.cooldown
+                : name === "parry"
+                  ? 2
+                  : 1.65;
   const drag = useRef({ id: -1, x: 0, y: 0 });
   // These stay on until the next tap on touch, so the thumb is free to fire.
   const held: Record<string, boolean> = {
@@ -169,10 +185,13 @@ export function Ability({
   return (
     <GameButton
       aria-label={label}
-      aria-pressed={gun ? held[name] : undefined}
+      aria-pressed={gun ? on || held[name] : undefined}
       title={small && !gun ? label + " (" + shortcut + ")" : label}
       className={
-        "battle-action is-" + name + (cd > 0 ? " cooling" : "") + (gun && held[name] ? " on" : "")
+        "battle-action is-" +
+        name +
+        (cd > 0 ? " cooling" : "") +
+        (gun && (on || held[name]) ? " on" : "")
       }
       style={{ "--angle": Math.max(0, (cd / total) * 360) + "deg" } as CSSProperties}
       onPointerDown={(e) => {
@@ -201,12 +220,14 @@ export function Ability({
       )}
       {cd > 0 && <span>{cd.toFixed(1)}</span>}
       {small && <kbd>{shortcut}</kbd>}
+      {small && gun && <em>{label.split(" ")[0]}</em>}
     </GameButton>
   );
 }
 
 export function RifleIcon({ kit }: { kit: number }) {
   if (kit === 5) return <Bomb className="battle-rifle" aria-hidden="true" />;
+  if (kit === 6) return <Cloud className="battle-rifle" aria-hidden="true" />;
   return (
     <svg viewBox="0 0 120 46" aria-hidden="true" className="battle-rifle" fill="currentColor">
       {kit === 4 ? (
@@ -233,6 +254,7 @@ export function Vitals({ p, gun, team }: { p: Fighter; gun: boolean; team: strin
         <div className="battle-face">
           <ProfilePhotoPortrait character={profile?.equippedCharacter} photo={profile?.photo} />
         </div>
+        {gun && <Earned p={p} />}
         <div>
           <div>
             <b>{p.hp}</b> <small>HP {p.shield > 0 ? " +" + p.shield : ""}</small> <em>{team}</em>
@@ -251,11 +273,18 @@ export function Vitals({ p, gun, team }: { p: Fighter; gun: boolean; team: strin
       </div>
       {gun && (
         <div className="battle-weapon">
-          <RifleIcon kit={kit} />
-          <div>
-            <small>{p.reload > 0 ? "ISI ULANG" : weapons[kit]!.name}</small>
-            <b>{p.ammo[p.slot]}</b> / {weapons[kit]!.ammo}
-          </div>
+          <RifleIcon kit={p.hold ? 4 + p.hold : kit} />
+          {p.hold ? (
+            <div>
+              <small>{p.hold === 2 ? "Bom asap" : "Granat"}</small>
+              <b>1</b>
+            </div>
+          ) : (
+            <div>
+              <small>{p.reload > 0 ? "ISI ULANG" : weapons[kit]!.name}</small>
+              <b>{p.ammo[p.slot]}</b> / {weapons[kit]!.ammo}
+            </div>
+          )}
         </div>
       )}
     </>

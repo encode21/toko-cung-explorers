@@ -111,12 +111,20 @@ for kit,body in enumerate(['707760','325759','804631','444d3d','58636c']):
         box((0,-.087+j*.0188,.142),(.074,.012,.012),iron,.002)
     box((0,.124,.148),(.081,.069,.018),accent)
     if kit==3:
-        pipe((0,-.14,.219),(0,.188,.219),.043,black)
-        for y in [-.15,-.124,.14,.164]:
-            pipe((0,y,.219),(0,y+.022,.219),.058,iron)
-        pipe((0,-.151,.219),(0,-.15,.219),.047,'29475a')
-        pipe((0,.025,.23),(0,.025,.288),.035,steel)
-        box((0,.024,.168),(.063,.105,.058),black)
+        # A slim tube that widens at both ends, with turned knobs.
+        tube=[pipe((0,-.09,.206),(0,.12,.206),.029,black,vertices=32)]
+        for a,b,r,tip in [(-.15,-.11,.041,.041),(-.11,-.085,.041,.029),(.115,.145,.029,.043),(.145,.195,.043,.043)]:
+            tube.append(pipe((0,a,.206),(0,b,.206),r,black,tip,32))
+        for y in [-.152,-.118,.188]:
+            tube.append(pipe((0,y,.206),(0,y+.008,.206),.044,iron,vertices=32))
+        for y in [-.055,.075]:
+            tube.append(pipe((0,y,.206),(0,y+.024,.206),.035,iron,vertices=32))
+        tube.append(pipe((0,-.153,.206),(0,-.152,.206),.036,'29475a',vertices=32))
+        tube.append(pipe((0,.02,.22),(0,.02,.258),.02,steel,vertices=24))
+        tube.append(pipe((.02,.02,.206),(.055,.02,.206),.02,steel,vertices=24))
+        for o in tube:
+            for f in o.data.polygons: f.use_smooth=len(f.vertices)==4
+        for y in [-.043,.087]: box((0,y,.162),(.05,.024,.05),black)
     else:
         for s in [-1,1]:
             box((s*.036,-.048,.172),(.012,.059,.055),black,.004)

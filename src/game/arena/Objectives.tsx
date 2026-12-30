@@ -2,10 +2,11 @@
 import { useRef } from "react";
 import { Billboard, Text } from "@react-three/drei";
 import { useFrame } from "@react-three/fiber";
-import { Color, type Group, type Mesh } from "three";
+import { Color, type Group } from "three";
 import { ZONE } from "../../../relay/arena-world.mjs";
 import type { Match } from "./store";
 import { sound } from "./sounds";
+import { Shell } from "./Weapons";
 
 /** Past white, so it glows on the highest setting. */
 const bright = (color: string, k: number) => new Color(color).multiplyScalar(k);
@@ -48,23 +49,41 @@ export function Zone({ z }: { z: Match["points"][number] }) {
   );
 }
 export function Grenade({ n }: { n: Match["nades"][number] }) {
-  const ref = useRef<Mesh>(null);
-  useFrame((_, dt) => {
-    const mesh = ref.current;
-    if (!mesh) return;
+  const ref = useRef<Group>(null);
+  const placed = useRef(false);
+  const fall = useRef(0);
+  useFrame(({ camera }, dt) => {
+    const body = ref.current;
+    if (!body) return;
+    if (!placed.current) {
+      placed.current = true;
+      body.position.set(n.x, n.y, n.z);
+      // Your own leaves from the hand, not from between your eyes.
+      if (body.position.distanceTo(camera.position) < 1.6)
+        body.position
+          .set(0.08, 0.03, -0.75)
+          .applyQuaternion(camera.quaternion)
+          .add(camera.position);
+    }
     // Updates arrive 15 times a second, so ease between them.
     const k = 1 - Math.exp(-dt * 22);
-    mesh.position.x += (n.x - mesh.position.x) * k;
-    mesh.position.y += (n.y - mesh.position.y) * k;
-    mesh.position.z += (n.z - mesh.position.z) * k;
-    mesh.rotation.x += dt * 9;
+    body.position.x += (n.x - body.position.x) * k;
+    body.position.y += (n.y - body.position.y) * k;
+    body.position.z += (n.z - body.position.z) * k;
+    const speed = Math.min(12, Math.hypot(n.vx, n.vy, n.vz));
+    body.rotation.x += dt * speed * 1.1;
+    body.rotation.z += dt * speed * 0.4;
+    // It rings when it hits the ground.
+    if (n.vy > fall.current + 3) {
+      const distance = body.position.distanceTo(camera.position);
+      sound("clink", 0, false, { distance: distance / 1.6, pan: 0 });
+    }
+    fall.current = n.vy;
   });
-  const start = useRef<[number, number, number]>([n.x, n.y, n.z]);
   return (
-    <mesh ref={ref} position={start.current} castShadow>
-      <capsuleGeometry args={[0.1, 0.08, 4, 8]} />
-      <meshStandardMaterial color="#4c5a3a" emissive="#ff5a1f" emissiveIntensity={0.35} />
-    </mesh>
+    <group ref={ref}>
+      <Shell smoke={!!n.smoke} />
+    </group>
   );
 }
 export function Bomb({ bomb }: { bomb: NonNullable<Match["bomb"]> }) {

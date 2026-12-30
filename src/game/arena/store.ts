@@ -68,6 +68,11 @@ export type Fighter = Point & {
   heads?: number;
   badges?: Record<string, number>;
   nadeCD: number;
+  smokeCD: number;
+  /** 1 holds a grenade, 2 a smoke. Then seconds until it is ready, and of the throw left. */
+  hold: number;
+  draw: number;
+  throw: number;
   /** Seconds spent planting or defusing. */
   use: number;
 };
@@ -156,6 +161,8 @@ export type Match = {
   id: string;
   game: number;
   size: number;
+  /** Seats per team in a gun room. */
+  seats?: number;
   host: string;
   gun: boolean;
   /** Which of gunMaps. */
@@ -176,7 +183,8 @@ export type Match = {
   reason: string;
   /** Capture zones or bomb sites. fill runs from -100 (red) to 100 (blue), on counts who stands there. */
   points: { id: string; x: number; z: number; team?: number; fill?: number; on?: number[] }[];
-  nades: (Point & { id: number; vx: number; vy: number; vz: number })[];
+  nades: (Point & { id: number; vx: number; vy: number; vz: number; smoke?: boolean })[];
+  smokes?: (Point & { id: number; ttl: number })[];
   bomb: (Point & { ttl: number }) | null;
   attack: number;
   clock: number;
@@ -192,7 +200,6 @@ export type Match = {
   breakTime: number;
 };
 export type Snapshot = {
-  team?: number;
   kit?: number;
   outfit?: number;
   room: Match | null;
@@ -219,10 +226,13 @@ export type Snapshot = {
   leaders?: { name: string; points: number; count: number; ticks: number; mine: boolean }[];
   error?: string;
   available?: { id: string; name: string; invited: boolean }[];
+  /** Everyone the host invited who has not joined yet. */
+  invited?: string[];
   rooms?: {
     id: string;
     host: string;
     count: number;
+    seats?: number;
     mode: string;
     field?: string;
     stage: number | null;
@@ -240,7 +250,7 @@ export function dungeonRole(kit: number, dungeon: boolean) {
 }
 export function lobbySquad(data: Snapshot, id: string) {
   const player = data.room?.players.find((p) => p.id === id);
-  const team = player?.team ?? data.team ?? 0;
+  const team = player?.team ?? 0;
   const players = data.room?.players ?? [];
   const shown = team < 0 ? players.find((p) => p.team >= 0)?.team : team;
   const duel = data.room && !data.room.gun && data.room.mode !== "hunt";
@@ -260,6 +270,8 @@ export const useArena = create<{
   finale: boolean;
   /** The gun whose scope fills the view, or -1. */
   scope: number;
+  /** The match whose field and guns are on screen, as id/game. */
+  ready: string;
 }>(() => ({
   data: null,
   huntPreview: true,
@@ -270,6 +282,7 @@ export const useArena = create<{
   replay: false,
   finale: false,
   scope: -1,
+  ready: "",
 }));
 /** The newest snapshot, so an input can tell the relay which step was on screen. */
 export const latest = { tick: 0, at: 0 };
