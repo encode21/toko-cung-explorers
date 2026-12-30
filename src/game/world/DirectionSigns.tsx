@@ -3,7 +3,7 @@ import { MOBILE_TABLET } from "../engine/quality";
 import { useEffect, useMemo } from "react";
 import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
-import { OutdoorBatch, type OutdoorPart } from "./OutdoorBatch";
+import { CulledOutdoorBatch, type OutdoorPart } from "./OutdoorBatch";
 import {
   signLayout,
   type DirectionSign,
@@ -241,8 +241,12 @@ export function DirectionSigns({
   );
   return (
     <group name="Rambu petunjuk jalan">
-      <OutdoorBatch items={signs.poles} shape="round" shadows={false} />
-      <OutdoorBatch items={signs.frames} shape={MOBILE_TABLET ? "box" : "bevel"} shadows={false} />
+      <CulledOutdoorBatch items={signs.poles} shape="round" shadows={false} />
+      <CulledOutdoorBatch
+        items={signs.frames}
+        shape={MOBILE_TABLET ? "box" : "bevel"}
+        shadows={false}
+      />
       <mesh geometry={signs.geometry}>
         <meshBasicMaterial map={signs.map} toneMapped={false} />
       </mesh>

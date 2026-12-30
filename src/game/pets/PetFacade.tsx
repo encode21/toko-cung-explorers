@@ -3,9 +3,10 @@ import { useFrame } from "@react-three/fiber";
 import { MathUtils, type Group } from "three";
 import { doorOpen } from "./layout";
 import { useMemo, useEffect, useRef } from "react";
-import { CanvasTexture, SRGBColorSpace, type Mesh } from "three";
+import { CanvasTexture, SphereGeometry, SRGBColorSpace, TorusGeometry, type Mesh } from "three";
 import { flowerBox } from "./pet-foliage";
 import { Pieces } from "./pieces";
+import { TabletDetail } from "@/game/world/TabletDetail";
 
 export function Sign({
   text,
@@ -56,8 +57,37 @@ const ivory = "#fff2dc",
   teal = "#157772",
   dark = "#342436",
   orange = "#ff8636";
-function exterior() {
-  const b = new Pieces();
+/** The same shapes with few faces and no leaves, for phones and tablets further down the street. */
+class DistantPieces extends Pieces {
+  override box(...[c, p, s, , r]: Parameters<Pieces["box"]>) {
+    super.box(c, p, s, 0, r);
+  }
+  override ball(...[c, p, s, r = [0, 0, 0]]: Parameters<Pieces["ball"]>) {
+    this.geometry(
+      new SphereGeometry(1, 8, 5)
+        .scale(...s)
+        .rotateZ(r[2])
+        .translate(...p),
+      c,
+    );
+  }
+  override ring(...[c, p, radius, width]: Parameters<Pieces["ring"]>) {
+    this.geometry(new TorusGeometry(radius, width, 4, 16).translate(...p), c);
+  }
+}
+function planter(b: Pieces, at: [number, number, number], width: number, clumps: number) {
+  if (!(b instanceof DistantPieces)) return flowerBox(b, at, width, clumps);
+  const step = width / (clumps * 2);
+  for (let i = 0; i < clumps * 2; i++) {
+    const x = at[0] - width / 2 + step * (i + 0.5);
+    b.ball(
+      i % 2 ? "#4f9a3f" : "#1d5f43",
+      [x, at[1] + 0.2, at[2]],
+      [step * 0.8, i % 3 ? 0.38 : 0.52, 0.24],
+    );
+  }
+}
+function exterior(b = new Pieces()) {
   b.box(ivory, [0, 3.54, -0.22], [6.96, 7, 5.48], 0.23);
   b.box(teal, [0, 6.87, -0.08], [7.07, 0.24, 5.89], 0.11);
   b.box(ivory, [-1.81, 3.7, 2.37], [3.29, 7.24, 1.16], 0.38);
@@ -102,7 +132,7 @@ function exterior() {
   b.box(teal, [x, 5.647, 3.217], [3.135, 1.503, 0.237], 0.106);
   // Keep the recess for the open door clear of the planter.
   b.box(ivory, [-2, 0.35, 3.042], [2.9, 0.637, 0.959], 0.186);
-  flowerBox(b, [-2, 0.668, 3.22], 2.9, 5);
+  planter(b, [-2, 0.668, 3.22], 2.9, 5);
   b.box(teal, [1.45, 0.099, 3.6], [2.653, 0.083, 1.208], 0.04);
   b.box("#ffd698", [1.45, 1.56, 3.05], [2.35, 3, 0.09]);
   b.box("#fff5d5", [1.45, 1.55, 3.11], [2.16, 2.9, 0.03]);
@@ -118,8 +148,7 @@ function exterior() {
   }
   return b.mesh();
 }
-function wingWall() {
-  const b = new Pieces();
+function wingWall(b = new Pieces()) {
   for (let j = 0; j < 26; j++) {
     const x = -2.55 + 0.2 * j,
       h = 3.48 + 0.9 * Math.sin(x * 1.18);
@@ -134,7 +163,7 @@ function wingWall() {
     b.paw(ivory, [x, y, 0.225], 0.57);
   }
   b.box(teal, [0, 0.33, 0.14], [5.19, 0.58, 0.52], 0.13);
-  flowerBox(b, [0, 0.62, 0.236], 5.19, 9);
+  planter(b, [0, 0.62, 0.236], 5.19, 9);
   return b.mesh();
 }
 function leaf(i: number) {
@@ -175,16 +204,31 @@ export function SlidingDoors({ exitLeaf }: { exitLeaf?: (side: number) => Mesh }
     </group>
   );
 }
+const distantExterior = () => exterior(new DistantPieces());
+const distantWingWall = () => wingWall(new DistantPieces());
+function Walls({ front, wing }: { front: () => Mesh; wing: () => Mesh }) {
+  return (
+    <>
+      {[-1, 1].map((i) => (
+        <group key={i} position={[i * 3.48, 0, -0.2]} rotation-y={(i * Math.PI) / 2}>
+          <Structure make={wing} />
+        </group>
+      ))}
+      <Structure make={front} />
+    </>
+  );
+}
 export function PetFacade() {
   return (
     <group name="Cung Pet House" scale={[1.3, 1.29, 1]}>
       <SlidingDoors />
-      {[-1, 1].map((i) => (
-        <group key={i} position={[i * 3.48, 0, -0.2]} rotation-y={(i * Math.PI) / 2}>
-          <Structure make={wingWall} />
-        </group>
-      ))}
-      <Structure make={exterior} />
+      <TabletDetail
+        phones
+        distance={16}
+        far={<Walls front={distantExterior} wing={distantWingWall} />}
+      >
+        <Walls front={exterior} wing={wingWall} />
+      </TabletDetail>
       <Sign x={-1.85} y={5.96} z={3.35} text="CUNG" w={2.76} h={0.746} />
       <Sign x={-1.85} y={5.35} z={3.35} text="PET HOUSE" w={2.66} h={0.556} color="#ffdb73" />
     </group>

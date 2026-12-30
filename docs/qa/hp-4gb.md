@@ -1,5 +1,7 @@
 # Jakarta di HP 4 GB dan pembanding Unity Android
 
+> **Target sejak 30 Desember 2026 adalah HP dengan RAM 8 GB ke atas**, sesuai pasar pekerja kantor. HP 4 GB tetap bisa mencoba dengan pengaturan hemat di halaman ini, tetapi tidak lagi menjadi syarat rilis. HP tidak diblokir berdasarkan RAM karena Safari di iPhone tidak melaporkan angkanya. Rute 25 menit di bawah ini dipakai untuk menguji HP 8 GB.
+
 [Buka laporan lengkap dengan gambar dan unduhan data](hp-4gb.html)
 
 ## Pemuatan bertahap dan panggilan gambar

@@ -56,6 +56,7 @@ Noda gelap dan pantulan bergelombang pada bodi mobil di tablet sudah hilang. Per
 - Game-Fix: Pohon dan rumput di luar pandangan kini tidak ikut digambar, jadi beban grafis di kota berkurang.
 - Game-Fix: Area depan Toko Cung lebih ringan karena hanya karakter terdekat yang tampil dengan detail penuh.
 - Game-Fix: Truk misi Supir Pengiriman yang selalu parkir di depan Toko Cung sudah tidak ada, begitu juga misinya.
+- Game-Fix: Rambu jalan di luar pandangan tidak ikut digambar, dan Cung Pet House tampil lebih sederhana dari kejauhan di HP dan tablet.
 
 Detail lengkap mobil warga, motor parkir, truk, dan kendaraan pajangan muncul saat kamu mendekat. Mobilmu sendiri tetap tampil penuh.
 
