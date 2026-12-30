@@ -123,6 +123,12 @@ if (motion) {
   customizeHead(rig.scene, rig.materials);
 }
 customizeBody(rig.scene);
+if (motion) {
+  const { oasisStride } = await import("../chibi-v4/oasis.mjs");
+  const { forestSeat } = await import("../chibi-v4/forest.mjs");
+  oasisStride(rig.scene);
+  forestSeat(rig.scene);
+}
 
 globalThis.FileReader = class {
   readAsArrayBuffer(blob) {

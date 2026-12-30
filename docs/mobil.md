@@ -359,6 +359,8 @@ Saat aset atau kursi berubah, jalankan juga `node --import tsx scripts/check-veh
 
 ## Riwayat perubahan
 
+- **30 Desember 2026** — [Pose Aether](../src/game/avatar/aether-ride.ts) mengikuti posisi jok, pijakan, genggaman dan waktu naik atau turun bawaan. Pengemudi memegang setir atau setang, sementara penumpang meletakkan tangan di depan tubuh. Uji simulasi mencakup 102 kursi pada 32 definisi kendaraan, termasuk empat motor. Titik kursi, kontrol, kecepatan dan status pemain di server tetap sama.
+
 - **30 Desember 2026** — Kurva jalan mengatur lajur NPC dan kemudi panorama. Kamera parkir memakai rem pengemudi dan menonaktifkan kemudi otomatis. Kabut, cahaya matahari dan pantulan jalan mengikuti waktu dan cuaca pegunungan. Uji dengan `tests/touring.test.mjs` dan `scripts/check-touring-scene.mjs`.
 
 - **30 Desember 2026** — Jalur touring memakai mobil NPC dengan model dan ukuran tumbukan lalu lintas yang sudah ada. Kemudi panorama membaca kendaraan NPC di depan. [Pemeriksaan jalur](../scripts/check-touring-scene.mjs) mencakup akses Cilandak, pagar Puncak dan mobil yang berpapasan. Kecepatan, ID dan kepemilikan kendaraan pemain tetap.

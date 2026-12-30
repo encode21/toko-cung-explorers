@@ -905,5 +905,1185 @@
       "backpack": "#a1dfb7"
     },
     "auraColor": "#6affba"
+  },
+  {
+    "id": "salon-ivy",
+    "slot": "hair",
+    "label": "Ivy League",
+    "price": 55000,
+    "tier": "common",
+    "colors": {
+      "hair": "#29242a"
+    },
+    "description": "Poni pendek terangkat, dengan sisi yang dicukur rapi."
+  },
+  {
+    "id": "salon-wet",
+    "slot": "hair",
+    "label": "Poni Basah",
+    "price": 95000,
+    "tier": "uncommon",
+    "colors": {
+      "hair": "#292832"
+    },
+    "description": "Beberapa helai tipis jatuh di atas alis."
+  },
+  {
+    "id": "salon-bowl",
+    "slot": "hair",
+    "label": "Mangkuk Klasik",
+    "price": 50000,
+    "tier": "common",
+    "colors": {
+      "hair": "#30262a"
+    },
+    "description": "Poni lurus dengan lapisan pendek di tengkuk."
+  },
+  {
+    "id": "salon-ink",
+    "slot": "hair",
+    "label": "Bob Tinta",
+    "price": 70000,
+    "tier": "common",
+    "colors": {
+      "hair": "#4a393c"
+    },
+    "description": "Potongan rata sebatas dagu dengan poni tipis."
+  },
+  {
+    "id": "salon-waterfall",
+    "slot": "hair",
+    "label": "Cepol Air Terjun",
+    "price": 195000,
+    "tier": "rare",
+    "colors": {
+      "hair": "#463339"
+    },
+    "description": "Cepol di atas dan gelombang panjang di satu sisi."
+  },
+  {
+    "id": "salon-peach",
+    "slot": "hair",
+    "label": "Cepol Persik",
+    "price": 140000,
+    "tier": "rare",
+    "colors": {
+      "hair": "#f2ae88"
+    },
+    "description": "Cepol mungil dengan ujung rambut yang mencuat."
+  },
+  {
+    "id": "salon-curtain",
+    "slot": "hair",
+    "label": "Belah Santai",
+    "price": 95000,
+    "tier": "uncommon",
+    "colors": {
+      "hair": "#362229"
+    },
+    "description": "Belahan tengah dan ujung yang melengkung keluar."
+  },
+  {
+    "id": "salon-honey",
+    "slot": "hair",
+    "label": "Kuncir Madu",
+    "price": 110000,
+    "tier": "uncommon",
+    "colors": {
+      "hair": "#e2bb7e"
+    },
+    "description": "Dua kepang pirang dengan ikat kecil di dekat ujungnya."
+  },
+  {
+    "id": "salon-swirl",
+    "slot": "hair",
+    "label": "Ikal Mentari",
+    "price": 290000,
+    "tier": "epic",
+    "colors": {
+      "hair": "#ffd44a"
+    },
+    "description": "Satu ikal melingkar di dahi, dua ujung lentik di pipi."
+  },
+  {
+    "id": "salon-coral",
+    "slot": "hair",
+    "label": "Poni Koral",
+    "price": 105000,
+    "tier": "uncommon",
+    "colors": {
+      "hair": "#cd705b"
+    },
+    "description": "Lapisan samping yang pendek menonjolkan poni lebar."
+  },
+  {
+    "id": "salon-smart",
+    "slot": "hair",
+    "label": "Smart Cut",
+    "price": 85000,
+    "tier": "uncommon",
+    "colors": {
+      "hair": "#703816"
+    },
+    "description": "Poni bervolume disisir ke samping."
+  },
+  {
+    "id": "salon-part",
+    "slot": "hair",
+    "label": "Modern Part",
+    "price": 100000,
+    "tier": "uncommon",
+    "colors": {
+      "hair": "#c5a88a"
+    },
+    "description": "Belahan tegas dengan sehelai poni melengkung."
+  },
+  {
+    "id": "salon-vixen",
+    "slot": "hair",
+    "label": "Ksatria Rubah",
+    "price": 365000,
+    "tier": "epic",
+    "colors": {
+      "hair": "#b51b21"
+    },
+    "description": "Dua ujung runcing membingkai kuncir merah yang tinggi."
+  },
+  {
+    "id": "salon-cornrows",
+    "slot": "hair",
+    "label": "Kuncir Gimbal",
+    "price": 340000,
+    "tier": "epic",
+    "colors": {
+      "hair": "#52352f"
+    },
+    "description": "Kepang rapat dari pelipis ke simpul di belakang."
+  },
+  {
+    "id": "salon-kitsch",
+    "slot": "hair",
+    "label": "Kuncir Kitsch",
+    "price": 320000,
+    "tier": "epic",
+    "colors": {
+      "hair": "#a37760"
+    },
+    "description": "Dua kuncir panjang dengan poni yang membingkai pipi."
+  },
+  {
+    "id": "salon-chic",
+    "slot": "hair",
+    "label": "Poni Chic",
+    "price": 175000,
+    "tier": "rare",
+    "colors": {
+      "hair": "#47363c"
+    },
+    "description": "Poni panjang terbelah di atas mata."
+  },
+  {
+    "id": "salon-dumpling",
+    "slot": "hair",
+    "label": "Cepol Kembar",
+    "price": 285000,
+    "tier": "epic",
+    "colors": {
+      "hair": "#572e1d"
+    },
+    "description": "Cepol bulat berpasangan dengan dua helai di pipi."
+  },
+  {
+    "id": "salon-neat",
+    "slot": "hair",
+    "label": "Belah Rapi",
+    "price": 60000,
+    "tier": "common",
+    "colors": {
+      "hair": "#6b381f"
+    },
+    "description": "Dua helai halus jatuh dari belahan samping."
+  },
+  {
+    "id": "salon-elite",
+    "slot": "hair",
+    "label": "Ombak Elite",
+    "price": 150000,
+    "tier": "rare",
+    "colors": {
+      "hair": "#9e633e"
+    },
+    "description": "Ujung berombak dan satu jambul kecil di puncak."
+  },
+  {
+    "id": "salon-baby",
+    "slot": "hair",
+    "label": "Poni Bayi",
+    "price": 70000,
+    "tier": "common",
+    "colors": {
+      "hair": "#dcb283"
+    },
+    "description": "Poni pendek dengan dua helai halus yang mencuat."
+  },
+  {
+    "id": "salon-veil",
+    "slot": "hair",
+    "label": "Bob Serong",
+    "price": 95000,
+    "tier": "uncommon",
+    "colors": {
+      "hair": "#f2d5ad"
+    },
+    "description": "Bob pirang menyapu satu mata dengan semburat merah muda di bagian dalam."
+  },
+  {
+    "id": "salon-comet",
+    "slot": "hair",
+    "label": "Poni Komet",
+    "price": 105000,
+    "tier": "uncommon",
+    "colors": {
+      "hair": "#48302c"
+    },
+    "description": "Jambul melengkung dan poni panjang di tengah."
+  },
+  {
+    "id": "salon-silver",
+    "slot": "hair",
+    "label": "Cepak Perak",
+    "price": 45000,
+    "tier": "common",
+    "colors": {
+      "hair": "#d6d5dc"
+    },
+    "description": "Cepak mengikuti lekuk kepala sampai ke tengkuk."
+  },
+  {
+    "id": "salon-breeze",
+    "slot": "hair",
+    "label": "Acak Angin",
+    "price": 110000,
+    "tier": "uncommon",
+    "colors": {
+      "hair": "#a25536"
+    },
+    "description": "Ujung rambut mencuat seperti tertiup angin."
+  },
+  {
+    "id": "salon-dandy",
+    "slot": "hair",
+    "label": "Dandy",
+    "price": 85000,
+    "tier": "uncommon",
+    "colors": {
+      "hair": "#211d21"
+    },
+    "description": "Poni ramping di satu sisi dan pelipis yang rapi."
+  },
+  {
+    "id": "salon-chestnut",
+    "slot": "hair",
+    "label": "Poni Kastanye",
+    "price": 60000,
+    "tier": "common",
+    "colors": {
+      "hair": "#85472f"
+    },
+    "description": "Poni bergerigi di atas potongan mangkuk bertingkat."
+  },
+  {
+    "id": "salon-bow",
+    "slot": "hair",
+    "label": "Cepol Pita Emas",
+    "price": 195000,
+    "tier": "rare",
+    "colors": {
+      "hair": "#4c2325"
+    },
+    "description": "Poni menyapu dahi dan jepit emas berbentuk pita di belakang."
+  },
+  {
+    "id": "salon-spiral",
+    "slot": "hair",
+    "label": "Kuncir Spiral",
+    "price": 230000,
+    "tier": "rare",
+    "colors": {
+      "hair": "#d77938"
+    },
+    "description": "Dua ikal besar meruncing seperti ulir."
+  },
+  {
+    "id": "salon-perm",
+    "slot": "hair",
+    "label": "Perm Ringan",
+    "price": 115000,
+    "tier": "uncommon",
+    "colors": {
+      "hair": "#75423c"
+    },
+    "description": "Belahan lebar dengan ikal kecil di sisi kepala."
+  },
+  {
+    "id": "salon-crop",
+    "slot": "hair",
+    "label": "Pangkas Natural",
+    "price": 50000,
+    "tier": "common",
+    "colors": {
+      "hair": "#aa7352"
+    },
+    "description": "Poni pendek bertekstur dengan ujung tipis."
+  },
+  {
+    "id": "salon-asym",
+    "slot": "hair",
+    "label": "Asimetris",
+    "price": 95000,
+    "tier": "uncommon",
+    "colors": {
+      "hair": "#30201d"
+    },
+    "description": "Satu sisi panjang, sisi lainnya terbuka."
+  },
+  {
+    "id": "salon-sport",
+    "slot": "hair",
+    "label": "Kuncir Sportif",
+    "price": 100000,
+    "tier": "uncommon",
+    "colors": {
+      "hair": "#38221f"
+    },
+    "description": "Kuncir tinggi melengkung di belakang kepala."
+  },
+  {
+    "id": "salon-iris",
+    "slot": "hair",
+    "label": "Kuncir Iris",
+    "price": 180000,
+    "tier": "rare",
+    "colors": {
+      "hair": "#7150b7"
+    },
+    "description": "Kuncir di satu sisi diimbangi poni panjang di sisi lain."
+  },
+  {
+    "id": "salon-curtain-bowl",
+    "slot": "hair",
+    "label": "Poni Tirai",
+    "price": 100000,
+    "tier": "uncommon",
+    "colors": {
+      "hair": "#2d1a20"
+    },
+    "description": "Poni lebar yang jatuh rata ke depan."
+  },
+  {
+    "id": "salon-hedgehog",
+    "slot": "hair",
+    "label": "Landak Emas",
+    "price": 170000,
+    "tier": "rare",
+    "colors": {
+      "hair": "#ffb728"
+    },
+    "description": "Puncak berlapis di atas sisi yang dipangkas pendek."
+  },
+  {
+    "id": "salon-cherry",
+    "slot": "hair",
+    "label": "Ikal Ceri",
+    "price": 120000,
+    "tier": "uncommon",
+    "colors": {
+      "hair": "#bf3924"
+    },
+    "description": "Poni ikal dan lapisan pendek di belakang."
+  },
+  {
+    "id": "salon-antenna",
+    "slot": "hair",
+    "label": "Kuncir Antena",
+    "price": 220000,
+    "tier": "rare",
+    "colors": {
+      "hair": "#67371f"
+    },
+    "description": "Satu kepang tegak dengan ujung yang melengkung."
+  },
+  {
+    "id": "salon-layer",
+    "slot": "hair",
+    "label": "Layer Malam",
+    "price": 100000,
+    "tier": "uncommon",
+    "colors": {
+      "hair": "#202132"
+    },
+    "description": "Poni biru kehitaman menyapu ke samping dengan ujung runcing dekat pipi."
+  },
+  {
+    "id": "salon-vanilla",
+    "slot": "hair",
+    "label": "Layer Vanila",
+    "price": 175000,
+    "tier": "rare",
+    "colors": {
+      "hair": "#fff1be"
+    },
+    "description": "Lapisan panjang dengan ujung lembut di bahu."
+  },
+  {
+    "id": "salon-cocoa",
+    "slot": "hair",
+    "label": "Cepol Kakao",
+    "price": 125000,
+    "tier": "uncommon",
+    "colors": {
+      "hair": "#50291f"
+    },
+    "description": "Sanggul bulat di belakang dengan belahan samping."
+  },
+  {
+    "id": "salon-citrus",
+    "slot": "hair",
+    "label": "Cepol Jeruk",
+    "price": 240000,
+    "tier": "rare",
+    "colors": {
+      "hair": "#ff7926"
+    },
+    "description": "Dua lilitan kecil di atas poni kotak."
+  },
+  {
+    "id": "salon-onyx",
+    "slot": "hair",
+    "label": "Kepang Oniks",
+    "price": 360000,
+    "tier": "epic",
+    "colors": {
+      "hair": "#201f27"
+    },
+    "description": "Poni rata dan kepang hitam berhiaskan manik emas."
+  },
+  {
+    "id": "salon-ivory",
+    "slot": "hair",
+    "label": "Belah Gading",
+    "price": 160000,
+    "tier": "rare",
+    "colors": {
+      "hair": "#ffebc7"
+    },
+    "description": "Dahi terbuka dengan dua helai panjang di pipi."
+  },
+  {
+    "id": "salon-blush",
+    "slot": "hair",
+    "label": "Kuncir Merona",
+    "price": 190000,
+    "tier": "rare",
+    "colors": {
+      "hair": "#f798ac"
+    },
+    "description": "Kuncir pendek dan poni bergelombang di satu sisi."
+  },
+  {
+    "id": "salon-sprout",
+    "slot": "hair",
+    "label": "Tunas Daun",
+    "price": 285000,
+    "tier": "epic",
+    "colors": {
+      "hair": "#59712d"
+    },
+    "description": "Ujung rambut menyerupai pucuk daun di atas dan di tengkuk."
+  },
+  {
+    "id": "salon-plait",
+    "slot": "hair",
+    "label": "Kepang Kembar",
+    "price": 110000,
+    "tier": "uncommon",
+    "colors": {
+      "hair": "#764227"
+    },
+    "description": "Dua kuncir cokelat beruas dengan ikat biru tua."
+  },
+  {
+    "id": "salon-aqua",
+    "slot": "hair",
+    "label": "Kuncir Akuamarin",
+    "price": 310000,
+    "tier": "epic",
+    "colors": {
+      "hair": "#53cbb8"
+    },
+    "description": "Dua kuncir mint bergelombang dengan ikat ungu dan poni menyamping."
+  },
+  {
+    "id": "salon-samurai",
+    "slot": "hair",
+    "label": "Simpul Pendek",
+    "price": 245000,
+    "tier": "rare",
+    "colors": {
+      "hair": "#231b22"
+    },
+    "description": "Jambul hitam mengarah ke kuncir kecil dengan sisi tipis."
+  },
+  {
+    "id": "salon-visor",
+    "slot": "hair",
+    "label": "Jambul Kanopi",
+    "price": 260000,
+    "tier": "epic",
+    "colors": {
+      "hair": "#21191f"
+    },
+    "description": "Poni terangkat ke depan dengan ujung berlapis yang melengkung."
+  },
+  {
+    "id": "salon-bubble",
+    "slot": "hair",
+    "label": "Bob Fuksia",
+    "price": 225000,
+    "tier": "rare",
+    "colors": {
+      "hair": "#c82153"
+    },
+    "description": "Bob fuksia berbelah tengah dengan ujung melenting keluar."
+  },
+  {
+    "id": "salon-punk",
+    "slot": "hair",
+    "label": "Kuncir Punk",
+    "price": 320000,
+    "tier": "epic",
+    "colors": {
+      "hair": "#c11b28"
+    },
+    "description": "Satu sisi dicukur bergaris, poni miring dan kuncir merah tinggi."
+  },
+  {
+    "id": "salon-rose",
+    "slot": "hair",
+    "label": "Cepol Mawar",
+    "price": 280000,
+    "tier": "epic",
+    "colors": {
+      "hair": "#e47767"
+    },
+    "description": "Poni menyamping, dua cepol gulung dan ombak merah muda di bahu."
+  },
+  {
+    "id": "salon-mint",
+    "slot": "hair",
+    "label": "Kepang Mint",
+    "price": 300000,
+    "tier": "epic",
+    "colors": {
+      "hair": "#b7d5a1"
+    },
+    "description": "Dua kepang mint dengan poni berbelah dan ikat putih."
+  },
+  {
+    "id": "salon-scarlet",
+    "slot": "hair",
+    "label": "Bintang Merah",
+    "price": 395000,
+    "tier": "epic",
+    "colors": {
+      "hair": "#d11d26"
+    },
+    "description": "Jambul merah dengan ujung runcing yang melengkung ke kedua sisi."
+  },
+  {
+    "id": "salon-snow",
+    "slot": "hair",
+    "label": "Jamur Salju",
+    "price": 165000,
+    "tier": "rare",
+    "colors": {
+      "hair": "#d8d2dc"
+    },
+    "description": "Lapisan perak menyapu dahi di atas sisi yang dipangkas pendek."
+  },
+  {
+    "id": "salon-ocean",
+    "slot": "hair",
+    "label": "Cepol Samudra",
+    "price": 270000,
+    "tier": "epic",
+    "colors": {
+      "hair": "#1765aa"
+    },
+    "description": "Dua cepol biru dengan poni pendek dan dua helai di pipi."
+  },
+  {
+    "id": "salon-lilac",
+    "slot": "hair",
+    "label": "Kilau Lilac",
+    "price": 335000,
+    "tier": "epic",
+    "colors": {
+      "hair": "#a48ac7"
+    },
+    "description": "Poni ungu berbelah samping dan gelombang sebahu beraksen putih."
+  },
+  {
+    "id": "salon-brush",
+    "slot": "hair",
+    "label": "Gimbal Tinggi",
+    "price": 310000,
+    "tier": "epic",
+    "colors": {
+      "hair": "#472a21"
+    },
+    "description": "Gimbal cokelat mengembang dari satu ikat merah di puncak kepala."
+  },
+  {
+    "id": "salon-fairy",
+    "slot": "hair",
+    "label": "Peri Ungu",
+    "price": 375000,
+    "tier": "epic",
+    "colors": {
+      "hair": "#672b82"
+    },
+    "description": "Rambut pendek ungu dengan aksen hijau limau dan jepit bunga."
+  },
+  {
+    "id": "salon-sun",
+    "slot": "hair",
+    "label": "Nyala Surya",
+    "price": 390000,
+    "tier": "epic",
+    "colors": {
+      "hair": "#ffb414"
+    },
+    "description": "Jambul emas berlapis dengan ujung melengkung seperti nyala api."
+  },
+  {
+    "id": "salon-hawk",
+    "slot": "hair",
+    "label": "Mohawk Tanah",
+    "price": 190000,
+    "tier": "rare",
+    "colors": {
+      "hair": "#65351e"
+    },
+    "description": "Sapuan cokelat dengan kuncir kecil di belakang dan dua garis di pelipis."
+  },
+  {
+    "id": "salon-recede",
+    "slot": "hair",
+    "label": "Pangkas Senior",
+    "price": 55000,
+    "tier": "common",
+    "colors": {
+      "hair": "#844e31"
+    },
+    "description": "Rambut cokelat tipis di sisi dan belakang, terbuka di puncak."
+  },
+  {
+    "id": "salon-quiff",
+    "slot": "hair",
+    "label": "Jambul Tinggi",
+    "price": 195000,
+    "tier": "rare",
+    "colors": {
+      "hair": "#552b1a"
+    },
+    "description": "Jambul cokelat tinggi tersisir ke belakang dengan ujung bertingkat."
+  },
+  {
+    "id": "salon-berry",
+    "slot": "hair",
+    "label": "Kuncir Beri",
+    "price": 185000,
+    "tier": "rare",
+    "colors": {
+      "hair": "#ef688f"
+    },
+    "description": "Poni merah muda menutup satu mata dan kuncir rendah berikat emas."
+  },
+  {
+    "id": "salon-gold",
+    "slot": "hair",
+    "label": "Belah Emas",
+    "price": 155000,
+    "tier": "rare",
+    "colors": {
+      "hair": "#e8bf81"
+    },
+    "description": "Belahan tengah pirang dengan ujung berlapis yang melenting ke luar."
+  },
+  {
+    "id": "salon-puff",
+    "slot": "hair",
+    "label": "Awan Cokelat",
+    "price": 165000,
+    "tier": "rare",
+    "colors": {
+      "hair": "#4e2b21"
+    },
+    "description": "Ikal kecil dan rapat membentuk siluet cokelat yang bulat."
+  },
+  {
+    "id": "salon-violet",
+    "slot": "hair",
+    "label": "Poni Ungu",
+    "price": 145000,
+    "tier": "rare",
+    "colors": {
+      "hair": "#652555"
+    },
+    "description": "Poni rata, satu ikal kecil di puncak dan ujung melengkung ke dalam."
+  },
+  {
+    "id": "salon-peak",
+    "slot": "hair",
+    "label": "Puncak Pirang",
+    "price": 70000,
+    "tier": "common",
+    "colors": {
+      "hair": "#e7b46c"
+    },
+    "description": "Jambul pirang pendek dengan sisi yang dipangkas tipis bertahap."
+  },
+  {
+    "id": "salon-plum",
+    "slot": "hair",
+    "label": "Sanggul Prem",
+    "price": 155000,
+    "tier": "rare",
+    "colors": {
+      "hair": "#59232e"
+    },
+    "description": "Kuncir tinggi warna prem dengan ujung pendek dan ikal kecil di pipi."
+  },
+  {
+    "id": "salon-cobalt",
+    "slot": "hair",
+    "label": "Ombak Kobalt",
+    "price": 125000,
+    "tier": "uncommon",
+    "colors": {
+      "hair": "#143781"
+    },
+    "description": "Gelombang biru tua menyapu dahi dan berbalik di pelipis."
+  },
+  {
+    "id": "salon-bat",
+    "slot": "hair",
+    "label": "Sayap Senja",
+    "price": 200000,
+    "tier": "rare",
+    "colors": {
+      "hair": "#421d2c"
+    },
+    "description": "Jambul gelap dengan ujung lancip terangkat di kedua sisi."
+  },
+  {
+    "id": "salon-clip",
+    "slot": "hair",
+    "label": "Bob Jepit Merah",
+    "price": 105000,
+    "tier": "uncommon",
+    "colors": {
+      "hair": "#a35e32"
+    },
+    "description": "Jepit merah menahan belahan bob cokelat dengan ujung melengkung ke dalam."
+  },
+  {
+    "id": "salon-ruby",
+    "slot": "hair",
+    "label": "Merah Bervolume",
+    "price": 180000,
+    "tier": "rare",
+    "colors": {
+      "hair": "#881a20"
+    },
+    "description": "Gelombang merah panjang dengan poni terangkat dan ikal di samping pipi."
+  },
+  {
+    "id": "salon-flat",
+    "slot": "hair",
+    "label": "Pangkas Datar",
+    "price": 65000,
+    "tier": "common",
+    "colors": {
+      "hair": "#2b191b"
+    },
+    "description": "Bagian atas bertekstur dengan sisi tegak yang menipis ke bawah."
+  },
+  {
+    "id": "salon-center",
+    "slot": "hair",
+    "label": "Perm Tengah",
+    "price": 65000,
+    "tier": "common",
+    "colors": {
+      "hair": "#20191c"
+    },
+    "description": "Dua lengkung hitam membuka dahi dan membingkai pelipis."
+  },
+  {
+    "id": "salon-crest",
+    "slot": "hair",
+    "label": "Jambul Rapi",
+    "price": 100000,
+    "tier": "uncommon",
+    "colors": {
+      "hair": "#45251c"
+    },
+    "description": "Jambul cokelat terangkat dan melengkung ke belakang."
+  },
+  {
+    "id": "salon-afro",
+    "slot": "hair",
+    "label": "Kribo",
+    "price": 125000,
+    "tier": "uncommon",
+    "colors": {
+      "hair": "#231b1d"
+    },
+    "description": "Ikal hitam longgar dengan ujung bertingkat di pelipis dan tengkuk."
+  },
+  {
+    "id": "salon-maple",
+    "slot": "hair",
+    "label": "Bob Manis",
+    "price": 80000,
+    "tier": "uncommon",
+    "colors": {
+      "hair": "#442422"
+    },
+    "description": "Bob cokelat berponi tipis dengan ujung yang membingkai pipi."
+  },
+  {
+    "id": "salon-gloomy",
+    "slot": "hair",
+    "label": "Rambut Fluffy Kasar",
+    "price": 39000,
+    "tier": "common",
+    "description": "Poni acak, dua helai mencuat dan ujung yang menyapu telinga.",
+    "colors": {
+      "hair": "#302836"
+    }
+  },
+  {
+    "id": "salon-oasis",
+    "slot": "hair",
+    "label": "Gelombang Ganda Highlight",
+    "price": 45000,
+    "tier": "common",
+    "description": "Dua kuncir bergelombang dengan semburat ungu muda.",
+    "colors": {
+      "hair": "#ffdeed"
+    }
+  },
+  {
+    "id": "face-gloomy",
+    "slot": "expression",
+    "label": "Tatapan Sendu",
+    "price": 9000
+  },
+  {
+    "id": "face-oasis",
+    "slot": "expression",
+    "label": "Tatapan Safir",
+    "price": 24000
+  },
+  {
+    "id": "gloomy-blush",
+    "slot": "eyewear",
+    "label": "Rona Malu",
+    "price": 3000
+  },
+  {
+    "id": "gloomy-studs",
+    "slot": "audio",
+    "label": "Anting Oniks",
+    "price": 2000
+  },
+  {
+    "id": "gloomy-hoodie",
+    "slot": "top",
+    "label": "Hoodie Tengkorak",
+    "price": 7000,
+    "colors": {
+      "jacket": "#211f27",
+      "trim": "#773346"
+    }
+  },
+  {
+    "id": "gloomy-jeans",
+    "slot": "bottom",
+    "label": "Jeans Sobek",
+    "price": 6000,
+    "colors": {
+      "pants": "#444355",
+      "hem": "#a4a0a2"
+    }
+  },
+  {
+    "id": "gloomy-shoes",
+    "slot": "footwear",
+    "label": "Sneakers Arang",
+    "price": 3000,
+    "colors": {
+      "shoes": "#191921",
+      "laces": "#37353d"
+    }
+  },
+  {
+    "id": "oasis-veil",
+    "slot": "headwear",
+    "label": "Kerudung Gelombang Oasis",
+    "price": 10000,
+    "colors": {
+      "accessory": "#ffcc70"
+    }
+  },
+  {
+    "id": "oasis-drops",
+    "slot": "audio",
+    "label": "Anting Tetes Oasis",
+    "price": 4000,
+    "colors": {
+      "accessory": "#ffcc70"
+    }
+  },
+  {
+    "id": "oasis-bodice",
+    "slot": "top",
+    "label": "Atasan Bintang Oasis",
+    "price": 10000,
+    "colors": {
+      "jacket": "#4244a5",
+      "trim": "#ffcb67"
+    }
+  },
+  {
+    "id": "oasis-skirt",
+    "slot": "bottom",
+    "label": "Rok Gelombang Oasis",
+    "price": 12000,
+    "colors": {
+      "pants": "#5650bc",
+      "hem": "#efd9ff"
+    }
+  },
+  {
+    "id": "oasis-sandals",
+    "slot": "footwear",
+    "label": "Sandal Pita Oasis",
+    "price": 4000,
+    "colors": {
+      "shoes": "#6464cb",
+      "laces": "#f6dafa"
+    }
+  },
+  {
+    "id": "forest-lily",
+    "slot": "neck",
+    "label": "Bros Lili Anak Hutan",
+    "price": 5000
+  },
+  {
+    "id": "forest-crown",
+    "slot": "headwear",
+    "label": "Mahkota Bunga Anak Hutan",
+    "price": 9000
+  },
+  {
+    "id": "salon-forest",
+    "slot": "hair",
+    "label": "Kuncup Anak Hutan",
+    "price": 42000,
+    "tier": "common",
+    "description": "Poni tipis, dua cepol mawar dan gelombang merah muda dengan ujung lentik.",
+    "colors": {
+      "hair": "#ffc3cf"
+    }
+  },
+  {
+    "id": "face-forest",
+    "slot": "expression",
+    "label": "Tatapan Embun",
+    "price": 13000
+  },
+  {
+    "id": "forest-dress",
+    "slot": "top",
+    "label": "Atasan Kelopak Anak Hutan",
+    "price": 8000,
+    "colors": {
+      "jacket": "#fff9ec",
+      "trim": "#848e51"
+    }
+  },
+  {
+    "id": "forest-skirt",
+    "slot": "bottom",
+    "label": "Rok Pita Anak Hutan",
+    "price": 8000,
+    "colors": {
+      "pants": "#fff9ec",
+      "hem": "#708670"
+    }
+  },
+  {
+    "id": "forest-shoes",
+    "slot": "footwear",
+    "label": "Sepatu Lili Anak Hutan",
+    "price": 4000,
+    "colors": {
+      "shoes": "#fff9ec",
+      "laces": "#96a462"
+    }
+  },
+  {
+    "id": "set-gloomy",
+    "slot": "set",
+    "label": "Paket Gloomy Teenager",
+    "price": 49000,
+    "collection": "gloomy",
+    "tier": "rare",
+    "description": "Hoodie bergaris, jeans sobek dan tatapan sendu.",
+    "preset": {
+      "hair": "salon-gloomy",
+      "expression": "face-gloomy",
+      "eyewear": "gloomy-blush",
+      "audio": "gloomy-studs",
+      "top": "gloomy-hoodie",
+      "bottom": "gloomy-jeans",
+      "footwear": "gloomy-shoes",
+      "headwear": "none",
+      "hairDecoration": "none",
+      "neck": "none",
+      "back": "none"
+    },
+    "colors": {
+      "hair": "#302836",
+      "jacket": "#211f27",
+      "trim": "#773346",
+      "pants": "#444355",
+      "hem": "#a4a0a2",
+      "shoes": "#191921",
+      "laces": "#37353d"
+    }
+  },
+  {
+    "id": "set-oasis",
+    "slot": "set",
+    "label": "Set Oasis Fantasi",
+    "price": 79000,
+    "collection": "oasis",
+    "tier": "epic",
+    "description": "Kerudung berhiaskan emas dan rok berkilau bak langit malam.",
+    "preset": {
+      "headwear": "oasis-veil",
+      "audio": "oasis-drops",
+      "hair": "salon-oasis",
+      "expression": "face-oasis",
+      "top": "oasis-bodice",
+      "bottom": "oasis-skirt",
+      "footwear": "oasis-sandals",
+      "eyewear": "none",
+      "hairDecoration": "none",
+      "neck": "none",
+      "back": "none"
+    },
+    "colors": {
+      "jacket": "#4244a5",
+      "trim": "#ffcb67",
+      "pants": "#5650bc",
+      "hem": "#efd9ff",
+      "shoes": "#6464cb",
+      "laces": "#f6dafa",
+      "accessory": "#ffcc70",
+      "hair": "#ffdeed"
+    }
+  },
+  {
+    "id": "set-forest",
+    "slot": "set",
+    "label": "Set Anak Hutan",
+    "price": 69000,
+    "collection": "forest",
+    "tier": "epic",
+    "description": "Mawar persik, gaun berlapis dan sepatu lili dari taman rahasia.",
+    "preset": {
+      "neck": "forest-lily",
+      "headwear": "forest-crown",
+      "hair": "salon-forest",
+      "expression": "face-forest",
+      "top": "forest-dress",
+      "bottom": "forest-skirt",
+      "footwear": "forest-shoes",
+      "eyewear": "none",
+      "audio": "none",
+      "hairDecoration": "none",
+      "back": "none"
+    },
+    "colors": {
+      "hair": "#ffc3cf",
+      "jacket": "#fff9ec",
+      "trim": "#848e51",
+      "pants": "#fff9ec",
+      "hem": "#708670",
+      "shoes": "#fff9ec",
+      "laces": "#96a462"
+    }
+  },
+  {
+    "id": "set-oasis-look",
+    "slot": "set",
+    "label": "Oasis Fantasi · Rambut & Ekspresi",
+    "price": 49000,
+    "collection": "oasis",
+    "tier": "rare",
+    "description": "Kuncir merah muda bergelombang dengan tatapan safir.",
+    "preset": {
+      "hair": "salon-oasis",
+      "expression": "face-oasis"
+    },
+    "colors": {
+      "hair": "#ffdeed"
+    }
+  },
+  {
+    "id": "set-oasis-dress",
+    "slot": "set",
+    "label": "Oasis Fantasi · Busana",
+    "price": 40000,
+    "collection": "oasis",
+    "tier": "rare",
+    "description": "Kerudung, anting, atasan, rok dan sandal. Pertahankan rambut dan ekspresimu.",
+    "preset": {
+      "headwear": "oasis-veil",
+      "audio": "oasis-drops",
+      "top": "oasis-bodice",
+      "bottom": "oasis-skirt",
+      "footwear": "oasis-sandals",
+      "eyewear": "none",
+      "hairDecoration": "none",
+      "neck": "none",
+      "back": "none"
+    },
+    "colors": {
+      "jacket": "#4244a5",
+      "trim": "#ffcb67",
+      "pants": "#5650bc",
+      "hem": "#efd9ff",
+      "shoes": "#6464cb",
+      "laces": "#f6dafa",
+      "accessory": "#ffcc70"
+    }
   }
 ]

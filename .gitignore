@@ -53,3 +53,6 @@ next-env.d.ts
 
 # Vite dep pre-bundle cache
 .cache/
+
+# Local-only character evaluation
+/art/oguri-local/

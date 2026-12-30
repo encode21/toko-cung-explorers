@@ -1,3 +1,4 @@
+import { outfitPieces, wearSet, wearingSet, takeOffSet } from "../src/identity/outfit.ts";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile, stat } from "node:fs/promises";
@@ -26,9 +27,11 @@ function stats(scene) {
   });
   return { calls, triangles };
 }
-test("100 wearable items and 10 sets have valid IDs, presets, static thumbnails and clear ownership", async () => {
-  assert.equal(WARDROBE.filter((i) => !i.preset).length, 100);
-  assert.equal(WARDROBE.filter((i) => i.preset).length, 10);
+test("115 wearables, 81 salon styles, three expressions and 15 sets have valid IDs, presets, static thumbnails and clear ownership", async () => {
+  assert.equal(WARDROBE.filter((i) => WARDROBE_SLOTS.includes(i.slot)).length, 115);
+  assert.equal(WARDROBE.filter((i) => i.slot === "hair").length, 81);
+  assert.equal(WARDROBE.filter((i) => i.preset).length, 15);
+  assert.equal(WARDROBE.filter((i) => i.slot === "expression").length, 3);
   assert.equal(new Set(WARDROBE.map((i) => i.id)).size, WARDROBE.length);
   for (const item of WARDROBE) {
     assert.ok(Number.isInteger(item.price) && item.price >= 0);
@@ -65,8 +68,19 @@ test("every item selects actual geometry, distinct garment forms and animated pi
   const peaks = [];
   const topShapes = new Set();
   for (const item of WARDROBE) {
-    const config = equip(DEFAULT_EXPLORER, item);
-    a.apply(config);
+    const hair = item.slot === "hair";
+    const config =
+      hair || item.slot === "expression"
+        ? { ...DEFAULT_EXPLORER, headwear: "none" }
+        : equip(DEFAULT_EXPLORER, item);
+    const identity = {
+      hair: hair ? item.id : (item.preset?.hair ?? "short"),
+      expression: item.slot === "expression" ? item.id : (item.preset?.expression ?? "smile"),
+    };
+    a.apply(config, false, identity);
+    if (identity.expression !== "smile")
+      assert(a.scene.getObjectByName(identity.expression + "-eyes")?.visible);
+    if (hair) assert.ok(a.scene.getObjectByName("HairLocks_" + item.id)?.visible);
     for (const slot of WARDROBE_SLOTS) {
       if (["top", "bottom", "footwear"].includes(slot)) {
         const chosen = [];
@@ -322,4 +336,160 @@ test("each trail uses its own motif and clears history on warp, unequip or silho
   move();
   assert.equal(trail.visible, false);
   rig.dispose();
+});
+
+test("outfit offers restore the equipped look and grant only the listed parts", () => {
+  const original = {
+    hair: "braids",
+    expression: "wink",
+    explorer: normalizeExplorer({
+      ...DEFAULT_EXPLORER,
+      age: "child",
+      build: "heavy",
+      aura: WARDROBE.find((item) => item.slot === "aura").id,
+    }),
+  };
+  const set = (id) => WARDROBE.find((item) => item.id === id);
+  const parts = (id) => Object.values(set(id).preset).filter((p) => p !== "none");
+  for (const [id, count, price, sum] of [
+    ["set-forest", 7, 69000, 89000],
+    ["set-gloomy", 7, 49000, 69000],
+    ["set-oasis", 7, 79000, 109000],
+    ["set-oasis-look", 2, 49000, 69000],
+    ["set-oasis-dress", 5, 40000, 40000],
+  ]) {
+    const item = set(id);
+    const worn = wearSet(original, item);
+    assert.equal(parts(id).length, count);
+    assert.equal(item.price, price);
+    assert.equal(
+      parts(id).reduce((s, p) => s + set(p).price, 0),
+      sum,
+    );
+    assert(!itemOwned(item, parts(id).slice(1)));
+    assert(itemOwned(item, parts(id)));
+    assert(wearingSet(worn, item));
+    assert(!wearingSet(original, item));
+    for (const key of ["age", "build", "aura"])
+      assert.equal(worn.explorer[key], original.explorer[key]);
+    assert.equal(worn.explorer.colors.skin, original.explorer.colors.skin);
+    assert.deepEqual(takeOffSet(worn, item, original), original);
+  }
+  const look = wearSet(original, set("set-oasis-look"));
+  const clothes = wearSet(original, set("set-oasis-dress"));
+  assert.equal(look.explorer.top, original.explorer.top);
+  assert.equal(look.explorer.headwear, "none");
+  assert.equal(clothes.expression, original.expression);
+  assert.equal(clothes.hair, original.hair);
+  assert.equal(clothes.explorer.colors.hair, original.explorer.colors.hair);
+  assert(!itemOwned(set("set-oasis"), parts("set-oasis-look")));
+  assert(!itemOwned(set("set-oasis"), parts("set-oasis-dress")));
+  assert(itemOwned(set("set-oasis"), [...parts("set-oasis-look"), ...parts("set-oasis-dress")]));
+  assert.deepEqual(wearSet(look, set("set-oasis-dress")), wearSet(original, set("set-oasis")));
+});
+
+test("forest dress pairs two owned parts, keeps the eyes on the eyelids and releases the crown", (t) => {
+  const set = WARDROBE.find((i) => i.id === "set-forest");
+  const parts = Object.values(set.preset)
+    .filter((id) => id !== "none")
+    .map((id) => WARDROBE.find((i) => i.id === id));
+  const buttons = outfitPieces(parts);
+  assert.equal(buttons.length, 6);
+  const dress = buttons.find((b) => b.id === "forest-dress");
+  assert.deepEqual(
+    dress.items.map((i) => i.id),
+    ["forest-dress", "forest-skirt"],
+  );
+  const partial = parts.filter((p) => p.id !== "forest-skirt").map((p) => p.id);
+  assert(!dress.items.every((p) => itemOwned(p, partial)));
+  assert(!itemOwned(set, partial));
+  const rig = createExplorerRig(asset.scene, asset.animations);
+  t.after(() => rig.dispose());
+  const base = { hair: "pixie", expression: "smile", explorer: DEFAULT_EXPLORER };
+  const current = wearSet(base, set);
+  rig.apply(current.explorer, false, current);
+  const find = (n) => rig.scene.getObjectByName(n);
+  assert.equal(find("face-forest-eyes").parent.name, "Eyelids");
+  assert(find("face-forest-eyes").visible && find("face-forest-brows").visible);
+  assert(!find("face-oasis-eyes").visible && !find("face-gloomy-eyes").visible);
+  assert(find("Head_V3_Smile").visible);
+  const petals = find("ForestDriftingPetals"),
+    start = petals.position.clone();
+  const crown = find("forest-crown"),
+    pose = crown.position.clone();
+  for (let i = 0; i < 12; i++) rig.updateHair(1 / 30, 0, "HIGH");
+  assert(petals.visible && petals.position.distanceTo(start) > 0.01);
+  assert(crown.position.equals(pose));
+  rig.updateHair(0, 0, "HIGH");
+  assert(petals.position.equals(start));
+  rig.updateHair(1 / 30, 0, "LOW");
+  assert(!petals.visible);
+  rig.apply(base.explorer, false, base);
+  assert(!find("face-forest-eyes").visible && !find("face-forest-brows").visible);
+  assert(!find("forest-lily").visible && !crown.visible);
+});
+
+test("forest ribbons gather above the floor while seated and skirt dye leaves the roses alone", (t) => {
+  const rig = createExplorerRig(asset.scene, asset.animations);
+  t.after(() => rig.dispose());
+  const set = WARDROBE.find((i) => i.id === "set-forest");
+  const ribbon = rig.scene.getObjectByName("ForestStreamers");
+  const index = ribbon.morphTargetDictionary.seatFold;
+  for (const age of ["adult", "child"])
+    for (const gender of ["male", "female"])
+      for (const build of ["regular", "slim", "heavy", "muscular"]) {
+        const outfit = equip({ ...DEFAULT_EXPLORER, age, gender, build }, set);
+        outfit.colors.pants = "#3a1c6c";
+        rig.apply(outfit, false, set.preset);
+        assert.equal(rig.materials.get("ForestRoses").color.getHexString(), "ffffff");
+        assert.equal(rig.materials.get("ForestPetals").color.getHexString(), "3a1c6c");
+        for (const name of ["Sit", "RideDrive", "Idle", "Run"]) {
+          rig.mixer.stopAllAction();
+          rig.actions.get(name).reset().play();
+          rig.mixer.update(0.2);
+          rig.updateProportions(name);
+          rig.scene.updateMatrixWorld(true);
+          assert.equal(
+            ribbon.morphTargetInfluences[index],
+            name === "Sit" || name === "RideDrive" ? 1 : 0,
+          );
+          const box = new T.Box3().setFromObject(ribbon, true);
+          assert(box.min.y > 0, age + " " + gender + " " + build + " " + name + " " + box.min.y);
+        }
+      }
+});
+
+test("Oasis trim rises with the trailing heel independently of build, age and seated poses", () => {
+  const a = createExplorerRig(asset.scene, asset.animations);
+  const preset = WARDROBE.find((i) => i.id === "set-oasis");
+  const skirt = a.scene.getObjectByName("Wardrobe_bottom_oasis-skirt_Body");
+  const lifted = skirt.children.filter((o) => o.morphTargetDictionary?.strideLift !== undefined);
+  assert(lifted.length >= 3, "Outer panel, lining and border follow one motion");
+  for (const build of ["slim", "regular", "heavy", "muscular"]) {
+    const look = equip(
+      { ...DEFAULT_EXPLORER, build, age: build === "heavy" ? "child" : "adult" },
+      preset,
+    );
+    a.apply(look, false, { hair: preset.preset.hair, expression: preset.preset.expression });
+    for (const name of ["Run", "Sit", "Idle"]) {
+      a.mixer.stopAllAction();
+      const clip = a.actions.get(name).reset().play().getClip();
+      let peak = 0;
+      for (let i = 0; i < 24; i++) {
+        a.mixer.setTime((clip.duration * i) / 24);
+        a.updateProportions(name);
+        const amount = lifted.map(
+          (m) => m.morphTargetInfluences[m.morphTargetDictionary.strideLift],
+        );
+        assert(amount.every((v) => v === amount[0] && v >= 0 && v <= 1));
+        assert.equal(
+          lifted[0].morphTargetInfluences[lifted[0].morphTargetDictionary.heavy],
+          Number(build === "heavy"),
+        );
+        peak = Math.max(peak, amount[0]);
+      }
+      assert(name === "Run" ? peak > 0.9 : peak === 0, build + " " + name + " " + peak);
+    }
+  }
+  a.dispose();
 });

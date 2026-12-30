@@ -452,8 +452,8 @@ def hijab(group, mat):
         (-0.212, 0.309, 0.252, 0.22),
         (-0.178, 0.339, 0.28, 0.56),
         (-0.123, 0.372, 0.313, 0.752),
-        (-0.066, 0.396, 0.336, 0.79),
-        (0.005, 0.408, 0.35, 0.79),
+        (-0.066, 0.396, 0.336, 0.806),
+        (0.005, 0.408, 0.35, 0.806),
         (0.09, 0.407, 0.355, 0.772),
         (0.169, 0.395, 0.352, 0.731),
         (0.218, 0.38, 0.343, 0.641),
@@ -469,16 +469,24 @@ def hijab(group, mat):
         (0.546, 0.008, 0.008, 0),
     ]
     points, faces, rings = [], [], []
-    count = 64
+    count = 44
     for y, w, d, opening in rows:
         row = []
         for i in range(count + int(opening > 0)):
             a = opening + (TAU - 2 * opening) * i / count
             flare = max(0, min(1, (-y - 0.249) / 0.17))
-            fold = flare * (0.009 * sin(6 * a + 0.8) + 0.006 * sin(10 * a + 1.2))
+            # A bias fold crosses under the chin and softens at the temples.
+            # The seam stays on the original face opening and shoulder fit.
+            bias = y + 0.214 + 0.047 * sin(a) + 0.056 * cos(a)
+            drape = exp(-((bias / 0.034) ** 2)) + 0.65 * exp(-(((bias + 0.084) / 0.031) ** 2))
+            pleat = sin(5 * a - 3.6 * y) + 0.45 * sin(8 * a + 3.4 * y)
+            fold = 0.018 * drape + 0.012 * pleat * exp(-(((y + 0.16) / 0.35) ** 2))
+            fold += flare * (0.012 * sin(6 * a + 0.8) + 0.008 * sin(10 * a + 1.2))
             h = y + flare * (0.084 * sin(a) ** 2 - 0.016 * max(0, cos(a)) ** 6 + 0.012 * sin(3 * a - 0.5))
             x = (w + fold) * sin(a)
             z = (d + fold) * cos(a) - 0.014 + flare * 0.035
+            # Ease the fold under a cap without changing the cheek opening.
+            z -= 0.015 * exp(-(((y - 0.344) / 0.097) ** 2)) * max(0, cos(a)) ** 2
             # Keep the fabric off the placket as the chin dips during a wave.
             clearance = max(0, 1 - abs(y + 0.295) / 0.092)
             z += 0.035 * clearance * max(0, cos(a)) ** 3
@@ -503,7 +511,7 @@ def hijab(group, mat):
         for i, n in enumerate(loop):
             j = (i + 1) % len(loop)
             faces.append((n, loop[j], start + j, start + i))
-    cloth = api["mesh"]("Draped hijab", group, mat, points, faces, smooth=2)
+    cloth = api["mesh"]("Draped hijab", group, mat, points, faces, smooth=0)
     return cloth
 
 

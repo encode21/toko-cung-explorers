@@ -7,6 +7,7 @@ import { connectionId } from "@/net/channel-store";
 import { useBlade } from "@/game/arena/blade";
 import { AUTO_FPS, LOW_POWER } from "@/game/engine/quality";
 import { useGameSettings, type GraphicsQuality } from "@/state/game-settings";
+import { localAvatarOptions, selectLocalAvatar, useLocalAvatar } from "@/state/local-avatar";
 import { useTouchControls } from "@/hooks/use-touch";
 import { useHud } from "@/state/hud-store";
 import { FullscreenController } from "./FullscreenController";
@@ -191,6 +192,31 @@ function SoundSettings() {
   );
 }
 
+function LocalAvatarSettings() {
+  const selected = useLocalAvatar();
+  return (
+    <section className="settings-card" aria-label="Karakter lokal">
+      <h3 className="settings-card-title">Karakter lokal</h3>
+      <div className="settings-quality settings-avatar" role="group" aria-label="Pilih karakter">
+        {localAvatarOptions.map(([value, label]) => (
+          <button
+            key={label}
+            type="button"
+            aria-pressed={selected === value}
+            onClick={() => selectLocalAvatar(value)}
+          >
+            {selected === value && <span aria-hidden>✓ </span>}
+            {label}
+          </button>
+        ))}
+      </div>
+      <p className="settings-note">
+        Hanya kamu yang melihatnya. Pilihan tersimpan di peramban ini.
+      </p>
+    </section>
+  );
+}
+
 /** `arena` leaves out driving and the links to World panels, which cannot open there. */
 export function GameSettingsPanel({ arena }: { arena?: boolean }) {
   const settings = useGameSettings();
@@ -213,6 +239,7 @@ export function GameSettingsPanel({ arena }: { arena?: boolean }) {
   return (
     <div className="game-settings-layout" data-game-settings>
       <div className="game-settings-column">
+        {!arena && <LocalAvatarSettings />}
         <SoundSettings />
         <section className="settings-card" aria-label="Tampilan game">
           <h3 className="settings-card-title">Tampilan game</h3>

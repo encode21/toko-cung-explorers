@@ -1,3 +1,5 @@
+import { CATALOG_TIERS as tiers } from "@/ui/game-ui/catalog-tiers";
+import "@/ui/game-ui/catalog-tiers.css";
 import { areas, roomLabels, inUse } from "@/game/home/finishes";
 import { wallCanvas } from "@/game/home/wall-patterns";
 import { floorCanvas } from "@/game/home/floor-patterns";
@@ -138,12 +140,6 @@ const petSections = [
   ["petTubs", "Bak Mandi Pet", Bubbles],
   ["petPens", "Pagar Kandang Pet", Fence],
 ] as const;
-const tiers: Record<string, string> = {
-  common: "Biasa",
-  uncommon: "Unik",
-  rare: "Langka",
-  epic: "Epik",
-};
 
 export function Price({ amount }: { amount: number }) {
   return (

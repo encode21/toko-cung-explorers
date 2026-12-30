@@ -102,7 +102,7 @@ export function normalizeExplorer(raw: unknown): ExplorerAppearance {
 }
 export function equipExplorer(appearance: ExplorerAppearance, slot: ExplorerSlot, id: string) {
   const tint =
-    (slot === "back" || slot === "aura") && id !== appearance[slot]
+    id !== appearance[slot]
       ? WARDROBE.find((item) => item.id === id && item.slot === slot)?.colors
       : undefined;
   return normalizeExplorer({

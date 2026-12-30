@@ -29,7 +29,7 @@ function tryDisplay(id: string) {
     updateAppearance("hair", hair.id);
     if (CROWN_HATS.includes(outfit.headwear))
       updateAppearance("explorer", equipExplorer(outfit, "headwear", "none"));
-  } else if (item && item.slot !== "set") {
+  } else if (item && item.slot !== "set" && item.slot !== "hair" && item.slot !== "expression") {
     updateAppearance("explorer", equipExplorer(outfit, item.slot, id));
   }
 }

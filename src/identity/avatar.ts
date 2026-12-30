@@ -1,3 +1,4 @@
+import { WARDROBE } from "./wardrobe.ts";
 import { normalizeExplorer, type ExplorerAppearance } from "./explorer.ts";
 import { normalizeEquipment, type EquippedCosmetics } from "./cosmetics.ts";
 /** Shared V2 appearance configuration. Existing saved profiles remain valid. */
@@ -19,8 +20,10 @@ export type HairStyle =
   | "curls"
   | "hime"
   | "topknot"
-  | "sidetail";
-export type Expression = "smile" | "grin" | "wink" | "calm";
+  | "sidetail"
+  | `salon-${string}`;
+export type Expression =
+  "smile" | "grin" | "wink" | "calm" | "face-gloomy" | "face-oasis" | "face-forest";
 export type OutfitId = "casual" | "smart" | "cashier" | "warehouse" | "driver";
 export type Accessory = "none" | "glasses" | "headset" | "scarf";
 
@@ -33,6 +36,8 @@ export interface AvatarConfig {
   equipped?: EquippedCosmetics;
   hair: HairStyle;
   hairColor: string;
+  /** Optional explicit sRGB tint. Legacy profiles derive no brow color from hair. */
+  browColor?: string;
   skin: string;
   expression: Expression;
   outfit: OutfitId;
@@ -63,6 +68,58 @@ export const HAIR_STYLES: { id: HairStyle; label: string }[] = [
   { id: "topknot", label: "Cepol tinggi" },
   { id: "sidetail", label: "Kuncir samping" },
 ];
+// Keep starter choices (including seeded NPCs) separate from purchased styles.
+export const SALON_STYLES = WARDROBE.filter((item) => item.slot === "hair");
+const validHair = new Set([...HAIR_STYLES, ...SALON_STYLES].map((style) => style.id));
+// Chat portraits and the legacy V2 rig support only the starter silhouettes.
+export function simplifiedHair(style: HairStyle): HairStyle {
+  if (!style.startsWith("salon-")) return style;
+  const cut = style.slice(6);
+  if (cut === "forest") return "waves";
+  if (["plait", "kitsch", "spiral", "aqua", "blush"].includes(cut)) return "twintails";
+  if (["mint", "honey", "onyx"].includes(cut)) return "braids";
+  if (["citrus", "dumpling", "ocean", "rose", "sprout"].includes(cut)) return "buns";
+  if (["cocoa", "peach", "plum", "brush", "antenna"].includes(cut)) return "topknot";
+  if (
+    [
+      "sport",
+      "iris",
+      "berry",
+      "waterfall",
+      "vixen",
+      "punk",
+      "bow",
+      "samurai",
+      "hawk",
+      "cornrows",
+    ].includes(cut)
+  )
+    return "ponytail";
+  if (["sun", "bat", "scarlet", "quiff", "hedgehog", "ivy", "crest", "snow", "peak"].includes(cut))
+    return "spiky";
+  if (["silver", "recede", "crop"].includes(cut)) return "buzz";
+  if (["afro", "puff", "swirl"].includes(cut)) return "curls";
+  if (
+    [
+      "veil",
+      "clip",
+      "maple",
+      "ink",
+      "bubble",
+      "curtain",
+      "fairy",
+      "lilac",
+      "vanilla",
+      "violet",
+      "ruby",
+    ].includes(cut)
+  )
+    return "bob";
+  if (["bowl", "flat", "baby", "chestnut", "curtain-bowl"].includes(cut)) return "short";
+  return "sidepart";
+}
+
+export const DEFAULT_BROW_COLOR = "#51352F";
 export const HAIR_COLORS = ["#1f1a17", "#4a2f22", "#8a5a34", "#d9b26a", "#b7413a", "#3b4f8a"];
 // Each ombré swatch persists as the root color in the existing profile palette.
 export const HAIR_GRADIENTS: Record<string, { label: string; tip: string }> = {
@@ -119,19 +176,20 @@ export function normalizeAvatar(raw: unknown): AvatarConfig {
     typeof v === "string" && (list as readonly string[]).includes(v) ? (v as T) : d;
   const color = (v: unknown, d: string) =>
     typeof v === "string" && /^#[0-9a-f]{6}$/i.test(v) ? v : d;
+  const browColor = color(r.browColor, "");
   return {
+    ...(browColor ? { browColor } : {}),
     ...(r.explorer !== undefined ? { explorer: normalizeExplorer(r.explorer) } : {}),
     ...(r.equipped !== undefined ? { equipped: normalizeEquipment(r.equipped) } : {}),
-    hair: pick(
-      r.hair,
-      HAIR_STYLES.map((h) => h.id),
-      DEFAULT_AVATAR.hair,
-    ),
+    hair:
+      typeof r.hair === "string" && validHair.has(r.hair)
+        ? (r.hair as HairStyle)
+        : DEFAULT_AVATAR.hair,
     hairColor: color(r.hairColor, DEFAULT_AVATAR.hairColor),
     skin: color(r.skin, DEFAULT_AVATAR.skin),
     expression: pick(
       r.expression,
-      EXPRESSIONS.map((e) => e.id),
+      [...EXPRESSIONS.map((e) => e.id), "face-gloomy", "face-oasis", "face-forest"],
       DEFAULT_AVATAR.expression,
     ),
     outfit: pick(

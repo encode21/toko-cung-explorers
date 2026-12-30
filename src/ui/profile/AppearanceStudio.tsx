@@ -13,6 +13,8 @@ export function AppearanceStudio({
   children,
   footer,
   stageAction,
+  stageTool,
+  stageHint,
   onBack,
   onReset,
   busy = false,
@@ -26,13 +28,15 @@ export function AppearanceStudio({
   sideNavigation?: ReactNode;
   children: ReactNode;
   footer?: ReactNode;
-  /** Character-level commit (Simpan) — sits under the rotate hint, away from item actions. */
+  /** Primary action beneath the preview, e.g. Simpan on Sesuaikan. */
   stageAction?: ReactNode;
+  stageTool?: ReactNode;
+  stageHint?: string | undefined;
   onBack: () => void;
   onReset: () => void;
   busy?: boolean;
   backLabel?: string;
-  title?: string;
+  title?: ReactNode;
   subtitle?: string;
 }) {
   const [resetOpen, setResetOpen] = useState(false);
@@ -48,6 +52,7 @@ export function AppearanceStudio({
           {preview}
         </div>
         <div className="appearance-tools">
+          {stageTool}
           <button
             type="button"
             aria-label="Reset kamera"
@@ -68,7 +73,9 @@ export function AppearanceStudio({
           </button>
         </div>
         <div className="appearance-stage-bottom">
-          <p className="appearance-rotate-hint">Geser karakter untuk memutar</p>
+          <p className="appearance-rotate-hint" id="appearance-stage-hint">
+            {stageHint ?? "Geser karakter untuk memutar"}
+          </p>
           {stageAction}
         </div>
       </section>

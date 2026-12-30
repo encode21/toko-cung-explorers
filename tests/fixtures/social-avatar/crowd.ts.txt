@@ -1,0 +1,140 @@
+// Appended to the hair fixture only by scripts/profile-head.mjs
+window.crowd = async function ({ n, same, cuts, duration }) {
+  const lens = new T.PerspectiveCamera(n === 1 ? 30 : 58, innerWidth / innerHeight, 0.05, 40);
+  lens.position.set(0, n === 1 ? 1.4 : 2.55, n === 1 ? 3.7 : 5.6);
+  lens.lookAt(0, n === 1 ? 1.1 : 0.6, 0);
+  key.position.set(3, 6, 5);
+  rig.scene.visible = false;
+  renderer.setClearColor("#bca198");
+  const setup = performance.now();
+  const models = Array.from({ length: n }, (_, i) => {
+    const cut = same ? { ...cuts[1], shade: cuts[i].shade } : cuts[i];
+    const model = dressedRig(cut, "adult");
+    const pivot = new T.Group();
+    scene.add(pivot);
+    pivot.add(model.scene);
+    pivot.scale.setScalar(EXPLORER_SCALE);
+    if (n > 1)
+      pivot.position.set(
+        ((i % 5) - 2) * 1.73 + (Math.floor(i / 5) % 2) * 0.5,
+        0,
+        -Math.floor(i / 5) * 1.68,
+      );
+    const act = n === 1 ? "Idle" : "Walk";
+    model.actions.get(act).play();
+    return { model, pivot, act };
+  });
+  const prep = performance.now() - setup;
+  const render = (t, dt) => {
+    for (let i = 0; i < n; i++) {
+      const { model, pivot, act } = models[i];
+      pivot.rotation.y = t * 0.0009 + i * 0.5;
+      model.mixer.update(dt);
+      model.updateProportions(act);
+      model.updateHair(dt, n === 1 ? 0 : 4.2, n === 1 ? "HIGH" : "MEDIUM");
+    }
+    renderer.clear();
+    renderer.render(scene, lens);
+  };
+  const raf = () => new Promise(requestAnimationFrame);
+  const start = performance.now();
+  render(0, 1 / 60);
+  const first = performance.now() - start;
+  for (let i = 0; i < 45; i++) {
+    await raf();
+    render(i * 16.66, 1 / 60);
+  }
+  const counts = () => ({
+    calls: renderer.info.render.calls,
+    triangles: renderer.info.render.triangles,
+  });
+  const total = counts(),
+    memory = () => ({
+      ...renderer.info.memory,
+      programs: renderer.info.programs.length,
+      heap: performance.memory?.usedJSHeapSize,
+    });
+  const begin = memory();
+  const rounds = [];
+  const stats = (x) => {
+    x.sort((a, b) => a - b);
+    return [0.5, 0.95, 0.99].map((p) => +x[Math.ceil(x.length * p) - 1].toFixed(3));
+  };
+  const gl = renderer.getContext(),
+    ext = gl.getExtension("EXT_disjoint_timer_query_webgl2");
+  for (let i = 0; i < 3; i++) {
+    let prev = await raf(),
+      since = prev,
+      query = null,
+      peak = 0;
+    const frames = [],
+      cpu = [],
+      gpu = [];
+    while (prev - since < duration) {
+      const t = await raf(),
+        dt = t - prev;
+      if (dt <= 0) continue;
+      if (query && gl.getQueryParameter(query, gl.QUERY_RESULT_AVAILABLE)) {
+        if (!gl.getParameter(ext.GPU_DISJOINT_EXT))
+          gpu.push(gl.getQueryParameter(query, gl.QUERY_RESULT) / 1e6);
+        gl.deleteQuery(query);
+        query = null;
+      }
+      const sample = ext && !query && frames.length % 15 === 0;
+      if (sample) {
+        query = gl.createQuery();
+        gl.beginQuery(ext.TIME_ELAPSED_EXT, query);
+      }
+      const time = performance.now();
+      render(t - since, Math.min(dt / 1000, 0.05));
+      cpu.push(performance.now() - time);
+      if (sample) gl.endQuery(ext.TIME_ELAPSED_EXT);
+      frames.push(dt);
+      if (frames.length % 30 === 0) peak = Math.max(peak, performance.memory?.usedJSHeapSize || 0);
+      prev = t;
+    }
+    if (query) gl.deleteQuery(query);
+    rounds.push({
+      ms: prev - since,
+      frames: frames.length,
+      fps: +((frames.length * 1000) / (prev - since)).toFixed(2),
+      frame: stats(frames),
+      cpu: stats(cpu),
+      gpu: gpu.length ? stats(gpu) : null,
+      peak,
+      memory: memory(),
+    });
+  }
+  const parts = {};
+  for (const p of ["hair", "head", "accessory"]) {
+    const found = [];
+    scene.traverseVisible((obj) => {
+      if (!obj.isMesh) return;
+      let name = "body";
+      for (let k = obj; k; k = k.parent) {
+        if (k.userData.hairStyle) {
+          name = "hair";
+          break;
+        }
+        if (k.name.startsWith("Socket_")) {
+          name = "accessory";
+          break;
+        }
+        if (k.name === "Head") name = "head";
+      }
+      if (name === p) found.push(obj);
+    });
+    found.forEach((o) => (o.visible = false));
+    renderer.clear();
+    renderer.render(scene, lens);
+    const c = counts();
+    parts[p] = { triangles: total.triangles - c.triangles, calls: total.calls - c.calls };
+    found.forEach((o) => (o.visible = true));
+  }
+  render(0, 1 / 60);
+  for (const { model, pivot } of models) {
+    scene.remove(pivot);
+    model.dispose();
+  }
+  return { n, same, prep, first, ...total, parts, begin, rounds };
+};

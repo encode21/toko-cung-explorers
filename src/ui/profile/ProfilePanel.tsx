@@ -164,6 +164,7 @@ export function ProfilePanel() {
   const setSheet = useHud((s) => s.setSheet);
   const channel = useChannels((s) => s.lease?.channel);
   const channelBusy = useChannels((s) => s.busy);
+  const bosses = useBossStamps();
   const [mode, setMode] = useState<"profile" | "designer">("profile");
   const [tab, setTab] = useState<"home" | "achievements">("home");
   const [editing, setEditing] = useState(false);
@@ -211,7 +212,6 @@ export function ProfilePanel() {
   const level = snapshot?.profile.level ?? profile.level;
   const next = snapshot ? nextLevel(snapshot) : null;
   const achievements = snapshot?.profile.principal_achievements ?? [];
-  const bosses = useBossStamps();
   const allStamps = book ? [...book.stamps, ...bosses] : [];
   const stamps = allStamps.filter((s) => s.count >= s.target);
   const claimable = book?.levels.filter((l) => l.level <= book.level && !l.claimed).length ?? 0;

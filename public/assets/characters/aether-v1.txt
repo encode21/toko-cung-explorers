@@ -1,0 +1,9 @@
+Aether- Genshin impact — darknessvoid403
+https://sketchfab.com/darknessvoid403
+https://sketchfab.com/3d-models/aether-genshin-impact-ec9e6296f4e74cac9698d7a201b15314
+Creative Commons Attribution 4.0 International (CC BY 4.0)
+https://creativecommons.org/licenses/by/4.0/
+
+Adapted for Toko Cung World. Extended the mantle, braid and scarf rig,
+fitted boots and hand grips, converted the original textures to unlit
+materials and retargeted the skeleton to 52 game animations.

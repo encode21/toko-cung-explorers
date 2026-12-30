@@ -1,0 +1,307 @@
+// Appended only by scripts/check-head-swap.mjs. Use the same loader, mixer,
+// renderer and full wardrobe as hair.html. No simulated purchases or saves.
+import { HAIR_STYLES, SALON_STYLES } from "../../../src/identity/avatar.ts";
+window.swap = (() => {
+  const lens = new T.PerspectiveCamera(32, innerWidth / innerHeight, 0.05, 24);
+  lens.position.set(0, 1.15, 4.4);
+  lens.lookAt(0, 1.15, 0);
+  key.position.set(2, 4, 4);
+  const gl = renderer.getContext();
+  const frame = () => new Promise(requestAnimationFrame);
+  function ensure(test, message) {
+    if (!test) throw new Error(message);
+  }
+  const same = "salon-samurai",
+    other = "salon-hawk";
+  const pink = "#dc468a",
+    blue = "#2950ce";
+  const catalog = [...SALON_STYLES, ...HAIR_STYLES];
+  const make = () => {
+    const model = createExplorerRig(asset.scene, explorerClips(asset.animations, base.animations));
+    scene.add(model.scene);
+    model.scene.position.x = 0.74;
+    model.actions.get("Idle").play();
+    return model;
+  };
+  const dispose = (model) => {
+    model.scene.removeFromParent();
+    model.dispose();
+    model.actions.clear();
+    model.mixer.uncacheRoot(model.scene);
+    ensure(
+      !model.mixer.stats.actions.total && !model.mixer.stats.bindings.total,
+      "Mixer still bound",
+    );
+  };
+  function active(model, hair, brim = false) {
+    const h = model.scene.getObjectByName("Head");
+    const roots = h.children.filter((c) => c.visible && c.userData.hairStyle);
+    const expected = hair === "cap" ? "short" : hair;
+    ensure(
+      roots.length === 1 && roots[0].userData.hairStyle === expected,
+      hair + " missing or stacked",
+    );
+    const salon = hair.startsWith("salon-");
+    ensure(
+      h.children.filter((c) => c.userData.hairStyle?.startsWith("salon-")).length === Number(salon),
+      "Detached salon still mounted",
+    );
+    const meshes = [];
+    roots[0].traverseVisible((o) => {
+      if (o.isMesh) meshes.push(o);
+    });
+    const name =
+      hair === "hijab"
+        ? "HairCrown_hijab"
+        : (brim || hair === "cap" ? "HairHat_" : "HairLocks_") + expected;
+    const primary = meshes.find((o) => o.name === name);
+    ensure(
+      primary && meshes.every((o) => o === primary || (!salon && o.name === name + "_Wisps")),
+      hair + " unexpected active hair mesh",
+    );
+    ensure(primary.geometry.index.count > 0 && primary.material.visible, "Empty draw " + hair);
+    ensure(primary.morphTargetInfluences?.every(Number.isFinite) ?? true, "Invalid motion " + hair);
+    return primary;
+  }
+  function apply(model, hair, shade = pink, tier = "HIGH", brim = false) {
+    const t = performance.now();
+    model.apply(
+      {
+        ...DEFAULT_EXPLORER,
+        headwear: hair === "cap" ? "explorer-cap" : brim ? "beanie" : "none",
+        back: "none",
+        colors: { ...DEFAULT_EXPLORER.colors, hair: shade },
+      },
+      false,
+      { hair, expression: "smile" },
+    );
+    model.updateProportions("Idle");
+    model.updateHair(1 / 60, 0, tier);
+    return performance.now() - t;
+  }
+  function draw() {
+    renderer.clear();
+    renderer.render(scene, lens);
+    ensure(renderer.info.render.calls > 0, "Blank frame");
+  }
+  function snapshot() {
+    const materials = new Set();
+    let meshes = 0;
+    rig.scene.traverse((o) => {
+      if (o.isMesh) {
+        meshes++;
+        materials.add(o.material);
+      }
+    });
+    return {
+      ...renderer.info.memory,
+      programs: renderer.info.programs.length,
+      meshes,
+      materials: materials.size,
+      actions: rig.mixer.stats.actions.total,
+      bindings: rig.mixer.stats.bindings.total,
+    };
+  }
+  const pending = () => {
+    apply(rig, "short", pink, "LOW");
+    const fallbackTriangles = active(rig, "short").geometry.index.count / 3;
+    ensure(fallbackTriangles > 500, "Expected source geometry while simplifier loads");
+    draw();
+    const ids = ["salon-waterfall", "salon-rose", "buzz", same, other, "salon-forest"];
+    for (const id of ids) {
+      apply(rig, id);
+      active(rig, id);
+    }
+    draw();
+    return { fallbackTriangles, swapsBeforeResolve: ids.length, last: ids.at(-1) };
+  };
+  const resolved = async (fail) => {
+    const peer = make();
+    rig.scene.position.x = -0.74;
+    apply(peer, "short", blue, "LOW");
+    let count;
+    for (let i = 0; i < 120; i++) {
+      await frame();
+      rig.updateHair(1 / 60, 0, "HIGH");
+      active(rig, "salon-forest");
+      peer.updateHair(1 / 60, 0, "LOW");
+      count = active(peer, "short").geometry.index.count / 3;
+      if (fail ? i >= 4 : count <= 500) break;
+    }
+    ensure(fail ? count > 500 : count <= 500, "Incorrect LOD fallback");
+    draw();
+    dispose(peer);
+    return { selectedAfterResolve: active(rig, "salon-forest").name, lowTriangles: count };
+  };
+  const checkShared = () => {
+    const peer = make();
+    apply(rig, same, pink);
+    apply(peer, other, blue);
+    draw();
+    const first = active(rig, same),
+      second = active(peer, other);
+    const buffer = first.geometry;
+    ensure(
+      first.geometry === second.geometry && first.material.map === second.material.map,
+      "R003 not shared",
+    );
+    ensure(
+      first.material !== second.material &&
+        first.material.color.getHexString() === pink.slice(1) &&
+        second.material.color.getHexString() === blue.slice(1),
+      "Leaked dye",
+    );
+    ensure(first.morphTargetInfluences !== second.morphTargetInfluences, "Leaked weights");
+    let disposed = 0;
+    buffer.addEventListener("dispose", () => disposed++);
+    apply(rig, same, "#debb75");
+    rig.updateHair(1 / 60, 7.4, "HIGH");
+    ensure(
+      first.morphTargetInfluences.some((v) => v !== 0) &&
+        second.morphTargetInfluences.every((v) => v === 0),
+      "Coupled spring",
+    );
+    rig.scene.position.x += 8;
+    rig.updateHair(1 / 60, 0, "HIGH");
+    ensure(
+      first.morphTargetInfluences.every((v) => v === 0),
+      "Teleport impulse",
+    );
+    rig.scene.position.x = -0.74;
+    rig.updateHair(1 / 60, 7.4, "HIGH");
+    rig.updateHair(2, 0, "HIGH");
+    ensure(
+      first.morphTargetInfluences.every((v) => v === 0),
+      "Pause impulse",
+    );
+    apply(rig, same, pink, "HIGH", true);
+    active(rig, same, true);
+    ensure(first.geometry !== buffer && second.geometry === buffer, "Hat changed both rigs");
+    apply(rig, same);
+    ensure(first.geometry === buffer, "Hat removal changed cut");
+    for (const { id } of SALON_STYLES.slice(0, 20)) apply(rig, id);
+    ensure(
+      !disposed && second.material.color.getHexString() === blue.slice(1),
+      "Active peer lost its dye or geometry",
+    );
+    apply(rig, same);
+    dispose(peer);
+    draw();
+    ensure(
+      !disposed && active(rig, same).geometry === buffer,
+      "Peer disposal released a live buffer",
+    );
+    rig.scene.position.x = 0;
+    for (const { id } of SALON_STYLES.filter((s) => s.id !== same && s.id !== other).slice(0, 20))
+      apply(rig, id);
+    ensure(disposed === 1, "Unused R003 buffer was not evicted exactly once");
+    return {
+      styles: [same, other],
+      dyes: [pink, blue],
+      geometryShared: true,
+      independentMotion: true,
+      hatRestored: true,
+      teleportReset: true,
+      pauseReset: true,
+      releasedAfterLastUse: disposed,
+    };
+  };
+  const timing = (x) => {
+    x.sort((a, b) => a - b);
+    return [0.5, 0.95, 0.99, 1].map((q) => +x[Math.ceil(x.length * q) - 1].toFixed(3));
+  };
+  function repeat() {
+    // Previously unseen styles, below the 12 idle geometry limit. Confirm
+    // object identity on every hit even when the dye changes.
+    const ids = "visor crest center aqua mint lilac quiff plum"
+      .split(" ")
+      .map((id) => "salon-" + id);
+    const buffers = new Map();
+    const cold = [],
+      cached = [];
+    for (let i = 0; i <= 4; ++i) {
+      for (const id of ids) {
+        const elapsed = apply(rig, id, i % 2 ? blue : pink);
+        const { geometry } = active(rig, id);
+        if (i === 0) {
+          cold.push(elapsed);
+          buffers.set(id, geometry);
+        } else {
+          cached.push(elapsed);
+          ensure(buffers.get(id) === geometry, "Recent style was rebuilt " + id);
+        }
+        draw();
+      }
+      gl.finish();
+    }
+    return {
+      ids,
+      cold: cold.length,
+      cached: cached.length,
+      coldApplyMsP50P95P99Max: timing(cold),
+      cachedApplyMsP50P95P99Max: timing(cached),
+    };
+  }
+  async function round() {
+    const selection = [
+      "short",
+      "salon-waterfall",
+      "salon-rose",
+      "braids",
+      same,
+      other,
+      "salon-oasis",
+      "cap",
+      "hijab",
+      ...catalog.map((s) => s.id),
+    ];
+    const timings = [],
+      drawMs = [];
+    let peak = 0;
+    const start = performance.now();
+    for (const [i, id] of selection.entries()) {
+      const shade = i % 2 ? blue : pink;
+      const brim = i % 7 === 3 && id !== "cap" && id !== "hijab";
+      timings.push(apply(rig, id, shade, ["HIGH", "MEDIUM", "LOW"][i % 3], brim));
+      const cut = active(rig, id, brim);
+      if (id.startsWith("salon-"))
+        ensure(cut.material.color.getHexString() === shade.slice(1), "Stale dye " + id);
+      const before = performance.now();
+      draw();
+      drawMs.push(performance.now() - before);
+      peak = Math.max(peak, performance.memory?.usedJSHeapSize ?? 0);
+      if (i % 12 === 11) await frame();
+    }
+    gl.finish();
+    ensure(!gl.isContextLost() && gl.getError() === gl.NO_ERROR, "WebGL error");
+    return {
+      swaps: selection.length,
+      unique: new Set(selection).size,
+      last: selection.at(-1),
+      totalMs: +(performance.now() - start).toFixed(2),
+      peakHeapBytes: peak,
+      applyMsP50P95P99Max: timing(timings),
+      submitMsP50P95P99Max: timing(drawMs),
+    };
+  }
+  const reopen = () => {
+    apply(rig, other, blue);
+    const live = active(rig, other);
+    const samples = [];
+    for (let i = 0; i < 5; i++) {
+      const preview = make();
+      apply(preview, same);
+      ensure(active(preview, same).geometry === live.geometry, "Preview duplicated geometry");
+      draw();
+      dispose(preview);
+      draw();
+      ensure(
+        active(rig, other) === live && live.material.color.getHexString() === blue.slice(1),
+        "Preview changed player",
+      );
+      samples.push(snapshot());
+    }
+    return samples;
+  };
+  return { pending, resolved, repeat, checkShared, round, snapshot, reopen };
+})();

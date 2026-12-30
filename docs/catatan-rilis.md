@@ -2,6 +2,91 @@
 
 ## 30 Desember 2026
 
+### Karakter lokal
+
+- Game-New: Kamu bisa mencoba Aether di dunia permainan lewat **Handphone → Pengaturan → Karakter lokal**.
+- Game-Fix: Posisi tangan dan kaki Aether mengikuti kendaraan, dan posisi duduknya lebih dekat ke pelana pet.
+
+Pilih **Aether** untuk mencobanya. Hanya kamu yang melihat perubahan ini. Pilihan tersimpan di perambanmu. Pilih **Bawaan** untuk kembali ke karakter profil dan melihat rambut yang kamu pakai.
+
+### Rambut dan alis
+
+- Game-Fix: Rambut kini lebih halus di pelipis dan tengkuk, dan warna alis tetap sama saat rambut diwarnai.
+
+Buka **Lemari → Rambut**, coba warna terang, lalu putar karakter untuk melihat arah sisiran dan ujung rambut. Gaya yang sudah kamu miliki tetap tersedia.
+
+### Wajah dan rambut karakter
+
+- Game-Fix: Mata kini lebih bulat, pipi dan dagu lebih lembut, dan rambut mengikuti bentuk kepala saat karakter menoleh.
+
+Buka **Lemari** dan putar karakter untuk melihat poni, ikatan dan bagian tengkuk. Coba berjalan lalu berhenti untuk melihat ujung rambut ikut bergerak. Gaya, warna dan barang yang kamu miliki tetap tersimpan.
+
+### Koleksi rambut Toko
+
+- Game-Fix: Bentuk dan warna awal 36 gaya rambut diperbarui, termasuk kepang, kuncir, bob, ikal, dan jambul.
+
+Buka **Toko → Gaya rambut** dan putar karakter untuk melihat bagian samping dan belakang. Gaya yang sudah kamu miliki tetap ada di Lemari. Warna pilihanmu tetap tersimpan.
+
+### Set Anak Hutan
+
+- Game-New: Set Anak Hutan hadir dengan mahkota mawar, rambut merah muda, Tatapan Embun, dan gaun berlapis.
+
+Buka **Toko → Set outfit → Set Anak Hutan**. Geser karakter untuk melihat bagian belakangnya. Paket Epik seharga Rp69.000 ini berisi tujuh bagian dalam enam ikon. Ikon gaun mencakup atasan dan rok yang bisa dipakai terpisah di Lemari. Rambut Kuncup Anak Hutan juga tersedia di **Toko → Gaya rambut**.
+
+### Gerak rambut di seluruh koleksi
+
+- Game-Fix: Poni, bob, ikal, cepol, dan kepang kini mengikuti bentuk dan gerakan kepala dengan lebih alami.
+
+Coba **Toko → Gaya rambut** atau buka **Lemari** untuk memilih rambut yang kamu miliki. Saat karakter menoleh, ujung rambut panjang menyusul dan kembali tenang. Ikatan tetap rapi, sementara rambut cepak mengikuti kepala. Pilihan bawaan dan lipatan hijab juga sudah dirapikan.
+
+### Gaya rambut dan gerak karakter
+
+- Game-Fix: Jambul Rapi, Perm Tengah, Bob Jepit Merah, Kribo, dan Kuncir Beri kini lebih lembut dan mengikuti bentuk kepala.
+- Game-New: Karakter di pratinjau Toko dan Lemari kini sesekali melirik, menoleh, dan menggerakkan tangan saat berdiri santai.
+
+Buka **Toko → Gaya rambut** dan coba Kuncir Beri. Saat karakter menoleh, ujung kuncir menyusul lalu kembali tenang. Coba juga Jambul Rapi untuk melihat sapuan rambut yang tetap rapi saat bergerak. Warna dan gaya yang sudah kamu miliki tetap tersimpan.
+
+### Rambut Oasis dan gaya rambut terikat
+
+- Game-Fix: Rambut di antara dua kuncir Oasis kini mengikuti lengkung kepala hingga tengkuk. Bagian belakang cepol, kepang, bob, dan rambut ikal juga lebih rapi.
+
+Buka **Toko → Set outfit → Oasis Fantasi · Rambut & Ekspresi** dan putar karakter. Kedua kuncir tetap panjang dan bagian tengahnya berhenti di atas leher. Perbaikan ini juga berlaku untuk gaya yang sudah kamu miliki.
+
+### Gloomy Teenager dan Oasis Fantasi
+
+- Game-New: Coba Paket Gloomy Teenager dan Set Oasis Fantasi beserta rambut dan ekspresi barunya di Toko.
+
+Buka **Toko → Set outfit**, pilih paket lalu ketuk ikon untuk melihat nama tiap bagian. Paket Gloomy Teenager seharga Rp49.000 dan Oasis Fantasi lengkap Rp79.000. Di sebelah kiri karakter, kamu juga bisa memilih rambut dan ekspresi Oasis seharga Rp49.000 atau busananya saja Rp40.000.
+
+Gunakan Kas usaha atau Tabungan modal sesuai saldo yang tampil. Setelah membeli, ketuk **Pakai → Sesuaikan → Simpan**. Tiap bagian bisa dipadukan dengan koleksi lain di Lemari.
+
+### Bentuk khas setiap gaya rambut
+
+- Game-Fix: Arah poni, panjang bob, bentuk kuncir, dan ujung jambul kembali mengikuti ciri tiap potongan rambut.
+
+Buka **Toko → Gaya rambut** dan putar karakter untuk melihat belahan Bob Tinta, poni miring, atau lengkungan Jambul Tinggi. Gaya yang sudah kamu beli tetap tersedia di Lemari dengan warna pilihanmu.
+
+### Potongan rambut lebih menyatu
+
+- Game-Fix: Poni, belahan, dan sisi rambut kini menyatu lebih rapi pada 78 gaya di Toko.
+
+Coba Perm Tengah, Kribo, atau Bob Jepit Merah di **Toko → Gaya rambut**. Putar karakter untuk melihat bentuknya dari samping dan belakang. Harga dan koleksi di Lemari tetap sama.
+
+### Tampilan rambut
+
+- Game-Fix: Seluruh 78 gaya rambut Toko kini memiliki lapisan yang lebih lembut, warna yang mengikuti arah sisiran, dan gerak ujung rambut yang menyesuaikan langkah.
+
+Buka **Toko → Gaya rambut** lalu ketuk kaca pembesar dan geser karakter untuk melihat detail dari berbagai sisi. Gaya yang sudah dibeli tetap tersedia di Lemari.
+
+### Gaya rambut di Toko
+
+- Game-New: Coba 78 gaya rambut baru di Toko dengan pilihan tier Biasa, Unik, Langka, dan Epik.
+- Game-Fix: Menu Penampilan kini bisa dibuka dari Profil tanpa menutup layar permainan.
+
+Buka **Toko → Gaya rambut**, lalu ketuk potongan yang kamu suka. Geser karakter untuk memutar atau ketuk kaca pembesar untuk melihat poni dan ikatan dari dekat. Topi dilepas saat kamu mencoba rambut dan bisa dipasang lagi lewat Lemari.
+
+Mencoba rambut gratis. Harga mulai Rp45.000 hingga Rp395.000 dari Kas usaha atau Tabungan modal jika kamu belum punya warung. Setelah membeli, ketuk **Pakai**, lalu buka **Sesuaikan → Simpan**. Kamu juga bisa memilihnya lagi di **Penampilan → Rambut** dan mengganti warnanya di **Warna**.
+
 ### Kabar kurir
 
 - Game-Fix: Popup izin berangkat dan kabar pengantaran kini lebih kecil agar tidak menghalangi pandangan saat bermain.

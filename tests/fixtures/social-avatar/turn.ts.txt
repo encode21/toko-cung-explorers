@@ -1,0 +1,87 @@
+// Included only for the QA fixture. Camera orientation follows the local Head axes.
+window.turn = ({ id, colors, matte }) => {
+  const bare = id === "bare",
+    hair = bare ? "short" : id;
+  rig.apply(
+    normalizeExplorer({
+      ...DEFAULT_EXPLORER,
+      age: "adult",
+      gender: "female",
+      top: "tshirt",
+      bottom: "shorts",
+      headwear: id === "cap" ? "explorer-cap" : "none",
+      back: "none",
+      colors: { ...DEFAULT_EXPLORER.colors, hair: colors?.hair || "#5d3627", skin: "#f0c59e" },
+    }),
+    false,
+    { hair, expression: "smile" },
+  );
+  rig.updateProportions("Idle");
+  rig.updateHair(0, 0, "HIGH");
+  scene.updateMatrixWorld(true);
+  const active = [];
+  rig.scene.traverseVisible((k) => {
+    if (k.userData.hairStyle) active.push(k);
+  });
+  if (active.length !== 1) throw new Error(id + " missing or duplicate");
+  active[0].visible = !bare;
+  const saved = new Map();
+  if (matte && !bare)
+    active[0].traverseVisible((part) => {
+      if (part.isMesh) {
+        saved.set(part, part.material);
+        part.material = clay;
+      }
+    });
+  const slug = id.replace("salon-", "");
+  const long =
+    "forest kitsch vanilla iris aqua waterfall waves hime sidetail ponytail twintails braids oasis punk vixen sport brush scarlet"
+      .split(" ")
+      .includes(slug);
+  const tall = "plum visor bat sun topknot quiff hedgehog peach samurai hawk cocoa"
+    .split(" ")
+    .includes(slug);
+  const wide = "spiral cornrows blush sprout".split(" ").includes(slug);
+  const size = slug === "antenna" ? 1.78 : long ? 1.79 : wide ? 1.62 : tall ? 1.43 : 1.39;
+  const top =
+    slug === "antenna"
+      ? 1.28
+      : slug === "brush"
+        ? 1.0
+        : slug === "oasis"
+          ? 0.756
+          : long
+            ? 0.867
+            : tall
+              ? 0.91
+              : 0.81;
+  const scale = head.getWorldScale(new T.Vector3()).x;
+  const side = (size * scale) / 2;
+  const lens = new T.OrthographicCamera(-side, side, side, -side, 0.01, 10);
+  const quat = head.getWorldQuaternion(new T.Quaternion());
+  const stats = { hair: active[0].userData.hairStyle, scale, top, size };
+  renderer.setScissorTest(false);
+  renderer.setClearColor("#ad9189");
+  renderer.clear();
+  renderer.setScissorTest(true);
+  for (const [j, deg] of [0, 180, 90, 270, 45, 0].entries()) {
+    const pitch = j === 5 ? Math.PI / 2 : 0;
+    const mid = head.localToWorld(new T.Vector3(0, pitch ? 0.1 : top - size / 2, 0));
+    const rot = quat
+      .clone()
+      .multiply(
+        new T.Quaternion().setFromEuler(new T.Euler(-pitch, (deg * Math.PI) / 180, 0, "YXZ")),
+      );
+    lens.quaternion.copy(rot);
+    lens.position.copy(mid).add(new T.Vector3(0, 0, 4).applyQuaternion(rot));
+    key.position.copy(mid).add(new T.Vector3(1.6, 3, 4).applyQuaternion(rot));
+    const w = innerWidth / 3,
+      x = (j % 3) * w,
+      y = j < 3 ? w : 0;
+    renderer.setViewport(x, y, w, w);
+    renderer.setScissor(x, y, w, w);
+    renderer.render(scene, lens);
+  }
+  saved.forEach((m, part) => (part.material = m));
+  return { image: renderer.domElement.toDataURL().split(",")[1], stats };
+};

@@ -1,4 +1,4 @@
-import type { AvatarConfig } from "@/identity/avatar";
+import { simplifiedHair, type AvatarConfig } from "@/identity/avatar";
 
 /** Potret CSS ringan untuk kartu profil; preview 3D penuh ada di Character Designer. */
 export function AvatarPortrait({
@@ -35,8 +35,8 @@ export function AvatarPortrait({
         style={{ backgroundColor: avatar.skin }}
       >
         <HairPreview
-          style={koko ? "buns" : avatar.hair}
-          color={koko ? "#191b23" : avatar.hairColor}
+          style={koko ? "buns" : simplifiedHair(avatar.hair)}
+          color={koko ? "#191b23" : (avatar.explorer?.colors.hair ?? avatar.hairColor)}
         />
         <span
           className={`absolute top-[47%] left-[26%] w-[8%] rounded-full bg-foreground ${calm ? "h-[3%]" : "aspect-square"}`}

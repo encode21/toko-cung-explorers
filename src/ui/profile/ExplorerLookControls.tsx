@@ -5,23 +5,29 @@ import {
   EXPLORER_GENDERS,
   EXPLORER_AGES,
   EXPLORER_BUILDS,
-  equipExplorer,
   type ExplorerAppearance,
 } from "@/identity/explorer";
-import { CROWN_HATS } from "@/identity/wardrobe";
+import type { WardrobeItem } from "@/identity/wardrobe";
+import { CATALOG_TIERS } from "@/ui/game-ui/catalog-tiers";
 import { ExplorerLookIcon } from "./ExplorerLookIcon";
 
 export function ExplorerLookControls({
   avatar,
   appearance,
   onAppearance,
-  onIdentity,
+  onHair,
+  onExpression,
+  ownedHair,
+  ownedExpressions,
   children,
 }: {
   avatar: AvatarConfig;
   appearance: ExplorerAppearance;
   onAppearance: (value: ExplorerAppearance) => void;
-  onIdentity: <K extends "hair" | "expression">(key: K, value: AvatarConfig[K]) => void;
+  onHair: (id: AvatarConfig["hair"]) => void;
+  onExpression: (id: AvatarConfig["expression"]) => void;
+  ownedHair: WardrobeItem[];
+  ownedExpressions: WardrobeItem[];
   children: ReactNode;
 }) {
   const [tab, setTab] = useState<"body" | "hair" | "face" | "colors">("body");
@@ -87,16 +93,21 @@ export function ExplorerLookControls({
           )}
           {tab === "hair" && (
             <>
+              {ownedHair.length > 0 && (
+                <LookChoice
+                  label="Koleksi dari Toko"
+                  value={avatar.hair}
+                  options={ownedHair}
+                  art={(id) => <img src={`/assets/wardrobe/${id}.png`} alt="" loading="lazy" />}
+                  onChange={(id) => onHair(id as AvatarConfig["hair"])}
+                />
+              )}
               <LookChoice
                 label="Gaya rambut"
                 value={avatar.hair === "cap" ? "short" : avatar.hair}
                 options={HAIR_STYLES.filter((item) => item.id !== "cap")}
                 art={(id) => icon("hair", id)}
-                onChange={(value) => {
-                  onIdentity("hair", value);
-                  if (CROWN_HATS.includes(appearance.headwear))
-                    onAppearance(equipExplorer(appearance, "headwear", "none"));
-                }}
+                onChange={onHair}
               />
               <p>Memilih rambut melepas topi. Pakai kembali topimu lewat Lemari.</p>
             </>
@@ -105,9 +116,21 @@ export function ExplorerLookControls({
             <LookChoice
               label="Ekspresi wajah"
               value={avatar.expression}
-              options={EXPRESSIONS}
-              art={(id) => icon("face", id)}
-              onChange={(value) => onIdentity("expression", value)}
+              options={[
+                ...EXPRESSIONS,
+                ...ownedExpressions.map((item) => ({
+                  id: item.id as AvatarConfig["expression"],
+                  label: item.label,
+                })),
+              ]}
+              art={(id) =>
+                id.startsWith("face-") ? (
+                  <img src={`/assets/wardrobe/${id}.png`} alt="" />
+                ) : (
+                  icon("face", id)
+                )
+              }
+              onChange={onExpression}
             />
           )}
         </div>
@@ -124,7 +147,7 @@ function LookChoice<T extends string>({
 }: {
   label: string;
   value: T;
-  options: readonly { id: T; label: string }[];
+  options: readonly { id: T; label: string; tier?: WardrobeItem["tier"] }[];
   onChange: (value: T) => void;
   art?: (id: T) => ReactNode;
 }) {
@@ -137,10 +160,11 @@ function LookChoice<T extends string>({
             type="button"
             key={option.id}
             aria-pressed={value === option.id}
+            aria-description={option.tier && CATALOG_TIERS[option.tier]}
             onClick={() => onChange(option.id)}
           >
             {art && (
-              <span className="explorer-look-art">
+              <span className="explorer-look-art" data-tier={option.tier}>
                 {art(option.id)}
                 {value === option.id && <Check className="explorer-look-check" aria-hidden />}
               </span>

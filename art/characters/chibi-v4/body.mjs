@@ -1,3 +1,8 @@
+import { forest } from "./forest.mjs";
+import { forestFlowers } from "./forest-crown.mjs";
+import { gloomy } from "./gloomy.mjs";
+import { oasis } from "./oasis.mjs";
+import { oasisVeil } from "./oasis-veil.mjs";
 import * as T from "three";
 export function bakedGeometry({ vertices, indices, colors, uv }) {
   const geometry = new T.BufferGeometry()
@@ -307,5 +312,11 @@ export function dress(scene, materials, body, hand) {
       }
     }
   }
+  const kit = { scene, materials, find, skin, garment, bone, spine, joints, legWeights };
+  gloomy(kit);
+  oasis(kit);
+  oasisVeil(kit);
+  forest(kit);
+  forestFlowers(kit);
   return feet;
 }

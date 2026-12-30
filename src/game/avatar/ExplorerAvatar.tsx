@@ -7,7 +7,8 @@ import { createRidePose } from "./ride-pose";
 import { useRenderBudget } from "../engine/AdaptiveQuality";
 import { LOW_QUALITY } from "../engine/quality";
 import { useGameSettings } from "@/state/game-settings";
-import { hairTier } from "./hair-motion";
+import { hairTier, hasFittedMotion } from "./hair-motion";
+import { wardrobeIdle } from "./wardrobe-idle";
 import { carBoardingPose, riderSeat } from "../vehicles/runtime";
 import { isRideAnimation } from "./ride-clips";
 import { isFlightAnimation } from "./flight-clips";
@@ -48,6 +49,7 @@ export function ExplorerAvatar({
   animation,
   groundToWorld,
   previewTrail = false,
+  wardrobePreview = false,
   silhouette,
   dancePlayerId,
   dance: choreography,
@@ -59,6 +61,17 @@ export function ExplorerAvatar({
     return mascot ? base.map((clip) => mascotClip(clip, mascot)) : base;
   }, [asset, mascot]);
   const rig = useMemo(() => createExplorerRig(asset.scene, clips), [asset, clips]);
+  const fitted = hasFittedMotion(avatar?.hair ?? "short");
+  const preview = useMemo(() => {
+    const idle = wardrobePreview && rig.actions.get("Idle");
+    if (!idle) return;
+    return {
+      clip: wardrobeIdle(idle.getClip(), rig.scene),
+      reduced: globalThis.matchMedia?.("(prefers-reduced-motion: reduce)"),
+    };
+  }, [wardrobePreview, rig]);
+  const hidden = useRef(false);
+  const lastHair = useRef<ReturnType<typeof hairTier> | undefined>(undefined);
   const selfiePose = useMemo(() => createSelfiePose(rig.scene), [rig]);
   const ridePose = useMemo(() => createRidePose(rig.scene, EXPLORER_SCALE), [rig]);
   const root = useRef<T.Group>(null),
@@ -75,6 +88,7 @@ export function ExplorerAvatar({
     rig.apply(avatar?.explorer ?? DEFAULT_EXPLORER, silhouette, {
       hair: avatar?.hair ?? "short",
       expression: avatar?.expression ?? "smile",
+      ...(avatar?.browColor && { browColor: avatar.browColor }),
       ...(mascot && { mascot }),
       ...(avatar?.uniform && { uniform: avatar.uniform }),
     });
@@ -82,6 +96,7 @@ export function ExplorerAvatar({
     rig,
     avatar?.explorer,
     avatar?.hair,
+    avatar?.browColor,
     avatar?.expression,
     avatar?.uniform,
     silhouette,
@@ -116,8 +131,11 @@ export function ExplorerAvatar({
       rig.mixer.uncacheRoot(rig.scene);
     };
   }, [rig, clips]);
-  useFrame(({ camera }, delta) => {
-    if (remoteGroup && !remoteGroup.current?.visible) return;
+  useFrame(({ camera, gl }, delta) => {
+    if (remoteGroup && !remoteGroup.current?.visible) {
+      hidden.current = true;
+      return;
+    }
     selfiePose.restore();
     ridePose.restore();
     const dt = Math.min(delta, 0.1);
@@ -143,12 +161,15 @@ export function ExplorerAvatar({
           ? requested
           : locomotion;
     root.current?.getWorldPosition(world);
+    const freeze = preview && name === "Idle" && preview.reduced?.matches;
     const next =
-      requested === "LieDown" && onLounger(world.x, world.y, world.z)
-        ? rig.mixer.clipAction(loungeClip(true))
-        : (jumpWithCarryPose(rig, name, holdingFish) ??
-          rig.actions.get(mealClip(name)) ??
-          rig.actions.get(locomotion)!);
+      preview && name === "Idle" && !freeze
+        ? rig.mixer.clipAction(preview.clip)
+        : requested === "LieDown" && onLounger(world.x, world.y, world.z)
+          ? rig.mixer.clipAction(loungeClip(true))
+          : (jumpWithCarryPose(rig, name, holdingFish) ??
+            rig.actions.get(mealClip(name)) ??
+            rig.actions.get(locomotion)!);
     if (active.current !== next) {
       const previousName = active.current?.getClip().name;
       let strideTime =
@@ -183,6 +204,8 @@ export function ExplorerAvatar({
     next.timeScale = T.MathUtils.damp(next.timeScale, cadence, 10, dt);
     if (dance)
       next.time = Math.max(0, (clubNow() - dance.startedAt) / 1000) % next.getClip().duration;
+    // Reduced motion uses the exact idle phase of the thumbnail renderer.
+    if (freeze) next.time = 0.2 - dt;
     rig.mixer.update(dt);
     rig.updateProportions(name);
     updateDrinkCup(rig.cup, rig.scene, name, next.time, true);
@@ -199,14 +222,30 @@ export function ExplorerAvatar({
     if (selfieCamera) selfiePose.apply();
     sportPose?.(rig.scene);
     const distanceSq = world.distanceToSquared(camera.position);
+    const lensHeight = gl?.domElement?.height;
+    // The adult and child share a projected skull height of about 0.46 m.
+    const pixels = lensHeight
+      ? (0.23 * lensHeight * camera.projectionMatrix.elements[5]!) /
+        ((camera as T.PerspectiveCamera).isPerspectiveCamera
+          ? Math.sqrt(Math.max(0.01, distanceSq))
+          : 1)
+      : undefined;
     const tier = hairTier(
       useGameSettings.getState().graphics,
       useRenderBudget.getState(),
       LOW_QUALITY,
       capablePhone,
       distanceSq,
+      pixels,
+      lastHair.current,
     );
-    rig.updateHair?.(dt, velocity.current, tier);
+    // Keep the shop and dressing mirror on the close-up cut. In-world players
+    // switch to the game mesh outside conversation distance.
+    const hairDetail = previewTrail || wardrobePreview ? "HIGH" : tier;
+    lastHair.current = hairDetail;
+    const resetHair = freeze || (fitted && (hidden.current || delta > 0.12));
+    hidden.current = false;
+    rig.updateHair?.(resetHair ? 0 : dt, velocity.current, hairDetail);
     const stepping = distanceSq <= 14 ** 2 && /^(Carry)?(Walk|Run)$/.test(name);
     if (placement.current) {
       const grounded =

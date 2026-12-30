@@ -1,0 +1,77 @@
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+import { test } from "node:test";
+
+test("the shared game offers only Aether, keeps the choice on this device and restores Bawaan", async () => {
+  const key = "toko-cung-local-avatar";
+  const saved = new Map([[key, "oguri"]]);
+  const location = new URL(
+    "https://example.invalid/world?karakter=valeriy&oguri=1&world=1",
+  );
+  globalThis.window = {
+    location,
+    localStorage: {
+      getItem: (k) => saved.get(k) ?? null,
+      setItem: (k, v) => saved.set(k, v),
+      removeItem: (k) => saved.delete(k),
+    },
+    history: {
+      replaceState: (_, __, url) => (location.href = url.href),
+    },
+  };
+  try {
+    const { localAvatarOptions, useLocalAvatar, selectLocalAvatar } =
+      await import("../src/state/local-avatar.ts");
+    assert.deepEqual(localAvatarOptions, [
+      [null, "Bawaan"],
+      ["aether", "Aether"],
+    ]);
+    assert.equal(useLocalAvatar.getState(), null);
+    selectLocalAvatar("valeriy");
+    assert.equal(useLocalAvatar.getState(), null);
+    selectLocalAvatar("aether");
+    assert.equal(useLocalAvatar.getState(), "aether");
+    assert.equal(saved.get(key), "aether");
+    assert.equal(location.search, "?world=1");
+    selectLocalAvatar(null);
+    assert.equal(useLocalAvatar.getState(), null);
+    assert.equal(saved.has(key), false);
+  } finally {
+    delete globalThis.window;
+  }
+});
+
+test("Aether ships with embedded textures, action clips and ride attachment points", async () => {
+  const path = new URL(
+    "../public/assets/characters/aether-v1.glb",
+    import.meta.url,
+  );
+  const bytes = await readFile(path);
+  assert.equal(bytes.toString("ascii", 0, 4), "glTF");
+  assert.equal(bytes.readUInt32LE(8), bytes.length);
+  const doc = JSON.parse(
+    bytes.toString("utf8", 20, 20 + bytes.readUInt32LE(12)),
+  );
+  assert.ok(
+    doc.images.length && doc.images.every((image) => image.bufferView != null),
+  );
+  const nodes = new Set(doc.nodes.map((node) => node.name));
+  for (const name of ["AetherGripL", "AetherGripR", "AetherMouth"])
+    assert.ok(nodes.has(name), name);
+  const actions = new Set(
+    doc.animations.filter((clip) => clip.channels.length).map((c) => c.name),
+  );
+  assert.ok(actions.size >= 52);
+  for (const action of [
+    "Idle",
+    "Walk",
+    "Run",
+    "Jump",
+    "RideDrive",
+    "RidePassenger",
+    "RideBike",
+    "RideMount",
+  ]) {
+    assert.ok(actions.has(action), action);
+  }
+});

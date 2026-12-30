@@ -1,4 +1,5 @@
 /** @jsxImportSource @/game/jsx */
+import type { LocalAvatar } from "@/state/local-avatar";
 import { loungeClip } from "./lounge-clip";
 import { onLounger } from "../seribu/sunbeds";
 import { createRidePose } from "./ride-pose";
@@ -9,13 +10,29 @@ import { createSelfiePose } from "@/game/photo/selfie-pose";
 import { createPiggybackClip } from "./piggyback-clip";
 import { createSwimClips, isSwimAnimation } from "./swim-clips";
 import { createRunClip } from "./run-clips";
-import { Component, Suspense, useEffect, useMemo, useRef, type ReactNode } from "react";
+import {
+  Component,
+  lazy,
+  Suspense,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  type ReactNode,
+} from "react";
 import { useFrame } from "@react-three/fiber";
 import { LoadingAsset } from "@/game/engine/arrival-assets";
 import { useGLTF } from "@react-three/drei";
 import { clone } from "three/addons/utils/SkeletonUtils.js";
 import * as T from "three";
-import { DEFAULT_AVATAR, OUTFIT_UNIFORM, type AvatarConfig } from "@/identity/avatar";
+import {
+  DEFAULT_AVATAR,
+  DEFAULT_BROW_COLOR,
+  OUTFIT_UNIFORM,
+  simplifiedHair,
+  type AvatarConfig,
+} from "@/identity/avatar";
+import { avatarMaterial } from "./avatar-material";
 import { createAvatarSource, type AvatarAnimation } from "./avatar-source";
 import { resolveAppearance, cosmeticMeshes } from "@/identity/cosmetics";
 import { mealClip } from "./meal";
@@ -57,6 +74,7 @@ const LOCO_BLEND_LOCK = 0.18;
 
 export interface AvatarV2Props {
   playerAvatar?: boolean;
+  localTrial?: LocalAvatar | null;
   kalderaId?: string | undefined;
   holdingFish?: () => boolean;
   remoteGroup?: { current: T.Group | null };
@@ -76,6 +94,7 @@ export interface AvatarV2Props {
   groundToWorld?: boolean;
   contactShadow?: boolean;
   previewTrail?: boolean;
+  wardrobePreview?: boolean;
   dancePlayerId?: string;
   /** Scripted choreography for event instructors. */
   dance?: DanceState;
@@ -101,8 +120,16 @@ function Loaded(props: AvatarV2Props) {
   const asset = useGLTF(props.modelUrl ?? BASE_AVATAR_URL);
   return <Rig {...props} asset={asset} />;
 }
+const LocalAvatarTrial = lazy(() => import("./LocalAvatarTrial"));
+
 /** Controller-independent feet-origin renderer. Never scales the canonical player root. */
 export function BaseAvatarV2(props: AvatarV2Props) {
+  const regular =
+    props.playerAvatar && !props.character && !props.modelUrl ? (
+      <ExplorerAvatar {...props} />
+    ) : (
+      <Loaded {...props} />
+    );
   return (
     <>
       {props.fallback ? (
@@ -110,10 +137,14 @@ export function BaseAvatarV2(props: AvatarV2Props) {
       ) : (
         <AssetBoundary key={props.modelUrl ?? BASE_AVATAR_URL} fallback={<Fallback {...props} />}>
           <Suspense fallback={<LoadingAsset />}>
-            {props.playerAvatar && !props.character && !props.modelUrl ? (
-              <ExplorerAvatar {...props} />
+            {props.playerAvatar && props.localTrial ? (
+              <AssetBoundary key={props.localTrial} fallback={regular}>
+                <Suspense fallback={regular}>
+                  <LocalAvatarTrial {...props} localTrial={props.localTrial} />
+                </Suspense>
+              </AssetBoundary>
             ) : (
-              <Loaded {...props} />
+              regular
             )}
           </Suspense>
         </AssetBoundary>
@@ -147,6 +178,7 @@ function Rig({
 }: AvatarV2Props & { asset: { scene: T.Group; animations: T.AnimationClip[] } }) {
   const avatar = useMemo(() => resolveAppearance(config), [config]);
   // Legacy V2 has only the original hair meshes.
+  const basicHair = simplifiedHair(avatar.hair);
   const legacyHair =
     (
       {
@@ -160,7 +192,7 @@ function Rig({
         topknot: "buns",
         sidetail: "ponytail",
       } as Record<string, string>
-    )[avatar.hair] ?? avatar.hair;
+    )[basicHair] ?? basicHair;
   const equippedMeshes = useMemo(() => cosmeticMeshes(config), [config]);
   const supportsDance = !!(dancePlayerId || choreography);
   const rig = useMemo(() => {
@@ -170,9 +202,7 @@ function Rig({
     let skeleton: T.Skeleton | undefined;
     scene.traverse((o) => {
       if (!(o instanceof T.SkinnedMesh)) return;
-      const original = o.material as T.MeshStandardMaterial;
-      if (!materials.has(original.name)) materials.set(original.name, original.clone());
-      o.material = materials.get(original.name)!;
+      o.material = avatarMaterial(materials, o);
       skeleton ??= o.skeleton;
       o.skeleton = skeleton;
       o.castShadow = true;
@@ -249,7 +279,7 @@ function Rig({
   const vertex = useMemo(() => new T.Vector3(), []);
   const root = useRef<T.Group>(null);
   const placement = useRef<T.Group>(null);
-  useEffect(() => {
+  useLayoutEffect(() => {
     const koko = character === "koko-cung";
     const colors: Record<string, string> = {
       Skin: avatar.skin,
@@ -260,7 +290,8 @@ function Rig({
           : (OUTFIT_UNIFORM[avatar.outfit] ?? avatar.outfitColor),
       Bottom: avatar.pantsColor ?? "#334454",
       Shoes: avatar.shoesColor ?? "#303c49",
-      Hair: koko ? "#241c19" : avatar.hairColor,
+      brows: avatar.browColor ?? DEFAULT_BROW_COLOR,
+      Hair: koko ? "#241c19" : (avatar.explorer?.colors.hair ?? avatar.hairColor),
     };
     for (const [name, mat] of rig.materials) {
       if (silhouette) mat.color.set("#131b24");

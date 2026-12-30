@@ -1,3 +1,5 @@
+import { collectionFace } from "./collection-face.mjs";
+import { blinkTracks, eyelidShapes } from "./eyelids.mjs";
 import * as T from "three";
 import { dress, bakedGeometry } from "./body.mjs";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
@@ -32,27 +34,35 @@ function face(head, materials, eyes) {
     ray.set(new T.Vector3(x, y, 1), new T.Vector3(0, 0, -1));
     return [x, y, ray.intersectObject(surface)[0].point.z + depth];
   }
-  // Thin curved layers follow the cheeks even in profile. An eyelid group scales
-  // around the eye line so a blink never moves the eyebrows or the hair.
+  // The iris and catchlights move independently from the fixed lash line.
   const ink = materials.get("eyes");
   ink.color.set("#311e29");
-  const white = materials.get("V3_Eye_whites");
   const mouth = materials.get("V3_Smile");
-  mouth.color.set("#883940");
+  mouth.color.set("#a44738");
   const blink = new T.Group();
   blink.name = "Eyelids";
-  blink.position.y = 0.023;
+  blink.position.y = 0.024;
   head.add(blink);
   const cheeks = [];
   const iris = new T.MeshBasicMaterial({ name: "Iris", vertexColors: true });
   for (const s of [-1, 1]) {
-    const x = s * 0.134,
+    const x = s * 0.137,
       y = blink.position.y;
     const eye = eyes[s];
     const pupil = find("Head_eyes_" + s);
     pupil.geometry = bakedGeometry(eye.sclera);
-    pupil.material = white;
-    add(pupil, "Iris_" + s, bakedGeometry(eye.iris), iris);
+    const rims = new Map();
+    const p = pupil.geometry.attributes.position;
+    for (let i = eye.rimStart; i < eye.rimEnd; i++) {
+      const u = (Math.abs(p.getX(i)) - 0.137) / 0.081;
+      const arch = Math.max(0, 1 - u * u) ** 0.43;
+      rims.set(i, (p.getY(i) - (0.024 + 0.008 * u + 0.059 * arch)) * 0.54);
+    }
+    pupil.geometry.userData.rims = rims;
+    pupil.material = iris;
+    // The new ear and its folded rim are one continuous shell.
+    find("EarFold_" + s).removeFromParent();
+    add(find("Head_V3_Eye_whites"), "Iris_" + s, bakedGeometry(eye.iris), iris, { eyeSide: s });
     find("Head_V3_Eye_whites_" + s).geometry = bakedGeometry(eye.lights);
     find("Brow_" + s).geometry = bakedGeometry(eye.brow);
     find("ClosedEye_" + s).geometry = curve(
@@ -64,21 +74,23 @@ function face(head, materials, eyes) {
       0.008,
     );
     blink.attach(pupil);
-    const blush = new T.PlaneGeometry(0.15, 0.074, 12, 8);
+    const blush = new T.PlaneGeometry(0.164, 0.092, 14, 8);
     const pos = blush.attributes.position,
       colors = [];
     for (let i = 0; i < pos.count; i++) {
       const u = pos.getX(i),
         v = pos.getY(i);
-      pos.setXYZ(i, ...onFace(s * 0.204 + u, -0.058 + v, 0.002));
-      const falloff = Math.max(0, 1 - (u / 0.075) ** 2 - (v / 0.037) ** 2);
-      colors.push(1, 1, 1, 0.38 * falloff ** 2);
+      pos.setXYZ(i, ...onFace(s * 0.196 + u, -0.065 + v, 0.002));
+      const falloff = Math.max(0, 1 - (u / 0.082) ** 2 - (v / 0.046) ** 2);
+      colors.push(1, 1, 1, 0.29 * falloff ** 2);
     }
     blush.setAttribute("color", new T.Float32BufferAttribute(colors, 4));
     blush.computeVertexNormals();
     cheeks.push(blush);
   }
   blink.attach(find("Head_V3_Eye_whites"));
+  collectionFace(head, onFace);
+  eyelidShapes(head, onFace);
   const blush = find("Head_V3_Cheeks");
   blush.geometry = mergeGeometries(cheeks);
   blush.material = new T.MeshStandardMaterial({
@@ -89,11 +101,11 @@ function face(head, materials, eyes) {
     depthWrite: false,
   });
   find("Head_V3_Smile").geometry = curve(
-    [onFace(-0.039, -0.091, 0.005), onFace(0, -0.102, 0.005), onFace(0.039, -0.088, 0.005)],
-    0.004,
+    [-1, -0.5, 0, 0.5, 1].map((u) => onFace(0.039 * u, -0.12 + 0.011 * u * u, 0.0035)),
+    0.0039,
   );
   find("Mouth_calm").geometry = curve(
-    [onFace(-0.021, -0.102, 0.005), onFace(0, -0.097, 0.005), onFace(0.021, -0.102, 0.005)],
+    [onFace(-0.021, -0.108, 0.003), onFace(0, -0.103, 0.003), onFace(0.021, -0.108, 0.003)],
     0.004,
   );
   const grin = find("Mouth_grin");
@@ -144,8 +156,9 @@ function tailor(root, materials, body) {
     frame.computeVertexNormals();
   }
   const shades = root.getObjectByName("sunglasses");
+  root.getObjectByName("round-glasses").position.y = -0.046;
   shades.scale.y = 1.3;
-  shades.position.y = -0.05;
+  shades.position.y = -0.067;
   const lenses = root.getObjectByName("sunglasses_eyes");
   const lens = new T.MeshBasicMaterial({ name: "OceanGlass", vertexColors: true });
   const positions = lenses.geometry.attributes.position,
@@ -315,15 +328,7 @@ function bake(root, clip, poses, feet) {
   const tracks = Object.entries(poses).map(
     ([bone, values]) => new T.QuaternionKeyframeTrack(bone + ".quaternion", times, values),
   );
-  if (clip.name.endsWith("Idle")) {
-    tracks.push(
-      new T.VectorKeyframeTrack(
-        "Eyelids.scale",
-        [0, 1.68, 1.75, 1.79, 1.88, clip.duration],
-        [1, 1, 1, 1, 1, 1, 1, 0.06, 1, 1, 0.06, 1, 1, 1, 1, 1, 1, 1],
-      ),
-    );
-  }
+  if (clip.name.endsWith("Idle")) tracks.push(...blinkTracks(root, clip.duration));
   const carry = clip.name.startsWith("Carry");
   if (carry) {
     for (const track of clip.tracks.filter((t) => /Arm|Elbow|Wrist/.test(t.name))) {

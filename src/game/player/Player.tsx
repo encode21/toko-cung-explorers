@@ -98,6 +98,7 @@ import { CHASE_PITCH, chaseCarSize, rearCabView, setChaseView } from "./chase-ca
 import { CrashCamera } from "./crash-camera";
 import { carDriveInput, useCarControls } from "@/game/vehicles/car-controls";
 import { useGameSettings } from "@/state/game-settings";
+import { useLocalAvatar } from "@/state/local-avatar";
 import {
   bikeModel,
   hasCabin,
@@ -525,6 +526,8 @@ export function Player() {
   const hideBlade = useGameSettings((s) => !!profile && s.hiddenKalderaBlades.includes(profile.id));
   const fitting = useHud((s) => s.mallFitting);
   const appearanceDraft = useProfile((s) => s.appearanceDraft);
+  const selection = useLocalAvatar();
+  const localTrial = fitting || appearanceDraft ? null : selection;
   const outfit = useMountain((s) => s.outfit);
   const watchingConcert = useGame((s) => s.sittingBenchId?.startsWith("concert-seat-") ?? false);
   const mountainRegion = useGame((s) => isMountainPosition(s.playerPos[0], s.playerPos[2]));
@@ -3457,6 +3460,7 @@ export function Player() {
               <JetSkiMount index={jetSki.index}>
                 <BaseAvatarV2
                   playerAvatar
+                  localTrial={localTrial}
                   selfieCamera={cameraOpen && selfieMode}
                   avatar={avatar}
                   character={profile?.equippedCharacter}
@@ -3469,6 +3473,7 @@ export function Player() {
               <PetMount look={petMount} speed={gait} labels={mountLabels}>
                 <BaseAvatarV2
                   playerAvatar
+                  localTrial={localTrial}
                   avatar={avatar}
                   character={profile?.equippedCharacter}
                   contactShadow={false}
@@ -3480,6 +3485,7 @@ export function Player() {
             ) : (
               <BaseAvatarV2
                 playerAvatar
+                localTrial={localTrial}
                 {...(MOBILE_TABLET ? { remoteGroup: visual } : {})}
                 selfieCamera={cameraOpen && selfieMode}
                 sportPose={gaze.apply}

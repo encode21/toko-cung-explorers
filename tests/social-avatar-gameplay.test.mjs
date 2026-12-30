@@ -33,7 +33,7 @@ function feetY(scene) {
     if (!mesh.isMesh || mesh.parent.userData.wardrobeSlot !== "footwear") return;
     const position = mesh.geometry.attributes.position;
     for (let i = 0; i < position.count; i++)
-      y = Math.min(y, point.fromBufferAttribute(position, i).applyMatrix4(mesh.matrixWorld).y);
+      y = Math.min(y, mesh.getVertexPosition(i, point).applyMatrix4(mesh.matrixWorld).y);
   });
   return y;
 }
@@ -248,7 +248,9 @@ test("all wardrobe choices and profile colors survive the V3 adaptation independ
     return result.sort();
   }
   let compared = 0;
-  for (const item of WARDROBE) {
+  for (const item of WARDROBE.filter(
+    (item) => item.slot !== "hair" && item.slot !== "expression",
+  )) {
     const config = item.preset
       ? normalizeExplorer({
           ...DEFAULT_EXPLORER,
@@ -261,7 +263,11 @@ test("all wardrobe choices and profile colors survive the V3 adaptation independ
     const legacy = visibleItems(before);
     const slot = item.preset ? "top" : item.slot;
     const id = config[slot];
-    if (legacy.some((name) => name === id || name.startsWith(`Wardrobe_${slot}_${id}_`))) {
+    // A face/hair-only set leaves the default V3 shirt visible.
+    if (
+      (!item.preset || item.preset.top) &&
+      legacy.some((name) => name === id || name.startsWith(`Wardrobe_${slot}_${id}_`))
+    ) {
       assert.deepEqual(visibleItems(after), legacy, item.id);
       compared++;
     }
@@ -362,13 +368,17 @@ test("optimized hair stays rooted, moves per avatar and drops fine strands on lo
   const other = after.scene.getObjectByName(locks.name);
   const original = [...other.morphTargetInfluences];
   rig.scene.rotation.y = 0.5;
+  rig.updateHair(1 / 30, 0, "HIGH");
+  assert.equal(locks.morphTargetInfluences[0], 0);
+  rig.scene.getObjectByName("Head").rotation.y = 0.5;
   rig.updateHair(1 / 30, 7.4, "MEDIUM");
-  assert.deepEqual(visible(), [locks]);
+  const medium = visible();
+  assert(medium.length === 1 && medium[0] === locks, "medium retains only the active locks");
   const [swing, trail] = locks.morphTargetInfluences;
   assert(swing > 0.03 && trail > 0.1);
   assert.deepEqual(other.morphTargetInfluences, original);
   rig.updateHair(1 / 30, 7.4, "LOW");
-  assert.deepEqual(locks.morphTargetInfluences, [0, 0]);
+  assert.deepEqual(locks.morphTargetInfluences, [0, 0, 0]);
   rig.apply({ ...config, headwear: "beret" }, false, { hair: "bob" });
   rig.updateHair(1 / 30, 0, "HIGH");
   assert.deepEqual(
@@ -395,9 +405,9 @@ test("ombré dye follows the live draft and the double buns tuck under a full ha
   const original = dye("#4a2f22");
   const blue = dye("#21233f");
   assert.notEqual(original, blue);
-  assert.equal(rig.materials.get("HairWisps").map, blue);
+  assert(rig.materials.get("HairWisps").map === blue);
   assert.notEqual(dye("#673951"), blue);
-  assert.equal(dye("#21233f", "beret"), blue);
+  assert(dye("#21233f", "beret") === blue);
   assert.equal(rig.scene.getObjectByName("HairLocks_buns").visible, false);
   assert.equal(rig.scene.getObjectByName("HairHat_buns").visible, true);
   const brim = rig.scene.getObjectByName("HairHat_buns");
@@ -406,7 +416,7 @@ test("ombré dye follows the live draft and the double buns tuck under a full ha
     brim.getVertexPosition(i, point).applyMatrix4(brim.matrix);
     assert(point.y <= 0.23, "the under-brim mesh excludes both buns");
   }
-  assert.equal(dye("#4a2f22"), original);
+  assert(dye("#4a2f22") === original);
   rig.dispose();
 });
 
@@ -446,7 +456,7 @@ test("hair, expressions and every body preset survive normalization and keep ind
         [face, crown],
         false,
       );
-      assert.equal(hits[0]?.object, crown, `${hair}: hair covers skin at ${source}`);
+      assert(hits[0]?.object === crown, `${hair}: hair covers skin at ${source}`);
     }
   }
   rig.apply({ ...config, headwear: "mini-crown" });

@@ -8,13 +8,15 @@ from mathutils import Vector
 
 TAU = 2 * pi
 PROFILE = [  # height, half width, depth, fore/aft centre
-    (-0.232, 0.025, 0.026, 0.071),
-    (-0.229, 0.099, 0.111, 0.068),
-    (-0.207, 0.196, 0.191, 0.043),
-    (-0.162, 0.271, 0.25, 0.022),
-    (-0.108, 0.311, 0.282, 0.006),
-    (-0.055, 0.33, 0.3, -0.005),
-    (0.012, 0.337, 0.31, -0.012),
+    (-0.235, 0.022, 0.026, 0.093),
+    (-0.229, 0.082, 0.111, 0.081),
+    (-0.207, 0.180, 0.194, 0.046),
+    (-0.162, 0.261, 0.248, 0.020),
+    (-0.108, 0.303, 0.282, 0.006),
+    (-0.073, 0.321, 0.295, -0.001),
+    (-0.052, 0.330, 0.302, -0.006),
+    (-0.014, 0.335, 0.302, -0.011),
+    (0.035, 0.336, 0.304, -0.014),
     (0.101, 0.338, 0.316, -0.016),
     (0.19, 0.337, 0.312, -0.016),
     (0.273, 0.322, 0.298, -0.016),
@@ -63,7 +65,7 @@ def mesh(name, group, mat, points, faces, smooth=0, uv=None):
     return obj
 
 
-def shell(name, group, mat, rings, closed=True, smooth=2, uv=None):
+def shell(name, group, mat, rings, closed=True, smooth=2, uv=None, open_hem=False):
     cols = len(rings[0])
     faces = []
     for i in range(len(rings) - 1):
@@ -73,7 +75,8 @@ def shell(name, group, mat, rings, closed=True, smooth=2, uv=None):
             faces.append((a, b, b + cols, a + cols))
     if closed:
         faces.append(tuple(reversed(range(cols))))
-        faces.append(tuple(range((len(rings) - 1) * cols, len(rings) * cols)))
+        if not open_hem:
+            faces.append(tuple(range((len(rings) - 1) * cols, len(rings) * cols)))
     return mesh(name, group, mat, [point for ring in rings for point in ring], faces, smooth, uv)
 
 
@@ -92,25 +95,50 @@ def oval(name, group, mat, centre, radii):
     return shell(name, group, mat, rings, smooth=1)
 
 
+def ear(group, skin, side):
+    # One closed shell, with a small recessed concha inside a rolled helix.
+    # Its opening faces partly outward so the fold reads in both profiles.
+    rows = []
+    for radius, depth in [
+        (0.09, -0.052), (0.53, -0.047), (0.91, -0.027), (1, 0),
+        (0.94, 0.026), (0.77, 0.041), (0.60, 0.043), (0.45, 0.038),
+        (0.31, 0.029), (0.09, 0.027),
+    ]:
+        row = []
+        for j in range(20):
+            a = TAU * j / 20
+            v = radius * sin(a)
+            u = 0.052 * radius * cos(a) * (1 + 0.11 * v) + side * 0.009 * v
+            fold = depth + 0.009 * max(0, 1 - radius * 1.6) * max(0, -v)
+            row.append((side * (0.333 + 0.63 * fold) + 0.777 * u,
+                        -0.006 + 0.066 * v, 0.777 * fold - side * 0.63 * u))
+        rows.append(row)
+    return shell("Ear", group, skin, rows, smooth=1)
+
+
 def sculpt(group, skin):
     rings = []
     for y, w, d, z in PROFILE:
         row = []
-        for j in range(48):
-            a = TAU * j / 48
+        # Move some meridians to the bridge. Keep the nape and hat fit.
+        for j in range(40):
+            a = TAU * j / 40
+            a -= 0.46 * sin(a) * max(0, cos(a)) ** 2
             x = w * sin(a)
             depth = z + d * cos(a)
             if cos(a) > 0:
-                # Broad cheeks blending into a small chin. The back remains round.
-                depth += 0.025 * exp(-(((y + 0.04) / 0.172) ** 2)) * sin(2 * a) ** 2
+                # The eye wraps around a rounded orbit above the fullest
+                # part of the cheek. Keep the rim clear in true side view.
+                orbit = exp(-(((y - 0.023) / 0.091) ** 2))
+                cheek = exp(-(((y + 0.093) / 0.062) ** 2))
+                depth += (0.011 * cheek - 0.029 * orbit) * sin(2 * a) ** 2
+                depth += 0.004 * exp(-((x / 0.055) ** 2 + ((y + 0.016) / 0.062) ** 2))
+                depth += 0.032 * exp(-((x / 0.019) ** 2 + ((y + 0.052) / 0.018) ** 2))
+                depth += 0.011 * exp(-((x / 0.037) ** 2 + ((y + 0.114) / 0.034) ** 2))
             row.append((x, y, depth))
         rings.append(row)
     skull = shell("Head", group, skin, rings)
-    pieces = [skull]
-    for s in [-1, 1]:
-        pieces.append(oval("Ear", group, skin, (s * 0.334, 0.001, -0.005), (0.055, 0.069, 0.043)))
-    pieces.append(oval("Nose", group, skin, (0, -0.04, 0.294), (0.013, 0.009, 0.008)))
-    return pieces
+    return [skull, ear(group, skin, -1), ear(group, skin, 1)]
 
 
 def hair_material(style):
@@ -172,7 +200,9 @@ def cut(group, mat, style):
 
     def sweep(name, spine, radius, rows=10, depth=0.52, flow=0.14, fine=False, tied=False, dye_start=0):
         # A closed, editable quad cage for each lock. Its UV runs root to tip.
-        sides = 6
+        # Flatten the upper face into a ribbon. Preserve the convex shoulders
+        # and roll one edge down into the next lock, rather than a round tube.
+        sides = 5 if fine else 6
         rings, uv = [], []
         last = None
         for i in range(rows + 1):
@@ -185,10 +215,13 @@ def cut(group, mat, style):
             last = across
             out = across.cross(tangent).normalized()
             w = radius(t)
+            roll = 0.18 * sin(pi * t) if not tied else 0
             row = []
             for j in range(sides):
                 phi = TAU * (j / sides - 0.5)
-                row.append(centre + across * (w * sin(phi)) + out * (w * depth * cos(phi)))
+                across_width = sin(phi)
+                crown = cos(phi) + 0.18 * across_width**2 + roll * across_width
+                row.append(centre + across * (w * across_width) + out * (w * depth * crown))
                 uv.append((j / sides, dye_start + (1 - dye_start) * t))
             rings.append(row)
         obj = shell(name, group, mat, rings, uv=uv)
@@ -197,236 +230,289 @@ def cut(group, mat, style):
         obj["tied"] = tied
         (wisps if fine else locks).append(obj)
 
+    # Each entry describes an open or parted forehead, direction of the brush,
+    # crest volume, tip rhythm and the end of the back panel in Head space.
+    part, brow, comb, volume, lobes, nape = {
+        "short": (0.15, .172, .46, .033, 9, -.175),
+        "buzz": (.04, .254, .07, .013, 17, -.129),
+        "buns": (.03, .166, .19, .032, 10, -.239),
+        "sidepart": (-.62, .226, .96, .046, 7, -.185),
+        "spiky": (-.39, .184, .68, .054, 11, -.186),
+        "bob": (.23, .158, -.46, .046, 9, -.299),
+        "hime": (0, .147, .02, .032, 13, -.648),
+        "waves": (-.08, .225, .32, .071, 8, -.645),
+        "ponytail": (-.45, .208, .72, .029, 7, -.24),
+        "twintails": (.12, .166, -.29, .035, 10, -.238),
+        "braids": (0, .242, .08, .035, 7, -.242),
+        "topknot": (-.15, .258, .17, .024, 8, -.24),
+        "sidetail": (.54, .181, -.72, .042, 8, -.24),
+        "pixie": (.63, .166, -.89, .051, 9, -.232),
+        "curtains": (0, .244, .02, .049, 7, -.235),
+        "curls": (-.13, .164, .24, .063, 8, -.234),
+    }[style]
     long = style in ("bob", "waves", "hime")
-    part = {
-        "curtains": 0,
-        "pixie": 0.118,
-        "hime": 0,
-        "topknot": -0.045,
-        "sidetail": 0.108,
-        "sidepart": -0.129,
-        "bob": 0.096,
-        "waves": -0.046,
-        "braids": 0,
-        "buns": 0.012,
-        "twintails": 0.019,
-        "spiky": -0.092,
-        "ponytail": -0.104,
-    }.get(style, 0.059)
+    tied = style in ("buns", "ponytail", "twintails", "braids", "topknot", "sidetail")
+    twin = style in ("twintails", "braids", "buns")
+    flat = style in ("buzz", "hime")
+    parted = style in ("waves", "curtains", "braids", "topknot", "sidepart", "ponytail")
+    # Interior start of the taper and remaining density at its edge. A tied
+    # cut retains a full nape. A skin fade is reserved for the buzz cut.
+    taper_start, edge_density = {
+        "buzz": (.51, .012), "short": (.69, .037), "sidepart": (.64, .043),
+        "spiky": (.59, .03), "pixie": (.79, .36), "curtains": (.82, .43),
+        "curls": (.81, .39), "topknot": (.85, .47), "braids": (.91, .62),
+        "buns": (.88, .53), "ponytail": (.86, .57), "twintails": (.91, .61),
+        "sidetail": (.89, .58), "waves": (.91, .65), "bob": (.91, .67),
+        "hime": (.94, .78),
+    }[style]
+    cropped = style in ("short", "sidepart", "spiky", "buzz")
 
-    def lock(az, end, width, bend, volume, layer, offset=0):
-        angle = radians(az)
-        fringe = layer in ("Fringe", "Outer fringe")
-        fine = layer == "Flyaway"
-        draped = long and (layer in ("Temple", "Nape") or (fine and abs(az) > 72))
-        pointy = style == "spiky"
-        close = style == "buzz"
-        if close:
-            end = 1.58 - 0.30 * cos(angle) + 0.087 * sin(2 * angle) ** 2 + 0.026 * sin(offset)
-            volume *= 0.26
-        elif pointy:
-            # Wind the fringe out of a low asymmetric part. Keep the forehead
-            # covered at the temples, lifting only the ends past the ears.
-            if fringe or (fine and abs(az) <= 66):
-                end = 1.57 + 0.103 * sin(angle * 4.8) + 0.224 * abs(sin(angle)) ** 3
-                bend = -0.84 if az > -30 else 0.32
-            elif layer == "Temple":
-                end += 0.17
-            else:
-                end += 0.046
-            volume *= 0.78
-        elif fringe or (fine and abs(az) < 66):
-            if style == "curtains":
-                bend = -0.85 if az > 0 else 0.85
-                end = 1.32 + 0.55 * sin(angle * 1.34) ** 2
-            elif style in ("pixie", "sidetail"):
-                bend = 0.87 if az < 38 else -0.43
-                end = 1.45 - 0.22 * sin(3 * angle) + 0.32 * abs(sin(angle)) ** 4
-            elif style == "hime":
-                end = 1.6 + 0.045 * sin(4 * angle) ** 2
-                bend *= 0.35
-            elif style == "topknot":
-                bend = -0.47 * sin(angle)
-                end = 1.36 + 0.42 * sin(angle) ** 2
-            elif style == "sidepart":
-                bend = -0.84 if az > -36 else 0.25
-                end = 1.53 + 0.156 * sin(angle * 3) + 0.23 * (abs(az) > 52)
-            elif style == "ponytail":
-                end = 1.51 + 0.14 * sin(3.8 * angle + 0.2) + 0.29 * sin(angle) ** 2
-                bend = -0.94 if az > -24 else 0.48
-            elif style in ("waves", "braids"):
-                end += 0.174 - 0.332 * exp(-((az / 29) ** 2))
-                bend = -0.64 if az > 0 else 0.64
-                if style == "waves":
-                    bend *= 1.18
-            elif style in ("bob", "buns", "twintails"):
-                end += 0.046 * cos(angle * 5) - 0.04
-                bend *= 0.48
+    def ease(v):
+        t = min(1, max(0, v))
+        return t * t * (3 - 2 * t)
 
-        def spine(t):
-            u = min(1, t / 0.54) if draped else t
-            p = -0.015 + u * ((1.51 if draped else end) + 0.015)
-            a = angle + bend * (1 - u) ** 1.45 + 0.145 * sin(u * pi * 1.6 + offset) * (1 - u)
-            radius = volume * sin(u * pi) ** 0.75 - 0.012 * (1 - u) ** 6
-            if draped:
-                radius += 0.034 * u * u
-            if pointy:
-                lift = 0.009 if fringe or layer == "Temple" else 0.038
-                radius += lift * (0.78 + 0.5 * cos(7 * angle + offset)) * u**5
-            elif style == "ponytail" and not fringe:
-                radius *= 0.72
-            nx, ny, nz = sin(p) * sin(a), cos(p), sin(p) * cos(a)
-            centre = Vector(
-                (
-                    (0.355 + radius) * nx + part * (1 - u) ** 3,
-                    0.128 + (0.401 + radius) * ny,
-                    -0.016 + (0.333 + radius) * nz + 0.022 * (1 - u) ** 3,
-                )
-            )
-            centre.x += 0.029 * sin(u * pi * 1.65 + offset) * u * u
-            if style == "curls":
-                # Short ringlets follow the head rather than hanging over the eyes.
-                phase = t * 3.5 * pi + offset
-                centre += Vector((cos(a), 0, -sin(a))) * (0.048 * sin(phase) * t)
-                centre += Vector((nx, ny, nz)) * (0.065 + 0.043 * cos(phase)) * t
-            elif style == "curtains" and fringe:
-                centre.x += (0.062 if az > 0 else -0.062) * t**4
-                centre.z += 0.037 * sin(pi * t)
-            elif style == "pixie" and fringe:
-                centre.x -= 0.09 * cos(angle) * t**3
-                centre.z += 0.035 * t * t
-            elif draped and style == "hime":
-                # Two cheek-length side panels, then a straight curtain down the back.
-                v = max(0, (t - 0.54) / 0.46)
-                centre.y -= (0.35 if layer == "Temple" else 0.76) * v
-                centre.x += 0.029 * sin(angle) * v
-                centre.z += (0.069 if layer == "Temple" else -0.157) * v**2
-            elif draped:
-                v = max(0, (t - 0.54) / 0.46)
-                bob = style == "bob"
-                drop = (0.409 if bob else 0.71) + 0.038 * sin(offset * 3)
-                wave = -0.055 * v**3 if bob else 0.072 * sin(2.65 * pi * v + offset * 0.18) * v
-                centre.x += sin(angle) * wave
-                centre.y -= drop * v
-                centre.z += (0.055 if bob else -0.1) * v * v
-                if not bob:
-                    centre.z -= 0.036 * v * sin(v * 9 + angle * 3)
-                    centre.x -= 0.04 * sin(v * 6) * v
-                    centre.z -= 0.06 * v
-            elif pointy:
-                centre.x += (0.045 + 0.036 * cos(4 * angle)) * cos(angle) * t**3
-                centre.y += 0.032 * sin(offset * 4.5) * t**4
-                if fringe:
-                    centre.z -= 0.011 * t**6
-            elif not close:
-                if fringe:
-                    centre.x += (0.039 * sin(angle * 3 - 1.2) + 0.036 * cos(6 * angle + 0.1) * t * t) * t**4
-                    centre.z -= 0.012 * t**5
-                    if style == "sidepart":
-                        centre.x += 0.067 * cos(angle) * t**3
-                    if style == "ponytail":
-                        centre.x += 0.042 * cos(angle) * t**3
-                    if style in ("braids", "waves"):
-                        centre.x += 0.055 * sin(angle * 3) * t * t
-                        if style == "waves":
-                            centre.x += 0.054 * sin(4 * angle) * t**2
-                if fine:
-                    centre.x += 0.032 * sin(angle * 4) * t**4
-                    centre += Vector((nx, ny, nz)) * (0.023 * t**6)
-                if layer == "Nape":
-                    centre.x += 0.039 * cos(angle * 3.3 + offset) * t**5
-            return centre, Vector((nx, ny, nz))
+    def contour(y):
+        # Sample the actual skull at the height of this part of the hem.
+        # The nape leaves room for tied hair before rounding under the skull.
+        if y < -.14 and not cropped:
+            # Turn under in two axes. The lower hair gathers behind the neck
+            # instead of leaving squared corners visible beyond the jaw.
+            roll = min(1, (-y - .14) / .105)
+            return .276 - .174 * roll**1.54, .261 - .132 * roll**1.32, .016
+        y = max(-.209, min(y, .503))
+        for (y0, w0, d0, z0), (y1, w1, d1, z1) in zip(PROFILE, PROFILE[1:]):
+            if y <= y1:
+                f = (y - y0) / (y1 - y0)
+                return w0 + f * (w1 - w0), d0 + f * (d1 - d0), z0 + f * (z1 - z0)
 
-        def radius(t):
-            taper = 9 if draped or close else (6 if style in ("ponytail", "spiky") else 4)
-            if style == "hime":
-                taper = 16
-            width_scale = 1 + 0.35 * sin(3 * pi * t) ** 2 if style == "curls" else 1
-            return width_scale * width * (0.36 + 0.64 * sin(t * pi * 0.72) ** 0.95) * max(0.012, 1 - t**taper) ** 0.97
+    # A single surface from the whorl to the turned-in hem. The angular
+    # coordinate follows the part or tie, keeping fibre UVs and folds together.
+    def path(a, t, lip=0, colors=None):
+        side = abs(a)
+        front = 1 - ease((side - .76) / .68)
+        back = ease((side - 1.39) / .85)
+        curtain = ease((side - (1.12 if style == "hime" else .95)) / .51) if long else 0
+        groove = lobes * a + .74 * sin(3 * a - comb) + .47 * sin(4 * a + part)
+        split = exp(-(((a - part) / .34) ** 2))
+        fringe = brow + (.004 if flat else .018) * sin(groove) - .039 * comb * sin(3.2 * a + .33)
+        if parted:
+            fringe += .041 * split - .065 * sin(1.46 * (a - part)) ** 2
+        if style in ("sidetail", "pixie"):
+            fringe -= .071 * exp(-(((a + .46) / .32) ** 2))
+        if style == "curls":
+            fringe += .027 * sin(4 * a)
+        # The ear centre is at z=0, just ahead of the scalp meridian.
+        # Let the narrow temple point descend in front, then open over it.
+        temple = exp(-(((side - 1.245) / .148) ** 2))
+        ear = .027 + .063 * exp(-(((side - 1.59) / .225) ** 2))
+        ear -= (.041 if cropped else .065) * temple
+        ear += .004 * sin(4 * a + comb)
+        if style == "curtains":
+            fringe -= .035 * split + .075 * sin(a * 1.5) ** 2
+        if style in ("bob", "twintails", "buns", "short", "pixie", "hime"):
+            fringe += .044 - .018 * sin(4 * a + comb)
+        edge = fringe * front + (1 - front) * (ear + back * (nape - ear))
+        edge += (.003 if flat or tied else .009) * cos(8 * a + .4) * back
+        if not long:
+            edge += (.050 if cropped else .027) * back * sin(1.4 * (pi - side))**2
+        edge += (.006 if not flat else .002) * front * sin(12 * a + 2.8 * sin(3.4 * a))
+        if long:
+            ends = (.009 if flat else .022) * sin(groove) + .006 * cos(4 * a + .18)
+            edge = edge * (1 - curtain) + (nape + ends) * curtain
+        stop = (0.117 - edge) / .416
+        arc = t * (pi / 2 + stop)
+        latitude = min(pi / 2, arc)
+        h = sin(latitude)
+        bend = sin(pi * t)
+        v = ease(arc / 1.61)
+        fan = .26 * sin(a - part) * sin(pi * v) if parted else 0
+        rear = sin((2 if twin else 1) * a)
+        drift = (.42 * rear * sin(pi * t) if tied else .13 * sin(4.83 * t + .43 * sin(3 * a)))
+        drift *= 1 - .92 * ease((t - .67) / .33)
+        if tied:
+            drift += .24 * sin(a - .39 * comb) * sin(pi * (t - .07)) * back
+        angle = a - comb * front * (1 - v) - fan + (1 - front) * drift
+        if not tied and not long:
+            angle += .23 * comb * (1 - front) * sin(pi * t) * (.76 + .24 * cos(a))
+        phase = groove + .65 * sin(3.6 * t + .58 * sin(a))
+        relief = cos(phase) + .26 * cos(2 * phase - .26)
+        fold = .0013 if style == "buzz" else (.011 if tied else .0125)
+        rise = volume * (.88 + .38 * front) * (.73 + .46 * bend) + fold * relief * h
+        if parted:
+            rise -= .024 * split * front * (.5 + .5 * bend)
+        if style == "curls":
+            rise += .024 * sin(8 * t + groove) * h
+            angle += .12 * sin(8 * t + sin(3 * a)) * h
+        if style == "waves":
+            rise += curtain * .052 * sin(10.1 * t + 1.54 * sin(a)) * ease((t - .36) / .52)
+        if style == "bob":
+            rise += curtain * (.021 * bend - .048 * t**8)
+        # Match the jaw and turn the underside in before it meets the neck.
+        drop = max(0, arc - pi / 2)
+        taper = 1 - (1 - curtain) * .38 * ease((drop - .29) / .68)
+        # Maintain clearance over the mastoid even at a valley between
+        # strands. The roll meets the head only below the occipital curve.
+        rise += .025 * (1 - curtain) * ease(drop / .38)
+        radius = h * (0.366 + rise - (.052 if long else .158) * lip**1.65) * taper
+        x = radius * sin(angle) + part * .17 * (1 - v) ** 2
+        z = -.016 + .943 * radius * cos(angle) - .074 * curtain * back * drop**2
+        y = .117 + (.416 + rise * .67) * cos(latitude) - .416 * drop - .032 * lip * (1 - lip) + .021 * lip**3
+        # The same surface carries the volume, cut line, rolled underside
+        # and density mask. Refit the edge in head space before shading it.
+        fringe_weight = (1 - front) * (1 - curtain)
+        rim = ease((t - .69) / .31)
+        close = ease((t - (.36 if cropped else .53)) / (.59 if cropped else .46))
+        if style == "buzz":
+            close = ease((t - .1) / .57)
+            fringe_weight = 1
+            y -= .025 * (1 - close)
+        width, depth, centre = contour(y)
+        slack = (.007 if cropped else .016) + .006 * (1 - rim)
+        if style == "buzz":
+            slack = .006 + .007 * (1 - rim)
+        elif not cropped:
+            slack += .018 * (1 - rim) + .01 * back
+        slack += (.002 if cropped else .006) * relief * (1 - rim)
+        slack -= .042 * lip
+        if lip:
+            y -= .009 * lip * fringe_weight
+        fit = close * fringe_weight
+        if not cropped:
+            fit = (1 - curtain) * (1 - front) * ease((t - .35) / .64)
+        x += ((width + slack) * sin(angle) - x) * fit
+        z += (centre + (depth + slack) * cos(angle) - z) * fit
+        # Feather overhanging bangs without collapsing their arch or length.
+        if style != "buzz":
+            tuck = rim * front * (1 - curtain) * (.75 if tied and parted else .39)
+            x += tuck * ((width + .015) * sin(angle) - x)
+            z += tuck * (centre + (depth + .017) * cos(angle) - z)
+        if colors is not None:
+            start = taper_start + .047 * sin(4 * a + .7) + .029 * cos(3 * a)
+            if style == "buzz":
+                start += .23 * front
+            weight = ease((t - start) / (1 - start))
+            floor = edge_density + (.71 * front if style == "buzz" else 0)
+            if not cropped:
+                floor = .9 + .1 * floor - .32 * temple
+            density = 1 - weight * fringe_weight * (1 - floor)
+            if style != "buzz":
+                density -= .043 * ease((t - .87) / .13) * front * (1 - curtain)
+            if cropped and style != "buzz":
+                density = 1 - (1 - density)**1.56
+            if cropped:
+                density *= 1 - .93 * lip * (1 - front)
+            elif tied:
+                density *= 1 - .065 * ease((t - .924) / .076) * front
+            # Store density and comb direction detail, never the player's tint.
+            colors.append((max(0, density), .66 + .22 * relief, .125 if style == "buzz" else .9))
+        return Vector((x, y, z)), Vector((sin(angle) * h, cos(latitude), cos(angle) * h))
 
-        flow = 0 if close else (0.45 if draped else 0.14)
-        sweep(layer, spine, radius, 18 if draped else 10, flow=flow, fine=fine)
-
+    cols, rows = (52, 16) if long else (40, 11) if tied else (44, 12) if style == "buzz" else (48, 14)
+    rings, uv, density = [], [], []
+    for row in range(rows + 3):
+        t = max(.008, min(1, row / rows))
+        ring = []
+        for col in range(cols):
+            a = pi - TAU * col / cols
+            ring.append(path(a, t, max(0, row - rows) / 2, density)[0])
+            # Mirror the periodic fibres at the rear seam instead of
+            # interpolating the entire texture across one narrow triangle.
+            u = 6 * min(col, cols - col) / cols + .065 * sin(3 * a + 4 * t)
+            v = t + .057 * sin(3 * a + comb) * sin(pi * t)
+            uv.append((u, v if row else 0))
+        rings.append(ring)
+    surface = shell("Comb " + style, group, mat, rings, uv=uv, open_hem=True)
+    surface["dye_start"], surface["flow"], surface["tied"] = 0, (.48 if long else .039 if tied else .075), False
+    mask = surface.data.color_attributes.new(name="Density", type="FLOAT_COLOR", domain="POINT")
+    for target, value in zip(mask.data, density):
+        target.color = (*value, 1)
+    locks.append(surface)
     if style == "buzz":
-        for i in range(32):
-            lock(i * 11.25, 0, 0.073, -0.27, 0.029, "Crop", i * 0.53)
         return locks, wisps
 
-    for i, (az, end, width, bend) in enumerate(
-        [
-            (-69, 1.87, 0.078, 0.48),
-            (-56, 1.67, 0.073, 0.38),
-            (-39, 1.52, 0.078, 0.33),
-            (-23, 1.60, 0.078, 0.33),
-            (-6, 1.65, 0.068, 0.20),
-            (12, 1.56, 0.081, -0.08),
-            (28, 1.61, 0.074, -0.13),
-            (44, 1.50, 0.077, -0.25),
-            (60, 1.69, 0.071, -0.24),
-            (73, 1.84, 0.069, -0.31),
-        ]
-    ):
-        lock(az, end, width, bend, 0.035 + 0.007 * cos(i * 2), "Fringe", i * 0.57)
-    for s in [-1, 1]:
-        lock(s * 79, 1.77, 0.081, -0.1 * s, 0.014, "Temple", 1.2)
-        lock(s * 87, 1.68, 0.067, -0.3 * s, 0.031, "Temple", 2.1)
-    for i in range(17):
-        az = 85 + i * 11.9
-        lock(
-            az,
-            1.71 - 0.44 * cos(radians(az)) + 0.093 * sin(i * 5),
-            0.077,
-            0.22 * sin(radians(az)),
-            0.019 + 0.006 * cos(i * 3),
-            "Nape",
-            i * 0.76,
-        )
-    for i, az in enumerate([-63, -47, -32, -15, 1, 21, 36, 53, 66]):
-        lock(
-            az,
-            1.40 + 0.12 * sin(i * 2),
-            0.042 + 0.009 * sin(i),
-            0.37 if az < 8 else -0.27,
-            0.066 + 0.005 * cos(i * 4),
-            "Outer fringe",
-            i * 0.41,
-        )
-    for i, az in enumerate([82, 110, 146, 184, 221, 258, 281]):
-        lock(az, 1.68 + 0.21 * sin(i), 0.05, -0.29, 0.047, "Outer crown", i)
-    for i, az in enumerate([-79, -59, -39, -22, -6, 16, 34, 48, 67, 85, 103, 132, 156, 175, 206, 241, 261]):
-        lock(
-            az,
-            1.86 - 0.36 * cos(radians(az)) + 0.101 * sin(i * 2),
-            0.024,
-            -0.23 if az > 0 else 0.23,
-            0.064 + 0.011 * cos(i),
-            "Flyaway",
-            i * 0.68,
-        )
+    # Short wisps have roots tucked into the same ridge. Neither their
+    # profile nor their length is used to cover the skin at lower tiers.
+    for i, az in enumerate((-.99, -.68, -.37, .015, .39, .69, 1.09)):
+        if parted and abs(az - part) < .21:
+            continue
+        def forelock(t, i=i, az=az):
+            side = (1 if az > part else -1) if parted else (1 if comb > 0 else -1)
+            flex = sin(pi * t)
+            a = az + side * ((.22 + .054 * sin(i * 1.84)) * flex + (.10 + .05 * cos(i)) * t**3)
+            if abs(az) > .95:
+                a -= .063 * (1 if az > 0 else -1) * t**2
+            p, normal = path(a, .18 + .82 * t)
+            length = (.041 + .019 * sin(4.1 * i)) if not flat else .012
+            if style in ("topknot", "braids", "ponytail"):
+                length *= .48
+            p.y -= length * t**5
+            if abs(az) < .95:
+                p.x += side * (.025 + .017 * cos(1.13 * i)) * t**4
+            else:
+                p.x -= (.011 if az > 0 else -.011) * t**4
+                p.z -= .024 * t**3
+            p += normal * (.011 * flex - .034 * (1 - t)**4 + .008 * t**5)
+            if style == "curls":
+                p.x += .053 * sin(8.7 * t + i) * t
+                p.y += .022 * sin(8.7 * t + .48 + i) * t
+            if style == "curtains":
+                p.x += side * .062 * t**2
+                p.z += .036 * flex
+            return p, normal
+        w = (.035 if flat else .056) * (1 + .28 * sin(i * 2.81))
+        sweep("Fringe", forelock, lambda t: w * (.16 + .84 * sin(pi * t)**.71) * (1 - .965 * t**6),
+              8, .48, .21, fine=True)
+    # Fine temple locks follow the main surface toward the ear. They share
+    # the high-detail wisp batch, so lower levels keep the fitted hairline.
+    for side in (-1, 1):
+        for j, base in enumerate((.81, 1.097)):
+            def baby(t, side=side, j=j, base=base):
+                a = side * (base + (.108 if j else .073) * sin(t * 2.25) + .018 * side)
+                p, normal = path(a, .78 + .22 * t)
+                p += normal * (.006 * sin(pi * t) - .016 * (1 - t)**3 + .005 * t**4)
+                p.y -= (.015 + .007 * sin(side * 4.4 + j)) * t**3
+                p.z -= .015 * t**4
+                return p, normal
+            sweep("Temple", baby, lambda t: (.007 + j * .002) * (1 - .99 * t**1.36),
+                  4, .49, .03, fine=True)
+    if style in ("curls", "waves", "bob", "curtains", "pixie", "hime"):
+        for i, az in enumerate((1.39, 1.97, 2.59, 3.17, 3.83, 4.39, 4.97)):
+            def lock(t, i=i, az=az):
+                a = az + .13 * sin(5.56 * t + i) * t
+                p, normal = path(a if a < pi else a - TAU, .15 + .85 * t)
+                p.y -= (.013 + .014 * cos(i * 2)) * t**5
+                if style == "hime":
+                    p.y += .008 * t**5
+                    p -= normal * .014
+                p += normal * (.023 * sin(pi * t) - .031 * (1 - t)**4)
+                return p, normal
+            sweep("Flick", lock, lambda t: (.056 if style == "hime" else .076) * (.16 + .84 * sin(t * pi)**.66) * (1 - .96 * t**5),
+                  12, .55, .41 if long else .084, fine=True)
 
-    if style in ("curtains", "topknot"):
-        lock(0, 1.42, 0.093, 0.13, 0.038, "Centre part", 1.45)
-    if style in ("waves", "braids", "curtains"):
-        # Comb the sides back into the part instead of filling the scalp.
-        for s in [-1, 1]:
-            lock(s * 72, 1.71, 0.078, -s * 0.36, 0.034, "Sweep", 0.15 * s)
-            lock(s * 13, 1.39, 0.066, -s * 0.21, 0.038, "Sweep", 0.8 * s)
-    if style in ("spiky", "ponytail"):
-        for side in [-1, 1]:
-            for i in range(3):
-                lock(side * (53 + 9 * i), 1.77 + 0.092 * i, 0.079, -side * 0.47, 0.021, "Sweep", i * 0.8)
+    if style == "curls":
+        for i in range(8):
+            def ringlet(t, i=i):
+                a = -.96 + i * .71
+                q = 4.84 * t + i * .64
+                p, normal = path(a if a < pi else a - TAU, .27 + .66 * t)
+                p += Vector((cos(a), 0, -sin(a))) * (.072 * sin(q) * t)
+                p += normal * (.053 * sin(pi * t) - .02 * (1 - t)**3)
+                p.y += .077 * cos(q) * t
+                return p, normal
+            sweep("Ringlet", ringlet, lambda t: .075 * (.23 + .77 * sin(pi * t)**.6) * (1 - .97*t**6),
+                  10, .74, .19, fine=True)
     if style == "spiky":
         # Short swept tufts share the surface tangent of the crown.
         for i in range(9):
 
             def spike(t, i=i):
-                a = -0.95 + 0.128 * i + 1.02 * t
-                p = 0.32 + 0.065 * i + 0.082 * sin(3 * i)
-                lift = (0.087 + 0.035 * sin(i * 4)) * t**3
+                a = -0.89 + 0.144 * i + (.69 + .27 * sin(3 * i)) * t + .072 * sin(4 * t + i) * t
+                p = 0.10 + 0.113 * i + 0.12 * sin(3 * i) + 0.23 * sin(pi * t) + .19 * t
+                lift = (.112 + .044 * sin(i * 4)) * t**2 + .026 * sin(pi * t) - .037 * (1 - t)**3
                 n = Vector((sin(a), cos(a) * cos(p - 0.55), -cos(a) * sin(p - 0.55)))
                 return Vector((0.376 * n.x, 0.128 + 0.429 * n.y, -0.038 + 0.358 * n.z)) + n * lift, n
 
-            sweep("Tuft", spike, lambda t: 0.068 * (1 - t**3) + 0.001, 10, 0.5)
+            sweep("Tuft", spike, lambda t: (0.063 + .016 * cos(i * 3.1)) * (1 - t**2.35) + 0.001, 10, 0.48)
     if style in ("braids", "buns", "twintails", "ponytail", "waves", "topknot", "sidetail"):
         for s in [-1, 1]:
             for i in range(3):
@@ -437,45 +523,52 @@ def cut(group, mat, style):
                     if style == "ponytail":
                         x = s * (0.181 + 0.129 * sin(t * 2.43) + i * 0.017 + 0.029 * t)
                         length = 0.506 - 0.056 * i
-                    z = 0.212 + 0.019 * sin(t * 5) - i * 0.034
-                    y = (0.358 if style == "ponytail" else 0.274) - (length + 0.017 * i) * t
+                    # Turn the temple locks back in toward the cheek at
+                    # staggered lengths. Keep their roots embedded under the part.
+                    x += s * (0.017 * sin(5.1 * t + 0.48 * i) - 0.018 * t**4)
+                    z = 0.212 + 0.028 * sin(t * 5) - i * 0.034 + 0.023 * t**3
+                    x += s * .017 * sin(8.1 * t - i * .57 + s * .41) * t
+                    # The braid wisps cross the tip-lag threshold on both sides.
+                    length += (.021 if style == "braids" else -.019) * i
+                    y = (0.358 if style == "ponytail" else 0.274) - length * t
+                    y += .016 * cos(i * 4.7 + s) * t**3
                     return Vector((x, y, z)), Vector((s * 0.5, 0, 1))
 
                 sweep(
                     "Curl",
                     tendril,
-                    lambda t: 0.036 * (1 - 0.99 * t**3),
-                    12,
+                    lambda t: (.032 - .008 * i) * (1 - .99 * t**1.75),
+                    9,
                     0.74,
                     0.32,
-                    i == 2,
+                    i > 0,
                     dye_start=0.58 if style == "ponytail" else 0,
                 )
     if style in ("buns", "topknot"):
         for s in ([0] if style == "topknot" else [-1, 1]):
-            for i in range(10):
+            for i in range(6):
 
                 def coil(t, s=s, i=i):
                     if style == "topknot":
-                        a = TAU * i / 10 + 2.84 * t
+                        a = TAU * i / 6 + 2.84 * t
                         radial = Vector((cos(a), 0, sin(a)))
-                        centre = Vector((0, 0.418 + 0.271 * t, -0.079))
-                        return centre + radial * (0.124 * sin(pi * t)), radial
-                    a = TAU * i / 10 + s * 2.3 * t
-                    r = 0.115 * sin(pi * t)
+                        centre = Vector((0.023 * sin(3.6 * t), 0.418 + 0.271 * t, -0.079 - 0.033 * t))
+                        return centre + radial * ((0.124 + 0.012 * cos(3 * a)) * sin(pi * t)), radial
+                    a = TAU * i / 6 + s * 2.3 * t
+                    r = (0.117 + 0.013 * cos(3 * a + s)) * sin(pi * t)
                     radial = Vector((cos(a), sin(a), 0))
                     return Vector((s * 0.33, 0.381, -0.131 + 0.258 * (t - 0.5))) + radial * r, radial
 
-                sweep("Coil", coil, lambda t: 0.018 + 0.047 * sin(pi * t), 14, 0.8, 0.025, tied=True)
+                sweep("Coil", coil, lambda t: 0.024 + 0.066 * sin(pi * t), 10, 0.74, 0, tied=True)
 
     if style in ("ponytail", "twintails", "sidetail"):
         single = style != "twintails"
         for s in [1] if single else [-1, 1]:
-            for i in range(11):
+            for i in range(6):
 
                 def cascade(t, s=s, i=i):
-                    a = TAU * i / 11 + 0.73 * sin(t * 6)
-                    r = 0.033 + 0.056 * sin(pi * t) + 0.018 * t
+                    a = TAU * i / 6 + s * (0.82 * sin(t * 6) + 0.28 * t)
+                    r = 0.032 + (0.066 + 0.008 * cos(3 * a)) * sin(pi * t) + 0.016 * t
                     radial = Vector((cos(a), 0, sin(a)))
                     if single:
                         x = 0.456 * t + 0.061 * sin(6 * t)
@@ -490,9 +583,23 @@ def cut(group, mat, style):
                         x = 0.254 + 0.205 * sin(pi * t * 0.8) + 0.055 * sin(7 * t)
                         z = -0.077 + 0.27 * t**2
                         y = 0.353 + 0.127 * sin(pi * t * 2) - (0.72 + 0.047 * sin(i)) * t
+                    # Offset the ends after the tie, without splitting the
+                    # bundle at the root. Each of the three falls has its own arc.
+                    wave = sin(pi * t) * sin(6.9 * t + 0.3 * s)
+                    if style == "ponytail":
+                        x += 0.058 * wave - 0.041 * t**5
+                        z += 0.043 * t**4
+                    elif style == "twintails":
+                        x += s * (0.043 * wave + 0.052 * t**5)
+                        z += 0.064 * sin(5 * t) * t
+                    else:
+                        x += 0.038 * wave - 0.040 * t**5
+                        z += 0.056 * t**4
+                    x += 0.018 * cos(3 * a) * t**5
+                    y += 0.022 * sin(a) * t**3
                     return Vector((x, y, z)) + r * radial, radial
 
-                sweep("Tail", cascade, lambda t: 0.061 * (1 - 0.99 * t**4), 19, 0.86, 0.91, i >= 9, tied=True)
+                sweep("Tail", cascade, lambda t: 0.084 * (1 - 0.994 * t**2.72), 13, 0.77, 0.91, i == 5, tied=True)
 
     if style == "braids":
         for s in [-1, 1]:
@@ -500,17 +607,18 @@ def cut(group, mat, style):
 
                 def plait(t, s=s, i=i):
                     a = TAU * (i / 3 + 3.25 * t)
-                    x = s * (0.323 + 0.048 * sin(4 * t) + 0.046 * sin(a))
-                    z = -0.053 + 0.258 * sin(t * 1.63) + 0.023 * cos(2 * a)
+                    x = s * (0.323 + 0.059 * sin(4 * t) + (0.049 - 0.013 * t) * sin(a))
+                    z = -0.053 + 0.258 * sin(t * 1.63) + 0.030 * cos(2 * a) + 0.017 * sin(6 * t)
                     return Vector((x, 0.168 - 0.66 * t, z)), Vector((0, 0, 1))
 
-                sweep("Plait", plait, lambda t: 0.051 * (1 - 0.38 * t), 38, 0.84, 0.49)
-            for i in range(5):
+                sweep("Plait", plait, lambda t: 0.051 * (1 - 0.38 * t), 20, 0.84, 0.49)
+            for i in range(3):
 
                 def tassel(t, s=s, i=i):
-                    a = TAU * i / 5
+                    a = TAU * i / 3
                     return Vector(
-                        (s * (0.286 - 0.066 * t + 0.021 * sin(a)), -0.447 - 0.133 * t, 0.201 + 0.029 * cos(a))
+                        (s * (0.283 - 0.057 * t + 0.020 * sin(a) + 0.024 * sin(4.7 * t)),
+                         -0.447 - (0.134 + 0.015 * sin(a)) * t, 0.201 + 0.029 * cos(a) + 0.031 * t**3)
                     ), Vector((0, 0, 1))
 
                 sweep("Tassel", tassel, lambda t: 0.032 * (1 - 0.985 * t**3), 7, 0.83, 0.56)
@@ -568,75 +676,76 @@ def expression(group, parts):
     node.inputs["Emission Strength"].default_value = 0.65
     brow = paint("Brow", "463037")
     lip = paint("Rose", "924941")
-    inner = paint("Concha", "f1ae9e")
 
     def arc(u):
         return sqrt(max(0, 1 - u * u))
 
-    def panel(name, mat, x, y, width, lo, hi, lift, curve=0):
+    def panel(name, mat, x, y, width, lo, hi, lift, rows=6, columns=24):
         rings = []
-        for i in range(7):
+        for i in range(rows + 1):
             row = []
-            for j in range(33):
-                u = -cos(pi * j / 32) * 0.9999
-                v = i / 6
+            for j in range(columns + 1):
+                u = -cos(pi * j / columns) * 0.9999
+                v = i / rows
                 h = lo(u) * (1 - v) + hi(u) * v
-                row.append(surface(x + width * u, y + h, lift + curve * arc(u) ** 2 * v * (1 - v) * 4))
+                px, py = x + width * u, y + h
+                dome = max(0, 1 - ((abs(px) - 0.134) / 0.086) ** 2 - ((py - 0.024) / 0.075) ** 2)
+                row.append(surface(px, py, lift + 0.0022 * dome))
             rings.append(row)
         return shell(name, group, mat, rings, closed=False, smooth=0)
 
     eyes = {}
     for s in [-1, 1]:
-        oval("Inner ear", group, inner, (s * 0.355, 0.002, 0.027), (0.021, 0.036, 0.006))
-        x, y = s * 0.133, 0.023
+        x, y = s * 0.137, 0.024
 
         def top(u, s=s):
-            return 0.052 * arc(u) ** 0.84 + s * 0.010 * u
+            return 0.059 * arc(u) ** 0.86 + s * 0.008 * u
 
         def bottom(u, s=s):
-            return -0.064 * arc(u) + s * 0.010 * u
+            return -0.066 * arc(u) + s * 0.008 * u
 
-        sclera = panel("Sclera", white, x, y, 0.095, bottom, top, 0.00095, 0.0004)
+        sclera = panel("Sclera", white, x, y, 0.081, bottom, top, 0.002)
 
-        def disc(name, mat, w, h, dy, lift, curve, x=x, y=y):
-            return panel(name, mat, x, y + dy, w, lambda u: -h * arc(u), lambda u: h * arc(u), lift, curve)
+        def disc(name, mat, w, h, dy, lift, x=x, y=y, s=s):
+            return panel(name, mat, x - s * 0.0055, y + dy, w,
+                         lambda u: -h * arc(u), lambda u: h * arc(u), lift)
 
-        rim = disc("Limbus", ink, 0.068, 0.061, -0.001, 0.0016, 0.0006)
-        eye = disc("Iris", iris, 0.062, 0.057, -0.001, 0.0024, 0.0006)
-        tint(eye, lambda _, h, z: blend(rgb("291821"), rgb("d1814d"), ((0.08 - h) / 0.115) ** 2))
-        centre = disc("Pupil", pupil, 0.034, 0.039, 0.009, 0.0034, 0.0005)
+        rim = disc("Limbus", ink, 0.059, 0.062, -0.0025, 0.0052)
+        eye = disc("Iris", iris, 0.054, 0.057, -0.0025, 0.0065)
+        tint(eye, lambda _, h, z: blend(rgb("281521"), rgb("ed9851"), max(0, (0.0785 - h) / 0.114) ** 2.6))
+        centre = disc("Pupil", pupil, 0.033, 0.037, 0.0065, 0.0078)
         upper = panel(
             "Upper lash",
             ink,
             x,
             y,
-            0.095,
+            0.081,
             lambda u: top(u) - 0.005 * arc(u),
-            lambda u, s=s: top(u) + (0.021 + 0.008 * s * u) * arc(u),
-            0.0036,
+            lambda u, s=s: top(u) + (0.020 + 0.009 * s * u) * arc(u),
+            0.0091, 2,
         )
         lower = panel(
             "Lower lash",
             brow,
             x,
             y,
-            0.095,
+            0.081,
             lambda u: bottom(u) - 0.002 * arc(u),
             lambda u: bottom(u) + 0.001 * arc(u),
-            0.0012,
+            0.0065, 1,
         )
         lights = []
-        for dx, dy, r in [(-0.026, 0.019, 0.0125), (0.031, -0.03, 0.005)]:
+        for dx, dy, r in [(-0.029, 0.018, 0.011), (0.027, -0.029, 0.004)]:
             lights.append(
                 panel(
                     "Glint",
                     spark,
-                    x + dx,
+                    x - s * 0.0055 + dx,
                     y + dy,
                     r,
                     lambda u, r=r: -r * arc(u),
                     lambda u, r=r: r * arc(u),
-                    0.0044,
+                    0.0095, 2, 10,
                 )
             )
         eyebrow = panel(
@@ -644,14 +753,16 @@ def expression(group, parts):
             brow,
             x,
             0.119,
-            0.071,
-            lambda u, s=s: 0.017 * (1 - u * u) + s * 0.008 * u,
-            lambda u, s=s: 0.017 * (1 - u * u) + s * 0.008 * u + 0.014 * arc(u),
-            0.003,
+            0.067,
+            lambda u, s=s: 0.018 * (1 - u * u) + s * 0.004 * u,
+            lambda u, s=s: 0.018 * (1 - u * u) + s * 0.004 * u + 0.018 * arc(u) ** 1.6,
+            0.003, 2, 18,
         )
         eyes[s] = {
-            "sclera": pack([sclera]),
-            "iris": pack([rim, eye, centre, upper, lower], colored=True),
+            "sclera": pack([sclera, upper, lower], colored=True),
+            "rimStart": len(sclera.data.vertices),
+            "rimEnd": len(sclera.data.vertices) + len(upper.data.vertices),
+            "iris": pack([rim, eye, centre], colored=True),
             "lights": pack(lights),
             "brow": pack([eyebrow]),
         }
@@ -720,6 +831,7 @@ def pack(parts, colored=False, hair=False, hat=False):
     if colored:
         result["colors"] = []
     if hair:
+        result["colors"] = []
         result["uv"] = []
         result["flow"] = []
     for obj in parts:
@@ -727,6 +839,7 @@ def pack(parts, colored=False, hair=False, hat=False):
             continue
         data = obj.data
         if hair:
+            mask = data.color_attributes.get("Density")
             uvs = {loop.vertex_index: data.uv_layers.active.data[loop.index].uv[:] for loop in data.loops}
         if colored:
             tint_attr = data.color_attributes.get("Tint")
@@ -751,10 +864,12 @@ def pack(parts, colored=False, hair=False, hat=False):
                     if colored:
                         result["colors"].extend(tint_attr.data[i].color[:3] if tint_attr else color[:3])
                     if hair:
+                        density = mask.data[i].color[:3] if mask else (1, .8, 1)
+                        result["colors"].extend(density)
                         result["uv"].extend(uvs[i])
                         start = obj["dye_start"]
                         weight = obj["flow"] * ((uvs[i][1] - start) / (1 - start)) ** 2
-                        result["flow"].append(weight * (1 - tuck if hat else 1))
+                        result["flow"].append(weight * density[0] * (1 - tuck if hat else 1))
                 result["indices"].append(indices[i])
     return result
 

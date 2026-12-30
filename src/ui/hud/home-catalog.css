@@ -172,22 +172,6 @@
 .house-items button:active .house-sample {
   transform: scale(0.96);
 }
-:where(.house-workspace, .house-dialog) [data-tier="common"] {
-  --tier-fill: #e8ddc4;
-  --tier-ink: #6f5030;
-}
-:where(.house-workspace, .house-dialog) [data-tier="uncommon"] {
-  --tier-fill: #b3e777;
-  --tier-ink: #335417;
-}
-:where(.house-workspace, .house-dialog) [data-tier="rare"] {
-  --tier-fill: #78d8e5;
-  --tier-ink: #114c60;
-}
-:where(.house-workspace, .house-dialog) [data-tier="epic"] {
-  --tier-fill: #e89ade;
-  --tier-ink: #612363;
-}
 .house-tier {
   display: inline-block;
   background: var(--tier-fill);

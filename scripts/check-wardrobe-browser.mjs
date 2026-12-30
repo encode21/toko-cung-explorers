@@ -5,6 +5,7 @@ import tailwind from "@tailwindcss/vite";
 import assert from "node:assert/strict";
 import { fileURLToPath } from "node:url";
 import { mkdir } from "node:fs/promises";
+import catalog from "../src/identity/wardrobe-catalog.json" with { type: "json" };
 const { chromium } = await import(process.env.PLAYWRIGHT_MODULE || "playwright");
 const root = fileURLToPath(new URL("..", import.meta.url));
 const qa = root + "/tests/fixtures/hud";
@@ -12,6 +13,7 @@ const output = process.env.HUD_QA_OUTPUT || "/tmp/toko-wardrobe-qa";
 await mkdir(output, { recursive: true });
 const server = await createServer({
   configFile: false,
+  cacheDir: output + "/.vite",
   root: qa,
   publicDir: root + "/public",
   define: {
@@ -29,13 +31,259 @@ const server = await createServer({
     ],
     dedupe: ["react", "react-dom", "three"],
   },
-  server: { host: "127.0.0.1", port: 4221, strictPort: true, fs: { allow: [root] } },
+  server: { host: "127.0.0.1", port: 4221, strictPort: true, fs: { allow: [root] }, watch: null },
 });
 await server.listen();
 const browser = await chromium.launch({ headless: true, channel: "chrome" });
 
 const errors = [];
+async function checkOutfitOffers(width, height, forest = false) {
+  const page = await browser.newPage({ viewport: { width, height }, hasTouch: true });
+  page.on("pageerror", (e) => errors.push(e.message));
+  page.setDefaultTimeout(24000);
+  await page.goto(server.resolvedUrls.local[0]);
+  await page.waitForFunction(() => !!window.hud);
+  await page.evaluate(() => window.hud.getState().setSheet("shop"));
+  const button = (name) => page.getByRole("button", { name, exact: true });
+  const draft = () => page.evaluate(() => window.profile.getState().appearanceDraft);
+  const shot = async (name) => {
+    await page.waitForTimeout(490);
+    await page.screenshot({ path: `${output}/outfit-${name}-${width}x${height}.png` });
+  };
+  const pieces = page.locator(".outfit-piece");
+  await button("Set outfit").click();
+  const before = await draft();
+  await button("Coba Paket Gloomy Teenager").waitFor();
+  await page.waitForTimeout(1250);
+  await shot("grid");
+  await button("Coba Set Anak Hutan").click();
+  assert.equal(await pieces.count(), 6);
+  assert.equal(await page.locator(".outfit-piece-title").innerText(), "Mahkota Bunga Anak Hutan");
+  assert.equal((await draft()).hair, "salon-forest");
+  assert.equal((await draft()).expression, "face-forest");
+  assert.equal((await draft()).explorer.neck, "forest-lily");
+  assert.equal((await draft()).explorer.bottom, "forest-skirt");
+  assert.equal((await draft()).explorer.top, "forest-dress");
+  assert.equal((await draft()).explorer.footwear, "forest-shoes");
+  assert.match(await page.locator(".outfit-discount s").innerText(), /89\.000/);
+  const forestBuy = await button("Beli").boundingBox();
+  assert(forestBuy.y + forestBuy.height <= height && forestBuy.height >= 44);
+  await shot("forest");
+  await button("Gaun Anak Hutan").click();
+  assert.equal(await page.locator(".outfit-piece-title").innerText(), "Gaun Anak Hutan");
+  await button("Koleksi").click();
+  assert.deepEqual(await draft(), before);
+  if (forest) {
+    await button("Coba Set Anak Hutan").click();
+    await button("Beli").click();
+    await button("Konfirmasi beli").click();
+    await button("Pakai").waitFor();
+    assert.equal(await page.evaluate(() => window.wardrobeFixture.balance), 1250000 - 69000);
+    assert.equal(await pieces.locator('[aria-label="Dimiliki"]').count(), 6);
+    await button("Pakai").click();
+    await button("Sesuaikan").click();
+    await button("Simpan").click();
+    await page.waitForFunction(
+      () => window.profile.getState().profile.avatar.hair === "salon-forest",
+    );
+    await page.reload();
+    await button("Buka profil dan progression").click();
+    const saved = await page.evaluate(() => window.profile.getState().profile.avatar);
+    assert.equal(saved.expression, "face-forest");
+    assert.equal(saved.explorer.headwear, "forest-crown");
+    assert.equal(saved.explorer.colors.hair, "#ffc3cf");
+    assert.equal(saved.explorer.footwear, "forest-shoes");
+    await page.close();
+    return;
+  }
+  await button("Coba Paket Gloomy Teenager").click();
+  assert.equal(await pieces.count(), 7);
+  assert.equal((await draft()).hair, "salon-gloomy");
+  assert.equal((await draft()).expression, "face-gloomy");
+  await shot("gloomy");
+  await button("Rona Malu").click();
+  assert.equal(await page.locator(".outfit-piece-title").innerText(), "Rona Malu");
+  await button("Koleksi").click();
+  assert.deepEqual(await draft(), before);
+  await button("Coba Set Oasis Fantasi").click();
+  assert.equal(await pieces.count(), 7);
+  await shot("oasis");
+  const buy = await button("Beli").boundingBox();
+  assert(buy.y + buy.height <= height && buy.height >= 44, JSON.stringify(buy));
+  await button("Oasis Fantasi · Rambut & Ekspresi").click();
+  assert.equal(await pieces.count(), 2);
+  assert.equal((await draft()).explorer.top, before.explorer.top);
+  assert.equal((await draft()).expression, "face-oasis");
+  await shot("look");
+  await button("Oasis Fantasi · Busana").click();
+  assert.equal(await pieces.count(), 5);
+  assert.equal((await draft()).hair, before.hair);
+  assert.equal((await draft()).expression, before.expression);
+  assert.equal((await draft()).explorer.bottom, "oasis-skirt");
+  await shot("dress");
+  await button("Set Oasis Fantasi").click();
+  assert.equal(await page.evaluate(() => window.wardrobeFixture.calls), 0);
+  await button("Beli").click();
+  await shot("confirmation");
+  await button("Konfirmasi beli").click();
+  await button("Pakai").waitFor();
+  assert.equal(await page.evaluate(() => window.wardrobeFixture.balance), 1250000 - 79000);
+  await button("Pakai").click();
+  await shot("owned");
+  await button("Lepas").click();
+  assert.deepEqual(await draft(), before);
+  await button("Coba Set Oasis Fantasi").click();
+  await button("Pakai").click();
+  await button("Sesuaikan").click();
+  await button("Simpan").click();
+  await page.waitForFunction(() => window.profile.getState().profile.avatar.hair === "salon-oasis");
+  await page.reload();
+  await button("Buka profil dan progression").click();
+  const saved = await page.evaluate(() => window.profile.getState().profile.avatar);
+  assert.equal(saved.expression, "face-oasis");
+  assert.equal(saved.explorer.headwear, "oasis-veil");
+  assert.equal(saved.explorer.footwear, "oasis-sandals");
+  await page.close();
+}
+
+async function checkSalon(width, height) {
+  const page = await browser.newPage({ viewport: { width, height }, hasTouch: true });
+  page.on("pageerror", (e) => errors.push(e.message));
+  await page.goto(server.resolvedUrls.local[0]);
+  const button = (name) => page.getByRole("button", { name, exact: true });
+  const draft = () => page.evaluate(() => window.profile.getState().appearanceDraft);
+  const shot = async (name) => {
+    await page.waitForTimeout(320);
+    await page.screenshot({ path: `${output}/salon-${name}-${width}x${height}.png` });
+  };
+  const hair = catalog.filter((item) => item.slot === "hair");
+  const sun = hair.find((item) => item.id === "salon-sun");
+  if (width === 844) {
+    await page.waitForFunction(() => !!window.hud);
+    await page.evaluate(() => window.hud.getState().setSheet("shop"));
+  } else {
+    await button("Buka profil dan progression").click();
+    await button("Penampilan").click();
+    await button("Penampilan").click();
+    await button("Anak-anak").click();
+    await button("Toko").click();
+  }
+  await button("Gaya rambut").click();
+  const before = await draft();
+  const grid = page.locator(".wardrobe-grid");
+  const filter = page.getByRole("combobox", { name: "Filter tier" });
+  const cards = grid.locator("button");
+  await cards.first().waitFor();
+  assert.equal(await cards.count(), hair.length);
+  assert.equal(
+    await grid.evaluate((el) => getComputedStyle(el).gridTemplateColumns.split(" ").length),
+    4,
+  );
+  for (const tier of ["common", "uncommon", "rare", "epic"]) {
+    await filter.selectOption(tier);
+    assert.equal(await cards.count(), hair.filter((item) => item.tier === tier).length);
+    assert.equal(await grid.locator(`button[data-tier="${tier}"]`).count(), await cards.count());
+  }
+  const select = async (id) => {
+    const item = hair.find((row) => row.id === id);
+    await button("Coba " + item.label).click();
+    await page
+      .locator(".appearance-stage header")
+      .getByText(item.description, { exact: true })
+      .waitFor();
+    const trial = await draft();
+    assert.equal(trial.hair, id);
+    assert.equal(trial.explorer.colors.hair, item.colors.hair);
+    assert.equal(trial.explorer.headwear, "none");
+    assert.equal(await page.locator(".appearance-stage header p").innerText(), item.description);
+  };
+  await select(sun.id);
+  const tile = grid.locator("[aria-pressed=true] img");
+  await tile.evaluate((img) => img.decode());
+  assert.equal(
+    await tile.evaluate((img) => getComputedStyle(img).backgroundColor),
+    "rgb(232, 154, 222)",
+  );
+  assert.equal(await tile.evaluate((img) => getComputedStyle(img).outlineStyle), "solid");
+  await shot("sun");
+  await button("Perbesar gaya rambut").click();
+  await select("salon-scarlet");
+  await shot("scarlet");
+  await filter.selectOption("");
+  const reverted = await draft();
+  assert.equal(reverted.hair, before.hair);
+  assert.equal(reverted.explorer.colors.hair, before.explorer.colors.hair);
+  assert.equal(reverted.explorer.headwear, before.explorer.headwear);
+  await select("salon-waterfall");
+  await grid.evaluate((el) => el.scrollTo({ top: 0 }));
+  await page.waitForTimeout(180);
+  await shot("waterfall");
+  await select("salon-spiral");
+  await grid.evaluate((el) => {
+    const selected = el.querySelector('[aria-pressed="true"]');
+    el.scrollTop += selected.getBoundingClientRect().top - el.getBoundingClientRect().top - 8;
+  });
+  await shot("spiral");
+  await select("salon-antenna");
+  await shot("antenna");
+  await button("Lihat seluruh tubuh").click();
+  await select("salon-waterfall");
+  await grid.evaluate((el) => el.scrollTo({ top: 0 }));
+  await shot("catalog");
+  await button("Sesuaikan").click();
+  assert.equal((await draft()).hair, before.hair);
+  assert.equal(await page.evaluate(() => window.wardrobeFixture.calls), 0);
+  await button("Toko").click();
+  await select(sun.id);
+  assert(await grid.evaluate((el) => el.scrollWidth === el.clientWidth));
+  const buy = await page
+    .locator(".appearance-stage")
+    .getByRole("button", { name: "Beli" })
+    .boundingBox();
+  assert(buy.y + buy.height <= height && buy.height >= 44, JSON.stringify(buy));
+  await button("Beli").click();
+  assert.equal(
+    await page.locator(".appearance-purchase-modal .appearance-hair-tier").innerText(),
+    "Epik",
+  );
+  await shot("confirm");
+  await button("Konfirmasi beli").click();
+  await button("Pakai").waitFor();
+  assert.equal(await page.evaluate(() => window.wardrobeFixture.balance), 1250000 - sun.price);
+  await button("Pakai").click();
+  await button("Lemari").click();
+  assert.equal(await cards.count(), 1);
+  assert.equal((await draft()).hair, sun.id);
+  await button("Penampilan").click();
+  await button("Rambut").click();
+  await button("Kuncir").click();
+  await button(sun.label).click();
+  assert.equal((await draft()).hair, sun.id);
+  await shot("owned");
+  await button("Warna").click();
+  await button("Warna rambut Biru malam").click();
+  await button("Toko").click();
+  await button("Coba " + sun.label).click();
+  assert.equal((await draft()).explorer.colors.hair, "#21233f", "keep custom tint on re-selection");
+  await select("salon-ivy");
+  await button("Sesuaikan").click();
+  await button("Simpan").click();
+  await page.waitForFunction((id) => window.profile.getState().profile.avatar.hair === id, sun.id);
+  await page.reload();
+  await button("Buka profil dan progression").click();
+  const saved = await page.evaluate(() => window.profile.getState().profile.avatar);
+  assert.equal(saved.hair, sun.id);
+  assert.equal(saved.explorer.colors.hair, "#21233f");
+  assert.equal(saved.explorer.headwear, "none");
+  await page.close();
+}
 try {
+  await checkOutfitOffers(740, 360, true);
+  await checkOutfitOffers(667, 375);
+  await checkOutfitOffers(844, 390);
+  await checkOutfitOffers(1024, 768);
+  await checkSalon(844, 390);
+  await checkSalon(1024, 768);
   for (const [width, height] of [
     [667, 375],
     [740, 360],
@@ -412,7 +660,7 @@ try {
   await offline.close();
   assert.deepEqual(errors, []);
   console.log(
-    "PASS first garment/accessory try-buy-equip-save; response loss retry, set restore, cancel/reset and 4 landscape sizes. Browser transport mocked.",
+    "PASS hair tier filters, preview, buy, equip, dye, and save; garments, accessories, retry, set restore and cancel/reset across five landscape sizes. Browser transport mocked.",
   );
 } finally {
   await browser.close();

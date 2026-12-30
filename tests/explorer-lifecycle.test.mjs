@@ -10,7 +10,8 @@ import { mealClip } from "../src/game/avatar/meal.ts";
 import { mascotClip } from "../src/game/avatar/mascot-details.ts";
 import { updateDrinkCup } from "../src/game/avatar/drink-cup.ts";
 import { withSeatedDrink } from "../src/game/avatar/social-clips.ts";
-import { hairTier } from "../src/game/avatar/hair-motion.ts";
+import { hairTier, hasFittedMotion } from "../src/game/avatar/hair-motion.ts";
+import { wardrobeIdle } from "../src/game/avatar/wardrobe-idle.ts";
 import { explorerClips } from "../src/game/avatar/explorer-clips.ts";
 import { DEFAULT_EXPLORER } from "../src/identity/explorer.ts";
 import {
@@ -37,7 +38,7 @@ const compiled = ts.transpileModule(source, {
 
 // Run the actual component's effects and animation frame against the real GLB
 // and Three mixer; control only React lifecycle and unrelated world services.
-function harness(remoteGroup) {
+function harness(remoteGroup, props = {}) {
   const effects = [],
     layoutEffects = [],
     frames = [];
@@ -62,7 +63,8 @@ function harness(remoteGroup) {
     },
     "../engine/quality": { LOW_QUALITY: false },
     "@/state/game-settings": { useGameSettings: { getState: () => ({ graphics: "AUTO" }) } },
-    "./hair-motion": { hairTier },
+    "./hair-motion": { hairTier, hasFittedMotion },
+    "./wardrobe-idle": { wardrobeIdle },
     "./meal": { mealClip },
     "./mascot-details": { mascotClip },
     "./SoftShadow": { SoftShadow: "SoftShadow" },
@@ -101,7 +103,7 @@ function harness(remoteGroup) {
     return modules[name];
   }, exports);
   const camera = new T.PerspectiveCamera();
-  exports.ExplorerAvatar({ animation, speed, remoteGroup });
+  exports.ExplorerAvatar({ animation, speed, remoteGroup, ...props });
   return {
     rig,
     animation,
@@ -198,4 +200,38 @@ test("only the equipped back item is visible on the first drawn frame", () => {
     items.filter((item) => item.visible).map((item) => item.name),
     items.map((item) => item.name).filter((name) => name === DEFAULT_EXPLORER.back),
   );
+});
+
+test("only the wardrobe adds a relaxed pose, and reduced motion freezes its idle", (t) => {
+  const previous = globalThis.matchMedia;
+  const preference = { matches: false };
+  globalThis.matchMedia = () => preference;
+  t.after(() => {
+    if (previous) globalThis.matchMedia = previous;
+    else delete globalThis.matchMedia;
+  });
+  const avatar = { hair: "short", explorer: DEFAULT_EXPLORER };
+  const profile = harness(undefined, { avatar, previewTrail: true });
+  const wardrobe = harness(undefined, { avatar, previewTrail: true, wardrobePreview: true });
+  for (const h of [profile, wardrobe]) {
+    h.mount();
+    t.after(() => h.cleanup());
+    h.tick();
+  }
+  assert.equal(profile.rig.actions.get("Idle").isRunning(), true);
+  assert.equal(wardrobe.rig.actions.get("Idle").isRunning(), false);
+  const head = wardrobe.rig.scene.getObjectByName("Head");
+  const pose = head.quaternion.clone();
+  for (let i = 0; i < 85; i++) wardrobe.tick();
+  assert(pose.angleTo(head.quaternion) > 0.1);
+  preference.matches = true;
+  for (let i = 0; i < 60; i++) wardrobe.tick();
+  assert(Math.abs(wardrobe.rig.actions.get("Idle").time - 0.2) < 0.00001);
+  const frozen = head.quaternion.clone();
+  for (let i = 0; i < 60; i++) wardrobe.tick();
+  assert.deepEqual(head.quaternion.toArray(), frozen.toArray());
+  preference.matches = false;
+  wardrobe.animation.current = "Wave";
+  wardrobe.tick();
+  assert(wardrobe.rig.actions.get("Wave").isRunning());
 });

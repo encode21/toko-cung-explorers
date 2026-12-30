@@ -1,0 +1,20 @@
+:where(.house-workspace, .house-dialog, .appearance-studio, .appearance-purchase-modal)
+  [data-tier="common"] {
+  --tier-fill: #e8ddc4;
+  --tier-ink: #6f5030;
+}
+:where(.house-workspace, .house-dialog, .appearance-studio, .appearance-purchase-modal)
+  [data-tier="uncommon"] {
+  --tier-fill: #b3e777;
+  --tier-ink: #335417;
+}
+:where(.house-workspace, .house-dialog, .appearance-studio, .appearance-purchase-modal)
+  [data-tier="rare"] {
+  --tier-fill: #78d8e5;
+  --tier-ink: #114c60;
+}
+:where(.house-workspace, .house-dialog, .appearance-studio, .appearance-purchase-modal)
+  [data-tier="epic"] {
+  --tier-fill: #e89ade;
+  --tier-ink: #612363;
+}

@@ -1,4 +1,5 @@
-import type { AvatarConfig } from "../../identity/avatar.ts";
+import { avatarMaterial } from "./avatar-material.ts";
+import { DEFAULT_BROW_COLOR, type AvatarConfig } from "../../identity/avatar.ts";
 import { createDrinkCup } from "./drink-cup.ts";
 import { applyHairColor } from "./hair-motion.ts";
 import { createWardrobeEffects } from "./wardrobe-effects.ts";
@@ -242,9 +243,7 @@ export function createExplorerRig(source: T.Object3D, clips: T.AnimationClip[]) 
   scene.traverse((o) => {
     if (legacyCuts && o.userData["wardrobeId"]) legacyCuts.add(o.userData["wardrobeId"]);
     if (!(o instanceof T.Mesh)) return;
-    const original = o.material as T.MeshStandardMaterial;
-    if (!materials.has(original.name)) materials.set(original.name, original.clone());
-    o.material = materials.get(original.name)!;
+    o.material = avatarMaterial(materials, o);
     o.castShadow = o.userData["hairFlow"] !== "wisps" && !o.userData["effect"];
     o.receiveShadow = false;
     if (o instanceof T.SkinnedMesh) {
@@ -264,7 +263,7 @@ export function createExplorerRig(source: T.Object3D, clips: T.AnimationClip[]) 
   function apply(
     raw: ExplorerAppearance,
     silhouette = false,
-    identity?: Pick<AvatarConfig, "hair" | "expression" | "uniform" | "mascot">,
+    identity?: Pick<AvatarConfig, "hair" | "browColor" | "expression" | "uniform" | "mascot">,
   ) {
     removeMascot?.();
     const config = normalizeExplorer(raw);
@@ -277,7 +276,9 @@ export function createExplorerRig(source: T.Object3D, clips: T.AnimationClip[]) 
       material.color.set(
         silhouette
           ? "#131b24"
-          : (config.colors[(material.userData["dye"] ?? name) as keyof typeof config.colors] ??
+          : material.userData["brow"]
+            ? (identity?.browColor ?? DEFAULT_BROW_COLOR)
+            : (config.colors[(material.userData["dye"] ?? name) as keyof typeof config.colors] ??
               material.userData["originalColor"]),
       );
 
@@ -294,11 +295,18 @@ export function createExplorerRig(source: T.Object3D, clips: T.AnimationClip[]) 
                   ? 0.28
                   : 0.12,
           );
-      if (material.userData["hairFiber"]) applyHairColor(material, config.colors.hair, silhouette);
+      if (material.userData["hairFiber"])
+        applyHairColor(
+          material,
+          config.colors.hair,
+          silhouette,
+          config.colors.skin,
+          identity?.hair,
+        );
     }
     const fringe = scene.getObjectByName("fringe");
     if (fringe) fringe.visible = !CROWN_HATS.includes(config.headwear);
-    look?.apply(config, identity);
+    look?.apply(config, identity, silhouette);
     scene.traverse((o) => {
       const slot = o.userData["wardrobeSlot"] as "top" | "bottom" | "footwear" | undefined;
       if (slot)
@@ -347,6 +355,7 @@ export function createExplorerRig(source: T.Object3D, clips: T.AnimationClip[]) 
           animation !== "RideBoard" && animation !== "RideDrive" && animation !== "RidePassenger";
     },
     dispose() {
+      look?.dispose();
       effects.dispose();
       police?.dispose();
       removeMascot?.();
