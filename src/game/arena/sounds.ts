@@ -212,6 +212,22 @@ export function sound(kind: string, kit: number, own: boolean, ear?: Ear) {
     source.start();
     return;
   }
+  if (kind === "collapse") {
+    const source = ctx.createBufferSource(),
+      filter = ctx.createBiquadFilter(),
+      gain = ctx.createGain(),
+      pan = ctx.createStereoPanner();
+    source.buffer = hiss(ctx);
+    filter.type = "lowpass";
+    filter.frequency.setValueAtTime(1350, ctx.currentTime);
+    filter.frequency.exponentialRampToValueAtTime(160, ctx.currentTime + 0.56);
+    gain.gain.setValueAtTime(near * 0.85, ctx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.76);
+    pan.pan.value = (ear?.pan ?? 0) * 0.8;
+    source.connect(filter).connect(gain).connect(pan).connect(bus);
+    source.start();
+    return;
+  }
   if (kind === "shatter") {
     const source = ctx.createBufferSource(),
       gain = ctx.createGain(),

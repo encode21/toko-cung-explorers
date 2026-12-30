@@ -2,6 +2,28 @@
 
 ## 30 Desember 2026
 
+### Tembok dan pilar Ngarai Merah
+
+- Game-New: Tembakan kini bisa merobohkan dinding bata dan pilar beton di Ngarai Merah.
+- Game-New: Granat yang meledak dekat dinding atau pilar di Ngarai Merah kini bisa merobohkannya.
+
+Tembak bagian yang sama sampai runtuh. Pilar lebih kuat dari dinding bata dan bisa menjatuhkan balok di atasnya. Semua pemain bisa lewat dan menembak melalui celah yang terbuka sampai ronde berikutnya.
+
+Lempar granat ke kaki pilar atau dekat dinding. Jika masih berdiri setelah terkena ledakan, lanjutkan dengan tembakan. Dinding tetap melindungimu dari ledakan yang merobohkannya. Granat asap tidak merusak bangunan.
+
+### Balkon Vila Lux dan tampilan arena Gun
+
+- Game-New: Tangga di samping piano dekat A kini terhubung ke lorong tengah lewat balkon lantai dua.
+- Game-New: Di Ngarai Merah, kamu bisa memotong jalan lewat empat bangunan latihan yang rusak.
+- Game-Fix: Bangunan, rumah adat, dan tebing di arena Gun kini lebih detail dan lebih ringan dimuat.
+- Game-Fix: Kostum teman dan lawan kini tampil dengan warna asli tanpa garis cahaya biru atau merah.
+
+Di Vila Lux, naiklah di samping piano atau lewat tangga di sebelah patung di lorong tengah. Kamu juga bisa lewat di bawah balkon. Tangga di lorong timur dan kedua ujung galeri rak buku dekat B tetap bisa dipakai.
+
+Di Ngarai Merah, gunakan pilar beton dan dinding bata untuk berlindung saat menyeberang. Jalur di sisi tebing tetap terbuka kalau kamu mau memutar.
+
+Teman ditandai dengan nama saja. Lawan punya bilah HP di bawah namanya.
+
 ### Naik motor dan jalan menuju Bromo
 
 - Game-New: Kalau motor terlalu miring, ban mulai selip dan motor melebar ke luar tikungan.
@@ -9,6 +31,13 @@
 - Game-Fix: Jalan dari Pakis menuju Pos Jemplang kini lebih rindang dengan rumpun pakis, pepohonan, dan marka kuning di tengah aspal.
 
 Kurangi gas sebelum tikungan tajam. Kalau motor mulai melebar, luruskan setang sedikit agar ban kembali mencengkeram jalan.
+
+### Tempat berlindung di Gun
+
+- Game-Fix: Bus di Simpang Kota dan Downtown kini punya papan rute, pintu lipat, dan lampu yang lebih jelas.
+- Game-Fix: Mobil, jip, peti, kontainer, pembatas jalan, kios koran, perahu, dan perabot di arena Gun kini lebih detail.
+
+Kamu tetap bisa berlindung di tempat yang sama. Posisi dan batas perlindungan tiap benda tetap seperti sebelumnya.
 
 ### Map baru dan ronde bom di Gun
 

@@ -2,6 +2,8 @@ import {
   badges,
   DT,
   bounds,
+  breached,
+  fields,
   trailX,
   distance,
   goalOf,
@@ -32,6 +34,7 @@ import {
   usable,
   ZONE,
 } from "./arena-world.mjs";
+import { openRoutes } from "./routes.mjs";
 
 // Tap to chain the first three. Hold and release for a charged blow.
 const cuts = {
@@ -151,6 +154,8 @@ function spawn(m, p) {
 const REWIND = 6;
 /** Match -> where everyone stood after the latest steps. Kept out of the match, which is sent to clients. */
 const past = new WeakMap();
+/** Partial damage stays on the relay. Only completed breaches travel in snapshots. */
+const coverDamage = new WeakMap();
 function remember(m) {
   const log = past.get(m) ?? [];
   const at = new Map();
@@ -181,6 +186,9 @@ function round(m) {
   m.round++;
   m.roundTick = 0;
   past.delete(m);
+  delete m.broken;
+  if (m.field === "redrock") coverDamage.set(m, new Map());
+  else coverDamage.delete(m);
   // The two optional challenges start directly in the throne room.
   m.map = bounds(m.gun, m.size, Math.min(m.stage, 3), m.mode === "hunt", m.field);
   m.nades = [];
@@ -683,6 +691,9 @@ function splash(m, target, source, amount) {
   hit.amount = amount;
   hit.yaw = Math.atan2(target.x - source.x, target.z - source.z);
 }
+function grenadePower(d) {
+  return grenade.damage * (1 - 0.8 * clamp((d - 1.3) / (grenade.radius - 1.3), 0, 1));
+}
 function burst(m, n) {
   m.effects.push({ id: ++m.serial, kind: "boom", actor: n.by, x: n.x, y: n.y, z: n.z, age: 0 });
   const p = m.players.find((v) => v.id === n.by);
@@ -695,8 +706,7 @@ function burst(m, n) {
     if (d > grenade.radius) continue;
     const dir = { x: (t.x - o.x) / d, y: (t.y + 0.92 - o.y) / d, z: (t.z - o.z) / d };
     if (rayMap(m.map, o, dir) < d) continue;
-    const power = grenade.damage * (1 - 0.8 * clamp((d - 1.3) / (grenade.radius - 1.3), 0, 1));
-    const damage = hurt(m, p, t, Math.round(power), 1.2, false, 5);
+    const damage = hurt(m, p, t, Math.round(grenadePower(d)), 1.2, false, 5);
     if (damage) splash(m, t, o, damage);
     if (m.phase === "done") return;
   }
@@ -734,6 +744,8 @@ function fly(m) {
     if (m.phase === "done") break;
     if (!n.smoke) {
       burst(m, n);
+      // Cover still shields everyone from the blast that destroys it.
+      if (m.field === "redrock") blastCover(m, n);
       continue;
     }
     const { x, z } = n,
@@ -945,6 +957,8 @@ function gun(m, p, i, press) {
     sum.head ||= shot.head && w.head > 1;
     hits.set(shot.target, sum);
   }
+  // Every pellet in a shot sees the same cover.
+  if (m.field === "redrock") damageCover(m, ends, w.damage);
   let to = null,
     head = false;
   for (const [t, sum] of hits)
@@ -961,6 +975,52 @@ function gun(m, p, i, press) {
     ends: ends.map((e) => [round2(e.x), round2(e.y), round2(e.z), e.target ? 1 : 0]),
   });
 }
+const breakable = (b) => b.kind === "masonry" || b.kind === "pier" || b.kind === "lintel";
+function blastCover(m, n) {
+  const hits = [];
+  for (const cover of m.map.boxes) {
+    if (!breakable(cover)) continue;
+    // Measure to the closest face, even for long walls and suspended beams.
+    const x = clamp(n.x, cover.x - cover.w / 2, cover.x + cover.w / 2) - n.x;
+    const y = clamp(n.y, cover.from ?? 0, cover.h) - n.y;
+    const z = clamp(n.z, cover.z - cover.d / 2, cover.z + cover.d / 2) - n.z;
+    const d2 = x * x + y * y + z * z;
+    if (d2 > grenade.radius ** 2) continue;
+    // The unnormalised ray reaches the face at t = 1. Anything nearer blocks it.
+    if (d2 && rayMap(m.map, n, { x, y, z }) < 1 - 1e-6) continue;
+    hits.push({ cover, power: Math.round(1.6 * grenadePower(Math.sqrt(d2))) });
+  }
+  if (hits.length) damageCover(m, hits);
+}
+function damageCover(m, ends, damage) {
+  const totals = coverDamage.get(m);
+  const fallen = new Set();
+  for (const { cover, power = damage } of ends) {
+    if (!cover || !breakable(cover)) continue;
+    const amount = (totals.get(cover) ?? 0) + power;
+    totals.set(cover, amount);
+    if (amount >= (cover.kind === "pier" ? 133 : 76)) fallen.add(cover);
+  }
+  if (!fallen.size) return;
+  // A corner pier also brings down the spans resting on it.
+  for (const b of fallen) {
+    if (b.kind !== "pier") continue;
+    for (const beam of m.map.boxes)
+      if (
+        beam.kind === "lintel" &&
+        beam.from <= b.h &&
+        Math.abs(b.x - beam.x) <= (b.w + beam.w) / 2 + 0.01 &&
+        Math.abs(b.z - beam.z) <= (b.d + beam.d) / 2 + 0.01
+      )
+        fallen.add(beam);
+  }
+  m.broken ??= [];
+  for (const b of fallen) m.broken.push(fields.redrock.boxes.indexOf(b));
+  const map = breached(m.broken);
+  openRoutes(m.map, map, fallen);
+  m.map = map;
+  if (m.pack && !m.pack.by) m.pack.y = ground(m.pack, map);
+}
 function trace(m, p, w, a, cone, foes) {
   const r = cone * Math.sqrt(Math.random()),
     turn = Math.random() * Math.PI * 2;
@@ -968,7 +1028,8 @@ function trace(m, p, w, a, cone, foes) {
     yaw: p.yaw + (Math.cos(turn) * r) / Math.max(0.3, Math.cos(p.pitch)),
     pitch: p.pitch + Math.sin(turn) * r,
   });
-  let best = Math.min(w.range, rayMap(m.map, a, d)),
+  const contact = m.field === "redrock" ? {} : undefined;
+  let best = Math.min(w.range, rayMap(m.map, a, d, contact)),
     target = null,
     head = false;
   for (const [who, t] of foes) {
@@ -989,7 +1050,8 @@ function trace(m, p, w, a, cone, foes) {
       head = off < 0.38 && a.y + d.y * along - t.y > 1.2 - 0.45 * t.crouch;
     }
   }
-  return { target, head, x: a.x + best * d.x, y: a.y + best * d.y, z: a.z + best * d.z };
+  const cover = !target && best < w.range ? contact?.box : undefined;
+  return { target, head, cover, x: a.x + best * d.x, y: a.y + best * d.y, z: a.z + best * d.z };
 }
 function visible(m, p, a) {
   const dist = Math.max(0.01, distance(p, a));

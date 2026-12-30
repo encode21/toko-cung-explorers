@@ -32,7 +32,7 @@ const made: [RegExp, number][] = [
     WOOD,
   ],
   [/^(rock|ledge|boulder|hill|candi|stupa)$/, ROCK],
-  [/^shop$/, BRICK],
+  [/^(shop|masonry)$/, BRICK],
 ];
 const madeOf = (kind: string) => made.find(([kinds]) => kinds.test(kind))?.[1] ?? CONCRETE;
 const land: Record<string, { floor: number; rim: number }> = {
@@ -57,7 +57,45 @@ export function setBroken(geometry: BufferGeometry, pane: Pane, broken: boolean)
   surface.needsUpdate = true;
   pane.broken = broken;
 }
-/** Marks what every triangle is made of. The models only carry colours, so the colliders tell. */
+// Keep permanent triangles first. Only the short tail of the index buffer changes on a breach.
+const cover = new WeakMap<BufferGeometry, { start: number; parts: Map<number, Uint32Array> }>();
+function groupCover(geometry: BufferGeometry) {
+  const uv = geometry.getAttribute("uv");
+  const index = geometry.index!;
+  const parts = new Map<number, number[]>();
+  let start = 0;
+  for (let i = 0; i < index.count; i += 3) {
+    const id = Math.round(uv.getX(index.getX(i)) * 256) - 1;
+    if (id < 0) {
+      for (let j = 0; j < 3; j++) index.setX(start++, index.getX(i + j));
+    } else {
+      const part = parts.get(id) ?? [];
+      part.push(index.getX(i), index.getX(i + 1), index.getX(i + 2));
+      parts.set(id, part);
+    }
+  }
+  geometry.deleteAttribute("uv");
+  cover.set(geometry, {
+    start,
+    parts: new Map(Array.from(parts, ([id, part]) => [id, new Uint32Array(part)])),
+  });
+  setCover(geometry);
+}
+export function setCover(geometry: BufferGeometry, broken: number[] = []) {
+  const sections = cover.get(geometry);
+  if (!sections) return;
+  const index = geometry.index!;
+  let offset = sections.start;
+  for (const [id, part] of sections.parts) {
+    if (broken.includes(id)) continue;
+    index.array.set(part, offset);
+    offset += part.length;
+  }
+  geometry.setDrawRange(0, offset);
+  index.clearUpdateRanges();
+  if (offset > sections.start) index.addUpdateRange(sections.start, offset - sections.start);
+  index.needsUpdate = true;
+}
 /**
  * Cawang grows with the team, so it has one model per size. Public assets are cached as
  * immutable: raise the version with every rebuild, or old walls stand on new colliders.
@@ -65,7 +103,7 @@ export function setBroken(geometry: BufferGeometry, pane: Pane, broken: boolean)
 export const modelOf = (field: string, size: number) =>
   "/assets/arena/field-" +
   (Object.hasOwn(fields, field) ? field : "cawang" + Math.min(5, Math.max(1, size))) +
-  ".glb?v=2";
+  (field === "redrock" ? ".glb?v=5" : ".glb?v=4");
 export function markSurfaces(geometry: BufferGeometry, world: Matrix4, field: string, size = 2) {
   if (geometry.getAttribute("surface")) return;
   const { boxes, wall, depth } = bounds(true, size, 0, false, field) as ArenaMap;
@@ -116,6 +154,7 @@ export function markSurfaces(geometry: BufferGeometry, world: Matrix4, field: st
   }
   glazing.set(geometry, panes);
   geometry.setAttribute("surface", new Float32BufferAttribute(surface, 1));
+  if (field === "redrock") groupCover(geometry);
 }
 
 let strip: Promise<DataArrayTexture> | undefined;

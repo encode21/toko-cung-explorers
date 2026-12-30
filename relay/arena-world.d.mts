@@ -149,6 +149,12 @@ export function motion(
 ): void;
 export function wallNear(a: Point, map: ArenaMap): { x: number; z: number } | null;
 export function ground(a: { x: number; z: number }, map: ArenaMap): number;
-export function rayMap(map: ArenaMap, origin: Point, dir: Point): number;
+export function rayMap(
+  map: ArenaMap,
+  origin: Point,
+  dir: Point,
+  contact?: { box?: ArenaMap["boxes"][number] },
+): number;
+export function breached(broken: number[]): ArenaMap;
 export function clamp(v: number, lo: number, hi: number): number;
 export function goalOf(m: { mode: string; size?: number }): number;

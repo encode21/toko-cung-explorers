@@ -44,7 +44,11 @@ function litter(map: ArenaMap, low: boolean) {
     rubble: Spot[] = [];
   const edges: [number, number, number, number, number, number][] = [];
   for (const b of map.boxes) {
-    if (/^(stair|deck|car|jeep|bus|boulder|ledge|candi|perahu|monas)$/.test(b.kind) || b.h < 1)
+    if (
+      b.from ||
+      /^(stair|deck|car|jeep|bus|boulder|ledge|candi|perahu|monas)$/.test(b.kind) ||
+      b.h < 1
+    )
       continue;
     for (const s of [-1, 1]) {
       edges.push([b.x - b.w / 2, b.z + (s * b.d) / 2, 1, 0, b.w, s]);
@@ -101,7 +105,7 @@ function tuft() {
 /** Slack wires between roofs, always well overhead. */
 function wires(map: ArenaMap) {
   const tall = map.boxes.filter(
-    (b) => b.h >= 5 && b.w * b.d > 6 && !/^(rock|hill|stack)$/.test(b.kind),
+    (b) => b.h >= 5 && b.w * b.d > 6 && !/^(rock|hill|stack|masonry|lintel)$/.test(b.kind),
   );
   const parts: BufferGeometry[] = [];
   tall.forEach((a, i) => {
@@ -126,7 +130,8 @@ const neon = ["#35e0d0", "#ff5f9a", "#ffb347", "#6fa8ff"];
 function lamps(map: ArenaMap) {
   const list: Lamp[] = [];
   for (const b of map.boxes) {
-    if (b.h < 4.2 || /^(rock|hill|stack|mast|stupa|keong)$/.test(b.kind)) continue;
+    if (b.from || b.h < 4.2 || /^(rock|hill|stack|mast|stupa|keong|pier|masonry)$/.test(b.kind))
+      continue;
     const alongX = b.w >= b.d;
     const sign = /^(shop|kiosk)$/.test(b.kind);
     for (const s of [-1, 1]) {

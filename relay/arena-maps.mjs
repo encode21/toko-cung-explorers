@@ -65,17 +65,35 @@ const downtown = layout("downtown", 36, 48, 25, ({ pair, stairs }) => {
   pair(29.3, 13, 0.5, 6, 3.3, "rail");
 });
 
-const redrock = layout("redrock", 38, 52, 26, ({ pair, stairs }) => {
-  // Two mesas squeeze the centre. The outer canyon runs long and straight for rifles.
-  pair(-12, 14, 12, 13, 9, "rock");
-  pair(12, 17, 10, 11, 7, "rock");
+const redrock = layout("redrock", 38, 52, 26, ({ pair, stairs, raised }) => {
+  // Open training bays. The long way around still follows the canyon rim.
+  for (const [x, z, w, d] of [
+    [-12, 14, 12, 13],
+    [12, 17, 10, 11],
+  ]) {
+    for (const s of [-1, 1]) {
+      const side = x + (s * (w - 1.4)) / 2;
+      const end = z + (s * (d - 1.4)) / 2;
+      for (const t of [-1, 1]) {
+        pair(side, z + (t * (d - 1.4)) / 2, 1.4, 1.4, 6.8, "pier");
+        raised(t * x, t * end, w - 2.8, 1, 3.7, s * x < 0 ? 6.5 : 4.4, "lintel");
+        raised(t * side, t * z, 1, d - 2.8, 6, 6.7, "lintel");
+      }
+      // Opposite gaps at the two ends and a low return with a view across the lane.
+      pair(x + s * 2, end, w - 6.8, 0.8, 3.7, "masonry");
+      pair(side, z - s * (d / 2 - 3.4), 0.8, 4, 1.2, "masonry");
+    }
+    pair(x, z, 1.6, 1.6, 4.4, "pier");
+  }
+  pair(-5, 1.5, 1.4, 1.4, 4.4, "pier");
+  pair(-7.7, 1.5, 4, 0.8, 1.15, "masonry");
   pair(-10, 32, 9, 9, 8, "rock");
-  pair(14, 34, 12, 8, 10, "rock");
+  pair(14, 34, 12, 8, 7, "range");
   pair(-35, 30, 6, 16, 11, "rock");
   pair(35, 20, 6, 10, 8, "rock");
-  pair(0, 43, 14, 2, 5, "rock");
-  pair(-23, 43, 9, 2, 5, "rock");
-  pair(26, 43, 9, 2, 5, "rock");
+  pair(0, 43, 14, 2, 5, "masonry");
+  pair(-23, 43, 9, 2, 5, "masonry");
+  pair(26, 43, 9, 2, 5, "masonry");
   // Fallen blocks and stranded trucks between the mesas.
   pair(-25, 28, 6, 8, 5, "rock");
   pair(-31, 13, 6, 7, 4.5, "rock");
@@ -88,7 +106,7 @@ const redrock = layout("redrock", 38, 52, 26, ({ pair, stairs }) => {
   pair(-24, 7.4, 4, 1.2, 1.1, "boulder");
   pair(22, 9, 2, 2, 1.2, "boulder");
   pair(29.5, 9, 4.4, 2, 1.3, "jeep");
-  pair(21, 20, 2, 2, 7, "rock");
+  pair(21, 20, 2, 2, 6.8, "pier");
   // A ledge along the canyon wall. Climb it from the back.
   pair(35.5, 9.5, 5, 7, 2.8, "ledge");
   pair(-19, 25, 2, 2, 1.2, "boulder");
@@ -191,9 +209,12 @@ function house(id, wall, depth, rooms, points, spawns, build, h = 7) {
       one(x + dx * far, z + dz * far, dx ? 1 : width, dz ? 1 : width, i * STEP, kind);
     }
   };
-  build({ one, stairs });
+  const raised = (x, z, w, d, from, h, kind) => boxes.push({ x, z, w, d, h, kind, from });
+  build({ one, stairs, raised });
   return { id, wall, depth, boxes, points, spawns, rooms, indoor: true };
 }
+
+const FLOOR = 3.2;
 
 // A grand house with a library. Defenders start at the south, right beside site A. Attackers come
 // from the north: west through the library halls, or east down the big corridor to site B.
@@ -218,7 +239,7 @@ const luxville = house(
     ["blue", -23, 21, 14, 29],
     ["door", -22, 19, -18, 21],
     ["door", -10, 19, -4, 21],
-    ["door", 4, 12, 6, 16],
+    ["site", 4, 12, 6, 16],
     ["mid", 6, 2, 14, 21],
     ["door", 14, 4, 17, 9],
     ["blue", 14, 24, 25, 29],
@@ -243,7 +264,7 @@ const luxville = house(
     { x: -4, z: 27, yaw: 0 },
     { x: 6, z: -27, yaw: Math.PI },
   ],
-  ({ one, stairs }) => {
+  ({ one, stairs, raised }) => {
     // Bases and the halls between them.
     one(-3, -24, 5, 1.2, 1.2, "desk");
     one(14, -24, 2, 2, 1.3, "crates");
@@ -258,10 +279,16 @@ const luxville = house(
     one(-28, 16.5, 3, 1.2, 1, "sofa");
     one(-20, 11, 2, 2, 3.2, "statue");
     one(-14.5, 11, 3, 1.2, 1.2, "desk");
-    one(-2, 16.5, 3, 2, 1.3, "piano");
-    // The landing above site A.
-    one(-1, 8, 10, 4, 1.2, "stage");
-    stairs(-2, 12, 0, -1, 4, 1.2, "stair");
+    one(-0.75, 16.5, 3, 2, 1.3, "piano");
+    // A balcony runs from the piano stairs to mid, above the existing passage.
+    one(-1, 8, 10, 4, FLOOR, "stage");
+    stairs(-4.5, 17, 0, -1, 3, FLOOR, "stair");
+    raised(0.5, 11, 7, 2, 2.8, FLOOR, "walk");
+    raised(5.5, 13.5, 17, 3, 2.8, FLOOR, "walk");
+    one(-2.8, 12.5, 0.4, 5, FLOOR + 0.9, "rail");
+    raised(4, 14.9, 14, 0.2, FLOOR, FLOOR + 0.9, "banister");
+    raised(10, 12.1, 8, 0.2, FLOOR, FLOOR + 0.9, "banister");
+    stairs(12.5, 22, 0, -1, 3, FLOOR, "stair");
     one(-5, 24, 7, 1.2, 1.2, "desk");
     one(-15, 25, 1.4, 1.4, 7, "pillar");
     one(8, 25, 1.4, 1.4, 7, "pillar");
@@ -290,7 +317,6 @@ const luxville = house(
 
 // A library on two floors, for quick fights only. Galleries run along both sides and a bridge
 // joins them, so people fight above and below each other.
-const FLOOR = 3.2;
 const burninghall = {
   ...layout("burninghall", 22, 30, 13, ({ pair, stairs, raised }) => {
     // Upstairs: both galleries, the bridge, and a wider spot on either side of it.
@@ -468,7 +494,11 @@ export const fields = {
 export const gunMaps = [
   { id: "cawang", name: "Markas Cawang", air: true, detail: "Arena cepat dengan jet dan kait" },
   { id: "downtown", name: "Simpang Kota", detail: "Jalan kota, gang sempit dan stasiun" },
-  { id: "redrock", name: "Ngarai Merah", detail: "Ngarai berlapis, batu besar dan truk rusak" },
+  {
+    id: "redrock",
+    name: "Ngarai Merah",
+    detail: "Reruntuhan pusat latihan di antara tebing merah",
+  },
   { id: "crackdown", name: "Depo Gurun", detail: "Lapangan peti kemas di tengah gurun" },
   { id: "nusantara", name: "Mini Indonesia", detail: "Kepulauan dengan rumah adat dan candi" },
   {

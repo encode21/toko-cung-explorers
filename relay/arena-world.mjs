@@ -440,10 +440,21 @@ export function rayBox(origin, dir, box) {
   }
   return near;
 }
-export function rayMap(map, origin, dir) {
+export function rayMap(map, origin, dir, contact) {
   let hit = Infinity;
-  for (const b of map.boxes) hit = Math.min(hit, rayBox(origin, dir, b));
+  for (const b of map.boxes) {
+    const at = rayBox(origin, dir, b);
+    if (at >= hit) continue;
+    hit = at;
+    if (contact) contact.box = b;
+  }
   return hit;
+}
+/** Indices always refer to the original Red Rock mesh, even after several collapses. */
+export function breached(broken) {
+  const base = fields.redrock;
+  const gone = new Set(broken);
+  return { ...base, boxes: base.boxes.filter((_, i) => !gone.has(i)) };
 }
 // A box with `from` hangs in the air, so there is room to walk below it.
 const TALL = 1.7;

@@ -19,7 +19,7 @@ import { eyeHeight, ground, type ArenaMap } from "../../../relay/arena-world.mjs
 import { impact, type Match } from "./store";
 import { controls } from "./input";
 import { sound } from "./sounds";
-import { GLASS, METAL, WOOD, panesOf, setBroken, type Pane } from "./surface";
+import { GLASS, METAL, WOOD, panesOf, setBroken, setCover, type Pane } from "./surface";
 
 type Bit = { p: Vector3; v: Vector3; q: Quaternion; age: number; life: number; size: number };
 const COUNT = {
@@ -182,6 +182,7 @@ export function Shots({
   const scene = useThree((s) => s.scene);
   const meshes = useRef<Partial<Record<Kind, InstancedMesh | null>>>({});
   const seen = useRef(0);
+  const shown = useRef<ArenaMap | null>(null);
   const broken = useRef<[Mesh["geometry"], Pane][]>([]);
   const pools = useMemo(() => {
     const make = (n: number) => ({
@@ -228,6 +229,7 @@ export function Shots({
   useEffect(() => {
     // A new game counts effects from one again.
     seen.current = 0;
+    shown.current = null;
     for (const pool of Object.values(pools)) for (const bit of pool.bits) bit.age = FAR;
     // The windows are whole again as well.
     const gone = broken.current;
@@ -523,6 +525,20 @@ export function Shots({
           add("puff", point, hot ? 0.35 : 0.65, (few ? 0.12 : 0.19) * (hot ? 0.6 : 1), dust)
             .v.copy(normal)
             .multiplyScalar(0.9);
+          if (kind === "masonry" || kind === "pier" || kind === "lintel") {
+            // Short radial cracks share the scratch pool with knife marks.
+            spin.setFromUnitVectors(Z, normal);
+            for (let i = 0; i < 3; i++) {
+              const angle = i * 2.1 + scatter(0.9),
+                r = 0.054 + Math.random() * 0.063;
+              at.set(r * Math.cos(angle), r * Math.sin(angle), 0.047)
+                .applyQuaternion(spin)
+                .add(point);
+              const crack = add("cut", at, 14, 1, "#3d3028");
+              crack.q.setFromAxisAngle(Z, angle).premultiply(spin);
+              crack.v.set(2 * r, 0.016, 1);
+            }
+          }
           add(
             "hole",
             at.copy(point).addScaledVector(normal, 0.012),
@@ -542,6 +558,71 @@ export function Shots({
   };
   useFrame((_, delta) => {
     const dt = Math.min(delta, 0.05);
+    // Apply the displayed snapshot, including replays or a field that finished loading late.
+    if (m.field === "redrock" && shown.current !== map) {
+      const meshes = models(scene);
+      if (meshes.length) {
+        for (const mesh of meshes) setCover(mesh.geometry, m.broken);
+        for (const b of shown.current?.boxes ?? []) {
+          if (map.boxes.includes(b)) continue;
+          const bottom = b.from ?? 0;
+          // Bullet holes and knife cuts cannot hang in the air after their wall falls.
+          for (const pool of [pools.hole, pools.cut])
+            for (const bit of pool.bits)
+              if (
+                bit.age !== FAR &&
+                Math.abs(bit.p.x - b.x) < b.w / 2 + 0.2 &&
+                Math.abs(bit.p.z - b.z) < b.d / 2 + 0.2 &&
+                bit.p.y >= bottom - 0.1 &&
+                bit.p.y <= b.h + 0.2
+              )
+                bit.age = bit.life;
+          const distance = camera.position.distanceTo(at.set(b.x, (bottom + b.h) / 2, b.z));
+          if (distance > 45) continue;
+          const brick = b.kind === "masonry";
+          const count = distance > 22 ? 8 : 24;
+          for (let i = 0; i < count; i++) {
+            at.set(
+              b.x + scatter(b.w / 2),
+              bottom + Math.random() * (b.h - bottom),
+              b.z + scatter(b.d / 2),
+            );
+            const chunk = add(
+              "spark",
+              at,
+              0.66 + Math.random() * 0.5,
+              0.22 + Math.random() * 0.29,
+              brick ? (i % 2 ? "#8e4731" : "#b46646") : i % 2 ? "#786c5a" : "#b0a288",
+            );
+            chunk.v.set(scatter(1.85), scatter(1.3), scatter(1.85));
+            chunk.q.setFromAxisAngle(Z, scatter(Math.PI));
+            if (i % 4 === 0)
+              add(
+                "puff",
+                at,
+                0.72 + Math.random() * 0.45,
+                0.84,
+                brick ? "#ca9776" : "#c6b79d",
+              ).v.set(scatter(0.69), 0.45, scatter(0.69));
+          }
+          if (!b.from)
+            sound("collapse", 0, false, {
+              distance,
+              pan: Math.max(
+                -1,
+                Math.min(
+                  1,
+                  at
+                    .set(b.x, 0, b.z)
+                    .sub(camera.position)
+                    .dot(scale.set(1, 0, 0).applyQuaternion(camera.quaternion)) / 8,
+                ),
+              ),
+            });
+        }
+        shown.current = map;
+      }
+    }
     for (const kind of Object.keys(COUNT) as Kind[]) {
       const mesh = meshes.current[kind];
       if (!mesh) continue;
@@ -605,7 +686,11 @@ export function Shots({
               : b.size * (1 - k);
             scale.setScalar(size);
             if (cloud) b.q.copy(camera.quaternion);
-            if (kind === "spark" && b.q.w !== 1) scale.set(size * 0.46, size * 0.46, size * 3.6);
+            if (kind === "spark" && b.size >= 0.22) {
+              scale.set(size, size * 0.57, size * 0.8);
+              b.q.multiply(spin.setFromAxisAngle(Z, dt * 5));
+            } else if (kind === "spark" && b.q.w !== 1)
+              scale.set(size * 0.46, size * 0.46, size * 3.6);
             matrix.compose(b.p, b.q, scale);
           }
         }

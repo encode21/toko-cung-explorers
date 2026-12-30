@@ -601,15 +601,17 @@ Target pemain bergeser ke pekerja kantoran dewasa (termasuk bagian purchasing) y
 - Magenta `#ff1fa8` dengan tepi putih khusus untuk area serangan musuh. Jangan pakai di jurus hero atau hiasan dungeon.
 - Semua efek aditif dungeon melewati `glareGain` di [glare.ts](src/game/arena/glare.ts). Batas cahayanya mengikuti kualitas grafis, dan mode kurangi gerakan memakai batas LOW. Kilau monster saat terkena serangan memakai `HIT_GLOW`.
 - Label teman tidak membesar saat dekat kamera. Label musuh ikut membesar saat jauh.
-- Di Gun, warna tim tampil sebagai garis tepi pada badan dan kostum. HP 35 ke bawah memakai merah tanpa kedipan.
+- Di Gun, indikator HP sendiri di HUD memakai merah tanpa kedipan saat HP 35 ke bawah.
 
 **Map Gun**
+- Karakter memakai warna kostum asli tanpa garis cahaya tim. Nama teman dan bilah HP lawan berwarna krem. Hanya lawan yang punya bilah HP di atas kepala. Papan skor tetap memakai warna tim.
 - Semua map memakai satu material dari [surface.ts](src/game/arena/surface.ts). Bahannya (beton, aspal, logam, kayu, batu, bata) dipilih dari `kind` collider, jadi objek baru cukup didaftarkan di sana. Teksturnya dibuat oleh `python3 art/arena/surfaces.py`.
 - Bangunan digambar oleh Blender headless dari collider relay: [fields.py](art/arena/fields.py), satu GLB per map dan satu per ukuran tim untuk Cawang. Setelah mengubah `arena-maps.mjs`, bangun ulang GLB dan rilis keduanya dalam commit yang sama. Bentuk yang terlihat harus mengikuti collider, paling jauh sekitar 30 cm.
 - Map dalam ruang (`indoor: true`: Vila Lux, Burning Hall) memakai cahaya siang yang masuk dari jendela dan kaca atap, tanpa hiasan luar. Vila Lux dan Downtown dibuat dengan `house()`: gambar ruangannya, dindingnya mengikuti.
 - Collider berdiri di tanah, kecuali yang punya `from` (tinggi sisi bawah), seperti jembatan dan balkon Burning Hall. Orang bisa lewat di bawahnya, jadi beri ruang minimal 2,5 m.
 - Map khusus satu mode ditandai `modes` di `gunMaps`. Pemilih mode dan map memakai ubin gambar 16:9 dari `public/assets/arena/maps`, dan ubin terkunci memakai ikon gembok beserta alasannya.
 - Sabetan pisau meninggalkan bekas sesuai bahan: goresan dan percikan di logam, retakan di kaca. Peluru memecahkan satu lembar kaca sampai ronde berikutnya. Jendela yang tembus ke langit diberi `glazing()` di `fields.py` supaya ikut bisa pecah.
+- Di Ngarai Merah, relay menentukan bagian yang runtuh. Blender menyimpan nomor collider asli di UV untuk dinding bata, pilar, dan balok. Pertahankan satu mesh dan bangun ulang GLB bila urutan collider berubah.
 - Cahaya selalu sore (`dusk.tsx`). Hiasan di `Dressing.tsx` tidak punya collider: tingginya di bawah lutut atau di atas kepala, supaya tidak menutupi lawan.
 - Pantulan planar, ambient occlusion, berkas cahaya, bloom, dan color grading (`Cinema.tsx`) hanya untuk tier HIGH. Tier lain memakai pantulan langit dan halo lampu.
 

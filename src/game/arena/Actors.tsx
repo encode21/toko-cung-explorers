@@ -46,17 +46,25 @@ function Tag({ y, friend, children }: { y: number; friend?: boolean; children: R
   );
 }
 const tagAt = new Vector3();
-/** A name in the team colour is enough for a mate. The bar marks someone to shoot. */
-function Mate({ p }: { p: Fighter }) {
+/** Only opponents have a health bar. */
+function Mate({ p, color }: { p: Fighter; color: string }) {
   return (
     <Tag y={2} friend>
-      <Text fontSize={0.21} color={teamColors[p.team]!} outlineWidth={0.023} outlineColor="#261b31">
+      <Text fontSize={0.21} color={color} outlineWidth={0.023} outlineColor="#261b31">
         {p.name}
       </Text>
     </Tag>
   );
 }
-function Health({ p, y }: { p: Mob | Fighter; y: number }) {
+function Health({
+  p,
+  y,
+  color = teamColors[p.team]!,
+}: {
+  p: Mob | Fighter;
+  y: number;
+  color?: string;
+}) {
   const w = Math.max(0, p.hp / p.max);
   return (
     <Tag y={y}>
@@ -72,7 +80,7 @@ function Health({ p, y }: { p: Mob | Fighter; y: number }) {
       </mesh>
       <mesh position={[(w - 1) * 0.69, 0, 0.01]}>
         <planeGeometry args={[w * 1.38, 0.072]} />
-        <meshBasicMaterial color={p.flash > 0 ? "white" : teamColors[p.team]!} />
+        <meshBasicMaterial color={p.flash > 0 ? "white" : color} />
       </mesh>
       {"poise" in p && (
         <mesh position={[((p.down > 0 ? 1 : p.stagger / p.poise) - 1) * 0.69, -0.1, 0.01]}>
@@ -551,7 +559,8 @@ export function Hero({
       return;
     }
   }
-  const aura = swords[p.kit]!.color;
+  const marker = gun ? "#f5e7c9" : teamColors[p.team]!;
+  const aura = gun ? marker : swords[p.kit]!.color;
   const trail =
     p.hp > 0 &&
     (p.dash > 0 || (aerial && p.y > 0) || (slashing && (p.y > 0 || p.swing > p.swingMax * 0.43)));
@@ -583,14 +592,16 @@ export function Hero({
           )}
         </group>
       </group>
-      {!dungeon && fall.fresh && p.hp <= 0 && <Shards color={teamColors[p.team]!} />}
-      {!self && p.hp > 0 && (mate ? <Mate p={p} /> : <Health p={p} y={2} />)}
+      {!dungeon && fall.fresh && p.hp <= 0 && <Shards color={marker} />}
+      {!self &&
+        p.hp > 0 &&
+        (mate ? <Mate p={p} color={marker} /> : <Health p={p} y={2} color={marker} />)}
       {p.hp > 0 && (p.parry > 0 || p.shield > 0 || (!dungeon && !splash && p.flash > 0)) && (
         <mesh position-y={0.94}>
           <icosahedronGeometry args={[1.04, 1]} />
           <meshBasicMaterial
             wireframe
-            color={p.flash > 0 ? "#ff6856" : aura}
+            color={p.flash > 0 ? (gun ? "white" : "#ff6856") : aura}
             transparent
             opacity={0.38}
           />

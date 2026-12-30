@@ -1,8 +1,15 @@
 import { STAIR, clamp, ground, roofOf } from "./arena-world.mjs";
 
 // Walking routes for bots on the maps without a jet. One flood fill from the goal serves every bot
-// that heads there. The maps are constants, so the grids are too.
+// that heads there. Red Rock gets a new grid only when a section falls.
 const grids = new WeakMap();
+function scan({ nx, flat, h, roof }, map, i) {
+  const at = { x: (i % nx) - map.wall + 0.5, y: 0, z: Math.floor(i / nx) - map.depth + 0.5 };
+  h[i] = ground(at, map);
+  if (h.length === flat) return;
+  roof[i] = roofOf(at, map);
+  h[flat + i] = roof[i] < Infinity ? ground({ x: at.x, z: at.z }, map) : NaN;
+}
 function gridOf(map) {
   let g = grids.get(map);
   if (g) return g;
@@ -13,15 +20,21 @@ function gridOf(map) {
   // Bridges add a second floor on top of the first, NaN where there is none.
   const h = new Float32Array(flat * (raised ? 2 : 1)).fill(NaN),
     roof = new Float32Array(h.length).fill(Infinity);
-  for (let i = 0; i < flat; i++) {
-    const at = { x: (i % nx) - map.wall + 0.5, y: 0, z: Math.floor(i / nx) - map.depth + 0.5 };
-    h[i] = ground(at, map);
-    if (!raised) continue;
-    roof[i] = roofOf(at, map);
-    if (roof[i] < Infinity) h[flat + i] = ground({ x: at.x, z: at.z }, map);
-  }
-  grids.set(map, (g = { nx, nz, flat, h, roof, fields: new Map() }));
+  g = { nx, nz, flat, h, roof, fields: new Map() };
+  for (let i = 0; i < flat; i++) scan(g, map, i);
+  grids.set(map, g);
   return g;
+}
+/** Keep the shared grid intact. Only recheck cells touched by a collapsed wall or span. */
+export function openRoutes(previous, map, fallen) {
+  const old = grids.get(previous);
+  if (!old) return;
+  const g = { ...old, h: old.h.slice(), roof: old.roof.slice(), fields: new Map() };
+  for (const b of fallen)
+    for (let z = Math.floor(b.z - b.d / 2); z < b.z + b.d / 2; z++)
+      for (let x = Math.floor(b.x - b.w / 2); x < b.x + b.w / 2; x++)
+        scan(g, map, (z + map.depth) * g.nx + x + map.wall);
+  grids.set(map, g);
 }
 const cell = (g, map, { x, y, z }) => {
   const c =

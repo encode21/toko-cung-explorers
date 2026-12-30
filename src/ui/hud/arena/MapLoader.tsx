@@ -12,7 +12,8 @@ const tips = [
   "Lempar granat ke balik tembok. Pantulannya bisa diarahkan.",
   "Pistol selalu siap lebih cepat daripada isi ulang.",
 ];
-export const mapPicture = (field?: string) => "/assets/arena/maps/" + (field || "cawang") + ".webp";
+export const mapPicture = (field?: string) =>
+  "/assets/arena/maps/" + (field || "cawang") + ".webp?v=2";
 
 /** Covers the field until its models are on screen. */
 export function MapLoader({ m }: { m: Match }) {

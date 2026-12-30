@@ -1,5 +1,12 @@
 import { create } from "zustand";
-import { DT, fields, swords, type ArenaMap, type Point } from "../../../relay/arena-world.mjs";
+import {
+  breached,
+  DT,
+  fields,
+  swords,
+  type ArenaMap,
+  type Point,
+} from "../../../relay/arena-world.mjs";
 export type Fighter = Point & {
   id: string;
   connection: string;
@@ -175,6 +182,7 @@ export type Match = {
   access: string;
   phase: "lobby" | "play" | "done";
   map: ArenaMap;
+  broken?: number[];
   pickups?: { x: number; z: number }[];
   players: Fighter[];
   bots: Mob[];
@@ -337,7 +345,19 @@ export function arenaMessage(data: Snapshot | null) {
   latest.tick = room?.roundTick ?? 0;
   latest.at = performance.now();
   // The relay only names these maps, see arena.mjs.
-  if (room?.field && fields[room.field]) room.map = fields[room.field]!;
+  if (room?.field && fields[room.field]) {
+    const ids = room.broken;
+    room.map = fields[room.field]!;
+    if (room.field === "redrock" && ids?.length) {
+      const previous = before?.broken;
+      room.map =
+        before?.field === room.field &&
+        previous?.length === ids.length &&
+        ids.every((id, i) => previous[i] === id)
+          ? before.map
+          : breached(ids);
+    }
+  }
   const wipe =
     room?.mode === "hunt" && room.winner === 1 && room.players.some((p) => !p.waiting && p.hp <= 0);
   const finish =

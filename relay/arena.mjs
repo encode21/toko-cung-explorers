@@ -74,7 +74,7 @@ export function createArena(send, book, reach) {
     if (!a?.ws || a.ws.bufferedAmount > 128 * 1024) return;
     const m = a.room?.match ?? null;
     const payload = {
-      // These maps never change, so the client looks them up by name.
+      // The client knows the base map. Red Rock only needs the broken section IDs.
       room: m && Object.hasOwn(fields, m.field ?? "") ? { ...m, map: undefined } : m,
       error,
       outfit: a.outfit,

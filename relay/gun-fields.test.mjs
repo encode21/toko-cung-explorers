@@ -235,6 +235,178 @@ test("stairs carry a runner up and down without leaving the ground", () => {
   assert.equal(airborne, 0);
 });
 
+test("the Red Rock training bays have open entrances and solid cover on both sides", () => {
+  for (const s of [-1, 1]) {
+    const m = match("redrock");
+    const p = m.players[0];
+    Object.assign(p, { x: -14.5 * s, y: 0, z: 22 * s });
+    const forward = { x: 0, y: 0, z: -s };
+    const ray = (x, y) => rayMap(m.map, { x: x * s, y, z: p.z }, forward);
+    assert.ok(ray(-14.5, 1.6) > 10);
+    assert.ok(ray(-14.5, 4) < 3);
+    assert.ok(ray(-10, 1.6) < 3);
+    drive(m, 1, { z: s, run: true });
+    assert.ok(p.z * s < 15 && p.y === 0);
+  }
+});
+
+test("Red Rock breaches open fire, movement and bot routes only in the room that fired", () => {
+  const m = match("redrock"),
+    other = match("redrock");
+  const [p, foe] = m.players;
+  Object.assign(p, { x: -10, z: 23 });
+  Object.assign(foe, { x: -10, z: 16, immune: 0 });
+  const blocked = nextStep(m.map, p, foe);
+  const fire = () => drive(m, DT, { aim: true, fire: true });
+  const shoot = () => {
+    fire();
+    drive(m, 0.25);
+  };
+  for (let i = 0; i < 3; i++) shoot();
+  assert.equal(m.map, fields.redrock);
+  shoot();
+  assert.equal(foe.hp, 100);
+  assert.equal(m.broken.length, 1);
+  assert.equal(ground({ x: -10, z: 19.8, y: 0 }, m.map), 0);
+  assert.equal(ground({ x: -10, z: 19.8, y: 0 }, other.map), 3.7);
+  assert.deepEqual(nextStep(other.map, p, foe), blocked);
+  assert.ok(nextStep(m.map, p, foe).z < 19);
+  fire();
+  assert.ok(foe.hp < 100);
+  drive(m, 0.8, { z: 1, run: true });
+  assert.ok(p.z < 19);
+  start(m);
+  assert.equal(m.broken, undefined);
+  assert.equal(m.map, fields.redrock);
+});
+
+test("a Red Rock wall absorbs the whole shotgun blast that breaks it", () => {
+  const m = match("redrock", "bomb");
+  const [p, foe] = m.players;
+  Object.assign(p, { kit: 2, x: -10, z: 22 });
+  Object.assign(foe, { x: -10, z: 17, immune: 0 });
+  drive(m, DT, { fire: true });
+  assert.equal(m.broken.length, 1);
+  assert.equal(foe.hp, 100);
+  assert.equal(m.effects.find((e) => e.kind === "shot").ends.length, weapons[2].pellets);
+});
+
+test("a Red Rock pier takes more fire and its overhead beams fall with it", () => {
+  const m = match("redrock", "bomb");
+  const [p, foe] = m.players;
+  Object.assign(p, { x: -17.3, z: 22 });
+  Object.assign(m.pack, { by: "", x: -17.3, y: 6.8, z: 19.8 });
+  const fire = () => {
+    drive(m, DT, { fire: true, aim: true });
+    drive(m, 0.25);
+  };
+  for (let i = 0; i < 6; i++) fire();
+  assert.equal(m.map, fields.redrock);
+  assert.equal(m.pack.y, 6.8);
+  fire();
+  assert.equal(m.pack.y, 0);
+  assert.deepEqual(m.broken.map((i) => fields.redrock.boxes[i].kind).sort(), [
+    "lintel",
+    "lintel",
+    "pier",
+  ]);
+  assert.equal(ground({ x: -17.3, y: 0, z: 19.8 }, m.map), 0);
+  foe.hp = 0;
+  drive(m, 3.2);
+  assert.equal(m.round, 2);
+  assert.equal(m.map, fields.redrock);
+  assert.equal(m.broken, undefined);
+});
+
+function detonate(m, x, z, smoke = false) {
+  m.nades.push({
+    id: ++m.serial,
+    by: "p0",
+    x,
+    y: 0.12,
+    z,
+    vx: 0,
+    vy: 0,
+    vz: 0,
+    ttl: DT,
+    radius: 0.14,
+    smoke,
+  });
+  drive(m, DT);
+}
+
+test("a Red Rock wall shields players from the blast that opens their route", () => {
+  const m = match("redrock");
+  const [p, foe] = m.players;
+  Object.assign(p, { x: -10, z: 24, immune: 0 });
+  Object.assign(foe, { x: -10, z: 18, immune: 0 });
+  nextStep(m.map, p, foe);
+  detonate(m, -10, 21.8);
+  assert.ok(p.hp < 100);
+  assert.equal(foe.hp, 100);
+  assert.equal(ground({ x: -10, y: 0, z: 19.8 }, m.map), 0);
+  assert.ok(nextStep(m.map, p, foe).z < 19);
+  detonate(m, -10, 21.8);
+  assert.ok(foe.hp < 100);
+});
+
+test("one Red Rock grenade drops nearby cover and shared beams only once, smoke does not", () => {
+  const m = match("redrock");
+  detonate(m, -7.4, 21.2, true);
+  assert.equal(m.broken, undefined);
+  detonate(m, -7.4, 21.2);
+  assert.deepEqual(m.broken.map((i) => fields.redrock.boxes[i].kind).sort(), [
+    "lintel",
+    "lintel",
+    "masonry",
+    "pier",
+  ]);
+  assert.equal(new Set(m.broken).size, m.broken.length);
+  assert.equal(ground({ x: -6.7, y: 0, z: 19.8 }, m.map), 0);
+});
+
+test("a falling Red Rock pier blocks blast damage to the low wall behind it", () => {
+  const m = match("redrock");
+  detonate(m, -17.3, 21);
+  const wall = { x: -17.3, y: 0, z: 17.1 };
+  assert.equal(ground(wall, m.map), 1.2);
+  detonate(m, -17.3, 21);
+  assert.equal(ground(wall, m.map), 0);
+});
+
+test("Red Rock blast damage falls off at the wall face and adds to bullet damage", () => {
+  const m = match("redrock");
+  detonate(m, -10, 26);
+  detonate(m, -10, 25.2);
+  assert.equal(m.map, fields.redrock);
+  Object.assign(m.players[0], { x: -10, z: 23 });
+  drive(m, DT, { fire: true, aim: true });
+  drive(m, 0.25);
+  assert.equal(m.map, fields.redrock);
+  drive(m, DT, { fire: true, aim: true });
+  assert.equal(m.broken.length, 1);
+});
+
+test("Vila Lux has two ways up to the balcony and a passage below it", () => {
+  const m = match("luxville", "bomb");
+  const p = m.players[0];
+  for (const [x, z] of [
+    [-4.5, 18],
+    [12.5, 23],
+  ]) {
+    Object.assign(p, { x, z, y: 0 });
+    drive(m, 34 * DT, { z: 1, run: true });
+    assert.equal(p.y, 3.2);
+    drive(m, 36 * DT, { z: 1, yaw: Math.PI, run: true });
+    assert.equal(p.y, 0);
+  }
+  for (const y of [0, 3.2]) {
+    Object.assign(p, { x: 0, z: 13.5, y });
+    drive(m, 1.1, { z: 1, yaw: Math.PI / 2, run: true });
+    assert.ok(p.x > 8 && p.y === y);
+  }
+});
+
 test("standing or crouching shoots straighter than running, and jumping is worst", () => {
   const { map } = match("downtown");
   const rest = { bloom: 0.5, slide: 0, speed: 0, vy: 0, crouch: 0 };
