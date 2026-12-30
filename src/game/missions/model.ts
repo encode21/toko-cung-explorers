@@ -1,8 +1,6 @@
 import {
-  TRUCK_SOURCE,
   TRUCK_PARCELS,
   freshTruck,
-  relocateLegacyTruck,
   truckObjective,
   truckParked,
   type TruckState,
@@ -57,16 +55,9 @@ export const emptySession = (): MissionSession => ({
   contribution: 0,
   updatedAt: 0,
 });
-export function offers(session: MissionSession) {
-  return !session.finished.includes(TRUCK_SOURCE) && session.active?.sourceEventId !== TRUCK_SOURCE
-    ? [
-        {
-          type: "TRUCK_DELIVERY" as MissionType,
-          sourceEventId: TRUCK_SOURCE,
-          expiresAt: 4_102_444_800_000,
-        },
-      ]
-    : [];
+/** The truck delivery, the only mission here, was retired on 30 December 2026. */
+export function offers(): { type: MissionType; sourceEventId: string; expiresAt: number }[] {
+  return [];
 }
 export function finish(
   s: MissionSession,
@@ -87,17 +78,9 @@ export function finish(
     contribution: s.contribution + (status === "COMPLETED" ? 1 : 0),
   };
 }
+/** A run saved before the truck was retired can no longer be finished. */
 export function reconcileMission(s: MissionSession, now: number): MissionSession {
-  if (!s.active) return s;
-  let active = s.active;
-  if (active.truck) {
-    const truck = relocateLegacyTruck(active.truck);
-    if (truck !== active.truck) {
-      active = { ...active, truck };
-      s = { ...s, active, revision: s.revision + 1, updatedAt: now };
-    }
-  }
-  return now >= active.expiresAt ? finish(s, "EXPIRED", now) : s;
+  return finish(s, "CANCELLED", now);
 }
 /** Host controller: clients request actions, never submit progress or rewards. */
 export function applyMissionAction(
@@ -111,7 +94,7 @@ export function applyMissionAction(
   s = reconcileMission(s, now);
   if (action === "accept") {
     if (s.active) return fail("Tuntaskan misi aktif terlebih dahulu.");
-    const offer = offers(s).find((o) => o.sourceEventId === sourceEventId && o.expiresAt > now);
+    const offer = offers().find((o) => o.sourceEventId === sourceEventId && o.expiresAt > now);
     if (!offer) return fail("Misi sudah tidak tersedia.");
     if (
       offer.type === "TRUCK_DELIVERY" &&

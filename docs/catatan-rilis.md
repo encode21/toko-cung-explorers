@@ -53,6 +53,9 @@ Noda gelap dan pantulan bergelombang pada bodi mobil di tablet sudah hilang. Per
 ### Lalu lintas lebih ringan di HP
 
 - Game-Fix: Kendaraan yang jauh kini digambar lebih sederhana di HP supaya kota lebih ringan.
+- Game-Fix: Pohon dan rumput di luar pandangan kini tidak ikut digambar, jadi beban grafis di kota berkurang.
+- Game-Fix: Area depan Toko Cung lebih ringan karena hanya karakter terdekat yang tampil dengan detail penuh.
+- Game-Fix: Truk misi Supir Pengiriman yang selalu parkir di depan Toko Cung sudah tidak ada, begitu juga misinya.
 
 Detail lengkap mobil warga, motor parkir, truk, dan kendaraan pajangan muncul saat kamu mendekat. Mobilmu sendiri tetap tampil penuh.
 

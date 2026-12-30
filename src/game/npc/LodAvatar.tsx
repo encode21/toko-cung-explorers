@@ -7,7 +7,7 @@ import { BaseAvatarV2, type AvatarV2Props } from "@/game/avatar/BaseAvatarV2";
 import { ExplorerAvatar } from "@/game/avatar/ExplorerAvatar";
 import { NPC_AVATARS, npcExplorerLook } from "@/identity/characters";
 import { selectBudgetLow, useRenderBudget } from "@/game/engine/AdaptiveQuality";
-import { CONSTRAINED, MOBILE_TABLET } from "@/game/engine/quality";
+import { MOBILE_TABLET } from "@/game/engine/quality";
 import { OptionalAsset } from "@/game/engine/OptionalAsset";
 import { arrivalPosition, useGame } from "@/state/game-store";
 import { useQuestGiverDialogue } from "@/game/daily/quest-giver-dialogue";
@@ -27,10 +27,9 @@ function step(now: number) {
   const [px, , pz] = arrivalPosition();
   const game = useGame.getState();
   const speaker =
-    MOBILE_TABLET &&
-    (game.overlay === "dialogue"
+    game.overlay === "dialogue"
       ? game.activeNpc
-      : useNpcScript.getState().id || useQuestGiverDialogue.getState().giverId);
+      : useNpcScript.getState().id || useQuestGiverDialogue.getState().giverId;
   const { tier, sharp } = useRenderBudget.getState();
   // Do not swap clothing rigs at every crossing while the player is driving.
   if (MOBILE_TABLET && !sharp && !speaker && ownVehicle()) {
@@ -41,7 +40,7 @@ function step(now: number) {
     g.getWorldPosition(tmp);
     return { id, x: tmp.x, z: tmp.z, speaking: id === speaker };
   });
-  const cap = lodCap(tier, CONSTRAINED, MOBILE_TABLET, sharp);
+  const cap = lodCap(tier, MOBILE_TABLET, sharp);
   near = selectNear({ x: px, z: pz }, candidates, near, cap);
 }
 

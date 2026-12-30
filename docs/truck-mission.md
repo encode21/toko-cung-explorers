@@ -1,5 +1,7 @@
 # Misi pengiriman truk
 
+> **Dihapus pada 30 Desember 2026.** Truk, paket dan tawarannya tidak ada lagi di kota. Isi di bawah ini hanya catatan lama.
+
 Kontrak: misi opsional `TRUCK_DELIVERY` menggunakan otoritas room yang sama dengan misi bantuan. Satu truk dibooking untuk satu sesi di room; hadiah hanya Kontribusi +1, bukan CP/XP. Tawaran sekali per sesi room. Terima dekat paket depan toko, ambil/muat tiga paket satu per satu, naik, kemudikan sendiri, parkir di loading yard belakang, turun, ambil/serahkan setiap paket ke gudang. Tiap transisi divalidasi host berdasarkan tahap, jarak, pemilik, cooldown, dan revisi. Pembatalan, kedaluwarsa 20 menit, dan Spawn melepas kemudi; checkpoint room mempertahankan muatan sampai run berakhir.
 
 Broadcast `mission_drive`: `{from, room, missionId, seq, throttle:-1..1, steer:-1..1, brake:boolean}`. Hanya pengemudi sesi aktif yang diterima. Urutan monoton, input kedaluwarsa 400 ms berhenti, integrasi host maksimal 50 ms, kecepatan maju 6 m/s dan mundur 2.5 m/s. Host memeriksa collider di setiap langkah; snapshot misi berisi pose truk, driver, loaded/unloaded, tanpa percaya posisi kiriman pengemudi. Snapshot pengemudi terputus berhenti dan melepas driver. Posisi keluar dipilih lewat pemeriksaan collider. Tidak ada endpoint HTTP atau skema DB baru untuk truk.

@@ -60,12 +60,11 @@ function checkpoint() {
   }
 }
 function showOwn() {
-  const occupied = Object.entries(data.sessions).find(([, s]) => s.active?.truck);
-  useTruckRoom.setState({ mission: occupied?.[1].active ?? null, owner: occupied?.[0] ?? "" });
   const key = missionSessionId();
   const restoring = key !== lastSelfKey;
   lastSelfKey = key;
-  const next = data.sessions[key] ?? emptySession();
+  // A host on an older version can still send an active run.
+  const next = reconcileMission(data.sessions[key] ?? emptySession(), 0);
   const old = useMissions.getState().session;
   if (JSON.stringify(next) !== JSON.stringify(old)) {
     if (!restoring) sessionChanges(old, next);
@@ -94,7 +93,7 @@ function showOwn() {
       pulseAt: changed || completed ? Date.now() : useMissions.getState().pulseAt,
     });
   }
-  const available = offers(next);
+  const available = offers();
   for (const offer of available)
     if (!offered.has(offer.sourceEventId)) {
       offered.add(offer.sourceEventId);

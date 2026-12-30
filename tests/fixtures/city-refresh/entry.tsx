@@ -21,9 +21,6 @@ import { CityAdBoard } from "@/game/world/CityAdvertising";
 import { CITY_AD_SLOTS } from "@/game/world/city-advertising";
 import { LOW_QUALITY, outdoorViewDistance } from "@/game/engine/quality";
 import { useGame } from "@/state/game-store";
-import { applyMissionAction, emptySession } from "@/game/missions/model";
-import { TRUCK_PARCELS, TRUCK_SOURCE, TRUCK_START } from "@/game/missions/truck-model";
-import { useTruckRoom } from "@/game/missions/truck-state";
 import type { Vec3 } from "@/game/world/layout";
 
 const traffic = new URLSearchParams(location.search).has("traffic");
@@ -32,8 +29,6 @@ const qa: {
   calls?: number;
   triangles?: number;
   shops?: () => ReturnType<typeof useCustomerShops.getState>["shops"];
-  truckStart?: typeof TRUCK_START;
-  startDelivery?: () => void;
   ground?: (x: number, z: number) => number | null;
   view?: (position: Vec3, target: Vec3) => void;
   mode?: (mode: string) => void;
@@ -41,17 +36,6 @@ const qa: {
 } = { frames: 0 };
 Object.assign(window, { cityQA: qa });
 qa.shops = () => useCustomerShops.getState().shops;
-qa.truckStart = TRUCK_START;
-qa.startDelivery = () => {
-  const result = applyMissionAction(
-    emptySession(),
-    "accept",
-    TRUCK_SOURCE,
-    TRUCK_PARCELS,
-    Date.now(),
-  );
-  useTruckRoom.setState({ mission: result.session.active });
-};
 useGame.setState({ playerPos: [0, 0.83, 12], overlay: "none" });
 function Probe() {
   const { world, rapier } = useRapier();

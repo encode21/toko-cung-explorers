@@ -59,7 +59,6 @@ Kedua sisi papan berbagi satu tekstur 3D. Gambar harus mengizinkan CORS agar bis
 - `node scripts/check-road-network.mjs`: sambungan jaringan jalan dan akses kendaraan.
 - `node scripts/check-city-refresh-browser.mjs`: tampilan desktop/mobile, pergantian gambar iklan, fallback gambar gagal, shader, dan kesinambungan tabrakan jalan.
 - `node scripts/check-city-banners.mjs`: kontrak respons aktif, filter tipe popup, URL gambar HTTPS, urutan dan fallback.
-- `node scripts/check-truck-browser.mjs`: Player dan Rapier asli untuk memuat tiga paket, mengemudi melalui rute kota, bongkar, menyelesaikan misi, kontrol sentuh, dan pengemudi remote.
 - TypeScript, ESLint berkas yang berubah, dan `node scripts/check-vehicle-fit.mjs`: konsistensi kode serta posisi avatar di kendaraan. Build produksi menjadi pemeriksaan akhir sebelum penerbitan frontend.
 
 Browser memakai layanan akun tiruan dan Chrome headless; hasilnya bukan pengukuran FPS pada ponsel fisik. Tes lama `check-world-plan.mjs` memiliki hitungan NPC yang kedaluwarsa (mengharapkan 14, data saat ini 15); kegagalan yang sama terkonfirmasi pada kode awal sebelum perubahan kota. Pemeriksaan tata letak baru diuji terpisah.

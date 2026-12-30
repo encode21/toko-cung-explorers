@@ -12,10 +12,6 @@ import { warungOrigin } from "@/game/warung/model";
 import { HalteJpo } from "@/game/world/HalteJpo";
 import { clearanceAt } from "@/game/traffic/route-safety";
 import { trafficActors, trafficVehicles } from "@/game/traffic/traffic-runtime";
-import { currentContextAction } from "@/game/interactions/context-action";
-import { useGameUi } from "@/state/game-ui-store";
-import { startMissions, missionSessionId, missionInteraction, requestMission, handleMissionDrive, handleMissionCommand } from "@/game/missions/runtime";
-import { remoteStates } from "@/net/useWorldChannel";
 import { ActivityProps } from "@/game/world/props/ActivityProps";
 import { NakamaOps } from "@/game/simulation/NakamaOps";
 import { WarehouseReceiveDock } from "@/game/world/props/WarehouseReceiveDock";
@@ -24,9 +20,6 @@ import { ClubScene } from "@/game/club/ClubScene";
 import { ClubFacade } from "@/game/club/ClubFacade";
 import { PrincipalBuilding } from "@/game/dungeon/DungeonScene";
 import { Npcs } from "@/game/npc/Npc";
-import { TRUCK_PARCELS, TRUCK_START, truckObjective } from "@/game/missions/truck-model";
-import { truckPhysics, useTruckRoom } from "@/game/missions/truck-state";
-import { useMissions } from "@/game/missions/store";
 import { TokoCung } from "@/game/world/TokoCung";
 import { AuthoredNpcs } from "@/game/editor/AuthoredNpcs";
 /* eslint-disable react-refresh/only-export-components -- Standalone browser fixture entry point. */
@@ -114,7 +107,6 @@ interface ObbyProbe {
 }
 const qa = window as Window & Record<string, unknown> & { obbyQA: ObbyProbe };
 const vehicleFixture = new URLSearchParams(location.search).has("vehicles");
-const truckFixture = new URLSearchParams(location.search).has("truck");
 const showWorld = new URLSearchParams(location.search).has("world");
 const showWarung = new URLSearchParams(location.search).has("warung-delivery");
 const gangLife = new URLSearchParams(location.search).has("gang-life");
@@ -204,18 +196,6 @@ const mobilityFixture = new URLSearchParams(location.search).has("mobility");
 if (mobilityFixture) void startMobilityFixture();
 qa.obbyQA = { frames: 0, samples: [] };
 
-if (truckFixture) {
-  useNet.setState({roster: [{id: connectionId, name: "Delivery Tester", avatar: avatarFromSeed("driver"), missionSession: missionSessionId(), joinedAt: 1, available: true}]});
-  qa.remoteTruck = {
-    join: () => useNet.setState({roster: [...useNet.getState().roster, {id: "remote-driver", name: "Remote Driver", missionSession: "11111111-1111-4111-8111-111111111111", joinedAt: 2, available: true}]}),
-    leave: () => useNet.setState({roster: useNet.getState().roster.filter(p => p.id !== "remote-driver")}),
-    pose: (p: number[]) => remoteStates.set("remote-driver", {id: "remote-driver", name: "Remote Driver", x:p[0],y:.83,z:p[2],ry:0}),
-    command: handleMissionCommand,
-    objective: () => { const m = useTruckRoom.getState().mission; return m ? truckObjective(m) : null; },
-  };
-  qa.truck = {parcels: TRUCK_PARCELS, startPose: TRUCK_START, context: currentContextAction, ui: () => useGameUi.getState(), controls: () => useControls.getState(), start: () => startMissions("delivery-qa"), state: () => useMissions.getState(), room: () => useTruckRoom.getState(), action: missionInteraction, request: requestMission, blocked: (t) => truckPhysics.blocked(t), drive: handleMissionDrive};
-  useGame.setState({pendingTeleport: [TRUCK_PARCELS[0], .83, TRUCK_PARCELS[2]]});
-}
 function Probe() {
   const { world, rapier } = useRapier();
   const three = useThree();
@@ -326,11 +306,11 @@ function Fixture() {
               <>
                 <OutdoorNeighborhood />
                 <HalteJpo />
-                {!truckFixture && !vehicleFixture && <TokoCung />}
+                {!vehicleFixture && <TokoCung />}
                 {gangDrive && <GangGate />}
                 {bromoTrip && <TollGate booth="cawang" />}
-                {(truckFixture || vehicleFixture) && <><TokoCung /><AuthoredNpcs /><Npcs /><ActivityProps /><NakamaOps /><WarehouseReceiveDock /><SupplierNpc /><PrincipalBuilding /><ClubFacade /><ClubScene /></>}
-                {!truckFixture && <ConcertSet />}
+                {vehicleFixture && <><TokoCung /><AuthoredNpcs /><Npcs /><ActivityProps /><NakamaOps /><WarehouseReceiveDock /><SupplierNpc /><PrincipalBuilding /><ClubFacade /><ClubScene /></>}
+                <ConcertSet />
               </>
             ) : (
               <RigidBody type="fixed" colliders={false}>
@@ -346,7 +326,7 @@ function Fixture() {
             <QuestGuidance />
             <Player />
             {showGang && <Pets />}
-            {(mobilityFixture || truckFixture) && <RemotePlayers />}
+            {mobilityFixture && <RemotePlayers />}
             <Probe />
           </Physics>
         </Suspense>

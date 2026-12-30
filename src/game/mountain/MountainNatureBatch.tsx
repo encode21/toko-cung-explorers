@@ -4,6 +4,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
 import type { OutdoorPart } from "@/game/world/OutdoorBatch";
+import { cellView, gridCells } from "@/game/world/batch-culler";
 import { useRenderBudget } from "@/game/engine/AdaptiveQuality";
 import { sceneLighting } from "../time/lighting";
 import { reducedMotion } from "@/game/vehicles/visual";
@@ -36,13 +37,18 @@ export function MountainNatureBatch({
 }) {
   const [mesh, attachMesh] = useOwnedInstancedMesh();
   const nextCull = useRef(0);
+  const view = useRef<ReturnType<typeof cellView>>(null);
   const localCamera = useMemo(() => new THREE.Vector3(), []);
+  const scale = useRef(1);
   const source = useMemo(() => {
     const object = new THREE.Object3D(),
       color = new THREE.Color();
+    // Neighbours share a cell, so a cell outside the view can be skipped as one run.
+    const cells = gridCells(items, 32);
+    const sorted = cells.flat();
     const matrices = new Float32Array(items.length * 16),
       colors = new Float32Array(items.length * 3);
-    items.forEach((item, i) => {
+    sorted.forEach((item, i) => {
       object.position.set(...item.p);
       object.scale.set(...item.s);
       object.rotation.set(item.rx ?? 0, item.ry ?? 0, item.rz ?? 0);
@@ -52,6 +58,8 @@ export function MountainNatureBatch({
     });
     const [x, , z] = items[0]?.p ?? [0, 0, 0];
     return {
+      cells,
+      sorted,
       matrices,
       colors,
       /** Item drawn in each instance slot. */
@@ -118,28 +126,43 @@ export function MountainNatureBatch({
     m.instanceColor = new THREE.InstancedBufferAttribute(source.colors.slice(), 3);
     m.computeBoundingSphere();
     source.shown.fill(-1);
+    view.current = null;
     nextCull.current = 0;
   }, [source, mesh, geometry, material]);
-  useFrame(({ clock, camera }) => {
-    if (distance && mesh.current && clock.elapsedTime >= nextCull.current) {
-      const { matrices, colors, shown, phase } = source;
+  useFrame(({ clock, camera, gl }) => {
+    const m = distance ? mesh.current : null;
+    const due = clock.elapsedTime >= nextCull.current;
+    const { matrices, colors, shown, phase, cells, sorted } = source;
+    // Near and far batches must agree on the distance, so turning reuses the last timed position.
+    if (m && due) {
       nextCull.current = (Math.floor((clock.elapsedTime - phase) / 0.75) + 1) * 0.75 + phase;
-      const scale = useRenderBudget.getState().tier === "LOW" ? 0.65 : 1;
-      const m = mesh.current;
+      scale.current = useRenderBudget.getState().tier === "LOW" ? 0.65 : 1;
       m.worldToLocal(localCamera.copy(camera.position));
+      view.current ??= cellView(m, cells, m.matrixWorld);
+    }
+    const turned = !!m && !!view.current?.update(camera, gl.shadowMap.enabled);
+    if (m && view.current && (due || turned)) {
       let visible = 0,
         changed = false;
-      items.forEach((item, index) => {
-        const separation = Math.hypot(item.p[0] - localCamera.x, item.p[2] - localCamera.z);
-        if (separation > distance * scale || separation < minimumDistance * scale) return;
-        if (shown[visible] !== index) {
-          changed = true;
-          shown[visible] = index;
-          m.instanceMatrix.array.set(matrices.subarray(index * 16, index * 16 + 16), visible * 16);
-          m.instanceColor!.array.set(colors.subarray(index * 3, index * 3 + 3), visible * 3);
+      for (const run of view.current.runs) {
+        if (!run.drawn) continue;
+        for (let index = run.first; index < run.first + run.count; index++) {
+          const [x, , z] = sorted[index]!.p;
+          const separation = Math.hypot(x - localCamera.x, z - localCamera.z);
+          if (separation > distance * scale.current || separation < minimumDistance * scale.current)
+            continue;
+          if (shown[visible] !== index) {
+            changed = true;
+            shown[visible] = index;
+            m.instanceMatrix.array.set(
+              matrices.subarray(index * 16, index * 16 + 16),
+              visible * 16,
+            );
+            m.instanceColor!.array.set(colors.subarray(index * 3, index * 3 + 3), visible * 3);
+          }
+          visible++;
         }
-        visible++;
-      });
+      }
       // Sending every instance again on each pass caused a regular hitch on tablets.
       if (changed || m.count !== visible) {
         m.count = visible;

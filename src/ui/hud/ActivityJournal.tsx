@@ -1,6 +1,5 @@
 import { useState } from "react";
 import { QuestBoard } from "@/ui/quests/QuestBoard";
-import { MissionTracker } from "./MissionTracker";
 import { DungeonDetails } from "./DungeonHud";
 import { useDungeon } from "@/game/dungeon/store";
 import "./context-actions.css";
@@ -11,7 +10,7 @@ export function ActivityJournal() {
   return (
     <div className="activity-details">
       <nav className="missions-tabs" role="tablist" aria-label="Detail aktivitas">
-        {["Kerja Sambilan", "Misi", "Dungeon"].map((t) => (
+        {["Kerja Sambilan", "Dungeon"].map((t) => (
           <button
             key={t}
             type="button"
@@ -29,7 +28,6 @@ export function ActivityJournal() {
             <QuestBoard compact />
           </>
         )}
-        {tab === "Misi" && <MissionTracker />}
         {tab === "Dungeon" && <DungeonDetails />}
       </div>
     </div>

@@ -5,7 +5,6 @@ import { PlayerVehicles } from "@/game/vehicles/PlayerVehicles";
 import { DeliveryVehicles } from "@/game/delivery/DeliveryVehicles";
 import { Districts } from "./Districts";
 /** @jsxImportSource @/game/jsx */
-import { DeliveryTruck } from "@/game/missions/DeliveryTruck";
 import { Jakarta, PlayAreaWalls } from "./JakartaScene";
 import { BeachGround } from "@/game/swimming/BeachGround";
 import { CuboidCollider, RigidBody } from "@react-three/rapier";
@@ -80,7 +79,6 @@ export function OutdoorNeighborhood() {
         <PlayerVehicles />
         <DeliveryVehicles />
         <MinigameArena />
-        <DeliveryTruck />
         <GroundShadows />
       </HiddenIndoors>
       <PlayAreaWalls />

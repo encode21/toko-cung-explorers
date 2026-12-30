@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import * as THREE from "three";
-import { batchCuller, gridCells } from "../src/game/world/batch-culler.ts";
+import { batchCuller, cellView, gridCells } from "../src/game/world/batch-culler.ts";
 
 const parts = Array.from({ length: 1200 }, (_, i) => ({
   p: [(i % 40) * 30 - 600, 1, Math.floor(i / 40) * 40 - 600],
@@ -137,4 +137,19 @@ test("long rotated strips stay visible, offscreen casters follow the shadow sett
   assert.equal(mesh.instanceColor.getX(0), 1);
   cull(camera, true);
   assert.equal(mesh.count, 2);
+});
+
+test("a batch inside a moved parent is culled where it stands in the world", () => {
+  const items = [{ p: [0, 0, 0], s: [1, 1, 1] }];
+  const mesh = new THREE.InstancedMesh(new THREE.BoxGeometry(), undefined, 1);
+  mesh.setMatrixAt(0, new THREE.Matrix4());
+  const camera = new THREE.PerspectiveCamera(58, 16 / 9, 0.1, 420);
+  for (const [z, seen] of [
+    [-100, true],
+    [100, false],
+  ]) {
+    const view = cellView(mesh, [items], new THREE.Matrix4().makeTranslation(0, 0, z));
+    view.update(camera);
+    assert.equal(view.runs[0].drawn, seen);
+  }
 });

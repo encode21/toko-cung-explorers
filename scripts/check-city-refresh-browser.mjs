@@ -203,17 +203,6 @@ try {
           await page.waitForFunction(() => !!window.cityQA.scene.getObjectByName("SlideLeft"));
         if (name === "akhir") await page.waitForFunction(() => window.cityQA.released.size === 2);
         await page.waitForTimeout(1800);
-        if (name === "toko" || name === "jalan" || name === "kembali") {
-          const truck = await page.evaluate(() => {
-            const { scene, ground, truckStart } = window.cityQA;
-            const mission = scene.getObjectByName("DeliveryMission");
-            return {
-              visible: mission.getObjectByName("vehicle-truck").parent.visible,
-              solid: ground(truckStart.x, truckStart.z) > 0.5,
-            };
-          });
-          assert.deepEqual(truck, { visible: name !== "jalan", solid: true });
-        }
         const sample = await page.evaluate(async () => {
           const qa = window.cityQA;
           const calls = [],
@@ -246,11 +235,6 @@ try {
         await page.screenshot({ path: `${output}/${name}.png` });
       }
       for (const asset of deferred) assert(models.has(asset), asset + " missing on approach");
-      await page.evaluate(() => window.cityQA.startDelivery());
-      await page.waitForFunction(() => {
-        const mission = window.cityQA.scene.getObjectByName("DeliveryMission");
-        return mission.getObjectByName("vehicle-truck").parent.visible;
-      });
       assert.deepEqual(errors, []);
       console.table(results);
       await page.evaluate(() => window.cityQA.mode("ad"));

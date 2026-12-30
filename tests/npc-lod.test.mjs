@@ -19,19 +19,24 @@ test("cap keeps the nearest", () => {
   assert.equal(selectNear(P, c, new Set(), 0).size, 0);
 });
 
+test("two neighbours at a similar distance do not keep swapping rigs", () => {
+  const c = [at("a", 5), at("b", 4)];
+  assert.deepEqual([...selectNear(P, c, new Set(["a"]), 1)], ["a"]);
+  assert.deepEqual([...selectNear(P, [at("a", 7), at("b", 4)], new Set(["a"]), 1)], ["b"]);
+});
+
 test("caps per tier", () => {
-  assert.deepEqual([lodCap("LOW"), lodCap("MEDIUM"), lodCap("HIGH")], [4, 6, 10]);
-  assert.deepEqual([lodCap("LOW", true), lodCap("MEDIUM", true), lodCap("HIGH", true)], [2, 6, 10]);
+  assert.deepEqual([lodCap("LOW"), lodCap("MEDIUM"), lodCap("HIGH")], [1, 3, 3]);
 });
 
 test("tablets keep the speaker and nearest neighbours within the detail budget", () => {
-  const cap = lodCap("MEDIUM", false, true);
+  const cap = lodCap("MEDIUM", true);
   assert.equal(cap, 3);
-  assert.equal(lodCap("LOW", true, true), 1);
-  assert.equal(lodCap("HIGH", false, true, false), 1);
-  assert.equal(lodCap("HIGH", false, false, false), 10);
+  assert.equal(lodCap("LOW", true), 1);
+  assert.equal(lodCap("HIGH", true, false), 1);
+  assert.equal(lodCap("HIGH", false, false), 3);
   const crowd = [at("a", 1), at("b", 2), at("c", 3), { ...at("speaker", 4), speaking: true }];
-  assert.deepEqual([...selectNear(P, crowd, new Set(), lodCap("LOW", false, true))], ["speaker"]);
+  assert.deepEqual([...selectNear(P, crowd, new Set(), lodCap("LOW", true))], ["speaker"]);
   assert.deepEqual([...selectNear(P, crowd, new Set(), cap)], ["speaker", "a", "b"]);
 });
 

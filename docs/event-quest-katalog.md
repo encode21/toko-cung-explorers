@@ -99,7 +99,7 @@ Puncak: 7 hari kos penuh.
 
 ## 5. Misi opsional
 
-- **Supir Pengiriman** (`TRUCK_DELIVERY`): muat 3 paket di depan toko → kemudikan truk → bongkar di gudang belakang. Kontribusi +1, satu kali per sesi room.
+Tidak ada saat ini. Supir Pengiriman (`TRUCK_DELIVERY`) dihapus pada 30 Desember 2026.
 
 ## Mengaktifkan kembali dungeon Principal
 

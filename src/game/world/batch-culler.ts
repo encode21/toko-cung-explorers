@@ -53,16 +53,15 @@ function sampleView(camera: THREE.Camera) {
 }
 
 /**
- * Keeps one instanced mesh (one draw call) but draws only the cells near or inside the view.
+ * Tracks which cells are near or inside the view. `update` reports whether any of them changed.
  * Create it once every instance of `cells`, in order, has been written to the mesh.
  */
-export function batchCuller(mesh: THREE.InstancedMesh, cells: readonly (readonly Placed[])[]) {
-  const buffers = [mesh.instanceMatrix];
-  // Three only allocates colours after setColorAt. A departing street can have zero trees.
-  if (mesh.instanceColor) buffers.push(mesh.instanceColor);
-  const frames = mesh.geometry.getAttribute("instanceFrame");
-  if (frames instanceof THREE.InstancedBufferAttribute) buffers.push(frames);
-  const sources = buffers.map((buffer) => buffer.array.slice());
+export function cellView(
+  mesh: THREE.InstancedMesh,
+  cells: readonly (readonly Placed[])[],
+  /** Needed when a parent moves the batch away from the world origin. */
+  world?: THREE.Matrix4,
+) {
   if (!mesh.geometry.boundingBox) mesh.geometry.computeBoundingBox();
   const part = new THREE.Box3();
   const transform = new THREE.Matrix4();
@@ -72,6 +71,7 @@ export function batchCuller(mesh: THREE.InstancedMesh, cells: readonly (readonly
     // A long kerb should not keep a whole block visible on either side of the street.
     for (let i = 0; i < items.length; i++) {
       mesh.getMatrixAt(first + i, transform);
+      if (world) transform.premultiply(world);
       box.union(part.copy(mesh.geometry.boundingBox!).applyMatrix4(transform));
     }
     box.expandByScalar(MARGIN);
@@ -79,16 +79,13 @@ export function batchCuller(mesh: THREE.InstancedMesh, cells: readonly (readonly
     first += items.length;
     return run;
   });
-  mesh.count = first;
-  mesh.computeBoundingSphere();
-  for (const buffer of buffers) buffer.setUsage(THREE.DynamicDrawUsage);
 
   let previous = 0;
   let lastKeep: number | undefined;
-  return (camera: THREE.Camera, shadows = true) => {
+  const update = (camera: THREE.Camera, shadows = true) => {
     const keep = mesh.castShadow && shadows ? CASTER_KEEP : 0;
     const view = sampleView(camera);
-    if (previous === view && lastKeep === keep) return;
+    if (previous === view && lastKeep === keep) return false;
     previous = view;
     lastKeep = keep;
     let changed = false;
@@ -99,7 +96,26 @@ export function batchCuller(mesh: THREE.InstancedMesh, cells: readonly (readonly
       if (drawn !== run.drawn) changed = true;
       run.drawn = drawn;
     }
-    if (!changed) return;
+    return changed;
+  };
+  return { runs, update };
+}
+
+/** Keeps one instanced mesh (one draw call) but draws only the cells near or inside the view. */
+export function batchCuller(mesh: THREE.InstancedMesh, cells: readonly (readonly Placed[])[]) {
+  const buffers = [mesh.instanceMatrix];
+  // Three only allocates colours after setColorAt. A departing street can have zero trees.
+  if (mesh.instanceColor) buffers.push(mesh.instanceColor);
+  const frames = mesh.geometry.getAttribute("instanceFrame");
+  if (frames instanceof THREE.InstancedBufferAttribute) buffers.push(frames);
+  const sources = buffers.map((buffer) => buffer.array.slice());
+  const { runs, update } = cellView(mesh, cells);
+  mesh.count = runs.reduce((n, run) => n + run.count, 0);
+  mesh.computeBoundingSphere();
+  for (const buffer of buffers) buffer.setUsage(THREE.DynamicDrawUsage);
+
+  return (camera: THREE.Camera, shadows = true) => {
+    if (!update(camera, shadows)) return;
     let count = 0;
     for (const run of runs) {
       if (!run.drawn) continue;
