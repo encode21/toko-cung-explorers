@@ -1,3 +1,4 @@
+import { deformable } from "./pet-deform";
 import { GroundGait } from "./gait";
 import { pawChain } from "./paw";
 import {
@@ -22,42 +23,44 @@ const { smoothstep } = MathUtils;
 // Blend from the parent into a turning joint in bind space. One surface spans
 // the shoulder girdle and neck, and another spans both tail segments.
 function curve(mesh: Mesh, joint: Group, weight: (y: number, z: number) => number) {
-  const pos = mesh.geometry.getAttribute("position"),
-    n = mesh.geometry.getAttribute("normal");
-  if (pos instanceof BufferAttribute) pos.setUsage(DynamicDrawUsage);
-  if (n instanceof BufferAttribute) n.setUsage(DynamicDrawUsage);
-  const bind = pos.clone(),
-    normal = n.clone(),
-    pivot = joint.position,
-    v = new Vector3();
-  // All deformations are partial rotations around this pivot.
-  const bounds = new Sphere(pivot.clone(), 0);
-  const weights = Float32Array.from({ length: pos.count }, (_, i) => {
-    bounds.radius = Math.max(bounds.radius, v.fromBufferAttribute(pos, i).distanceTo(pivot));
-    return weight(pos.getY(i), pos.getZ(i));
+  return deformable(mesh, () => {
+    const pos = mesh.geometry.getAttribute("position"),
+      n = mesh.geometry.getAttribute("normal");
+    if (pos instanceof BufferAttribute) pos.setUsage(DynamicDrawUsage);
+    if (n instanceof BufferAttribute) n.setUsage(DynamicDrawUsage);
+    const bind = pos.clone(),
+      normal = n.clone(),
+      pivot = joint.position,
+      v = new Vector3();
+    // All deformations are partial rotations around this pivot.
+    const bounds = new Sphere(pivot.clone(), 0);
+    const weights = Float32Array.from({ length: pos.count }, (_, i) => {
+      bounds.radius = Math.max(bounds.radius, v.fromBufferAttribute(pos, i).distanceTo(pivot));
+      return weight(pos.getY(i), pos.getZ(i));
+    });
+    mesh.geometry.boundingSphere = bounds;
+    return () => {
+      for (let i = 0; i < pos.count; i++) {
+        const a = weights[i]!;
+        if (!a) continue;
+        v.fromBufferAttribute(bind, i).sub(pivot).applyQuaternion(joint.quaternion).add(pivot);
+        pos.setXYZ(
+          i,
+          MathUtils.lerp(bind.getX(i), v.x, a),
+          MathUtils.lerp(bind.getY(i), v.y, a),
+          MathUtils.lerp(bind.getZ(i), v.z, a),
+        );
+        v.fromBufferAttribute(normal, i).applyQuaternion(joint.quaternion);
+        n.setXYZ(
+          i,
+          MathUtils.lerp(normal.getX(i), v.x, a),
+          MathUtils.lerp(normal.getY(i), v.y, a),
+          MathUtils.lerp(normal.getZ(i), v.z, a),
+        );
+      }
+      pos.needsUpdate = n.needsUpdate = true;
+    };
   });
-  mesh.geometry.boundingSphere = bounds;
-  return () => {
-    for (let i = 0; i < pos.count; i++) {
-      const a = weights[i]!;
-      if (!a) continue;
-      v.fromBufferAttribute(bind, i).sub(pivot).applyQuaternion(joint.quaternion).add(pivot);
-      pos.setXYZ(
-        i,
-        MathUtils.lerp(bind.getX(i), v.x, a),
-        MathUtils.lerp(bind.getY(i), v.y, a),
-        MathUtils.lerp(bind.getZ(i), v.z, a),
-      );
-      v.fromBufferAttribute(normal, i).applyQuaternion(joint.quaternion);
-      n.setXYZ(
-        i,
-        MathUtils.lerp(normal.getX(i), v.x, a),
-        MathUtils.lerp(normal.getY(i), v.y, a),
-        MathUtils.lerp(normal.getZ(i), v.z, a),
-      );
-    }
-    pos.needsUpdate = n.needsUpdate = true;
-  };
 }
 
 function torso(

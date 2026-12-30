@@ -64,6 +64,7 @@ function rib(i: number, t: number) {
 }
 
 function sail(b: Pieces, top: boolean) {
+  if (b.poseOnly) return;
   const g = new BufferGeometry(),
     vertices: number[] = [],
     indices: number[] = [],

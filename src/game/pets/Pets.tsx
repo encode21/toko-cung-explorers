@@ -1,6 +1,7 @@
 import { riding, localOnFoot } from "./on-foot";
-import { mountLook, usePetRide, wingedMount, usesJumpPose, petFlight } from "./ride";
+import { mountLook, mountType, usePetRide, wingedMount, usesJumpPose, petFlight } from "./ride";
 import { remoteJetSki } from "../seribu/jet-ski-ride";
+import { clearIdlePets } from "./pet-cache";
 import { useMemo, useEffect, useRef } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
 import { Vector3, type Group, type Object3D } from "three";
@@ -8,14 +9,16 @@ import { useRapier } from "@react-three/rapier";
 import { useGameSettings } from "@/state/game-settings";
 import { createCelestialWorld } from "./celestial-world";
 import { createCelestialScene, celestialMounts } from "./celestial-scene";
-import { LOW_QUALITY } from "@/game/engine/quality";
+import { useRenderBudget } from "@/game/engine/AdaptiveQuality";
 import { useGang } from "@/game/gang/store";
 import { useHome } from "@/game/home/store";
 import { setLocalPet } from "@/net/local-pose";
 import { remoteStates } from "@/net/useWorldChannel";
 import { useGame } from "@/state/game-store";
 import { animatePet, trickFrame, type TrickFrame } from "./tricks";
-import { worldPetRig } from "./companion";
+import { worldPetRig } from "./hybrid";
+import type { CatPose } from "./cat-rig";
+import { PetAnimationClock, petInRange, petInView, petLodDistance, petShadows } from "./pet-lod";
 import {
   createFollower,
   decodePet,
@@ -33,24 +36,72 @@ import { inOwnGang, petScene, usePets } from "./store";
 
 type Point = [number, number, number];
 type Cat = {
-  rig: ReturnType<typeof worldPetRig> & { mountPoint?: Object3D };
+  rig?: ReturnType<typeof worldPetRig>;
+  appearance: ReturnType<typeof decodePet>;
+  animation: PetAnimationClock;
+  pose: CatPose;
+  seen: boolean;
+  inRange: boolean;
+  radius: number;
   body: Follower;
   look: PetLook;
-  sit: number;
   stop: number;
-  celestial?: number | undefined;
 };
 
 const world = new Vector3();
 const mountPoint = new Vector3();
+const ignorePick = () => {};
+
+function disposeRig(cat: Cat) {
+  cat.rig?.root.removeFromParent();
+  cat.rig?.dispose();
+}
+
+/** Keep the inexpensive follower alive even when its model is off screen. */
+function follower(
+  cats: Map<string, Cat>,
+  id: string,
+  look: PetLook,
+  feet: Point,
+  yaw: number,
+  ahead = 0,
+  spot?: Point,
+) {
+  let cat = cats.get(id);
+  if (!cat || cat.look !== look) {
+    if (cat) disposeRig(cat);
+    const appearance = decodePet(look);
+    const { kind, stage } = appearance;
+    const stop = followStop(kind, stage);
+    const body = cat?.body ?? createFollower(spot ?? feet, yaw, ahead, stop);
+    if (!cat && spot) body.position = spot;
+    // Conservative culling bounds include the longest tails, wings and raised heads.
+    const radius =
+      stage === 4 ? 1 : mountType(kind) ? [1, 2.4, 3.8, 5.8][stage]! : [0.7, 1, 1.35, 1.8][stage]!;
+    cat = {
+      look,
+      appearance,
+      body,
+      stop,
+      radius,
+      seen: true,
+      inRange: false,
+      animation: new PetAnimationClock(cats.size + 1),
+      pose: { speed: 0, sit: 0, roll: 0, happy: Infinity },
+    };
+    cats.set(id, cat);
+  }
+  cat.seen = true;
+  return cat;
+}
 
 /** Named lookups walk the whole scene, so keep each result while it stays mounted. */
-function find(found: Map<string, Object3D>, scene: Object3D, name: string) {
-  const known = found.get(name);
-  if (known?.parent && known.name === name) return known;
-  const object = scene.getObjectByName(name);
-  if (object) found.set(name, object);
-  else found.delete(name);
+function find(found: Map<string, Object3D>, scene: Object3D, id: string) {
+  const known = found.get(id);
+  if (known?.parent) return known;
+  const object = scene.getObjectByName(id === "Player" ? id : `remote-${id}`);
+  if (object) found.set(id, object);
+  else found.delete(id);
   return object;
 }
 
@@ -70,16 +121,15 @@ export function Pets() {
       effects.dispose();
     };
   }, [effects]);
+  const feet = useMemo<Point>(() => [0, 0, 0], []);
   const cats = useRef(new Map<string, Cat>());
   const found = useRef(new Map<string, Object3D>());
   useEffect(() => {
     const all = cats.current;
     return () => {
-      for (const cat of all.values()) {
-        cat.rig.root.removeFromParent();
-        cat.rig.dispose();
-      }
+      for (const cat of all.values()) disposeRig(cat);
       all.clear();
+      clearIdlePets();
       petScene.position = null;
       petScene.mountPoint = null;
       setLocalPet();
@@ -95,34 +145,7 @@ export function Pets() {
       if (!started) effects.begin(camera, rawDelta, useGameSettings.getState().showOtherPetVfx);
       started = true;
     };
-    const seen = new Set<string>();
-    const show = (id: string, look: PetLook, start: (stop: number) => Follower) => {
-      let cat = cats.current.get(id);
-      if (!cat || cat.look !== look) {
-        cat?.rig.root.removeFromParent();
-        cat?.rig.dispose();
-        const { kind, stage, accessory, coat } = decodePet(look);
-        const rig = worldPetRig(kind, stage, accessory, false, coat);
-        rig.root.traverse((part) => {
-          part.raycast = () => {};
-        });
-        const stop = followStop(kind, stage);
-        cat = {
-          rig,
-          body: cat?.body ?? start(stop),
-          look,
-          sit: 0,
-          stop,
-          celestial: kind === "celestial" && stage !== 4 ? stage : undefined,
-        };
-        cat.rig.root.name = `Pet:${id}`;
-        root.current!.add(cat.rig.root);
-        cats.current.set(id, cat);
-      }
-
-      seen.add(id);
-      return cat;
-    };
+    const tier = useRenderBudget.getState().tier;
     const draw = (
       cat: Cat,
       owner: Object3D,
@@ -130,40 +153,58 @@ export function Pets() {
       frame?: TrickFrame,
       happy = Infinity,
     ) => {
-      const { body, rig } = cat;
-      cat.sit += ((body.idle > 1.2 && !frame ? 1 : 0) - cat.sit) * Math.min(1, delta * 6);
-      rig.root.position.set(...body.position);
-      if (cat.celestial !== undefined) {
+      const { body, pose, appearance } = cat;
+      pose.sit += ((body.idle > 1.2 && !frame ? 1 : 0) - pose.sit) * Math.min(1, delta * 6);
+      world.set(...body.position);
+      const distance = camera.position.distanceTo(world);
+      cat.inRange = local || petInRange(distance, cat.inRange);
+      const visible =
+        local || (cat.inRange && petInView(camera, clock.elapsedTime, world, cat.radius));
+      const visualDt = cat.animation.step(delta, distance, visible, local, false);
+      const { kind, stage, accessory, coat } = appearance;
+      if (!cat.rig) {
+        if (!visible) return;
+        cat.rig = worldPetRig(kind, stage, accessory, false, coat);
+        cat.rig.root.userData["localPet"] = local;
+        cat.rig.root.traverse((part) => {
+          part.raycast = ignorePick;
+        });
+        cat.rig.root.name = `Pet:${local ? "own" : owner.userData["playerId"]}`;
+        root.current!.add(cat.rig.root);
+      }
+      const rig = cat.rig;
+      rig.root.visible = visible;
+      rig.root.position.copy(world);
+      // Steering stays smooth between samples and is never limited by the mesh tier.
+      if (!local) rig.root.rotation.y = body.yaw;
+      const lodDistance = petLodDistance(distance, tier, local, false);
+      if (kind === "celestial" && stage !== 4) {
+        // Keep the same actor across culling so returning to view won't replay Summon.
         startEffects();
         effects.add(
           rig,
-          cat.celestial,
+          stage,
           local,
           owner,
           body.speed,
           body.yaw,
-          cat.sit,
+          pose.sit,
           happy,
           body.idle,
           frame,
+          false,
+          false,
+          visualDt,
+          lodDistance,
         );
-        return;
+      } else if (visualDt > 0 || local) {
+        pose.speed = body.speed;
+        pose.happy = happy;
+        pose.idleSeconds = body.idle;
+        pose.distance = lodDistance;
+        animatePet(rig, clock.elapsedTime, visualDt, body.yaw, pose, frame);
       }
-      animatePet(
-        rig,
-        clock.elapsedTime,
-        delta,
-        body.yaw,
-        {
-          speed: body.speed,
-          sit: cat.sit,
-          roll: 0,
-          happy,
-          idleSeconds: body.idle,
-          distance: camera.position.distanceTo(rig.root.position),
-        },
-        frame,
-      );
+      if (visible) petShadows(rig.root, tier, local, distance);
     };
 
     const { data: pet, out, trick, happyAt } = usePets.getState();
@@ -173,7 +214,9 @@ export function Pets() {
     const { look: mount, target } = usePetRide.getState();
     if (!mount && pet && player && !pendingTeleport) {
       player.getWorldPosition(world);
-      const feet: Point = [world.x, world.y - 0.83, world.z];
+      feet[0] = world.x;
+      feet[1] = world.y - 0.83;
+      feet[2] = world.z;
       const yaw =
         player.getObjectByName("CharacterVisual")?.parent?.rotation.y ??
         useGame.getState().playerYaw;
@@ -194,14 +237,12 @@ export function Pets() {
             resetYaw = player.userData["orbitYaw"]?.current ?? yaw;
             greeting = resetYaw + (pet.kind === "feniks" ? 0.7 * Math.PI : Math.PI / 2);
           }
-          own = show("own", petLook(pet), (stop) =>
-            createFollower(feet, greeting, home.inside ? 2 : 4, stop),
-          );
+          own = follower(cats.current, "own", petLook(pet), feet, greeting, home.inside ? 2 : 4);
           follow(own.body, feet, resetYaw, delta, own.stop);
         }
       } else if (inOwnGang() && !home.inside) {
         const spot = strayPosition(useGang.getState().data!, pet.spot);
-        own = show("own", 1, () => ({ ...createFollower(spot, 0), position: spot }));
+        own = follower(cats.current, "own", 1, feet, 0, 0, spot);
         const { body } = own;
         const goal = strayTarget(pet.trust, spot, feet);
         const dx = goal[0] - body.position[0],
@@ -233,25 +274,26 @@ export function Pets() {
       }
     }
     petScene.position = own ? own.body.position : null;
-    petScene.mountPoint = own?.rig.mountPoint?.getWorldPosition(mountPoint) ?? null;
+    petScene.mountPoint = own?.rig?.mountPoint?.getWorldPosition(mountPoint) ?? null;
     setLocalPet(
       mount ?? (own && pet?.adopted ? own.look : undefined),
       wingedMount(mount) ? target !== null : usesJumpPose(mount) ? petFlight.jumping : undefined,
     );
 
-    const range = LOW_QUALITY ? 12 : 40;
+    // Leave a margin outside the visual cut for trailing companions and camera orbit.
     for (const [id, s] of remoteStates) {
       if (
         (s.anim === "RideBike" && mountLook(s.pet)) ||
         !isPetLook(s.pet) ||
-        Math.hypot(s.x - playerPos[0], s.z - playerPos[2]) > range
+        ((s.x - playerPos[0]) ** 2 + (s.z - playerPos[2]) ** 2 > 48 ** 2 &&
+          (s.x - camera.position.x) ** 2 + (s.z - camera.position.z) ** 2 > 48 ** 2)
       )
         continue;
       // RemotePlayers already decided who shares this room, floor and gang with us.
-      const owner = find(found.current, scene, `remote-${id}`);
+      const owner = find(found.current, scene, id);
       if (!owner?.visible || riding(id) || remoteJetSki(s) !== null) continue;
-      const feet: Point = [owner.position.x, owner.position.y, owner.position.z];
-      const cat = show(id, s.pet, (stop) => createFollower(feet, owner.rotation.y, 0, stop));
+      owner.position.toArray(feet);
+      const cat = follower(cats.current, id, s.pet, feet, owner.rotation.y);
       follow(cat.body, feet, owner.rotation.y, delta, cat.stop);
       draw(cat, owner, false);
     }
@@ -275,12 +317,13 @@ export function Pets() {
         );
     if (started) effects.finish(!out && !mount && !useHome.getState().inside);
     for (const [id, cat] of cats.current)
-      if (!seen.has(id)) {
-        cat.rig.root.removeFromParent();
-        cat.rig.dispose();
+      if (!cat.seen) {
+        disposeRig(cat);
         cats.current.delete(id);
-        found.current.delete(`remote-${id}`);
-      }
+        found.current.delete(id);
+      } else cat.seen = false;
+    for (const id of found.current.keys())
+      if (id !== "Player" && !remoteStates.has(id)) found.current.delete(id);
   });
   return <group ref={root} name="Pets" />;
 }

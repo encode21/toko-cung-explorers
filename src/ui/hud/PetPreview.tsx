@@ -2,7 +2,7 @@
 import { useEffect, useMemo, useRef, type MutableRefObject } from "react";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { isCat } from "@/game/pets/catCoats";
-import { companionRig } from "@/game/pets/companion";
+import { companionRig } from "@/game/pets/hybrid";
 import type { PetKind } from "@/game/pets/model";
 import { animatePet, trickFrame, trickHold, type TrickPlay } from "@/game/pets/tricks";
 import type { Group } from "three";

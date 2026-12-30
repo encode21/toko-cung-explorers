@@ -1,3 +1,4 @@
+import { deformable } from "./pet-deform";
 import {
   BufferAttribute,
   DynamicDrawUsage,
@@ -109,7 +110,7 @@ export function pawChain(thigh: Group, paw: Mesh, front: boolean, side: number, 
   shin.add(hock);
   hock.add(paw);
   const upper = thigh.children[0] as Mesh;
-  const deform = legSkin(upper, length, thigh);
+  const deform = deformable(upper, () => legSkin(upper, length, thigh));
   // Short bodies and oversized pup paws need more clearance under the belly.
   function place(
     gait: GroundGait,

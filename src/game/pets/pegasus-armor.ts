@@ -10,6 +10,7 @@ const gold = "#e5a451",
 // art/world/pegasus_armor.py bakes each joint in units of 0.1 mm.
 // Merge with the existing mesh to avoid extra draws or per-frame transforms.
 function mount(parts: Pieces, joint: keyof typeof plates) {
+  if (parts.poseOnly) return;
   for (const { color, vertices, indices } of plates[joint]) {
     const geometry = new BufferGeometry();
     geometry.setAttribute("position", new Float32BufferAttribute(vertices, 3));
@@ -23,6 +24,7 @@ function mount(parts: Pieces, joint: keyof typeof plates) {
 // Small pearls and rivets need fewer segments than the eyes and muzzle.
 type V = [number, number, number];
 export function stud(batch: Pieces, color: string, position: V, radii: V) {
+  if (batch.poseOnly) return;
   const g = new SphereGeometry(1, 8, 5);
   g.scale(...radii).translate(...position);
   batch.geometry(g, color);

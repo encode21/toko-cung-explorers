@@ -16,6 +16,7 @@ const nose = "#211921",
 
 // A single rippled silhouette keeps the curls soft even on a tiny puppy.
 function curl(p: Pieces, c: string, at: XYZ, r: XYZ) {
+  if (p.poseOnly) return;
   const g = new SphereGeometry(1, 24, 16),
     pos = g.getAttribute("position");
   for (let i = 0; i < pos.count; i++) {

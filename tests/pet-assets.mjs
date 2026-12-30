@@ -1,3 +1,4 @@
+import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
 import { readFile } from "node:fs/promises";
 import { mock } from "node:test";
 import { Box3, Texture, Vector3 } from "three";
@@ -7,6 +8,7 @@ import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 export async function readPet(url) {
   const bytes = await readFile(new URL("../public" + url, import.meta.url));
   return new GLTFLoader()
+    .setMeshoptDecoder(MeshoptDecoder)
     .register(() => ({ name: "node-texture", loadTexture: async () => new Texture() }))
     .parseAsync(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength), "");
 }

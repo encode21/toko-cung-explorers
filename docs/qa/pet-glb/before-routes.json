@@ -1,0 +1,280 @@
+{
+  "errors": [],
+  "api": [
+    "me",
+    "me",
+    "channels",
+    "dungeon",
+    "me",
+    "me",
+    "channels",
+    "dungeon",
+    "me",
+    "me",
+    "channels",
+    "dungeon"
+  ],
+  "checks": [
+    {
+      "path": "/",
+      "width": 844,
+      "height": 390,
+      "status": 200,
+      "readyMs": 2389,
+      "jsRequests": 19,
+      "jsBodyBytes": 1961357,
+      "petRequests": 0
+    },
+    {
+      "path": "/world",
+      "width": 844,
+      "height": 390,
+      "status": 200,
+      "readyMs": 5447,
+      "jsRequests": 114,
+      "jsBodyBytes": 9131128,
+      "petRequests": 0
+    },
+    {
+      "width": 844,
+      "height": 390,
+      "path": "PetPreview",
+      "times": [
+        {
+          "kind": "gorila",
+          "ms": 191
+        },
+        {
+          "kind": "naga_merah",
+          "ms": 124
+        },
+        {
+          "kind": "naga_mecha",
+          "ms": 115
+        },
+        {
+          "kind": "pegasus",
+          "ms": 115
+        },
+        {
+          "kind": "feniks",
+          "ms": 117
+        },
+        {
+          "kind": "raptor",
+          "ms": 118
+        },
+        {
+          "kind": "panda",
+          "ms": 121
+        },
+        {
+          "kind": "shiba",
+          "ms": 118
+        },
+        {
+          "kind": "husky",
+          "ms": 128
+        },
+        {
+          "kind": "doberman",
+          "ms": 111
+        },
+        {
+          "kind": "poodle",
+          "ms": 107
+        },
+        {
+          "kind": "samoyed",
+          "ms": 106
+        },
+        {
+          "kind": "oyen",
+          "ms": 103
+        },
+        {
+          "kind": "kucing",
+          "ms": 105
+        },
+        {
+          "kind": "persia",
+          "ms": 105
+        }
+      ]
+    },
+    {
+      "path": "/",
+      "width": 1024,
+      "height": 768,
+      "status": 200,
+      "readyMs": 1548,
+      "jsRequests": 19,
+      "jsBodyBytes": 1961357,
+      "petRequests": 0
+    },
+    {
+      "path": "/world",
+      "width": 1024,
+      "height": 768,
+      "status": 200,
+      "readyMs": 5825,
+      "jsRequests": 114,
+      "jsBodyBytes": 9131128,
+      "petRequests": 0
+    },
+    {
+      "width": 1024,
+      "height": 768,
+      "path": "PetPreview",
+      "times": [
+        {
+          "kind": "gorila",
+          "ms": 135
+        },
+        {
+          "kind": "naga_merah",
+          "ms": 117
+        },
+        {
+          "kind": "naga_mecha",
+          "ms": 113
+        },
+        {
+          "kind": "pegasus",
+          "ms": 114
+        },
+        {
+          "kind": "feniks",
+          "ms": 108
+        },
+        {
+          "kind": "raptor",
+          "ms": 118
+        },
+        {
+          "kind": "panda",
+          "ms": 104
+        },
+        {
+          "kind": "shiba",
+          "ms": 114
+        },
+        {
+          "kind": "husky",
+          "ms": 125
+        },
+        {
+          "kind": "doberman",
+          "ms": 109
+        },
+        {
+          "kind": "poodle",
+          "ms": 104
+        },
+        {
+          "kind": "samoyed",
+          "ms": 106
+        },
+        {
+          "kind": "oyen",
+          "ms": 104
+        },
+        {
+          "kind": "kucing",
+          "ms": 98
+        },
+        {
+          "kind": "persia",
+          "ms": 103
+        }
+      ]
+    },
+    {
+      "path": "/",
+      "width": 1920,
+      "height": 1080,
+      "status": 200,
+      "readyMs": 1553,
+      "jsRequests": 19,
+      "jsBodyBytes": 1961357,
+      "petRequests": 0
+    },
+    {
+      "path": "/world",
+      "width": 1920,
+      "height": 1080,
+      "status": 200,
+      "readyMs": 5500,
+      "jsRequests": 114,
+      "jsBodyBytes": 9131128,
+      "petRequests": 0
+    },
+    {
+      "width": 1920,
+      "height": 1080,
+      "path": "PetPreview",
+      "times": [
+        {
+          "kind": "gorila",
+          "ms": 134
+        },
+        {
+          "kind": "naga_merah",
+          "ms": 117
+        },
+        {
+          "kind": "naga_mecha",
+          "ms": 114
+        },
+        {
+          "kind": "pegasus",
+          "ms": 113
+        },
+        {
+          "kind": "feniks",
+          "ms": 111
+        },
+        {
+          "kind": "raptor",
+          "ms": 118
+        },
+        {
+          "kind": "panda",
+          "ms": 107
+        },
+        {
+          "kind": "shiba",
+          "ms": 113
+        },
+        {
+          "kind": "husky",
+          "ms": 120
+        },
+        {
+          "kind": "doberman",
+          "ms": 108
+        },
+        {
+          "kind": "poodle",
+          "ms": 106
+        },
+        {
+          "kind": "samoyed",
+          "ms": 107
+        },
+        {
+          "kind": "oyen",
+          "ms": 104
+        },
+        {
+          "kind": "kucing",
+          "ms": 102
+        },
+        {
+          "kind": "persia",
+          "ms": 98
+        }
+      ]
+    }
+  ]
+}

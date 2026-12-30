@@ -3,7 +3,7 @@ import { useRef, useMemo, useEffect, Suspense } from "react";
 import { useFrame } from "@react-three/fiber";
 import { RigidBody, CuboidCollider, CylinderCollider } from "@react-three/rapier";
 import { Pieces } from "./pieces";
-import { companionRig, worldPetRig } from "./companion";
+import { companionRig, worldPetRig } from "./hybrid";
 import { eggShell } from "./egg";
 import { Sign, Structure } from "./PetFacade";
 import { CAT_WORLD_SCALE, isCat } from "./catCoats";

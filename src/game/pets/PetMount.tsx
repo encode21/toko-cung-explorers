@@ -5,7 +5,10 @@ import { useFrame, useThree } from "@react-three/fiber";
 import { Group, MathUtils, Vector3 } from "three";
 import { PLAYER_VISUAL_DROP } from "../world/street-props";
 import { decodePet, type PetLook } from "./model";
-import { worldPetRig, positionRider } from "./companion";
+import { worldPetRig, positionRider } from "./hybrid";
+import { PetAnimationClock, petInView, petLodDistance, petShadows } from "./pet-lod";
+import { useRenderBudget } from "@/game/engine/AdaptiveQuality";
+import type { CatPose } from "./cat-rig";
 import { createPetFlightAudio } from "../audio/pet-flight";
 import { usePetRide, hasWings, petFlight, CLIMB_SPEED, DIVE_SPEED, usesJumpPose } from "./ride";
 
@@ -25,8 +28,15 @@ export function PetMount({
   children: ReactNode;
 }) {
   const { kind, accessory, coat } = decodePet(look);
-  const rig = useMemo(() => worldPetRig(kind, 3, accessory, true, coat), [kind, accessory, coat]);
+  const rig = useMemo(() => {
+    const model = worldPetRig(kind, 3, accessory, true, coat);
+    model.root.userData["localPet"] = !owner;
+    return model;
+  }, [kind, accessory, coat, owner]);
   const at = useMemo(() => new Vector3(), []);
+  const animation = useMemo(() => new PetAnimationClock(rig.root.id), [rig]);
+  const pose = useMemo<CatPose>(() => ({ speed: 0, roll: 0, sit: 0, happy: Infinity }), []);
+  const lastFlight = useRef(false);
   const scene = useThree((s) => s.scene);
   const fx = useMemo(
     () =>
@@ -83,22 +93,26 @@ export function PetMount({
       : 0;
     flight.beat = false;
     const yaw = bank.current?.parent?.parent?.rotation.y ?? 0;
-    const distance = "ready" in rig ? rig.root.getWorldPosition(at).distanceTo(camera.position) : 0;
-    rig.animate(
-      clock.elapsedTime,
-      dt,
-      {
-        speed: speed.current,
-        roll: 0,
-        sit: 0,
-        happy: Infinity,
-        flight,
-        jumping,
-        heading: yaw,
-        distance,
-      },
-      flying,
-    );
+    const local = !owner;
+    // A distant rider must never float without the animal. Cull only when the
+    // owner is hidden by the room controller or the entire pair is outside view.
+    const distance = rig.root.getWorldPosition(at).distanceTo(camera.position);
+    const visible =
+      local || (!!owner.current?.visible && petInView(camera, clock.elapsedTime, at, 6.5));
+    rig.root.visible = visible;
+    const transition = flying !== lastFlight.current || jumping !== pose.jumping;
+    lastFlight.current = flying;
+    pose.jumping = jumping;
+    const visualDt = animation.step(dt, transition ? 0 : distance, visible, local, true);
+    const tier = useRenderBudget.getState().tier;
+    if (visualDt > 0 || local) {
+      pose.speed = speed.current;
+      pose.flight = flight;
+      pose.heading = yaw;
+      pose.distance = petLodDistance(distance, tier, local, true);
+      rig.animate(clock.elapsedTime, visualDt, pose, flying);
+    }
+    if (visible) petShadows(rig.root, tier, local, distance);
     if (fx) {
       fx.flying = flying;
       fx.speed = speed.current;
@@ -108,6 +122,9 @@ export function PetMount({
     if (!seat.current || !bank.current) return;
     const turn = Math.sin(yaw - (heading.current ?? yaw)) / step;
     heading.current = yaw;
+    if (!visible) return;
+    // The pilot and saddle share a transform on every rendered frame, even
+    // when a distant rig samples its next skeleton pose on a later tick.
     const rotation = bank.current.rotation;
     const lean = Math.min(1, speed.current / 5);
     // A head-mounted rider has the entire tail behind the pivot, even at takeoff.

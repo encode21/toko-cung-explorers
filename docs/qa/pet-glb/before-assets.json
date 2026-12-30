@@ -1,0 +1,800 @@
+{
+  "label": "before",
+  "samples": [
+    {
+      "kind": "gorila",
+      "stage": 0,
+      "mounted": false,
+      "lods": [
+        [
+          0,
+          11,
+          22188
+        ]
+      ]
+    },
+    {
+      "kind": "gorila",
+      "stage": 1,
+      "mounted": false,
+      "lods": [
+        [
+          0,
+          11,
+          22076
+        ]
+      ]
+    },
+    {
+      "kind": "gorila",
+      "stage": 2,
+      "mounted": false,
+      "lods": [
+        [
+          0,
+          12,
+          22908
+        ]
+      ]
+    },
+    {
+      "kind": "gorila",
+      "stage": 3,
+      "mounted": false,
+      "lods": [
+        [
+          0,
+          12,
+          22908
+        ]
+      ]
+    },
+    {
+      "kind": "gorila",
+      "stage": 3,
+      "mounted": true,
+      "lods": [
+        [
+          0,
+          12,
+          25040
+        ]
+      ]
+    },
+    {
+      "kind": "naga_merah",
+      "stage": 0,
+      "mounted": false,
+      "lods": [
+        [
+          0,
+          10,
+          15868
+        ]
+      ]
+    },
+    {
+      "kind": "naga_merah",
+      "stage": 1,
+      "mounted": false,
+      "lods": [
+        [
+          0,
+          11,
+          17708
+        ]
+      ]
+    },
+    {
+      "kind": "naga_merah",
+      "stage": 2,
+      "mounted": false,
+      "lods": [
+        [
+          0,
+          11,
+          21556
+        ]
+      ]
+    },
+    {
+      "kind": "naga_merah",
+      "stage": 3,
+      "mounted": false,
+      "lods": [
+        [
+          0,
+          11,
+          23508
+        ]
+      ]
+    },
+    {
+      "kind": "naga_merah",
+      "stage": 3,
+      "mounted": true,
+      "lods": [
+        [
+          0,
+          12,
+          22500
+        ]
+      ]
+    },
+    {
+      "kind": "naga_mecha",
+      "stage": 0,
+      "mounted": false,
+      "lods": [
+        [
+          0,
+          18,
+          18068
+        ]
+      ]
+    },
+    {
+      "kind": "naga_mecha",
+      "stage": 1,
+      "mounted": false,
+      "lods": [
+        [
+          0,
+          18,
+          18352
+        ]
+      ]
+    },
+    {
+      "kind": "naga_mecha",
+      "stage": 2,
+      "mounted": false,
+      "lods": [
+        [
+          0,
+          18,
+          18672
+        ]
+      ]
+    },
+    {
+      "kind": "naga_mecha",
+      "stage": 3,
+      "mounted": false,
+      "lods": [
+        [
+          0,
+          18,
+          18876
+        ]
+      ]
+    },
+    {
+      "kind": "naga_mecha",
+      "stage": 3,
+      "mounted": true,
+      "lods": [
+        [
+          0,
+          19,
+          19528
+        ]
+      ]
+    },
+    {
+      "kind": "pegasus",
+      "stage": 0,
+      "mounted": false,
+      "lods": [
+        [
+          0,
+          21,
+          23452
+        ]
+      ]
+    },
+    {
+      "kind": "pegasus",
+      "stage": 1,
+      "mounted": false,
+      "lods": [
+        [
+          0,
+          21,
+          27492
+        ]
+      ]
+    },
+    {
+      "kind": "pegasus",
+      "stage": 2,
+      "mounted": false,
+      "lods": [
+        [
+          0,
+          21,
+          27940
+        ]
+      ]
+    },
+    {
+      "kind": "pegasus",
+      "stage": 3,
+      "mounted": false,
+      "lods": [
+        [
+          0,
+          21,
+          35188
+        ]
+      ]
+    },
+    {
+      "kind": "pegasus",
+      "stage": 3,
+      "mounted": true,
+      "lods": [
+        [
+          0,
+          21,
+          35188
+        ]
+      ]
+    },
+    {
+      "kind": "feniks",
+      "stage": 0,
+      "mounted": false,
+      "lods": [
+        [
+          0,
+          26,
+          13880
+        ]
+      ]
+    },
+    {
+      "kind": "feniks",
+      "stage": 1,
+      "mounted": false,
+      "lods": [
+        [
+          0,
+          26,
+          15080
+        ]
+      ]
+    },
+    {
+      "kind": "feniks",
+      "stage": 2,
+      "mounted": false,
+      "lods": [
+        [
+          0,
+          26,
+          16256
+        ]
+      ]
+    },
+    {
+      "kind": "feniks",
+      "stage": 3,
+      "mounted": false,
+      "lods": [
+        [
+          0,
+          31,
+          19288
+        ]
+      ]
+    },
+    {
+      "kind": "feniks",
+      "stage": 3,
+      "mounted": true,
+      "lods": [
+        [
+          0,
+          31,
+          20308
+        ]
+      ]
+    },
+    {
+      "kind": "raptor",
+      "stage": 0,
+      "mounted": false,
+      "lods": [
+        [
+          0,
+          14,
+          13328
+        ]
+      ]
+    },
+    {
+      "kind": "raptor",
+      "stage": 1,
+      "mounted": false,
+      "lods": [
+        [
+          0,
+          14,
+          14112
+        ]
+      ]
+    },
+    {
+      "kind": "raptor",
+      "stage": 2,
+      "mounted": false,
+      "lods": [
+        [
+          0,
+          14,
+          14672
+        ]
+      ]
+    },
+    {
+      "kind": "raptor",
+      "stage": 3,
+      "mounted": false,
+      "lods": [
+        [
+          0,
+          15,
+          15568
+        ]
+      ]
+    },
+    {
+      "kind": "raptor",
+      "stage": 3,
+      "mounted": true,
+      "lods": [
+        [
+          0,
+          16,
+          16528
+        ]
+      ]
+    },
+    {
+      "kind": "panda",
+      "stage": 0,
+      "mounted": false,
+      "lods": [
+        [
+          0,
+          11,
+          16288
+        ]
+      ]
+    },
+    {
+      "kind": "panda",
+      "stage": 1,
+      "mounted": false,
+      "lods": [
+        [
+          0,
+          11,
+          16400
+        ]
+      ]
+    },
+    {
+      "kind": "panda",
+      "stage": 2,
+      "mounted": false,
+      "lods": [
+        [
+          0,
+          11,
+          16320
+        ]
+      ]
+    },
+    {
+      "kind": "panda",
+      "stage": 3,
+      "mounted": false,
+      "lods": [
+        [
+          0,
+          11,
+          16320
+        ]
+      ]
+    },
+    {
+      "kind": "shiba",
+      "stage": 0,
+      "mounted": false,
+      "lods": [
+        [
+          0,
+          12,
+          15864
+        ]
+      ]
+    },
+    {
+      "kind": "shiba",
+      "stage": 1,
+      "mounted": false,
+      "lods": [
+        [
+          0,
+          12,
+          16084
+        ]
+      ]
+    },
+    {
+      "kind": "shiba",
+      "stage": 2,
+      "mounted": false,
+      "lods": [
+        [
+          0,
+          12,
+          16380
+        ]
+      ]
+    },
+    {
+      "kind": "shiba",
+      "stage": 3,
+      "mounted": false,
+      "lods": [
+        [
+          0,
+          12,
+          16604
+        ]
+      ]
+    },
+    {
+      "kind": "husky",
+      "stage": 0,
+      "mounted": false,
+      "lods": [
+        [
+          0,
+          14,
+          22064
+        ]
+      ]
+    },
+    {
+      "kind": "husky",
+      "stage": 1,
+      "mounted": false,
+      "lods": [
+        [
+          0,
+          14,
+          22064
+        ]
+      ]
+    },
+    {
+      "kind": "husky",
+      "stage": 2,
+      "mounted": false,
+      "lods": [
+        [
+          0,
+          14,
+          22064
+        ]
+      ]
+    },
+    {
+      "kind": "husky",
+      "stage": 3,
+      "mounted": false,
+      "lods": [
+        [
+          0,
+          14,
+          22064
+        ]
+      ]
+    },
+    {
+      "kind": "doberman",
+      "stage": 0,
+      "mounted": false,
+      "lods": [
+        [
+          0,
+          16,
+          18808
+        ]
+      ]
+    },
+    {
+      "kind": "doberman",
+      "stage": 1,
+      "mounted": false,
+      "lods": [
+        [
+          0,
+          16,
+          18808
+        ]
+      ]
+    },
+    {
+      "kind": "doberman",
+      "stage": 2,
+      "mounted": false,
+      "lods": [
+        [
+          0,
+          16,
+          18808
+        ]
+      ]
+    },
+    {
+      "kind": "doberman",
+      "stage": 3,
+      "mounted": false,
+      "lods": [
+        [
+          0,
+          16,
+          18808
+        ]
+      ]
+    },
+    {
+      "kind": "poodle",
+      "stage": 0,
+      "mounted": false,
+      "lods": [
+        [
+          0,
+          15,
+          19224
+        ]
+      ]
+    },
+    {
+      "kind": "poodle",
+      "stage": 1,
+      "mounted": false,
+      "lods": [
+        [
+          0,
+          15,
+          19224
+        ]
+      ]
+    },
+    {
+      "kind": "poodle",
+      "stage": 2,
+      "mounted": false,
+      "lods": [
+        [
+          0,
+          15,
+          19224
+        ]
+      ]
+    },
+    {
+      "kind": "poodle",
+      "stage": 3,
+      "mounted": false,
+      "lods": [
+        [
+          0,
+          15,
+          19224
+        ]
+      ]
+    },
+    {
+      "kind": "samoyed",
+      "stage": 0,
+      "mounted": false,
+      "lods": [
+        [
+          0,
+          16,
+          18752
+        ]
+      ]
+    },
+    {
+      "kind": "samoyed",
+      "stage": 1,
+      "mounted": false,
+      "lods": [
+        [
+          0,
+          16,
+          18872
+        ]
+      ]
+    },
+    {
+      "kind": "samoyed",
+      "stage": 2,
+      "mounted": false,
+      "lods": [
+        [
+          0,
+          16,
+          18992
+        ]
+      ]
+    },
+    {
+      "kind": "samoyed",
+      "stage": 3,
+      "mounted": false,
+      "lods": [
+        [
+          0,
+          16,
+          19216
+        ]
+      ]
+    },
+    {
+      "kind": "oyen",
+      "stage": 0,
+      "mounted": false,
+      "lods": [
+        [
+          0,
+          14,
+          30748
+        ]
+      ]
+    },
+    {
+      "kind": "oyen",
+      "stage": 1,
+      "mounted": false,
+      "lods": [
+        [
+          0,
+          14,
+          30748
+        ]
+      ]
+    },
+    {
+      "kind": "oyen",
+      "stage": 2,
+      "mounted": false,
+      "lods": [
+        [
+          0,
+          14,
+          30748
+        ]
+      ]
+    },
+    {
+      "kind": "oyen",
+      "stage": 3,
+      "mounted": false,
+      "lods": [
+        [
+          0,
+          14,
+          30748
+        ]
+      ]
+    },
+    {
+      "kind": "kucing",
+      "stage": 0,
+      "mounted": false,
+      "lods": [
+        [
+          0,
+          14,
+          30748
+        ]
+      ]
+    },
+    {
+      "kind": "kucing",
+      "stage": 1,
+      "mounted": false,
+      "lods": [
+        [
+          0,
+          14,
+          30748
+        ]
+      ]
+    },
+    {
+      "kind": "kucing",
+      "stage": 2,
+      "mounted": false,
+      "lods": [
+        [
+          0,
+          14,
+          30748
+        ]
+      ]
+    },
+    {
+      "kind": "kucing",
+      "stage": 3,
+      "mounted": false,
+      "lods": [
+        [
+          0,
+          14,
+          30748
+        ]
+      ]
+    },
+    {
+      "kind": "persia",
+      "stage": 0,
+      "mounted": false,
+      "lods": [
+        [
+          0,
+          15,
+          31836
+        ]
+      ]
+    },
+    {
+      "kind": "persia",
+      "stage": 1,
+      "mounted": false,
+      "lods": [
+        [
+          0,
+          15,
+          31836
+        ]
+      ]
+    },
+    {
+      "kind": "persia",
+      "stage": 2,
+      "mounted": false,
+      "lods": [
+        [
+          0,
+          15,
+          31836
+        ]
+      ]
+    },
+    {
+      "kind": "persia",
+      "stage": 3,
+      "mounted": false,
+      "lods": [
+        [
+          0,
+          15,
+          31836
+        ]
+      ]
+    }
+  ],
+  "errors": [],
+  "browser": "159.0.8154.113",
+  "files": 0
+}

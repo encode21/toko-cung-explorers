@@ -8,7 +8,7 @@ Coba mulai dari Doberman dewasa. Lihat dari samping saat berjalan lurus di lanta
 
 Di [model.ts](../src/game/pets/model.ts), pet mengikuti jejak pemain. Kecepatan animasi berasal dari jarak yang ditempuh per frame. Saat berbelok, pet melihat sedikit ke depan di sepanjang jejak itu.
 
-Di [gait.ts](../src/game/pets/gait.ts), panggil `advance(speed / root.scale.x, dt)` sekali per frame. Pengatur langkah memperhitungkan tinggi badan, jadi pet kecil punya ritme berbeda dari tunggangan. Pada kecepatan stabil 1,2 m/s, satu siklus Doberman dewasa memakan waktu sekitar 0,8 detik. Selama itu, badannya bergerak sekitar 96 cm.
+Di [gait.ts](../src/game/pets/gait.ts), panggil `advance(speed / root.scale.x, dt)` sekali setiap memperbarui pose. Akumulasikan selang waktu untuk pendamping jauh yang melewati beberapa frame. Pengatur langkah memperhitungkan tinggi badan, jadi pet kecil punya ritme berbeda dari tunggangan. Pada kecepatan stabil 1,2 m/s, satu siklus Doberman dewasa memakan waktu sekitar 0,8 detik. Selama itu, badannya bergerak sekitar 96 cm.
 
 ## 2. Tandai titik pijak
 
@@ -97,3 +97,11 @@ Di luar ruangan di Jakarta, Kampung, atau Bromo, panggil Gorila level 30 lalu pi
 - Untuk Gorila yang menggendong, sinyal jaringan `petFlying` menandai fase lompatan. Kontrol terbang tetap khusus pet bersayap.
 
 Jalankan `node --import tsx --test tests/pet-gorilla.test.mjs tests/pet-riding.test.mjs tests/pet-actions.test.mjs`.
+
+## 8. Memeriksa pet GLB saat berpindah jarak
+
+Gunakan [alur ekspor](pet-glb-pipeline.md) saat mengubah bentuk tubuh atau susunan sendi pet. Gerak tetap berasal dari pengendali Three.js setiap pet. Pertahankan urutan objek dan nama sendi dalam mode pemuatan ringan maupun saat membuat geometri lengkap. Saat memindahkan mesh ke batch gabungan, pertahankan titik putar, indeks tulang, bobot sendi, dan koordinat lokal sebelum animasi pertama.
+
+Uji empat tahap pertumbuhan dan kedua kondisi aksesori. Arahkan kamera mendekat lalu menjauh melintasi 7, 9, 18 dan 22 meter saat pet berjalan dan mengejar pemain. Periksa kaki saat menahan beban, telinga saat berguling, posisi pelana sambil terbang dan pusat genggaman Gorila saat melompat. Karakter pemain, label dan chat harus bergerak mengikuti penopang yang sama di setiap LOD.
+
+Jalankan `node --import tsx --test tests/pet-hybrid-motion.test.mjs tests/pet-gorilla.test.mjs tests/pet-visibility.test.mjs` bersama uji langkah spesies terkait. [Laporan performa](pet-performance.md) mencatat perbedaan pengambilan sampel gerak pet lokal dan pet pemain lain.

@@ -1,0 +1,17 @@
+export const lineup = [
+  "gorila",
+  "naga_merah",
+  "naga_mecha",
+  "pegasus",
+  "feniks",
+  "raptor",
+  "panda",
+  "shiba",
+  "husky",
+  "doberman",
+  "poodle",
+  "samoyed",
+  "oyen",
+  "kucing",
+  "persia",
+];

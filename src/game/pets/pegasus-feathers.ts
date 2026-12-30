@@ -31,6 +31,7 @@ function feather(
   colors: Color[],
   primary = false,
 ) {
+  if (batch.poseOnly) return;
   const positions: number[] = [],
     indices: number[] = [],
     paint: number[] = [];

@@ -5,7 +5,7 @@ import { CelestialIdle, isRare, type Trigger, type IdleInput } from "./celestial
 import { CelestialEffects } from "./celestial-effects";
 import { sockets } from "./celestial-sockets";
 import { animatePet, type TrickFrame } from "./tricks";
-import type { worldPetRig } from "./companion";
+import type { worldPetRig } from "./hybrid";
 import type { CelestialWorld } from "./celestial-world";
 import type { CatPose } from "./cat-rig";
 
@@ -42,6 +42,8 @@ function createActor(rig: Rig, local: boolean, stage: number, mounted: boolean) 
     arrived: false,
     pendingSummon: !mounted,
     rank: 0,
+    distance: 0,
+    visualDt: 0,
     position: new Vector3(),
     previous: new Vector3(),
     idle: new CelestialIdle(Math.imul(rig.root.id, 2654435761)),
@@ -180,6 +182,8 @@ export function createCelestialScene(parent: Object3D, world: CelestialWorld) {
     trick?: TrickFrame,
     mounted = false,
     flying = false,
+    visualDt = dt,
+    lodDistance?: number,
   ) {
     const root = rig.root;
     let a = actors.get(root);
@@ -200,7 +204,10 @@ export function createCelestialScene(parent: Object3D, world: CelestialWorld) {
     pose.speed = speed;
     pose.celestial = undefined;
     root.getWorldPosition(a.position);
-    const distance = (pose.distance = camera.position.distanceTo(a.position));
+    // Mesh quality and pose cadence may change independently of the effects budget.
+    const distance = (a.distance = camera.position.distanceTo(a.position));
+    pose.distance = lodDistance ?? distance;
+    a.visualDt = visualDt;
     if (!cfg.enabled || !debug.enabled || paused || (!local && !showOthers) || !root.visible)
       return;
     const f = a.idle.frame;
@@ -250,7 +257,8 @@ export function createCelestialScene(parent: Object3D, world: CelestialWorld) {
         actors.delete(root);
       } else if (!a.show) {
         if (a.active) release(a);
-        if (!a.mounted) animatePet(a.rig, time, dt, a.yaw, a.pose, a.trick);
+        if (!a.mounted && (a.visualDt > 0 || a.local))
+          animatePet(a.rig, time, a.visualDt, a.yaw, a.pose, a.trick);
         if (root.userData["lod"] !== undefined) a.pendingSummon = false;
       }
     }
@@ -347,7 +355,7 @@ export function createCelestialScene(parent: Object3D, world: CelestialWorld) {
           pose.sit = a.sit;
           if (f.action && f.action !== "sleep") pose.happy = Infinity;
         }
-        animatePet(rig, time, dt, a.yaw, pose, a.trick);
+        if (a.visualDt > 0 || a.local) animatePet(rig, time, a.visualDt, a.yaw, pose, a.trick);
       }
       if (!bones || cut) continue;
       root.updateWorldMatrix(true, true);
@@ -370,7 +378,7 @@ export function createCelestialScene(parent: Object3D, world: CelestialWorld) {
           pose.sit > 0.9 &&
           (pose.idleSeconds ?? 0) >= 6 &&
           pose.happy >= 2,
-        1 - MathUtils.smoothstep(pose.distance!, cfg.far * 0.87, cfg.far * (1 + cfg.hysteresis)),
+        1 - MathUtils.smoothstep(a.distance, cfg.far * 0.87, cfg.far * (1 + cfg.hysteresis)),
       );
     }
     if (fade < 0.6 && stats.pets < cap.pets) {

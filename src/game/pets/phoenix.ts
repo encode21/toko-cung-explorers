@@ -45,6 +45,7 @@ class Plumage {
     tip = gold,
     split = 0.63,
   ) {
+    if (this.dark.poseOnly) return;
     const a = new Vector3(...from),
       b = new Vector3(...bow),
       d = new Vector3(...to);

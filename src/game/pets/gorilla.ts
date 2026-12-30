@@ -211,6 +211,7 @@ export function gorillaFace(body: Group, stage: number) {
 // The tips follow the taper and stay flush even when the elbow is flexed.
 function sleeve(w: number, l: number, side: number, front: boolean, silver: number) {
   const b = new Pieces();
+  if (b.poseOnly) return b;
   const geometry = new BufferGeometry();
   const points: number[] = [],
     triangles: number[] = [];

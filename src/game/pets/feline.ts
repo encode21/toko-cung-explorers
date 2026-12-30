@@ -1,3 +1,4 @@
+import { deformable } from "./pet-deform";
 import { GroundGait } from "./gait";
 import { pawChain } from "./paw";
 import { Group, MathUtils } from "three";
@@ -203,24 +204,26 @@ function tailRig(body: Group, coat: CatCoat, stage: number, spine: number) {
   root.add(hair);
   // Sweep a single coat from root to tip. The slope of the curve also
   // corrects the normals so the moving tip has no visible joint.
-  const verts = hair.geometry.getAttribute("position"),
-    normals = hair.geometry.getAttribute("normal");
-  const bind = verts.clone(),
-    bindNormal = normals.clone();
-  const wag = (dx: number, dz: number) => {
-    for (let n = 0; n < verts.count; n++) {
-      const h = bind.getY(n) - 0.077;
-      if (h <= 0) continue;
-      const offset = 1.27 * h * h;
-      verts.setX(n, bind.getX(n) + dx * offset);
-      verts.setZ(n, bind.getZ(n) + dz * offset);
-      normals.setY(
-        n,
-        bindNormal.getY(n) - 2.54 * h * (dx * bindNormal.getX(n) + dz * bindNormal.getZ(n)),
-      );
-    }
-    verts.needsUpdate = normals.needsUpdate = true;
-  };
+  const wag = deformable(hair, () => {
+    const verts = hair.geometry.getAttribute("position"),
+      normals = hair.geometry.getAttribute("normal");
+    const bind = verts.clone(),
+      bindNormal = normals.clone();
+    return (dx: number, dz: number) => {
+      for (let n = 0; n < verts.count; n++) {
+        const h = bind.getY(n) - 0.077;
+        if (h <= 0) continue;
+        const offset = 1.27 * h * h;
+        verts.setX(n, bind.getX(n) + dx * offset);
+        verts.setZ(n, bind.getZ(n) + dz * offset);
+        normals.setY(
+          n,
+          bindNormal.getY(n) - 2.54 * h * (dx * bindNormal.getX(n) + dz * bindNormal.getZ(n)),
+        );
+      }
+      verts.needsUpdate = normals.needsUpdate = true;
+    };
+  });
   const s = [0.569, 0.811, 0.976, 1][stage]!;
   root.scale.set(Math.sqrt(s), s, s);
   root.name = "Tail";

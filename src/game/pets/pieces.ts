@@ -26,14 +26,34 @@ import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 
 type V = [number, number, number];
 const material = new MeshStandardMaterial({ vertexColors: true, roughness: 0.72 });
+// A synchronous construction scope. Use exactly the same joint and IK
+// controllers when an offline skin supplies the detailed surfaces.
+let binding = false;
+export function poseGraph<T>(create: () => T): T {
+  const previous = binding;
+  binding = true;
+  try {
+    return create();
+  } finally {
+    binding = previous;
+  }
+}
+export const bakedSurfaces = new WeakSet<BufferGeometry>();
 /** Bake the coloured pieces of one moving part into a single draw call. */
 export class Pieces {
+  readonly poseOnly: boolean;
   private parts: BufferGeometry[] = [];
   constructor(
     private origin: V = [0, 0, 0],
     private yaw = 0,
-  ) {}
+    live = false,
+  ) {
+    this.poseOnly = binding && !live;
+    this.live = live;
+  }
+  private readonly live: boolean;
   private add(g: BufferGeometry, c: string, p: V, s: V, r: V) {
+    if (this.poseOnly) return;
     const m = new Matrix4().compose(
       new Vector3(...p),
       new Quaternion().setFromEuler(new Euler(...r)),
@@ -62,6 +82,7 @@ export class Pieces {
     pattern?: (x: number, y: number, z: number) => [string, number] | undefined,
     { subdivisions = pattern ? 5 : 3, neckSmoothing = 0 } = {},
   ) {
+    if (this.poseOnly) return;
     const points: Vector3[] = [],
       radii: [number, number][] = [];
     for (let j = 0; j < rings.length - 1; j++) {
@@ -151,6 +172,7 @@ export class Pieces {
   }
   /** Scalloped double-sided membrane stretched between the dragon's wing fingers. */
   membrane(c: string, i: number) {
+    if (this.poseOnly) return;
     const g = new BufferGeometry(),
       vertices: number[] = [],
       indices: number[] = [];
@@ -177,6 +199,7 @@ export class Pieces {
   }
   /** A swept, tapered tuft with an elliptical cross-section along a quadratic curve. */
   plume(c: string, start: V, bend: V, end: V, radius: number, thin = 0.52, axis: V = [0, 1, 0]) {
+    if (this.poseOnly) return;
     const g = new BufferGeometry(),
       vertices: number[] = [],
       indices: number[] = [];
@@ -223,9 +246,11 @@ export class Pieces {
     this.add(g, c, [0, 0, 0], [1, 1, 1], [0, 0, 0]);
   }
   ball(c: string, p: V, s: V, r: V = [0, 0, 0]) {
+    if (this.poseOnly) return;
     this.add(new SphereGeometry(1, 12, 9), c, p, s, r);
   }
   box(c: string, p: V, s: V, round = 0, r: V = [0, 0, 0]) {
+    if (this.poseOnly) return;
     this.add(
       round ? new RoundedBoxGeometry(...s, 1, round) : new BoxGeometry(...s),
       c,
@@ -235,6 +260,7 @@ export class Pieces {
     );
   }
   tube(c: string, p: V, top: number, bottom: number, h: number, r: V = [0, 0, 0], segments = 24) {
+    if (this.poseOnly) return;
     this.add(new CylinderGeometry(top, bottom, h, segments), c, p, [1, 1, 1], r);
   }
   ring(
@@ -245,9 +271,11 @@ export class Pieces {
     r: V = [Math.PI / 2, 0, 0],
     arc = Math.PI * 2,
   ) {
+    if (this.poseOnly) return;
     this.add(new TorusGeometry(radius, width, 8, radius > 2 ? 80 : 32, arc), c, p, [1, 1, 1], r);
   }
   paw(c: string, [x, y, z]: V, s: number) {
+    if (this.poseOnly) return;
     this.ball(c, [x, y - 0.16 * s, z], [0.38 * s, 0.29 * s, 0.095 * s]);
     for (const i of [-1, 1]) {
       this.ball(
@@ -265,7 +293,15 @@ export class Pieces {
     }
   }
   mesh(surface: Material = material) {
+    if (this.poseOnly) {
+      const stub = new BufferGeometry();
+      for (const name of ["position", "color", "normal"])
+        stub.setAttribute(name, new Float32BufferAttribute([], 3));
+      bakedSurfaces.add(stub);
+      return new Mesh(stub, surface);
+    }
     const geo = mergeGeometries(this.parts);
+    if (!this.live) bakedSurfaces.add(geo);
     this.parts = [];
     const m = new Mesh(geo, surface);
     m.castShadow = true;
@@ -323,7 +359,7 @@ export function disposeParts(group: Group) {
 
 /** All companions show the same short-lived heart above their own silhouette. */
 export function petHeart(root: Group, y: number, z: number) {
-  const b = new Pieces();
+  const b = new Pieces([0, 0, 0], 0, true);
   for (const i of [-1, 1]) b.ball("#ff4770", [i * 0.039, 0.033, 0], [0.053, 0.053, 0.034]);
   b.tube("#ff4770", [0, -0.02, 0], 0.088, 0, 0.108, [0, 0, 0], 8);
   const heart = b.attach(root, [0, y, z]);

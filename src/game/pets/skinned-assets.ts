@@ -9,18 +9,11 @@ import {
   type BufferGeometry,
   type Object3D,
 } from "three";
-import { GLTFLoader, type GLTF } from "three/addons/loaders/GLTFLoader.js";
+import type { GLTF } from "three/addons/loaders/GLTFLoader.js";
 import { clone } from "three/addons/utils/SkeletonUtils.js";
 
-type Level = 0 | 1 | 2 | 3;
-function detail(distance: number, previous?: Level, last: Level = 2): Level {
-  if (last === 3 && distance >= (previous === 3 ? 31 : 35)) return 3;
-  // Separate the in/out thresholds so the chase camera can't thrash at a boundary.
-  if (distance >= (previous !== undefined && previous >= 2 ? 20 : 23)) return 2;
-  if (distance >= (previous === 0 ? 10 : 8)) return 1;
-  return 0;
-}
-
+import { petDetail as detail, type PetLod as Level } from "./pet-lod";
+import { loadPetFile } from "./pet-cache";
 function skins(model: Object3D) {
   const parts: SkinnedMesh[] = [];
   model.traverse((part) => {
@@ -57,8 +50,7 @@ export function petLibrary(folder: string, grow?: Growth, revision?: number, las
   function load(level: Level) {
     let request = loading.get(level);
     if (!request) {
-      request = new GLTFLoader()
-        .loadAsync(`/assets/pets/${folder}/LOD${level}.glb${suffix}`)
+      request = loadPetFile(`/assets/pets/${folder}/LOD${level}.glb${suffix}`)
         .then((gltf) => template(gltf, grow))
         .then((asset) => {
           cache.set(level, asset);

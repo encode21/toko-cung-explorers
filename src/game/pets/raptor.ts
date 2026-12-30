@@ -457,7 +457,7 @@ function hindlimb(pivot: Group, side: number, ratio: number) {
 }
 
 function shimmer(body: Group, index: number) {
-  const b = new Pieces();
+  const b = new Pieces([0, 0, 0], 0, true);
   const color = ["#ff91da", "#fff596", "#7bfbff"][index]!;
   for (const i of sides) {
     b.tube(color, [0, i * 0.03, 0], i < 0 ? 0.021 : 0, i > 0 ? 0.021 : 0, 0.06, [0, 0, 0], 4);

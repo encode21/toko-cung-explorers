@@ -2,6 +2,12 @@
 
 ## 30 Desember 2026
 
+### Pet di tempat ramai
+
+- Game-Fix: Pet yang sama kini lebih cepat muncul bersama saat banyak pemain berkumpul.
+
+Saat kamera menjauh, detail pet berkurang secara bertahap. Dekatkan kamera untuk melihat kembali corak bulu, wajah, dan aksesori pet. Kamu tetap bisa menunggangi pet atau digendong Gorila seperti biasa setelah mencapai level 30.
+
 ### Tampilan baru lobi Gua Kaldera
 
 - Game-New: Peran, kesulitan, dan tahap awal kini tampil bersamaan di lobi Gua Kaldera, tanpa membuka tab satu per satu.

@@ -1,4 +1,4 @@
-import { Color, Group, MathUtils, Mesh, MeshStandardMaterial, SphereGeometry } from "three";
+import { Color, Group, MathUtils, MeshStandardMaterial, SphereGeometry } from "three";
 import { dogEyes, paint, rgb } from "./dog-eyes";
 import { Pieces } from "./pieces";
 import { fog, snow } from "./husky-coat";
@@ -39,19 +39,24 @@ const widthAt = (y: number) => 0.302 + 0.023 * fullness(y) - 0.011 * y;
 const depthAt = (y: number) => 0.25 + 0.009 * fullness(y);
 
 function face(head: Group, stage: number) {
-  const skull = new SphereGeometry(1, 48, 28);
-  const pos = skull.getAttribute("position"),
-    uv = skull.getAttribute("uv");
-  for (let i = 0; i < pos.count; i++) {
-    const x = pos.getX(i),
-      y = pos.getY(i),
-      z = pos.getZ(i);
-    uv.setXY(i, Math.abs(Math.atan2(x, z)) / Math.PI, (1 + y) / 2);
-    pos.setXYZ(i, x * widthAt(y), y * 0.252, z * depthAt(y) - 0.012 * y);
-  }
-  skull.computeVertexNormals();
   mask ??= new MeshStandardMaterial({ map: makeMask(), roughness: 0.85 });
-  const mesh = new Mesh(skull, mask);
+  const surface = new Pieces();
+  if (!surface.poseOnly) {
+    const skull = new SphereGeometry(1, 48, 28);
+    const pos = skull.getAttribute("position"),
+      uv = skull.getAttribute("uv");
+    for (let i = 0; i < pos.count; i++) {
+      const x = pos.getX(i),
+        y = pos.getY(i),
+        z = pos.getZ(i);
+      uv.setXY(i, Math.abs(Math.atan2(x, z)) / Math.PI, (1 + y) / 2);
+      pos.setXYZ(i, x * widthAt(y), y * 0.252, z * depthAt(y) - 0.012 * y);
+    }
+    skull.computeVertexNormals();
+    surface.geometry(skull, "#ffffff");
+    skull.setAttribute("uv", uv);
+  }
+  const mesh = surface.mesh(mask);
   mesh.castShadow = mesh.receiveShadow = true;
   mesh.name = "HuskyMask";
   head.add(mesh);
@@ -68,6 +73,7 @@ function face(head: Group, stage: number) {
 // A rolled rim and a recessed inner cup share one continuous ear surface.
 // Shape the opening in local UVs so the short puppy ears keep the same lining.
 function ear(b: Pieces, side: number, stage: number) {
+  if (b.poseOnly) return;
   const tip = [0.358, 0.44, 0.428, 0.417][stage]!;
   const baseX = 0.17,
     peak = [0.232, 0.226, 0.236, 0.223][stage]!;

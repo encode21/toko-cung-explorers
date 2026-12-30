@@ -14,6 +14,7 @@ export const shell = "#fff9e9",
 // Two ridges, one on either side of a shared rim. Keep exact sharp edges and
 // consistently outward normals even on the mirrored half of a plate.
 export function plate(b: Pieces, paint: string, rim: V[], top: V, bottom: V, back = paint) {
+  if (b.poseOnly) return;
   for (const [a, opposite, c] of [
     [top, bottom, paint],
     [bottom, top, back],
@@ -44,6 +45,7 @@ export function lance(
   h: number,
   axis: V = [1, 0, 0],
 ) {
+  if (b.poseOnly) return;
   const p = new Vector3(...base),
     dir = new Vector3(...tip).sub(p).normalize();
   const v = dir
@@ -67,6 +69,7 @@ export function lance(
 }
 
 export function jewel(b: Pieces, y: number, z: number, r: number) {
+  if (b.poseOnly) return;
   for (const [d, s, c] of [
     [0, 1, steel],
     [0.016, 0.73, blue],
@@ -262,7 +265,7 @@ export function mechaNeck(body: Group, stage: number, wearsCollar: boolean, moun
   // Round the upper yoke into the mask. A narrow dark rim separates the
   // turning head from the last fixed band of the gorget.
   b.tube(steel, [0, length - 0.047, 0], 0.143, 0.144, 0.038, [0, 0, 0], 16);
-  for (let j = 0; j < bands; j++) {
+  for (let j = 0; !b.poseOnly && j < bands; j++) {
     const y = (length * j) / bands,
       h = length / bands;
     const vertices: number[] = [],

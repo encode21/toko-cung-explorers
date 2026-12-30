@@ -1,6 +1,6 @@
 import { MathUtils } from "three";
 import type { CatPose } from "./cat-rig";
-import type { companionRig } from "./companion";
+import type { companionRig } from "./hybrid";
 import { isCat } from "./catCoats";
 import { isBreed } from "./dogCoats";
 import type { PetKind } from "./model";
