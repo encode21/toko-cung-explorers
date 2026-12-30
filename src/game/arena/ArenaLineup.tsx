@@ -7,7 +7,7 @@ import { useProfile } from "@/identity/profile-store";
 import { useNet } from "@/net/net-store";
 import { Gunner } from "./Gunner";
 import { ElementalDisplay } from "./DungeonOutfit";
-import { lobbySquad, podiumX, useArena, type Winner } from "./store";
+import { lobbySquad, podiumX, roomX, useArena, type Winner } from "./store";
 import { LoadingAsset } from "../engine/arrival-assets";
 import { Battleground } from "./Battleground";
 import { swords } from "../../../relay/arena-world.mjs";
@@ -42,6 +42,7 @@ function Member({
   gun,
   mine,
   still,
+  room,
   spread = 1,
 }: {
   player: Pick<Winner, "id" | "kit" | "outfit"> & { connection?: string };
@@ -49,6 +50,7 @@ function Member({
   gun: boolean;
   mine: boolean;
   still: boolean;
+  room: boolean;
   spread?: number;
 }) {
   const hunt = useArena((s) => s.huntPreview);
@@ -62,7 +64,7 @@ function Member({
   );
   const size = useThree((s) => s.size);
   // A spread below 1 keeps the group between the two panels of the dungeon lobby.
-  const x = podiumX(rank) * spread;
+  const x = room ? roomX(rank) : podiumX(rank) * spread;
   const depth = 4 + Math.abs(x) * 1.8;
   const height = 2 * depth * Math.tan(MathUtils.degToRad(16));
   const width = (height * size.width) / size.height;
@@ -173,6 +175,7 @@ export function ArenaLineup({ gun, id, still }: { gun: boolean; id: string; stil
             gun={gun}
             mine={player.id === id}
             still={still}
+            room={gun && !winners && !!data?.room}
             spread={gun || winners ? 1 : figures.length > 3 ? 0.28 : 0.42}
           />
         </Suspense>

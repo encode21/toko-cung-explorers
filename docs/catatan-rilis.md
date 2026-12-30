@@ -2,21 +2,17 @@
 
 ## 30 Desember 2026
 
-### Pet lebih cepat dewasa
-
-- Game-New: Ajak pet jalan kaki 300 meter setiap hari untuk menambah ikatan.
-- Game-Fix: Pet kini bisa dewasa dan ditunggangi mulai hari ke-6 jika semua perawatannya selesai tiap hari.
-- Game-Fix: Menu Rawat kini menampilkan berapa hari lagi pet bisa ditunggangi atau menggendongmu.
-
-Buka **Petku**, pilih **Rawat**, lalu nyalakan **Ajak jalan** dan berjalanlah di luar ruangan. Jarak tercatat di tombolnya. Bonus jalan didapat sekali sehari untuk tiap pet, dan hitungan jarak mulai lagi dari nol jika kamu keluar dari permainan atau berganti pet. Menunggangi pet tidak menambah jarak.
-
-Pet dewasa tetap di level 30, tetapi kini cukup 203 ikatan. Pet yang sudah kamu rawat bisa langsung naik level, dan tidak ada pet yang turun level.
-
 ### Lobi baru Markas Cawang
 
 - Game-New: Markas Cawang punya menu utama baru: **Buat Lobby**, **Find Lobby**, **Score** dan **Settings**.
 - Game-New: Pilih mode, map, lalu ukuran tim dari 1 lawan 1 sampai 5 lawan 5 sebelum lobby dibuka.
 - Game-New: Ketuk slot kosong di lobby untuk menambah bot atau mengajak teman yang sedang online.
+- Game-New: Chat dengan semua orang di lobby lewat tombol **Chat** di bagian bawah.
+- Game-New: Chat saat bertanding. Di komputer, tekan **Enter** untuk tim atau **Shift + Enter** untuk semua. Di HP, ketuk tombol chat di kanan atas.
+- Game-Fix: Daftar lawan di lobby kini berada di sisi kiri, terpisah dari timmu.
+- Game-Fix: Hapus bot kini cukup satu ketukan lewat tombol silang di bawah tiap bot.
+- Game-Fix: Level bot kini punya tombol sendiri di bagian bawah lobby dan bisa diganti kapan saja sebelum mulai.
+- Game-Fix: Untuk kembali ke World, pilih **Exit** di menu utama Markas Cawang.
 
 Teman di luar Markas Cawang mendapat kabar di layar. Setelah sampai, lobby kamu muncul paling atas di **Find Lobby**. Pemain yang masuk otomatis menggantikan bot saat timnya penuh.
 

@@ -4,7 +4,7 @@ import { Suspense, useState } from "react";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import ArenaScene from "@/game/arena/ArenaScene";
 import { ArenaPanel } from "@/ui/hud/arena/ArenaHud";
-import { arenaMessage, useArena, type Command } from "@/game/arena/store";
+import { arenaChat, arenaMessage, useArena, type Command } from "@/game/arena/store";
 import { RelayChannel } from "@/net/relay";
 import "@/styles.css";
 import { configureTextBuilder } from "troika-three-text";
@@ -19,6 +19,7 @@ const send: Command = (action, args) =>
   void channel.send({ type: "broadcast", event: "arena", payload: { action, ...args } });
 channel
   .on("broadcast", { event: "arena_state" }, ({ payload }) => arenaMessage(payload))
+  .on("broadcast", { event: "arena_chat" }, ({ payload }) => arenaChat(payload))
   .subscribe();
 const frames: number[] = [];
 const metrics = { frames, draws: 0, triangles: 0, geometries: 0, field: () => false };

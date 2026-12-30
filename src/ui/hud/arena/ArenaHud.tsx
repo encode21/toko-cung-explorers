@@ -62,6 +62,7 @@ import { BladeButton } from "./BladeButton";
 import { KalderaBoard } from "./KalderaBoard";
 import { ArenaLobby } from "./ArenaLobby";
 import { MapLoader } from "./MapLoader";
+import { MatchChat } from "./ArenaChat";
 import { DungeonLobby } from "./DungeonLobby";
 import { BadgePop, BadgeRow, CareerBoard, KillFeed, Scoreboard, badgeTier } from "./GunBadges";
 import "./arena.css";
@@ -319,6 +320,9 @@ export function ArenaPanel({ gun, id, send, exit }: PanelProps) {
       onContextMenu={(e) => e.preventDefault()}
     >
       {play && p && <CombatHud m={room} p={p} send={send} mobile={mobile} />}
+      {play && gun && p && !menu && (
+        <MatchChat m={room} watching={p.team < 0} mobile={mobile} send={send} />
+      )}
       {play && gun && <MapLoader key={room.id + "/" + room.game} m={room} />}
       {play && menu && (
         <div className="battle-backdrop">
@@ -333,7 +337,8 @@ export function ArenaPanel({ gun, id, send, exit }: PanelProps) {
                     : "Spasi lompat · Q / E mengintip · V menghindar"}{" "}
                   · F ganti · R isi ulang · G granat · B bom asap, lalu klik untuk melempar · Tahan
                   X pasang / jinakkan bom · Klik kanan bidik. Berhenti atau jongkok supaya tembakan
-                  lebih akurat. Langkah lari terdengar lawan. Tahan Tab untuk papan skor.
+                  lebih akurat. Langkah lari terdengar lawan. Tahan Tab untuk papan skor. Enter chat
+                  tim, Shift + Enter chat semua.
                 </p>
               ) : (
                 <SwordGuide mobile={mobile} kit={p?.kit ?? 0} hunt={hunt} />

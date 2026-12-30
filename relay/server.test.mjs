@@ -607,3 +607,67 @@ test("a lobby invitation reaches a friend elsewhere in the channel, and players 
   assert.deepEqual(friend.got, [{ name: "Nama host" }]);
   assert.deepEqual(other.got, []);
 });
+
+test("arena chat stays in the room, teams keep secrets, and nobody can forge or flood it", async (t) => {
+  const enter = async (id, name = "Nama " + id) => {
+    const claims = {
+      sub: id,
+      name,
+      world_realtime: true,
+      world_channel: "ch-chat",
+      connection_id: id,
+      exp: Date.now() / 1000 + 90,
+      visit: { venue: "gun", visitId: "v-" + id },
+    };
+    const { ch } = await join("world:ch-chat", id, sign(claims));
+    t.after(() => ch.close());
+    const got = [];
+    let room;
+    ch.on("broadcast", { event: "arena_chat" }, ({ payload }) => got.push(payload));
+    ch.on("broadcast", { event: "arena_state" }, ({ payload }) => (room = payload));
+    const say = (action, args) =>
+      ch.send({ type: "broadcast", event: "arena", payload: { action, ...args } });
+    return { ch, got, say, last: () => room };
+  };
+  const [a, b, c, out] = [
+    await enter("a"),
+    await enter("b", "Admin Toko Cung"),
+    await enter("c"),
+    await enter("d"),
+  ];
+  const texts = (v) => v.got.map((l) => l.text);
+  await a.say("create", { mode: "deathmatch", seats: 1 });
+  await wait(60);
+  const id = a.last().room.id;
+  // The third person only finds a place to watch.
+  await b.say("join", { id });
+  await wait(60);
+  await c.say("join", { id });
+  await wait(60);
+  assert.equal(c.last().room.players.find((p) => p.id === "c").team, -1);
+  await out.ch.send({ type: "broadcast", event: "arena_chat", payload: { text: "palsu" } });
+  await out.say("chat", { text: "dari luar" });
+  await b.say("chat", { text: "  " + "x".repeat(300), team: true });
+  await wait(60);
+  for (const v of [a, b, c]) assert.deepEqual(texts(v), ["x".repeat(120)]);
+  assert.equal(a.got[0].name, "Pemain", "no fake staff");
+  assert.deepEqual(texts(out), []);
+  await b.say("ready");
+  await wait(60);
+  await a.say("start");
+  await wait(120);
+  await a.say("chat", { text: "rahasia", team: true });
+  await b.say("chat", { text: "halo semua" });
+  await c.say("chat", { text: "dia di kiri" });
+  await wait(60);
+  assert.deepEqual(texts(a).slice(1), ["rahasia", "halo semua"]);
+  assert.deepEqual(texts(b).slice(1), ["halo semua"]);
+  assert.deepEqual(texts(c).slice(1), ["halo semua", "dia di kiri"]);
+  for (let i = 0; i < 6; i++) {
+    await a.say("chat", { text: "spam " + i });
+    await wait(150);
+  }
+  await wait(60);
+  assert.ok(texts(b).filter((v) => v.startsWith("spam")).length <= 4);
+  assert.match(texts(a).at(-1), /Tunggu/);
+});

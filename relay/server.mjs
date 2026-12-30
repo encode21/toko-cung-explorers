@@ -1,7 +1,7 @@
 // Self-hosted realtime relay for World rooms: broadcast + presence, authorized by the
 // HS256 lease token Laravel already signs (WorldChannels::signRealtimeToken).
 // Also serves POST /realtime/v1/api/broadcast so Laravel's GM chat works unchanged.
-import { createArena } from "./arena.mjs";
+import { createArena, RESERVED_NAME } from "./arena.mjs";
 import { createKalderaBook } from "./kaldera.mjs";
 import { homedir } from "node:os";
 import { createSports } from "./sports.mjs";
@@ -51,7 +51,6 @@ const SENDER = {
   vehicle_impact: "driver",
   vehicle_crash: "driver",
 };
-const RESERVED_NAME = /\bgm\b|game\s*master|admin|toko\s*cung/i;
 // A normal jump leaves both hands free for a fish. Parachute uses them for the canopy.
 const TROPHY_POSES = new Set(["CarryBox", "JumpAnticipation", "Jump", "JumpFall", "JumpLand"]);
 const ROD_IDS = new Set([
@@ -254,7 +253,7 @@ export function createRelay({
     if (s.tokens < 1) return send(ws, { t: "ack", ref: m.ref, status: "rate limited" });
     s.tokens -= 1;
     if (m.t === "bc" && typeof m.event === "string") {
-      if (["sports_state", "arena_state", "arena_invite"].includes(m.event)) return;
+      if (["sports_state", "arena_state", "arena_invite", "arena_chat"].includes(m.event)) return;
       if (m.event === "arena") return arena.command(ws, m.payload);
       if (m.event === "sports") return sports.command(ws, m.payload);
       if (m.event === "state" && ws.arena) return;

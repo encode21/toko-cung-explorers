@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import {
   DT,
+  chatLimit,
   gunModes,
   gunTeamSize,
   gunSpectators,
@@ -30,6 +31,9 @@ const actions = [
   "nade",
   "smoke",
 ];
+export const RESERVED_NAME = /\bgm\b|game\s*master|admin|toko\s*cung/i;
+/** One message per this many ms, after a short burst. */
+const PACE = 1500;
 /** How long a dropped player keeps the slot. Only 1v1 waits, so there it is shared by the whole match. */
 const HOLD = 30000;
 const waits = (m) => m.mode !== "hunt" && m.size === 1;
@@ -56,6 +60,7 @@ function balanced(m) {
 /** `reach` finds the socket of a player anywhere in that channel. */
 export function createArena(send, book, reach) {
   const groups = new Map();
+  let lines = 0;
   /** Tk. 5 and Tk. 6 open up once the boss before them fell, at this difficulty or a harder one. */
   const opened = (id, level, stage) =>
     stage < 4 || !!book?.records(id).some((v) => v.stage >= stage - 1 && v.level >= level);
@@ -256,6 +261,24 @@ export function createArena(send, book, reach) {
     r.invites.delete(a.id);
     m.players.push(a.player);
   }
+  function chat(a, d) {
+    const text = typeof d.text === "string" ? d.text.trim().slice(0, chatLimit) : "";
+    const m = a.room?.match;
+    if (!m || !text) return;
+    const post = (to, line) =>
+      send(to.ws, { t: "bc", event: "arena_chat", payload: { id: ++lines, room: m.id, ...line } });
+    const now = Date.now();
+    if ((a.talk ?? 0) > now + 3 * PACE)
+      return post(a, { text: "Tunggu sebentar sebelum chat lagi." });
+    a.talk = Math.max(now, a.talk ?? 0) + PACE;
+    const side = a.player.team;
+    // Spectators see both teams, so during a match they only reach each other.
+    const team = m.phase === "play" && (d.team === true || side < 0);
+    const name = RESERVED_NAME.test(a.name) ? "Pemain" : a.name;
+    for (const v of a.group.members.values())
+      if (v.ws && v.room === a.room && (!team || v.player.team === side))
+        post(v, { from: a.id, name, text, side, team });
+  }
   function command(ws, d) {
     const a = ws.arena;
     if (!a || !d || typeof d !== "object" || ws.session.exp <= Date.now() / 1000) return;
@@ -307,6 +330,7 @@ export function createArena(send, book, reach) {
         p.respawn = DT;
       return;
     }
+    if (d.action === "chat") return chat(a, d);
     if (d.action === "leave") return leave(a);
     if (d.action === "outfit") {
       if (m && (m.phase !== "lobby" || (!g.gun && m.mode !== "hunt"))) return;

@@ -86,6 +86,7 @@ export function action(key: string, down: boolean) {
     flush?.();
   }
 }
+const typing = (e: Event) => e.target instanceof HTMLInputElement;
 let seq = 0;
 export function bindCombat(
   m: Pick<Match, "id" | "round" | "game" | "gun"> & { air?: boolean | undefined },
@@ -127,7 +128,7 @@ export function bindCombat(
         KeyR: "parry",
       };
   const key = (e: KeyboardEvent) => {
-    if (e.metaKey || e.altKey || (e.ctrlKey && !m.gun)) return;
+    if (typing(e) || e.metaKey || e.altKey || (e.ctrlKey && !m.gun)) return;
     const down = e.type === "keydown";
     if (e.code === "Escape" && down && !e.repeat) {
       useArena.setState({ menu: true });
@@ -161,6 +162,10 @@ export function bindCombat(
       if (document.pointerLockElement) document.exitPointerLock?.();
     }
   };
+  // Nothing stays held while the player types in the chat.
+  const write = (e: Event) => {
+    if (typing(e)) release();
+  };
   const unlock = () => {
     if (document.pointerLockElement) return;
     if (m.gun) {
@@ -193,6 +198,7 @@ export function bindCombat(
   };
   window.addEventListener("beforeunload", leaving);
   window.addEventListener("blur", release);
+  window.addEventListener("focusin", write);
   return () => {
     clearInterval(timer);
     flush = undefined;
@@ -203,6 +209,7 @@ export function bindCombat(
     window.removeEventListener("keyup", key, true);
     window.removeEventListener("beforeunload", leaving);
     window.removeEventListener("blur", release);
+    window.removeEventListener("focusin", write);
     document.removeEventListener("pointerlockchange", unlock);
     if (m.gun && document.pointerLockElement) document.exitPointerLock();
   };

@@ -102,9 +102,10 @@
 }
 .prep-tag {
   position: absolute;
-  top: 66%;
+  /* Room for the plate and its button above the bar on short phones. */
+  top: min(66%, calc(100% - var(--bar) - var(--game-edge-bottom) - 80px));
   transform: translateX(-50%);
-  width: min(17.5vw, 205px);
+  width: min(15vw, 205px);
   text-align: center;
   line-height: 1.15;
 }
@@ -129,7 +130,7 @@
   border-top: 2px solid var(--side);
 }
 .prep-tag span,
-.prep-rivals span,
+.prep-chip span,
 .prep-room :is(b, small) {
   white-space: nowrap;
   overflow: hidden;
@@ -269,8 +270,10 @@
   font-size: 13px;
 }
 /* The name plate is a button for the host. */
-.arena-lobby button.prep-tag {
+.arena-lobby .prep-tag > button:first-child {
   display: block;
+  width: 100%;
+  min-height: 0;
   padding: 0;
   border: 0;
   background: none;
@@ -279,7 +282,7 @@
   position: absolute;
   top: 38%;
   height: 31%;
-  width: min(13vw, 150px);
+  width: min(12vw, 150px);
   transform: translateX(-50%);
   display: flex;
   flex-direction: column;
@@ -292,7 +295,46 @@
   font-size: clamp(11px, 1vw, 15px);
   font-weight: 800;
 }
+.arena-lobby .prep-drop {
+  flex: none;
+  color: #ffb3b0;
+}
+.arena-lobby .prep-drop:is(:hover, :focus-visible):enabled {
+  background: #b3303a;
+  color: white;
+}
+/* The round picture stays small, the button around it is still a full touch target. */
+.arena-lobby .prep-tag .prep-drop {
+  margin: 0 auto;
+  padding: 0;
+  border: 7px solid transparent;
+  border-radius: 50%;
+  background: #7f2530e6 padding-box;
+  color: white;
+}
+.prep-drop svg {
+  color: inherit;
+}
+.arena-lobby .prep-tag .prep-drop:is(:hover, :focus-visible):enabled {
+  background: #cf3a44 padding-box;
+}
+/* Opponents stand in a column on the left, the own team keeps the stage. */
 .prep-rivals {
+  position: absolute;
+  top: calc(var(--game-edge-top) + clamp(48px, 14vh, 130px));
+  left: max(var(--game-edge-left), 2.3vw);
+  width: clamp(134px, 16vw, 250px);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.prep-rivals strong {
+  color: color-mix(in srgb, var(--side) 60%, white);
+  font-size: clamp(12px, 1vw, 17px);
+  line-height: 1.2;
+  text-transform: uppercase;
+}
+.prep-watch {
   position: absolute;
   top: calc(var(--game-edge-top) + 47px);
   left: 50%;
@@ -300,29 +342,35 @@
   display: flex;
   align-items: center;
   gap: 5px;
-  max-width: calc(100% - 2 * max(var(--game-edge-left), 2.3vw));
 }
-.prep-rivals strong {
-  color: color-mix(in srgb, var(--side) 60%, white);
-  font-size: 12px;
-  text-transform: uppercase;
-}
-.arena-lobby .prep-rivals > :is(button, div) {
+.prep-chip {
   display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 4px;
-  min-height: 44px;
-  min-width: 44px;
-  max-width: 118px;
-  padding: 0 8px;
+  /* Five rows must fit between the bars on a 360 px high phone. */
+  height: clamp(40px, 11.4vh, 48px);
   border: 1px solid color-mix(in srgb, var(--side) 70%, transparent);
   border-radius: 4px;
   background: #0a1526c4;
-  font-size: 12px;
+  font-size: clamp(12px, 1vw, 16px);
   font-weight: 700;
 }
-.prep-rivals svg {
+.prep-chip > :is(button, div):first-child {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 5px;
+  padding: 0 9px;
+}
+.arena-lobby .prep-chip button {
+  min-height: 0;
+  border: 0;
+  background: none;
+}
+.arena-lobby .prep-chip button:is(:hover, :focus-visible):enabled {
+  background: #405674;
+}
+.prep-chip svg {
   flex: none;
 }
 /* The menu before a room, dark on the left so the words stand out against the sky. */
@@ -532,6 +580,12 @@
   flex: none;
   text-align: right;
 }
+@media (min-width: 721px) {
+  /* A panel opens beside the opponents, so the filled seat stays in view. */
+  .arena-lobby:has(.prep-rivals) aside {
+    left: calc(max(2.3vw, var(--game-edge-left)) + clamp(134px, 16vw, 250px) + 10px);
+  }
+}
 @media (max-width: 920px) {
   .arena-lobby footer nav button {
     flex-direction: column;
@@ -566,8 +620,5 @@
   }
   .prep-exit button {
     font-size: 12px;
-  }
-  .prep-exit button:last-child svg {
-    display: none;
   }
 }

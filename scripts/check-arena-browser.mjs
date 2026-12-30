@@ -579,14 +579,26 @@ try {
   await click(a, "Isi semua slot");
   await a.waitForFunction(() => window.arena.getState().data.room.players.length === 4);
   for (const n of [1, 2]) {
-    await click(a, "Atur Bot " + n);
-    await click(a, "Hapus bot");
+    await a.getByRole("button", { name: "Hapus Bot " + n, exact: true }).click();
   }
-  await a.getByRole("button", { name: "Isi slot Blue" }).click();
+  await click(a, "Bot");
   await click(a, "Sulit");
   await click(a, "Tutup");
   await b.waitForFunction(() => window.arena.getState().data.room.level === 2);
   assert.equal(await a.evaluate(() => window.arena.getState().data.room.players[1].outfit), 4);
+  await a.evaluate(() => document.activeElement?.blur());
+  await a.keyboard.press("Enter");
+  await a.keyboard.type("siap?");
+  await a.keyboard.press("Enter");
+  await b.locator(".prep-said", { hasText: "siap?" }).waitFor();
+  await b.getByRole("button", { name: /^Chat/ }).click();
+  await b.locator(".arena-chat-lines", { hasText: "siap?" }).waitFor();
+  await shot(b, "gun-room-chat");
+  await a.evaluate(() => document.activeElement?.blur());
+  await a.keyboard.press("Enter");
+  assert.ok(await a.getByLabel("Pesan chat").evaluate((v) => v === document.activeElement));
+  await click(b, "Tutup");
+  await click(a, "Tutup");
   await shot(a, "gun-room");
   await shot(b, "gun-room-phone");
   await click(a, "Mulai");
@@ -597,6 +609,36 @@ try {
     await page.locator(".battle-loader").waitFor({ state: "detached", timeout: 20000 });
     assert.ok(await page.evaluate(() => window.metrics.field()), "the map stays after the lobby");
   }
+  // Typing in the chat must neither move nor arm the fighter, even with a key still held.
+  const chatStart = await a.evaluate(() => window.arena.getState().data.room.players[0].z);
+  await a.keyboard.press("Shift+Enter");
+  await a.keyboard.type("wasd g");
+  await a.waitForTimeout(400);
+  assert.ok(
+    Math.abs((await a.evaluate(() => window.arena.getState().data.room.players[0].z)) - chatStart) <
+      0.1,
+    "typing does not walk",
+  );
+  await a.keyboard.press("Enter");
+  await a.locator(".arena-chat-form").waitFor({ state: "detached" });
+  await b.locator(".arena-chat", { hasText: "wasd g" }).waitFor();
+  await a.keyboard.press("Enter");
+  await a.locator(".arena-chat-form").waitFor();
+  await a.evaluate(() => document.dispatchEvent(new Event("pointerlockchange")));
+  await a.locator(".arena-chat-form").waitFor({ state: "detached" });
+  const chatButton = await b.locator(".arena-chat-open").boundingBox();
+  assert.ok(chatButton.width >= 44 && chatButton.height >= 44);
+  await b.locator(".arena-chat-open").tap();
+  // A tap on the channel must keep the field, and with it the keyboard, open.
+  await b.locator(".arena-chat-form button").first().tap();
+  assert.ok(await b.getByLabel("Pesan chat").evaluate((v) => v === document.activeElement));
+  await b.keyboard.type("oke");
+  await shot(b, "gun-chat-phone");
+  await b.getByLabel("Kirim pesan").tap();
+  await a.locator(".arena-chat", { hasText: "oke" }).waitFor();
+  await b.locator(".arena-chat-open").tap();
+  await b.locator(".arena-chat-open").tap();
+  await b.locator(".arena-chat-form").waitFor({ state: "detached" });
   const gunSpawn = await b.evaluate(() => window.arena.getState().data.room.players[0].z);
   await a.keyboard.down("w");
   await a.waitForTimeout(450);
@@ -742,7 +784,7 @@ try {
   }
   await c.close();
   await a.evaluate(() => window.arena.setState({ data: { room: null, rooms: [] } }));
-  await click(a, "World");
+  await click(a, "Exit");
   await a.waitForSelector(".battle", { state: "detached" });
   assert.deepEqual(errors, []);
 } finally {

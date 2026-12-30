@@ -1,0 +1,155 @@
+.arena-chat {
+  position: absolute;
+  left: var(--edge);
+  /* Above the badges, which stand above the profile. */
+  bottom: calc(max(14px, var(--game-edge-bottom)) + 112px);
+  z-index: 5;
+  width: min(330px, 34vw);
+  pointer-events: none;
+}
+.arena-chat[data-open] {
+  pointer-events: auto;
+}
+.arena-chat-lines {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+}
+.arena-chat .arena-chat-lines {
+  justify-content: flex-end;
+  max-height: 170px;
+  overflow: hidden;
+}
+.arena-lobby .arena-chat-lines p,
+.arena-chat-lines p {
+  margin: 0;
+  color: white;
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+.arena-chat p {
+  align-self: flex-start;
+  padding: 1px 7px;
+  border-radius: 3px;
+  background: #0c121caa;
+}
+.arena-chat-lines b {
+  margin-right: 3px;
+  color: #d9e2ee;
+}
+.arena-chat-lines [data-side="0"] b {
+  color: #64d5ff;
+}
+.arena-chat-lines [data-side="1"] b {
+  color: #ff8f76;
+}
+.arena-chat-lines i {
+  margin-right: 5px;
+  padding: 0 4px;
+  border-radius: 2px;
+  background: #ffffff2e;
+  font-size: 0.8em;
+  font-style: normal;
+}
+.arena-chat-form {
+  display: flex;
+  gap: 4px;
+  margin-top: 4px;
+}
+.arena-chat-form input {
+  flex: 1;
+  min-width: 0;
+  min-height: 44px;
+  padding: 0 10px;
+  border: 1px solid #ffffff5c;
+  border-radius: 4px;
+  background: #0b131ff2;
+  color: white;
+  font: inherit;
+  /* Below 16 px iOS zooms the whole page in. */
+  font-size: 16px;
+  font-size-adjust: none;
+}
+.arena-chat-form input::placeholder {
+  color: #aab8cb;
+}
+.arena-chat-form button,
+.battle .arena-chat-open {
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 8px;
+  border: 1px solid #ffffff3d;
+  border-radius: 4px;
+  background: #16233af2;
+  color: white;
+  font-weight: 700;
+}
+.battle .arena-chat-open {
+  position: absolute;
+  z-index: 5;
+  top: var(--game-edge-top);
+  right: calc(50px + var(--game-edge-right));
+  touch-action: manipulation;
+}
+/* On a phone the thumbs and the keyboard own the lower half. */
+.battle:has(.arena-chat-open) .arena-chat {
+  left: 50%;
+  top: calc(var(--game-edge-top) + 84px);
+  bottom: auto;
+  width: min(360px, 44vw);
+  transform: translateX(-50%);
+  display: flex;
+  flex-direction: column;
+}
+.battle:has(.arena-chat-open) .arena-chat-form {
+  order: -1;
+  margin: 0 0 4px;
+}
+.battle:has(.arena-chat-open) .arena-chat-lines {
+  max-height: 66px;
+  justify-content: flex-end;
+}
+.arena-lobby aside[data-chat] .arena-chat-lines {
+  height: 32vh;
+}
+.arena-lobby footer nav em {
+  min-width: 18px;
+  padding: 0 4px;
+  border-radius: 9px;
+  background: #ffcd42;
+  color: #241809;
+  font-size: 12px;
+  font-style: normal;
+  line-height: 18px;
+  text-shadow: none;
+}
+.prep-said {
+  position: absolute;
+  top: calc(var(--game-edge-top) + 48px);
+  right: max(var(--game-edge-right), 2.3vw);
+  max-width: 34vw;
+  padding: 2px 10px;
+  border-radius: 4px;
+  background: #0a1526d9;
+  font-size: 14px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  pointer-events: none;
+}
+.prep-said b {
+  color: #ffda69;
+}
+@media (max-height: 500px) {
+  /* Stay clear of the on-screen keyboard. */
+  .arena-lobby aside[data-chat] {
+    top: calc(var(--game-edge-top) + 48px);
+    bottom: auto;
+  }
+}

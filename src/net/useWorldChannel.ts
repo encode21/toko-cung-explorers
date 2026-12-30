@@ -2,7 +2,7 @@ import { inBromo } from "@/game/bromo/model";
 import { localLrtRider } from "@/game/world/lrt-ride";
 import { siteAt } from "@/game/venues/layout";
 import { arenaGate } from "@/game/arena/gates";
-import { arenaMessage, type Snapshot } from "@/game/arena/store";
+import { arenaChat, arenaMessage, type ChatLine, type Snapshot } from "@/game/arena/store";
 import { sportMessage } from "@/game/venues/sports";
 import { RelayChannel } from "./relay";
 import { atTrafficHeight } from "@/game/traffic/traffic-math";
@@ -187,6 +187,10 @@ function joinRoom(room: string) {
   if (channel instanceof RelayChannel)
     channel.on("broadcast", { event: "arena_state" }, ({ payload }) => {
       if (activeChannel === channel) arenaMessage(payload as Snapshot);
+    });
+  if (channel instanceof RelayChannel)
+    channel.on("broadcast", { event: "arena_chat" }, ({ payload }) => {
+      if (activeChannel === channel) arenaChat(payload as ChatLine);
     });
   if (channel instanceof RelayChannel)
     channel.on("broadcast", { event: "arena_invite" }, ({ payload }) => {

@@ -131,6 +131,8 @@ export const smoked = (clouds, from, to) =>
     const k = clamp((at.x * x + at.y * y + at.z * z) / (x * x + y * y + z * z || 1), 0, 1);
     return Math.hypot(at.x - x * k, at.y - y * k, at.z - z * k) < r;
   });
+/** Longest chat message in the arena. */
+export const chatLimit = 120;
 export const botLevels = ["Mudah", "Normal", "Sulit"];
 export const huntLevels = [
   {

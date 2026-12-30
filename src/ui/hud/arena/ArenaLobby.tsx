@@ -1,6 +1,5 @@
 import { useEffect, useState, type ReactNode } from "react";
 import {
-  ArrowLeft,
   Bot,
   Check,
   ChevronLeft,
@@ -9,6 +8,7 @@ import {
   Crown,
   Eye,
   LogOut,
+  MessageCircle,
   Plus,
   Map as MapIcon,
   Shirt,
@@ -24,7 +24,7 @@ import { GameSettingsPanel } from "@/ui/game-ui/GameSettingsPanel";
 import { community } from "@/game/social/community";
 import {
   lobbySquad,
-  podiumX,
+  roomX,
   type Command,
   type Fighter,
   type Match,
@@ -39,6 +39,7 @@ import {
   outfits,
   weapons,
 } from "../../../../relay/arena-world.mjs";
+import { ChatForm, ChatLines, useChatKey, useRoomChat } from "./ArenaChat";
 import { mapPicture } from "./MapLoader";
 import "./arena-lobby.css";
 
@@ -63,7 +64,7 @@ type Props = {
 };
 
 export function ArenaLobby(props: Props) {
-  const { data, exit } = props;
+  const { data } = props;
   const room = data?.room;
   return room ? (
     <Room {...props} room={room} />
@@ -71,11 +72,6 @@ export function ArenaLobby(props: Props) {
     <section className="arena-lobby" aria-label="Lobi Markas Cawang">
       <header>
         <Title />
-        <div className="prep-exit">
-          <Button onClick={exit}>
-            <ArrowLeft size={17} /> World
-          </Button>
-        </div>
       </header>
       <Menu {...props} />
     </section>
@@ -95,7 +91,7 @@ function Title() {
 }
 
 /** Before a room: the menu on the left, your fighter in the middle, open lobbies on the right. */
-function Menu({ data, send, mode, setMode, details, showBoard }: Props) {
+function Menu({ data, send, exit, mode, setMode, details, showBoard }: Props) {
   const [view, setView] = useState<"" | "create" | "find" | "settings">("");
   const [step, setStep] = useState(0);
   const [field, setField] = useState(gunMaps[0]!.id);
@@ -138,6 +134,7 @@ function Menu({ data, send, mode, setMode, details, showBoard }: Props) {
             Score
           </Button>
           <Button onClick={() => setView("settings")}>Settings</Button>
+          <Button onClick={exit}>Exit</Button>
         </nav>
       ) : (
         <section className="prep-create" aria-label="Buat Lobby">
@@ -323,20 +320,25 @@ function Invites({ data, room, send }: { data: Snapshot; room: Match; send: Comm
   );
 }
 
-function Room({
-  showBoard,
-  data,
-  room,
-  id,
-  send,
-  exit,
-  details,
-  loadout,
-}: Props & { room: Match }) {
+function Room({ showBoard, data, room, id, send, details, loadout }: Props & { room: Match }) {
   const [panel, setPanel] = useState("");
   /** The seat the host is filling, or the player the host is moving. */
   const [seat, setSeat] = useState<{ team: number; player?: string } | null>(null);
   const me = room.players.find((v) => v.id === id);
+  const lines = useRoomChat(room.id);
+  // A rematch reopens this lobby, with the old messages already read.
+  const [seen, setSeen] = useState(() => lines.at(-1)?.id ?? 0);
+  const chatting = panel === "Chat";
+  const last = lines.at(-1);
+  useEffect(() => {
+    if (chatting && last) setSeen(last.id);
+  }, [chatting, last]);
+  const unread = chatting ? [] : lines.filter((v) => v.id > seen && v.from !== id);
+  useChatKey(() => {
+    setSeat(null);
+    setPanel("Chat");
+    document.querySelector<HTMLInputElement>(".arena-chat-form input")?.focus();
+  });
   const host = room.host === id;
   const { team, squad } = lobbySquad(data ?? { room }, id);
   const seats = room.seats ?? gunTeamSize;
@@ -352,7 +354,13 @@ function Room({
     ["Senjata", Crosshair],
     ["Kostum", Shirt],
     ["Map", MapIcon],
+    ["Bot", Bot],
+    ["Chat", MessageCircle],
   ];
+  const chosen: Record<string, string | undefined> = {
+    Map: fieldName(room.field),
+    Bot: botLevels[room.level],
+  };
   const show = (name: string) => {
     setSeat(null);
     setPanel(panel === name ? "" : name);
@@ -377,6 +385,18 @@ function Room({
     ) : (
       v.ready && <Check size={15} aria-label="Siap" />
     );
+  const drop = (v: Fighter) =>
+    host &&
+    v.bot && (
+      <Button
+        className="prep-drop"
+        aria-label={"Hapus " + v.name}
+        title={"Hapus " + v.name}
+        onClick={() => send("unbot", { id: v.id })}
+      >
+        <X size={18} strokeWidth={3} />
+      </Button>
+    );
   const chip = (v: Fighter) => {
     const face = (
       <>
@@ -384,16 +404,20 @@ function Room({
         <span>{v.name}</span>
       </>
     );
-    return host && v.id !== id ? (
-      <Button
-        key={v.id}
-        aria-label={"Atur " + v.name}
-        onClick={() => pick({ team: v.team, player: v.id })}
-      >
-        {face}
-      </Button>
-    ) : (
-      <div key={v.id}>{face}</div>
+    return (
+      <div key={v.id} className="prep-chip">
+        {host && v.id !== id ? (
+          <Button
+            aria-label={"Atur " + v.name}
+            onClick={() => pick({ team: v.team, player: v.id })}
+          >
+            {face}
+          </Button>
+        ) : (
+          <div>{face}</div>
+        )}
+        {drop(v)}
+      </div>
     );
   };
   const title = target?.name ?? (open ? "Slot kosong · " + sides[open.team] : panel);
@@ -444,33 +468,35 @@ function Room({
           >
             <LogOut size={18} />
           </Button>
-          <Button onClick={exit}>
-            <ArrowLeft size={17} /> World
-          </Button>
         </div>
       </header>
       <div className="prep-rivals" data-team={1 - shown} aria-label={"Tim " + sides[1 - shown]}>
-        <strong>{team < 0 ? sides[1 - shown] : "Lawan"}</strong>
+        <strong>{(team < 0 ? "" : "Lawan · ") + sides[1 - shown]}</strong>
         {rivals.map(chip)}
-        {Array.from({ length: Math.max(0, seats - rivals.length) }, (_, i) =>
-          host ? (
-            <Button
-              key={i}
-              aria-label={"Isi slot " + sides[1 - shown]}
-              onClick={() => pick({ team: 1 - shown })}
-            >
-              <Plus size={17} />
-            </Button>
-          ) : (
-            <div key={i}>Kosong</div>
-          ),
-        )}
-        {room.players.some((v) => v.team === -1) && <Eye size={17} aria-label="Penonton" />}
-        {room.players.filter((v) => v.team === -1).map(chip)}
+        {Array.from({ length: Math.max(0, seats - rivals.length) }, (_, i) => (
+          <div key={i} className="prep-chip">
+            {host ? (
+              <Button
+                aria-label={"Isi slot " + sides[1 - shown]}
+                onClick={() => pick({ team: 1 - shown })}
+              >
+                <Plus size={17} /> Tambah
+              </Button>
+            ) : (
+              <div>Kosong</div>
+            )}
+          </div>
+        ))}
       </div>
+      {room.players.some((v) => v.team === -1) && (
+        <div className="prep-watch">
+          <Eye size={17} aria-label="Penonton" />
+          {room.players.filter((v) => v.team === -1).map(chip)}
+        </div>
+      )}
       {Array.from({ length: seats }, (_, i) => {
         const v = squad[i];
-        const style = { left: (0.5 + podiumX(i)) * 100 + "%" };
+        const style = { left: (0.5 + roomX(i)) * 100 + "%" };
         if (!v)
           return host ? (
             <Button
@@ -500,19 +526,19 @@ function Room({
             </small>
           </>
         );
-        return host && v.id !== id ? (
-          <Button
-            key={v.id}
-            className="prep-tag"
-            style={style}
-            aria-label={"Atur " + v.name}
-            onClick={() => pick({ team: v.team, player: v.id })}
-          >
-            {plate}
-          </Button>
-        ) : (
+        return (
           <div key={v.id} className="prep-tag" data-self={v.id === id} style={style}>
-            {plate}
+            {host && v.id !== id ? (
+              <Button
+                aria-label={"Atur " + v.name}
+                onClick={() => pick({ team: v.team, player: v.id })}
+              >
+                {plate}
+              </Button>
+            ) : (
+              plate
+            )}
+            {drop(v)}
           </div>
         );
       })}
@@ -521,11 +547,17 @@ function Room({
           {data.error}
         </p>
       )}
+      {unread.length > 0 && !open && (
+        <div className="prep-said" aria-hidden="true">
+          <b>{unread.at(-1)!.name}</b> {unread.at(-1)!.text}
+        </div>
+      )}
       {(panel || open) && (
         <aside
           className="game-panel"
           data-team={open && open.team >= 0 ? open.team : undefined}
           aria-label={title}
+          data-chat={chatting || undefined}
           data-ui-panel
         >
           <div className="prep-heading">
@@ -548,16 +580,6 @@ function Room({
                       {t < 0 ? "Jadikan penonton" : "Pindah ke " + sides[t]}
                     </Button>
                   ))}
-                {target.bot && (
-                  <Button
-                    onClick={() => {
-                      close();
-                      send("unbot", { id: target.id });
-                    }}
-                  >
-                    <X size={16} /> Hapus bot
-                  </Button>
-                )}
               </>
             )}
             {open && !target && data && (
@@ -574,18 +596,6 @@ function Room({
                   >
                     Isi semua slot
                   </Button>
-                </div>
-                <strong>Level bot</strong>
-                <div className="battle-choices">
-                  {botLevels.map((label, i) => (
-                    <Button
-                      key={label}
-                      aria-pressed={room.level === i}
-                      onClick={() => send("level", { level: i })}
-                    >
-                      {label}
-                    </Button>
-                  ))}
                 </div>
                 <Invites data={data} room={room} send={send} />
               </>
@@ -630,6 +640,38 @@ function Room({
                 {!host && <p>Ketua ruang yang memilih map.</p>}
               </>
             )}
+            {panel === "Bot" && (
+              <>
+                <strong>Level bot</strong>
+                <div className="battle-choices">
+                  {botLevels.map((label, i) => (
+                    <Button
+                      key={label}
+                      aria-pressed={room.level === i}
+                      disabled={!host}
+                      onClick={() => send("level", { level: i })}
+                    >
+                      {label}
+                    </Button>
+                  ))}
+                </div>
+                <p>
+                  {host
+                    ? "Berlaku untuk semua bot di kedua tim."
+                    : "Ketua ruang yang memilih level bot."}
+                </p>
+              </>
+            )}
+            {chatting && (
+              <>
+                <ChatForm send={send} />
+                {lines.length ? (
+                  <ChatLines lines={lines} />
+                ) : (
+                  <p>Semua orang di lobby bisa membaca pesanmu.</p>
+                )}
+              </>
+            )}
             {panel === "Mode" && (
               <>
                 <strong>{modes[room.mode]}</strong>
@@ -650,7 +692,10 @@ function Room({
             >
               <Icon />
               {label}
-              {label === "Map" && panel !== "Map" && <small>{fieldName(room.field)}</small>}
+              {label === "Chat" && unread.length > 0 && (
+                <em aria-label={unread.length + " pesan baru"}>{unread.length}</em>
+              )}
+              {chosen[label] && panel !== label && <small>{chosen[label]}</small>}
             </Button>
           ))}
         </nav>

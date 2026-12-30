@@ -157,6 +157,8 @@ export type Winner = Pick<
 };
 // Horizontal fractions shared by the 3D lineup and the HUD nameplates.
 export const podiumX = (rank: number) => [0, -0.19, 0.19, -0.38, 0.38][rank] ?? 0;
+/** In a gun room the lineup makes way for the opponents on the left. */
+export const roomX = (rank: number) => 0.09 + podiumX(rank) * 0.8;
 export type Match = {
   id: string;
   game: number;
@@ -258,6 +260,18 @@ export function lobbySquad(data: Snapshot, id: string) {
   if (player && team >= 0) squad.sort((a, b) => Number(b === player) - Number(a === player));
   return { team, squad };
 }
+export type ChatLine = {
+  id: number;
+  room: string;
+  /** Missing on a note from the relay itself. */
+  from?: string;
+  name?: string;
+  text: string;
+  side?: number;
+  /** Only for the own team. */
+  team?: boolean;
+  at: number;
+};
 export const useArena = create<{
   data: Snapshot | null;
   watch: number;
@@ -272,6 +286,7 @@ export const useArena = create<{
   scope: number;
   /** The match whose field and guns are on screen, as id/game. */
   ready: string;
+  chat: ChatLine[];
 }>(() => ({
   data: null,
   huntPreview: true,
@@ -283,6 +298,7 @@ export const useArena = create<{
   finale: false,
   scope: -1,
   ready: "",
+  chat: [],
 }));
 /** The newest snapshot, so an input can tell the relay which step was on screen. */
 export const latest = { tick: 0, at: 0 };
@@ -320,6 +336,10 @@ export function arenaMessage(data: Snapshot | null) {
       ? { watch: 0, locked: false, menu: false, loose: false }
       : {}),
   });
+}
+/** Stamped here, because the clocks of the relay and this device differ. */
+export function arenaChat(line: Omit<ChatLine, "at">) {
+  useArena.setState((s) => ({ chat: [...s.chat.slice(-39), { ...line, at: Date.now() }] }));
 }
 export type Command = (action: string, args?: Record<string, unknown>) => void;
 export function observer(room: Match, id: string, watch: number) {
