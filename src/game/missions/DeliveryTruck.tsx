@@ -174,6 +174,7 @@ export function DeliveryTruck() {
       </RigidBody>
       <group ref={visual} position={[truck.x, 0, truck.z]} rotation-y={truck.yaw}>
         <TabletDetail
+          phones
           distance={room.mission ? 0 : 32}
           busyDistance={13}
           far={<DistantVehicle model="truck" color={ENGKEL_YELLOW} />}

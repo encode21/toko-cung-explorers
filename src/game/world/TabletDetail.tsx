@@ -2,7 +2,7 @@
 import { updateVisible } from "./visual-matrices";
 import { Detailed } from "@react-three/drei";
 import { useMemo, type ReactNode } from "react";
-import { MOBILE_TABLET } from "../engine/quality";
+import { LOW_QUALITY, MOBILE_TABLET } from "../engine/quality";
 import { useRenderBudget } from "../engine/AdaptiveQuality";
 import { StyledGeometry } from "../assets/StyledBatch";
 import { vehicleParts, type VehicleKind } from "../assets/vehicles";
@@ -12,15 +12,18 @@ export function TabletDetail({
   children,
   distance,
   busyDistance = distance,
+  phones = false,
   far,
 }: {
   children: ReactNode;
   distance: number;
   busyDistance?: number;
+  /** Also switch on phones, not only tablets. */
+  phones?: boolean;
   far?: ReactNode;
 }) {
   const range = useRenderBudget((s) => (MOBILE_TABLET && !s.sharp ? busyDistance : distance));
-  if (!MOBILE_TABLET || !distance) return <>{children}</>;
+  if (!(phones ? LOW_QUALITY : MOBILE_TABLET) || !distance) return <>{children}</>;
   return (
     <Detailed autoUpdate={false} distances={[0, range]} hysteresis={0.12}>
       <group updateMatrixWorld={updateVisible}>{children}</group>
@@ -59,7 +62,7 @@ export function StaticVehicleDetail({
   children: ReactNode;
 }) {
   return (
-    <TabletDetail distance={28} far={<DistantVehicle model={model} color={color} />}>
+    <TabletDetail phones distance={28} far={<DistantVehicle model={model} color={color} />}>
       {children}
     </TabletDetail>
   );

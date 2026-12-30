@@ -24,7 +24,7 @@ import { wheelSizeAt } from "../assets/cars/wheel-sizing";
 import { usePendingCar } from "../assets/cars/vehicle-warmup";
 import { useArrivalAsset } from "../engine/arrival-assets";
 import { useWheelSetupState } from "../assets/cars/use-wheel-setup";
-import { LOW_QUALITY, MOBILE_TABLET } from "@/game/engine/quality";
+import { LOW_QUALITY } from "@/game/engine/quality";
 import { vehicleParts, type VehicleKind, type VehiclePart } from "../assets/vehicles";
 import { visualDefinition } from "../vehicles/definitions";
 import { VehiclePlates } from "../assets/VehiclePlates";
@@ -495,8 +495,9 @@ export function VehicleModel({
   return (
     <group ref={root} name={`vehicle-${type}`} userData={{ trafficDriver: rider }}>
       {lightsEnabled && !waiting && <RoadBeams kind={type} headlights={d.headlights} />}
-      {MOBILE_TABLET && (cityTraffic || parkedBike) ? (
+      {LOW_QUALITY && (cityTraffic || parkedBike) ? (
         <TabletDetail
+          phones
           distance={parkedBike ? 36 : 19}
           busyDistance={parkedBike ? 13 : 19}
           far={<DistantVehicle model={type} color={trafficCar?.color ?? color} />}

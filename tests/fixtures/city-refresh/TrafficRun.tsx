@@ -1,6 +1,7 @@
 /** @jsxImportSource @/game/jsx */
 import { useRef, useState } from "react";
 import { useFrame, type RootState } from "@react-three/fiber";
+import type { LOD } from "three";
 import {
   CuboidCollider,
   RigidBody,
@@ -139,12 +140,18 @@ export function startTraffic({ gl, scene, advance }: RootState) {
       ready(count: number) {
         if (useVehicleWarmup.getState().pending.length) return false;
         for (let i = 0; i < players.length + count; i++) {
-          const mesh = scene.getObjectByName("test-car-" + i)?.getObjectByName("gt-body-paint");
+          const car = scene.getObjectByName("test-car-" + i);
+          const mesh = car?.getObjectByName("gt-body-paint");
           if (!mesh) return false;
-          mesh.onAfterRender = () => {
+          const drawn = () => {
             if (i < players.length) rides++;
             else npcs++;
           };
+          mesh.onAfterRender = drawn;
+          // Phones draw a simple body for residents further away.
+          const lod = car!.getObjectByProperty("isLOD", true) as LOD | undefined;
+          const far = lod?.levels[1]?.object.getObjectByProperty("isMesh", true);
+          if (far) far.onAfterRender = drawn;
         }
         return !scene.getObjectByName("test-car-" + (players.length + count));
       },

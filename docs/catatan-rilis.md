@@ -29,6 +29,12 @@ Pilih peran di kiri untuk melihat jurus dan damage-nya. Atur teman, kesulitan, d
 
 Noda gelap dan pantulan bergelombang pada bodi mobil di tablet sudah hilang. Perubahan kota berlaku saat kamu berkendara, menunggangi pet, maupun berjalan kaki, tanpa mengubah pengaturan grafis.
 
+### Lalu lintas lebih ringan di HP
+
+- Game-Fix: Kendaraan yang jauh kini digambar lebih sederhana di HP supaya kota lebih ringan.
+
+Detail lengkap mobil warga, motor parkir, truk, dan kendaraan pajangan muncul saat kamu mendekat. Mobilmu sendiri tetap tampil penuh.
+
 ### Tingkat Sulit untuk Tanker dan tim
 
 - Game-Fix: Di tingkat Sulit, Tanker kini menerima damage 15% lebih kecil, bukan 30%.
