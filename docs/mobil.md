@@ -289,6 +289,14 @@ Server memeriksa sesi channel, pengemudi, mobil dan posisi pada setiap pembaruan
 - Setelah mengganti model atau emblem, buat ulang gambar katalog dengan `node --import tsx art/vehicles/thumbs/render.mjs [nama]`.
 - Bentuk bodi masih menyerupai mobil aslinya.
 
+## Touring Jakarta–Malang
+
+Motor dan mobil pribadi bisa berangkat dari GBK melalui Jl. Cilandak KKO dan terus ke Puncak, Ciwidey, serta Situ Patenggang. Pilih Batu atau pantai selatan menuju alun-alun. Di Malang, lanjut ke Pakis lewat jalan biasa dari sisi timur. Aturan tol dan akses sesudah Jemplang tetap berlaku. Jip sewaan Bromo, truk dan Viar tidak ikut jalur ini.
+
+Di lima spot panorama, pengemudi motor dan mobil pribadi bisa menekan **Rekam panorama** dari kamera luar saat kendaraan lurus di lajur kiri dan kecepatannya maksimal 50 km/jam. Kemudi otomatis mengikuti lajur kiri dengan target hingga 36 km/jam selama 12 detik dan melambat bila ada kendaraan dekat di depan. Rem, setir, mundur, NOS, perubahan kamera, menu, hilangnya kursi pengemudi atau berpindah tab menghentikan kemudi otomatis. Anggota lain tetap mengemudi sendiri. **Simpan video** mengunduh hasil rekaman kanvas tanpa HUD dan tanpa audio jika didukung peramban.
+
+Peta menandai tempat istirahat dengan P. Anggota rombongan boleh memakai kendaraan berbeda dan mengambil cabang sendiri. Setiap akun melanjutkan dari tempat istirahat terakhir dengan berjalan kaki dan dapat memanggil kendaraan lewat Garasi. Lihat [posisi touring](lokasi-baru.md#touring-jakartamalang).
+
 ## Berkendara di Bromo
 
 - Setelah tiba di Bromo, pemilik bisa memanggil Trail MX (`touring`, model `sport-bike`) lewat Garasi hingga Lautan Pasir dan Penanjakan. Kunjungan harus aktif tanpa rombongan sewa. Akses masuk Tol Cawang tetap untuk mobil pribadi. Motor bisa keluar lewat Pakis. Kapasitas dua orang, batas laju, cat, dan kepemilikan tetap.
@@ -344,6 +352,9 @@ Saat aset atau kursi berubah, jalankan juga `node --import tsx scripts/check-veh
 
 
 ## Riwayat perubahan
+
+- **30 Desember 2026** — Panorama memakai input kemudi, gas dan rem melalui simulasi normal. Gerak kamera mengikuti kendaraan sekitar dan menghormati pengurangan gerak. Pijar lampu depan, belakang dan rem mengikuti geometri lensa dengan satu batch bersama. Uji via `tests/touring.test.mjs`, `tests/vehicle-scene-handoff.test.mjs` dan `node scripts/check-touring-scene.mjs`.
+- **30 Desember 2026** — Jalur touring memakai tinggi jalan di kedua sumbu roda, ruang panggil dan batas bodi motor serta mobil. Cilandak tersambung ke jalur darat dan simpang Pakis memakai dunia fisika yang sama. Identitas, kecepatan, kursi dan kepemilikan tetap. Uji di `tests/touring.test.mjs`, `tests/vehicle-scene-handoff.test.mjs` dan `WorldMobilityTest`.
 
 - **30 Desember 2026** — [Kemudi dan selip motor](../src/game/vehicles/model.ts) memakai sudut rebah yang juga menggerakkan [bodi dan kedua kursi](../src/game/vehicles/PlayerVehicles.tsx). Saat selip penuh, respons belok berkurang 20% dan arah gerak menyimpang 3° ke luar tikungan. ID, batas laju dan aturan jatuh tetap. Periksa `tests/ride-steering.test.mjs`, `tests/motorcycles.test.mjs` dan `tests/vehicle-scene-handoff.test.mjs`.
 

@@ -390,6 +390,7 @@ const roundabout = rect(HI.x, HI.z, 2 * HI.outer, 2 * HI.outer);
 export const JAKARTA_WALKS = originalWalks.flatMap((walk) =>
   subtract(walk.bounds, roundabout)
     .flatMap((p) => subtract(p, MONAS_WORKSHOP_DRIVE))
+    .flatMap((p) => subtract(p, rect(-158, 855, 12, 5)))
     .map((bounds) => ({ ...walk, bounds })),
 );
 export const SIDEWALK_Y = 0.085;

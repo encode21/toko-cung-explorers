@@ -1,3 +1,4 @@
+import { atGate } from "../touring/model";
 import { arenaGate, returnPoint } from "../arena/gates";
 import { inSeribu } from "@/game/seribu/model";
 import { inMandalika } from "../mandalika/model";
@@ -194,6 +195,14 @@ export function useSceneTravel() {
       useGame.subscribe((s, old) => {
         const next = s.pendingTeleport ?? s.playerPos,
           before = old.pendingTeleport ?? old.playerPos;
+        // A continuous crossing must keep the current Rapier world and the rider's inputs.
+        if (!s.pendingTeleport && !old.pendingTeleport && atGate(next[0],next[2]) &&
+            atGate(before[0],before[2]) && inBromo(next[0],next[2]) !== inBromo(before[0],before[2]) &&
+            !travelRequestPending()) {
+          const place = currentPlace();
+          useTravelScene.setState({mounted:place,target:place});
+          return;
+        }
         if (inBromo(next[0], next[2]) !== inBromo(before[0], before[2]) && ownVehicle())
           tunnel = tollTunnel(before, next);
         if (s.pendingTeleport && s.pendingTeleport !== old.pendingTeleport) {

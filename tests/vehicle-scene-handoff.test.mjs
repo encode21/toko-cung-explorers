@@ -1,4 +1,6 @@
+import * as panorama from "../src/game/touring/panorama.ts";
 import { inMandalika, onCircuitLand } from "../src/game/mandalika/model.ts";
+import * as tour from "../src/game/touring/model.ts";
 import * as bromo from "../src/game/bromo/model.ts";
 import * as offroad from "../src/game/bromo/offroad.ts";
 import { rockContact } from "../src/game/bromo/rock-contact.ts";
@@ -124,6 +126,8 @@ function setup(inside, world = { castShape: () => null, intersectionWithShape: (
     require: () => ({ jsx, jsxs: jsx, Fragment: "fragment" }),
     ...model,
     ...bromo,
+    ...tour,
+    ...panorama,
     ...offroad,
     ...plunge,
     ...airport,
@@ -207,7 +211,7 @@ function setup(inside, world = { castShape: () => null, intersectionWithShape: (
     ROADS: [],
     waterAt: () => null,
     boundaryDepth: (p, half, allowed) =>
-      bromo.inBromo(p.x, p.z) ? boundaryDepth(p, half, allowed) : 0,
+      bromo.inBromo(p.x, p.z) || tour.tourRegion(p.x,p.z) ? boundaryDepth(p, half, allowed) : 0,
     approachingBoundary: () => false,
     isGangPosition: () => false,
     ojekTripTarget: () => null,
@@ -359,8 +363,8 @@ test("visitors reversing to the same workshop stop can separate without a crash"
   assert(s.renderedVehicles.has(v.id), "normal collisions resume after separating");
 });
 
-test("car lights follow the seated driver, independently of passengers and ownership", () => {
-  for (const kind of ["car", "cung-rx7", "city-car", "bromo-jeep"]) {
+test("vehicle lights follow the seated driver, independently of passengers and ownership", () => {
+  for (const kind of ["car", "cung-rx7", "city-car", "bromo-jeep", "motorcycle", "sport-bike"]) {
     const s = setup(null);
     const driver = { seat: 0, connectionId: kind === "car" ? "me" : "other", status: "active" };
     const passenger = { seat: 1, connectionId: "guest", status: "active" };
@@ -1546,4 +1550,41 @@ test("Bromo: recovery ignores air time, clears a brief skid, and selects a free 
   });
   assert.ok(safe && bromo.drivable(safe.x, safe.z, jeep));
   assert.notEqual(safe, occupied);
+});
+
+test("the same personal bike and car keep driving both ways across Cilandak and Pakis",()=>{
+ for(const model of ["sport-bike","family-mpv"]){
+  for(const [x,z,yaw] of [[-158,870,0],[-158,920,Math.PI],[-7380,2180,-Math.PI/2],[-7420,2180,Math.PI/2]]){
+   const s=setup(null);
+   const car={id:"tour",model,personal:true,pose:{x,z,y:tour.roadLevel(x,z),yaw,speed:14},revision:1,occupants:[{seat:0,connectionId:"me",status:"active"}]};
+   const scene=s.mount(car);
+   s.useVehicleInput.setState({throttle:.78});
+   for(let i=0;i<90;i++)scene.frame(1/30);
+   const p=s.renderedVehicles.get(car.id);
+   assert.ok(Math.hypot(p.x-x,p.z-z)>30,`${model} stopped near ${x}, ${z}`);
+   assert.ok(p.speed>10);
+   assert.ok(Math.abs(p.y-(tour.roadLevel(p.x,p.z)??0))<.25);
+   scene.unmount();
+  }
+ }
+});
+
+test("only the filming driver gets assisted input and brake or steer restores control", () => {
+  for (const input of [{ brake: true }, { steer: -1 }]) {
+    const s = setup(null);
+    const road = tour.segments[370];
+    const [x, y, z] = tour.pointAt(road, 2.4);
+    const v = driver({ x, y, z, yaw: Math.atan2(road.dx, road.dz), speed: 0 }, "sport-bike");
+    v.personal = true;
+    const scene = s.mount(v);
+    scene.frame();
+    assert.equal(s.renderedVehicles.get(v.id).speed, 0);
+    assert.equal(panorama.startShot(v.id, v.pose), undefined);
+    scene.frame();
+    assert.ok(s.renderedVehicles.get(v.id).speed > 0);
+    s.useVehicleInput.setState(input);
+    scene.frame();
+    assert.equal(panorama.usePanorama.getState().shot, null);
+    scene.unmount();
+  }
 });

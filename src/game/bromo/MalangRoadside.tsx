@@ -14,7 +14,7 @@ const palmTrunk = new T.CylinderGeometry(0.12, 0.23, 1, 7);
 const canopy = ["#b9a477", "#787653", "#ba9756", "#7a806e", "#90835f"];
 const thicket = ["#536044", "#85854c", "#484b32", "#747555"];
 
-function powerLine(parts: OutdoorPart[], p: Post, last?: Post) {
+export function powerLine(parts: OutdoorPart[], p: Post, last?: Post) {
   const { x, y, z, yaw, nx, nz } = p;
   parts.push(
     { p: [x, y + 3.9, z], s: [0.2, 8.2, 0.2], ry: yaw, color: "#968f7c" },
@@ -58,7 +58,7 @@ function layout() {
   const road = routes.malang;
   road.forEach(([x, z], i) => {
     // Leave the toll plaza, airport footpath and Jemplang signs open.
-    if (z > 2200 || z < -1695) return;
+    if (z > 2200 || z < -1695 || Math.abs(z - 2180) < 23) return;
     const [a, b] = road[i + 1]!;
     const yaw = Math.atan2(a - x, b - z);
     if (i % 5 === 0) {

@@ -19,6 +19,7 @@ import { GameButton } from "@/ui/game-ui/GamePanel";
 import { useGang } from "@/game/gang/store";
 import { HomePrivacy } from "@/game/gang/HomePrivacy";
 import { acceptVisit, switchRoom, returnFromVisit } from "./activities";
+import { restAreas } from "@/game/touring/model";
 import type { Run } from "./CommunityPanel";
 
 type Person = { id: string; name: string };
@@ -31,6 +32,7 @@ export type People = {
 const labels = {
   friend: "Permintaan teman",
   club: "Klub",
+  tour: "Touring Malang",
   duel: "Duel memancing",
   home: "Bertamu ke rumah",
   shop: "Bertamu ke warung",
@@ -89,6 +91,11 @@ export function Friends({
   const [greeting, setGreeting] = useState(greetings[0]);
   const room = useChannels((s) => s.lease?.channel);
   const invitations = useCommunity((s) => s.inbox.invitations);
+  const tour=useCommunity(s=>s.inbox.touring);
+  const plan=(branch=tour?.branch??"high",meeting=tour?.meeting??"gbk")=>run(async()=>{
+    await community("tour",{branch,meeting});
+    await refreshInbox();
+  },"Tujuan touring tersimpan.");
   const visit = useCommunity((s) => s.visit);
   const canSetPrivacy = useGang((s) => !!s.data?.privacy && !s.inside);
   const ordered = [...invitations].sort((a, b) => Number(a.sent) - Number(b.sent));
@@ -128,6 +135,25 @@ export function Friends({
   );
   return (
     <div className="bareng-friends">
+      <div className="adventure-row">
+        <PhoneAppArtwork kind="map"/>
+        <div>
+          <strong>Touring Malang {tour && "· "+tour.members.length}</strong>
+          <small>{tour?tour.room+" · "+tour.members.map(p=>p.name).join(", "):"Motor dan mobil pribadi · Mulai di GBK"}</small>
+        </div>
+        <div className="bareng-actions">
+          {tour ? <>
+            {room!==tour.room&&<GameButton onClick={()=>run(()=>switchRoom(tour.room))}>Pindah channel</GameButton>}
+            <select aria-label="Jalur ketua" disabled={!tour.leader} value={tour.branch} onChange={e=>plan(e.target.value==="coast"?"coast":"high")}>
+              <option value="high">Via Batu</option><option value="coast">Pantai selatan</option>
+            </select>
+            <select aria-label="Titik kumpul" disabled={!tour.leader} value={tour.meeting} onChange={e=>plan(tour.branch,e.target.value)}>
+              {restAreas.map(s=><option key={s.id} value={s.id}>{s.label}</option>)}
+            </select>
+            <GameButton className="game-button-soft" onClick={()=>run(async()=>{await community("leaveTour");await refreshInbox()})}>{tour.leader?"Bubarkan":"Keluar"}</GameButton>
+          </>:<GameButton onClick={()=>plan()}>Buat rombongan</GameButton>}
+        </div>
+      </div>
       {ordered.map((i) => {
         const travel = i.kind !== "friend" && i.kind !== "club";
         const visiting = visit?.id === i.id;
@@ -183,7 +209,7 @@ export function Friends({
                       <GameButton onClick={() => answer(i, true)}>
                         {i.active
                           ? "Kembali"
-                          : travel && i.kind !== "duel"
+                          : i.kind === "home" || i.kind === "shop"
                             ? "Berkunjung"
                             : "Terima"}
                       </GameButton>
@@ -222,6 +248,7 @@ export function Friends({
               {selected === p.id && (
                 <div className="bareng-actions">
                   {button(p, "duel", "Duel pancing")}
+                  {tour?.leader && !tour.members.some(m=>m.id===p.id) && button(p,"tour","Ajak touring")}
                   {data.leader && button(p, "club", "Ke klub")}
                   {button(p, "home", "Ke rumah")}
                   {button(p, "shop", "Ke warung")}

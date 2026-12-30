@@ -1,3 +1,4 @@
+import { restAreas } from "../src/game/touring/model.ts";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -32,6 +33,7 @@ function setup({ prolog = null, dungeonSpawn = null, gangOk = true, walkingCheck
   const window = new EventTarget();
   vm.runInNewContext(source, {
     exports,
+    restAreas,
     window,
     inSeribu,
     seribuResume,
@@ -196,4 +198,14 @@ test("Seribu places resting players at the proper exit on the same floor", () =>
       [u, v, w] = bed.access[0];
     assert.deepEqual(seribuResume([x, y + 0.83 + bed.dimensions.top, z]), [u, v + 0.83, w]);
   }
+});
+
+test("touring only resumes at known lay-bys and falls back to GBK for a bad pose",async()=>{
+ const s=setup();
+ for(const stop of restAreas){
+  await s.apply(lease({scene:"touring",position:stop.spawn.map(x=>Number(x.toFixed(2)))},stop.id));
+  assert.deepEqual(s.game().pendingTeleport,stop.spawn);
+ }
+ await s.apply(lease({scene:"touring",position:[-6680,370,2180]},"other"));
+ assert.deepEqual(s.game().pendingTeleport,restAreas[0].spawn);
 });

@@ -142,6 +142,7 @@ export async function order(stall: Stall) {
     return;
   useBromoTrip.setState({ ordering: true, orderError: "" });
   try {
+    if (stall.id.startsWith("malang-")) await syncMobilityPosition();
     if (ride) {
       const synced = await syncMobilityPosition();
       if (!synced || synced.channel !== room)
@@ -163,7 +164,7 @@ export async function order(stall: Stall) {
     if (ride) {
       startRide(ride.downhill);
     } else if ("meal" in stall && stall.meal) {
-      serveMeal(stall.meal, 5);
+      serveMeal(stall.meal, stall.id.startsWith("malang-") ? 1 : 5);
       consumeMeal();
     }
     playWarungSfx("cash");
@@ -178,7 +179,8 @@ export async function order(stall: Stall) {
 
 export function bromoContextActions(): ContextAction[] {
   const [x, y, z] = useGame.getState().playerPos;
-  if (!inBromo(x, z)) return [];
+  const cafe=Math.abs(x+6680)<10 && Math.abs(z-2206)<7;
+  if (!cafe && !inBromo(x, z)) return [];
   const actions: ContextAction[] = [];
   const { ordering, horse, panel } = useBromoTrip.getState();
   if (horse || panel === "horse") return [];
@@ -193,7 +195,7 @@ export function bromoContextActions(): ContextAction[] {
     height?: number,
   ) => {
     const distance = Math.hypot(p.x - x, p.z - z);
-    if (distance > radius || Math.abs(y - 0.83 - (height ?? elevation(p.x, p.z))) > 1.5) return;
+    if (distance > radius || Math.abs(y - 0.83 - (height ?? (cafe ? 370 : elevation(p.x, p.z)))) > 1.5) return;
     actions.push({ id, label, title, distance, priority: 2, busy: ordering, execute, anchor });
   };
   for (const { stall, keeper, downhill } of horseRoutes) {
@@ -219,7 +221,7 @@ export function bromoContextActions(): ContextAction[] {
   }
   for (const s of stalls) {
     if (horseRoutes.some((route) => route.stall === s)) continue;
-    add("bromo:" + s.id, "Lihat menu", s.title, s, 2.8, () =>
+    add("bromo:" + s.id, "Lihat menu", s.title, s, cafe && useGame.getState().sitting ? 4 : 2.8, () =>
       useBromoTrip.setState({ panel: "menu", stall: s, talk: null, orderError: "" }),
     );
   }

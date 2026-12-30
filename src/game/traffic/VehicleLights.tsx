@@ -9,6 +9,8 @@ import { useLayoutEffect, useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import {
   AdditiveBlending,
+  Box3,
+  Matrix4,
   Color,
   type InstancedMesh,
   CanvasTexture,
@@ -36,9 +38,42 @@ import { wetness } from "../time/atmosphere";
 import { LOW_QUALITY } from "../engine/quality";
 import { useRenderBudget, selectBudgetLow } from "../engine/AdaptiveQuality";
 
+// Locate the lenses on the actual body, including the single tail on a bike.
+// Some models combine both lenses in one mesh, others split them into several parts.
+function lensCenters(node: Group, front: MeshStandardMaterial, rear: MeshStandardMaterial) {
+  const bounds = [new Box3(), new Box3()];
+  node.parent!.updateWorldMatrix(true, true);
+  const inverse = node.matrixWorld.clone().invert();
+  const local = new Matrix4();
+  node.parent!.traverse((o) => {
+    if (!(o instanceof Mesh) || (o.material !== front && o.material !== rear)) return;
+    if (!o.geometry.boundingBox) o.geometry.computeBoundingBox();
+    const box = o.geometry.boundingBox
+      .clone()
+      .applyMatrix4(local.multiplyMatrices(inverse, o.matrixWorld));
+    bounds[o.material === front ? 0 : 1]!.union(box);
+  });
+  return bounds.flatMap((box, i) => {
+    if (box.isEmpty()) return [];
+    const width = box.max.x - box.min.x;
+    const center = box.getCenter(new Vector3());
+    const xs = width > 0.65 ? [box.min.x + 0.11, box.max.x - 0.11] : [center.x];
+    return xs.map((x) => ({
+      tail: i === 1,
+      position: new Vector3(x, center.y, i ? box.min.z - 0.018 : box.max.z + 0.018),
+    }));
+  });
+}
+
 const vehicles = new Map<
   Group,
-  { x: number; back: number; height: number; rear: MeshStandardMaterial }
+  {
+    x: number;
+    back: number;
+    height: number;
+    rear: MeshStandardMaterial;
+    lenses: ReturnType<typeof lensCenters>;
+  }
 >();
 const maxGlints = 24;
 const beamGeometry = new PlaneGeometry(1, 1);
@@ -182,14 +217,20 @@ export function VehicleLights({
       return;
     }
     const node = root.current!;
-    vehicles.set(node, { x: bike ? 0 : x, back: z + d.size[2] / 2, height: node.position.y, rear });
+    vehicles.set(node, {
+      x: bike ? 0 : x,
+      back: z + d.size[2] / 2,
+      height: node.position.y,
+      rear,
+      lenses: lensCenters(node, front, rear),
+    });
     return () => {
       vehicles.delete(node);
     };
   }, [enabled, bike, x, z, d.size, front, rear]);
   useFrame((_, dt) => {
     if (!enabled) return;
-    front.emissiveIntensity = sceneLighting.street * 3;
+    front.emissiveIntensity = sceneLighting.street * 5;
     // Brake lights: player rides glow while slowing hard (works for remote drivers too).
     const b = brake.current;
     const speed = Math.abs((rideId && renderedVehicles.get(rideId)?.speed) || 0);
@@ -198,7 +239,7 @@ export function VehicleLights({
       (dt > 0 && b.speed - speed > 6 * dt);
     b.glow += ((braking ? 1 : 0) - b.glow) * (1 - Math.exp(-(braking ? 20 : 6) * dt));
     b.speed = speed;
-    rear.emissiveIntensity = sceneLighting.street * 2 + b.glow * 2.6;
+    rear.emissiveIntensity = sceneLighting.street * 2.7 + b.glow * 3.8;
   });
   if (carMotion && isGlbCar(kind)) {
     return (
@@ -360,6 +401,7 @@ export function VehicleLights({
 /** A fixed pool illuminates the road for the nearest vehicles; no per-car shadow maps. */
 export function VehicleLightPool() {
   const glints = useRef<InstancedMesh>(null);
+  const halos = useRef<InstancedMesh>(null);
   const plane = useMemo(() => new Object3D(), []);
   const tint = useMemo(() => new Color(), []);
   const lights = useMemo(
@@ -391,6 +433,35 @@ export function VehicleLightPool() {
       })
       .filter((v) => v.distance < 45 * 45)
       .sort((a, b) => a.distance - b.distance);
+    const bulbs = halos.current;
+    if (bulbs) {
+      let count = 0;
+      for (const { node } of candidates) {
+        if (count >= maxGlints - 3) break;
+        const info = vehicles.get(node)!;
+        for (const lens of info.lenses) {
+          const strength = lens.tail ? info.rear.emissiveIntensity * 0.32 : sceneLighting.street;
+          if (strength < 0.01) continue;
+          point.copy(lens.position).applyMatrix4(node.matrixWorld);
+          target.copy(camera.position).sub(point).normalize();
+          const forward = node.matrixWorld.elements;
+          const angle = (target.x * forward[8]! + target.z * forward[10]!) * (lens.tail ? -1 : 1);
+          if (angle <= 0.08) continue;
+          plane.matrix.makeTranslation(point.x, point.y, point.z);
+          bulbs.setMatrixAt(count, plane.matrix);
+          bulbs.setColorAt(
+            count++,
+            tint.set(lens.tail ? "#ff2311" : "#fff1ce").multiplyScalar(strength * angle),
+          );
+        }
+      }
+      bulbs.visible = count > 0;
+      bulbs.count = count;
+      if (count) {
+        bulbs.instanceMatrix.needsUpdate = true;
+        bulbs.instanceColor!.needsUpdate = true;
+      }
+    }
     // Wet trails share a single draw and the same visibility and distance tests as the lamps.
     const batch = glints.current;
     if (batch) {
@@ -450,6 +521,34 @@ export function VehicleLightPool() {
   });
   return (
     <>
+      <instancedMesh
+        ref={halos}
+        name="VehicleLensGlow"
+        args={[undefined, undefined, maxGlints]}
+        frustumCulled={false}
+        visible={false}
+      >
+        <planeGeometry />
+        <shaderMaterial
+          transparent
+          depthWrite={false}
+          blending={AdditiveBlending}
+          vertexShader={`varying vec2 at; varying vec3 tint;
+          void main(){
+            at=2.*uv-1.;
+            tint=instanceColor;
+            vec4 focus=modelViewMatrix*instanceMatrix[3];
+            focus.xy+=position.xy*(1.12+min(.4,-focus.z*.018));
+            focus.z+=.055;
+            gl_Position=projectionMatrix*focus;
+          }`}
+          fragmentShader={`varying vec2 at; varying vec3 tint;
+          void main(){
+            float r=dot(at,at);
+            gl_FragColor=vec4(tint*(.28*exp(-5.*r)+.9*exp(-76.*r)),1.);
+          }`}
+        />
+      </instancedMesh>
       <instancedMesh
         ref={glints}
         name="WetVehicleLights"

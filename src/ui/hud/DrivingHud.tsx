@@ -1,3 +1,4 @@
+import { nearest, routeName, tourRegion } from "@/game/touring/model";
 import {
   useCommunity,
   openCommunity,
@@ -110,6 +111,7 @@ export function DrivingHud({ touch }: { touch: boolean }) {
   );
   const bromo = inBromo(x, z);
   const mandalika = inMandalika(x, z);
+  const tour = !bromo && !gang && !pilot && tourRegion(x,z) ? nearest(x,z)?.segment : undefined;
   const street = mandalika
     ? "Sirkuit Mandalika"
     : bromo
@@ -147,9 +149,11 @@ export function DrivingHud({ touch }: { touch: boolean }) {
                 ? "Bromo"
                 : mandalika
                   ? "Mandalika"
-                  : (district?.name ?? "Jakarta")}
+                  : tour
+                    ? routeName(tour)
+                    : (district?.name ?? "Jakarta")}
         </strong>
-        <small>{pilot ? "Cung Air · EC 135" : street}</small>
+        <small>{pilot ? "Cung Air · EC 135" : tour ? "Touring" : street}</small>
       </button>
       {!pilot && mandalika && <RaceHud />}
       {!pilot && !bromo && !mandalika && (

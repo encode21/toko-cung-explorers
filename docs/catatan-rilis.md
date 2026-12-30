@@ -2,6 +2,29 @@
 
 ## 30 Desember 2026
 
+### Panorama kebun teh
+
+- Game-New: Tekan Rekam panorama untuk merekam rombongan sambil kendaraan mengikuti jalan selama 12 detik.
+- Game-Fix: Lereng Puncak dan Rancabali kini punya barisan teh berundak, jalur kebun, vila, dan warung.
+- Game-Fix: Lampu jalan kecil menerangi perjalanan malam dan lampu kendaraan kini berpijar di lensanya.
+
+Tombol muncul saat kamu mengemudikan motor atau mobil pribadi dengan kamera luar di spot Puncak, Rancabali, Situ Patenggang, Batu, dan pantai selatan. Nyalakan mesin, luruskan kendaraan di lajur kiri dan pelankan hingga 50 km/jam atau kurang. Ajak rombongan berkendara berdekatan supaya masuk dalam gambar. Hanya kendaraanmu yang dikemudikan otomatis.
+
+Tekan Stop, rem atau belok untuk mengambil alih lebih awal. Ketuk Simpan video untuk mengunduh rekaman tanpa suara dan tanpa tombol permainan di peramban yang mendukung. Simpan sebelum turun atau meninggalkan permainan.
+
+### Touring dari GBK ke Malang
+
+- Game-New: Motor dan mobil pribadi bisa touring lewat Puncak dan Ciwidey ke Malang.
+- Game-New: Ketua rombongan bisa menentukan jalur dan titik kumpul lewat Bareng.
+- Game-New: Perjalanan bisa dilanjutkan dari tempat istirahat terakhir yang kamu lewati.
+- Game-Fix: Akses dari Cilandak ke arah Puncak kini terbuka untuk kendaraan.
+
+Buka Peta lalu pilih Touring. Gunakan Ke GBK untuk berkumpul atau Ke jalur Puncak untuk menuju Jalan Cilandak KKO. Di Situ Patenggang, belok kanan lewat Batu atau lurus lewat pantai selatan. Kedua jalur bertemu di Malang.
+
+Buka Bareng dan pilih Teman untuk membuat rombongan serta mengajak teman di channel yang sama. Kamu tetap bisa mengambil cabang berbeda. Setelah masuk lagi, panggil kendaraan lewat Garasi. Sebelum tempat istirahat pertama, kamu kembali ke GBK.
+
+Di Malang, parkir dan turun di depan kedai. Dekati konter atau duduk di meja kedai untuk membeli kopi Rp10.000 atau bakso dan teh Rp25.000. Lanjutkan perjalanan ke Pakis lewat jalan biasa. Aturan kendaraan setelah Pos Jemplang tetap berlaku.
+
 ### Tembok dan pilar Ngarai Merah
 
 - Game-New: Tembakan kini bisa merobohkan dinding bata dan pilar beton di Ngarai Merah.

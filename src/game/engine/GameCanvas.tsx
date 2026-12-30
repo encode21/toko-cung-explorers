@@ -1,4 +1,6 @@
 /** @jsxImportSource @/game/jsx */
+import { TouringScene } from "../touring/TouringScene";
+import { tourRegion } from "../touring/model";
 import { TollGate } from "../bromo/TollGate";
 import { useArena } from "../arena/store";
 import { loadBromo } from "../bromo/model";
@@ -253,8 +255,10 @@ export function GameCanvas() {
   // Inside a warung only the room renders: the city is skipped entirely (cheap on phones).
   const warung = place?.art === "warung";
   const usaha = place?.art === "usaha";
-  const city = place?.art === "kota";
-  const vehicles = city || gang || airport || bromo || mandalika;
+  const highway = useGame((s)=>s.playerPos[2]>1270 && tourRegion(s.playerPos[0],s.playerPos[2]));
+  const network = place?.art === "kota" || bromo;
+  const city = place?.art === "kota" && !highway;
+  const vehicles = network || gang || airport || mandalika;
   // Select the room from the mounted key, not the next teleport while the city is still drawing.
   const entertainment =
     place?.art === "venue"
@@ -267,7 +271,7 @@ export function GameCanvas() {
   const museum = useGame((s) => inMonasMuseum(s.playerPos));
   const hall = site?.sport === "basketball";
   const outdoors =
-    (city && !museum) ||
+    (network && !museum) ||
     mountain ||
     bromo ||
     seribu ||
@@ -295,7 +299,7 @@ export function GameCanvas() {
         <Suspense fallback={null}>
           {place && !loadingHome ? (
             <LocationBoundary
-              key={place.key}
+              key={network ? place.revision+"/road" : place.key}
               sceneKey={place.key}
               waitForAssets={home || gang || !!entertainment}
             >
@@ -317,10 +321,9 @@ export function GameCanvas() {
                         <PlayerVehicles airport />
                       </>
                     ) : bromo ? (
-                      <>
+                      <Suspense fallback={null}>
                         <BromoScene />
-                        <PlayerVehicles bromo />
-                      </>
+                      </Suspense>
                     ) : seribu ? (
                       <SeribuScene />
                     ) : entertainment ? (
@@ -354,7 +357,7 @@ export function GameCanvas() {
                         <PlayerVehicles />
                         <WarungThief />
                       </>
-                    ) : (
+                    ) : highway && network ? null : (
                       <OutdoorLocations
                         location={mountain ? "mountain" : "city"}
                         mountain={<MountainScene />}
@@ -362,7 +365,7 @@ export function GameCanvas() {
                           <>
                             {/* Inside Toko Cung only the store draws; the city keeps simulating. */}
                             <StoreInteriorVisibility outside name="CityOutdoors">
-                              <OutdoorNeighborhood />
+                              <OutdoorNeighborhood vehicles={false} />
                               <HalteJpo />
                               <GangGate />
                               <TollGate booth="cawang" />
@@ -437,6 +440,8 @@ export function GameCanvas() {
                       <ArenaGate bromo={bromo} />
                     </Suspense>
                   )}
+                  {network && <TouringScene />}
+                  {network && <PlayerVehicles bromo={bromo} />}
                   <Player />
                   {(city || gang) && <BusCollider />}
                   {city && runtime && (

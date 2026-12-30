@@ -1,3 +1,4 @@
+import { pakisLink, roadLevel } from "../touring/model.ts";
 import { gates, returnPoint } from "../arena/gates.ts";
 import roads from "./roads.json" with { type: "json" };
 import { detailCrater } from "./crater-relief.ts";
@@ -95,6 +96,11 @@ export function setHeightData(data: ArrayBuffer) {
   if (data.byteLength !== 901 * 1351 * 2) throw new Error("Medan Bromo tidak lengkap.");
   heights = new Uint16Array(data.slice(0));
   detailCrater(heights);
+  // Grade the east shoulder under the physical Pakis junction, including the terrain colliders.
+  for (let x=-8480;x<=-7400;x+=10) {
+    for (const z of [2170,2180,2190])
+      heights[((z+9900)/10)*901+(x+9900)/10] = Math.round((roadLevel(x,2180)!-.08)*50);
+  }
   // Raise a continuous shoulder on Batok, leaving the cleft and its two
   // walkable floor cells open. Both the physics mesh and the map sample this grid.
   const [x, y, z] = gates[1].position;
@@ -206,6 +212,7 @@ export function canExploreBromo(
 /** Only actual barriers and access rules stop the vehicle sweep. */
 export function canTraverse(x: number, z: number, vehicle: BromoVehicle) {
   if (!inBromo(x, z) || z > 3430) return false;
+  if (vehicle.personal && pakisLink(x,z)) return true;
   if (atPost(x, z)) return true;
   // The server keeps rental jeeps north of z = -1740 here.
   if (z > -1745 && x < -8000)

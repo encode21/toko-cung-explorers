@@ -1,3 +1,5 @@
+import { tourRegion } from "../touring/model";
+import { ownVehicle } from "../vehicles/runtime";
 import { inBromo } from "../bromo/model";
 import { siteAt } from "@/game/venues/layout";
 import { useEffect, useRef } from "react";
@@ -43,6 +45,7 @@ export function GameCoreRuntime() {
         useGameCore.getState().snapshot &&
         useChannels.getState().playing &&
         !inBromo(pos[0], pos[2]) &&
+        !(tourRegion(pos[0],pos[2]) && ownVehicle()) &&
         !siteAt(pos[0], pos[2]) &&
         !useGame.getState().pendingTeleport &&
         poseDue(performance.now() - sentAt, saved, pos, arrived)

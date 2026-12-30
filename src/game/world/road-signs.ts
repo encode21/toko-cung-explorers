@@ -87,6 +87,7 @@ const parkRagunan = ["Parkir", "Ragunan"] as const;
 const parkPancoran = ["Parkir", "Pancoran"] as const;
 
 export const citySigns: DirectionSign[] = [
+  approach("cilandak-kko", "south", 811, { straight: ["Puncak", "Malang"] }),
   // Between the footbridge and the first tree, above the sightline to the traffic lights.
   { x: -12.45, z: 23.1, yaw: Math.PI / 2, postX: -4.15, left: kampung, straight: melawai },
   { x: -28.2, z: 30.5, yaw: Math.PI, postX: -3.3, straight: kampung },

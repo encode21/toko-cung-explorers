@@ -1,3 +1,4 @@
+import { panoramaCamera, usePanorama } from "../touring/panorama";
 import { bowlingCamera } from "../entertainment/bowling";
 import { BARISTA, BELT_SPEED, escalatorAt, inMall, LEVEL, MALL, SLOPE } from "../mall/layout";
 import {
@@ -43,6 +44,7 @@ import { sitOnHorse } from "@/game/avatar/saddle-pose";
 import { horseRide } from "@/game/bromo/horse";
 import { inMandalika, MANDALIKA_DOCK } from "../mandalika/model";
 import { inAirport } from "../airport/model";
+import { nearest as nearestTourRoad, plaza as inMalang, pointAt as touringPoint, tourRegion } from "../touring/model";
 import { elevation, inBromo } from "@/game/bromo/model";
 import { gravel } from "@/game/bromo/track";
 import { useWorkshop, workshopCamera } from "@/game/vehicles/workshop";
@@ -1181,7 +1183,7 @@ export function Player() {
         inSeribu(target[0], target[2]) ||
         inMandalika(target[0], target[2]) ||
         inAirport(target[0], target[2]) ||
-        inBromo(target[0], target[2]) ||
+        tourRegion(target[0], target[2]) || inBromo(target[0], target[2]) ||
         mountainTarget ||
         helipadTarget ||
         BRT_STOPS.some((s) => Math.hypot(target[0] - s.board[0], target[2] - s.board[2]) < 0.1) ||
@@ -1912,6 +1914,16 @@ export function Player() {
           bikeModel(ridingVehicle.model) ? anchor : undefined,
           bikeFalls.get(ridingVehicle.id)?.exits[1],
         );
+      const shot = usePanorama.getState().shot;
+      if (shot && drives && ridingVehicle?.id === shot.id && !boarding) {
+        panoramaCamera(
+          camera,
+          t as RidePose,
+          shot,
+          renderedVehicles.values(),
+          reducedCameraMotion.current,
+        );
+      }
       if (ridingVehicle && useHud.getState().sheet === "camera") {
         const side = passengerCameraSide(ridingVehicle, playerId);
         if (side && seat) {
@@ -1971,6 +1983,7 @@ export function Player() {
       !inSeribu(rb.translation().x, rb.translation().z) &&
       !inMandalika(rb.translation().x, rb.translation().z) &&
       !inAirport(rb.translation().x, rb.translation().z) &&
+      !tourRegion(rb.translation().x, rb.translation().z) &&
       !inBromo(rb.translation().x, rb.translation().z) &&
       !isMountainPosition(rb.translation().x, rb.translation().z) &&
       !(useClub.getState().inside && !useClub.getState().outdoor) &&
@@ -2136,6 +2149,7 @@ export function Player() {
       inSeribu(rb.translation().x, rb.translation().z) ||
       inMandalika(rb.translation().x, rb.translation().z) ||
       inAirport(rb.translation().x, rb.translation().z) ||
+      tourRegion(rb.translation().x, rb.translation().z) ||
       inBromo(rb.translation().x, rb.translation().z) ||
       isGangPosition(rb.translation().x, rb.translation().z) ||
       isHomeRoom(rb.translation().x, rb.translation().z) ||
@@ -2771,6 +2785,15 @@ export function Player() {
 
     // Hiking uses real support contacts; a fall must recover before the distant ocean catches it.
     const mountainPosition = rb.translation();
+    if (!flying && !carried && !game.pendingTeleport && mountainPosition.z>892 &&
+        !inBromo(mountainPosition.x,mountainPosition.z) && !inMalang(mountainPosition.x,mountainPosition.z)) {
+      const n=nearestTourRoad(mountainPosition.x,mountainPosition.z);
+      if(n && (n.distance>40 || mountainPosition.y<n.y-5)){
+        const [x,y,z]=touringPoint(n.segment,6.1,n.t);
+        rb.setTranslation({x,y:y+STAND_Y,z},true);
+        rb.setLinvel({x:0,y:0,z:0},true);
+      }
+    }
     if (!isDungeonRoom() && !useMountain.getState().flight && !carried && !flying) {
       const inMountain = isMountainPosition(mountainPosition.x, mountainPosition.z);
       const belowTrail =

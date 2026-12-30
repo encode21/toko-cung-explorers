@@ -1,3 +1,4 @@
+import { restAreas } from "../touring/model";
 import { petLanding } from "@/game/pets/layout";
 import { inSeribu } from "@/game/seribu/model";
 import { seribuResume } from "@/game/seribu/resume";
@@ -49,7 +50,10 @@ export async function applyResume(lease: ChannelLease) {
   if (p?.version === 2 && !p.completedAt && (IN_ROOM_STEPS.has(p.step) || p.step === "gang"))
     return;
   const pos = r.position;
-  if (r.scene === "bromo" && r.checkpoint) {
+  if (r.scene === "touring") {
+    const stop = restAreas.find(({spawn}) => pos && spawn.every((v,i)=>Math.abs(v-pos[i]!)<.1)) ?? restAreas[0]!;
+    useGame.setState({waypoint:null,pendingTeleport:[...stop.spawn]});
+  } else if (r.scene === "bromo" && r.checkpoint) {
     useGame.setState({
       waypoint: null,
       pendingTeleport: besideRoad(walkingCheckpoint(pos) ?? post),

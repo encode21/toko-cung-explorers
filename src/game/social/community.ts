@@ -8,7 +8,7 @@ export type Invitation = {
   id: string;
   player: string;
   name: string;
-  kind: "friend" | "club" | "duel" | "home" | "shop";
+  kind: "tour" | "friend" | "club" | "duel" | "home" | "shop";
   sent: boolean;
   active: boolean;
   greeted: boolean;
@@ -16,6 +16,13 @@ export type Invitation = {
   club: string | null;
 };
 export type Inbox = {
+  touring?: {
+    leader:boolean;
+    room:string;
+    branch:"high"|"coast";
+    meeting:string;
+    members:{id:string;name:string}[];
+  } | null;
   invitations: Invitation[];
   peers: Record<string, string>;
   visits: string[];

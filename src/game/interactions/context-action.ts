@@ -237,6 +237,7 @@ export function contextActions(): ContextAction[] {
         execute: () => useGame.getState().interact(),
       },
     ];
+    if (seat.id.startsWith("bromo-bench-malang-")) actions.push(...bromoContextActions());
     if (seat.id === HOME_COMPUTER_SEAT.id) {
       actions.push({
         id: "home:computer",

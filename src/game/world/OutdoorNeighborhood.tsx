@@ -34,7 +34,7 @@ const lotErrors = validateLots();
 if (import.meta.env.DEV && lotErrors.length) console.warn("Invalid outdoor lots", lotErrors);
 
 /** Intentional neighborhood: every visible building is a validated lot around a shared road plan. */
-export function OutdoorNeighborhood() {
+export function OutdoorNeighborhood({ vehicles = true }: { vehicles?: boolean } = {}) {
   const lots = BUILDING_LOTS.filter(
     (lot) =>
       !lot.district &&
@@ -76,7 +76,7 @@ export function OutdoorNeighborhood() {
         <MorningExerciseInstructor />
         <TrafficSystem />
         <IncidentScene />
-        <PlayerVehicles />
+        {vehicles && <PlayerVehicles />}
         <DeliveryVehicles />
         <MinigameArena />
         <GroundShadows />

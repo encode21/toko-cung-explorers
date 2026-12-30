@@ -1,5 +1,8 @@
 import { inSeribu, SX } from "@/game/seribu/model";
 import { drawSeribu } from "./seribu-layout";
+import { drawTouringRoads } from "./touring-roads";
+import { nearest, restAreas, tourRegion } from "@/game/touring/model";
+import { useCommunity } from "@/game/social/community";
 import { inMandalika, MX, MZ, PIER_X } from "@/game/mandalika/model";
 import { access, circuit, coastline } from "@/game/mandalika/track";
 import { useBromoTrip } from "@/game/bromo/trip";
@@ -320,6 +323,7 @@ function CityMinimap({
       };
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       const bromo = inBromo(cx, cz);
+      const touring = !bromo && tourRegion(cx,cz);
       const seribu = inSeribu(cx, cz);
       const mandalika = inMandalika(cx, cz);
       const airport = inAirport(cx, cz);
@@ -364,6 +368,19 @@ function CityMinimap({
         ctx.stroke();
         ctx.fillStyle = "#ea3043";
         ctx.fillRect(...rect(MX + 88, MZ - 9, MX + 92, MZ + 9));
+      } else if (touring) {
+        const party = useCommunity.getState().inbox.touring;
+        ctx.fillStyle = "#9db992";
+        ctx.fillRect(0,0,size,height);
+        ctx.save();
+        ctx.translate(X(0),Y(0));
+        ctx.scale(k,k);
+        drawTouringRoads(ctx,k,nearest(cx,cz)?.segment.route,party?.branch);
+        ctx.restore();
+        for (const stop of restAreas) {
+          ctx.fillStyle = stop.id===party?.meeting?"#dc513c":"#153746";
+          ctx.fillRect(X(stop.spawn[0])-4,Y(stop.spawn[2])-4,8,8);
+        }
       } else if (bromo) {
         ctx.fillStyle = cz < -2500 ? "#c3ab8e" : "#94b477";
         ctx.fillRect(0, 0, size, height);
@@ -615,6 +632,7 @@ function CityMinimap({
         !seribu &&
         !mandalika &&
         !bromo &&
+        !touring &&
         !venue &&
         !mountain &&
         (navigation || terrainOnly)

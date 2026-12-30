@@ -5,6 +5,7 @@ import vm from "node:vm";
 import ts from "typescript";
 import { create } from "zustand";
 import { inBromo } from "../src/game/bromo/model.ts";
+import { tourRegion } from "../src/game/touring/model.ts";
 import { hornModel } from "../src/game/audio/vehicle-horns.ts";
 import { distanceGain } from "../src/game/audio/world-acoustics.ts";
 import * as model from "../src/game/vehicles/model.ts";
@@ -155,6 +156,7 @@ function setup() {
     workshopStop,
     useWorkshop: { getState: () => workshop },
     inBromo,
+    tourRegion,
     useCarControls,
     setCarIgnition,
     cueRideStarter: (id) => ignition.push(id),

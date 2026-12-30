@@ -8,6 +8,7 @@ import { useProfile } from "@/identity/profile-store";
 import { markMapAnnouncementSeen } from "@/ui/hud/announcements";
 import { useDungeon } from "@/game/dungeon/store";
 import { AirportMap } from "./AirportMap";
+import { TouringMap } from "./TouringMap";
 import { MandalikaMap } from "./MandalikaMap";
 import { BromoMap } from "./BromoMap";
 import { MountainMap } from "./MountainMap";
@@ -76,6 +77,7 @@ export function WorldMap() {
             ["city", "Jakarta"],
             ["kampung", "Kampung"],
             ["mountain", "Pegunungan"],
+            ["touring","Touring"],
             ["bromo", "Bromo"],
             ["seribu", "Kep. Seribu"],
             ["mandalika", "Mandalika"],
@@ -113,6 +115,8 @@ export function WorldMap() {
         <AirportMap current={current} />
       ) : view === "mandalika" ? (
         <MandalikaMap current={current} />
+      ) : view === "touring" ? (
+        <TouringMap current={current} />
       ) : view === "bromo" ? (
         <BromoMap current={current} />
       ) : view === "city" ? (

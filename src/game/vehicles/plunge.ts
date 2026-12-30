@@ -1,3 +1,4 @@
+import { onTour } from "../touring/model.ts";
 import { HI, hiDistance } from "../world/bundaran-hi.ts";
 import { BEACH, coastDistance, waterAt } from "../swimming/model.ts";
 import { CITY_LAKE, playOutside } from "../world/expansion-plan.ts";
@@ -12,6 +13,7 @@ const SEA_REACH = 150;
 const SAFE_SHORE = 12;
 
 export function tooDeep(x: number, z: number) {
+  if (onTour(x,z)) return false;
   if (hiDistance(x, z) < HI.pool) return true;
   const outside = playOutside(x, z);
   return (outside > 0 && outside < SEA_REACH) || (waterAt(x, z)?.depth ?? 0) > 0.5;

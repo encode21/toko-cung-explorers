@@ -535,7 +535,7 @@ export default function BromoScene() {
       z <= -9890 ||
       x >= -910 ||
       z >= 3570 ||
-      (z > -430 && x > -7430)
+      (z > -430 && x > -7430 && Math.abs(z - 2180) > 10)
     )
       game.requestTeleport([-8500, 850.83, -1800]);
   });

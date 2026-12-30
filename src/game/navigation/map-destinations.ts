@@ -141,6 +141,7 @@ const CITY_LANDMARK_ICONS = {
   "venue-mampang": "plaza",
   "venue-blok-m": "plaza",
   "venue-pancoran": "plaza",
+  "venue-touring": "gate",
   "venue-bromo": "plaza",
   "venue-airport": "gate",
   "venue-gun": "gate",

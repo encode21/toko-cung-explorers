@@ -129,7 +129,7 @@ function edgeRuns(b: Bounds, outside: (x: number, z: number) => boolean, step = 
 /** Invisible walls on every play-area edge that is not shared with another area. */
 export function PlayAreaWalls() {
   const walls = useMemo(
-    () => PLAY_AREAS.flatMap((b) => edgeRuns(b, (x, z) => playOutside(x, z) > 0)),
+    () => PLAY_AREAS.flatMap((b) => edgeRuns(b, (x, z) => playOutside(x, z) > 0 && !(z > 892 && Math.abs(x + 158) < 8))),
     [],
   );
   return (

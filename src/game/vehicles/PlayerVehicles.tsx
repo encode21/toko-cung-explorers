@@ -1,4 +1,6 @@
 /** @jsxImportSource @/game/jsx */
+import { endPanorama, followLane, usePanorama } from "../touring/panorama";
+import { entry, onTour, roadLevel, tourRegion } from "../touring/model";
 import { inMandalika, onCircuitLand } from "../mandalika/model";
 import {
   inBromo,
@@ -132,7 +134,7 @@ import { TireEffects } from "./TireEffects";
 
 /** +Z is forward. Sample both axles so the car also tilts correctly when reversing or stopped. */
 function roadHeight(x: number, z: number, y: number) {
-  return inBromo(x, z) ? elevation(x, z) : rampHeightAt(x, z, y);
+  return roadLevel(x,z) ?? (inBromo(x, z) ? elevation(x, z) : rampHeightAt(x, z, y));
 }
 function roadPitch(p: RidePose, run: number) {
   if (p.y <= 0) return 0;
@@ -243,7 +245,7 @@ function ParkedVehicle({
   const revision = useRef(v.revision);
   const { world, rapier } = useRapier();
   const bike = bikeModel(v.model);
-  const lightsEnabled = bike || seatedDriver(v) !== undefined;
+  const lightsEnabled = seatedDriver(v) !== undefined;
   const bounds = VEHICLE_DEFINITIONS[v.model].collision;
   const cartons = useMemo(() => {
     if (!parcels || !["viar", "truck", "pickup"].includes(v.model)) return null;
@@ -401,8 +403,22 @@ function ParkedVehicle({
         useMobility.getState().vehicleLeaving ||
         transitioning ||
         clock.elapsedTime < crashBrakeUntil.current;
+      const shot = usePanorama.getState().shot;
+      const auto =
+        shot?.id === v.id &&
+        engineOn &&
+        !stopping &&
+        !document.hidden &&
+        !input.brake &&
+        input.throttle >= 0 &&
+        Math.abs(input.steer) < 0.08 &&
+        !input.cabinVehicleId &&
+        !input.boostVehicleId
+          ? followLane(p, shot.direction, bike, spec.sportHandling, renderedVehicles.values())
+          : undefined;
+      if (shot?.id === v.id && !auto) endPanorama();
       driverInput = !stopping;
-      braking = !stopping && input.brake;
+      braking = !stopping && (input.brake || !!auto?.brake);
       const boostLeft = input.boostUntil - performance.now();
       let nos = input.boostVehicleId === v.id && boostLeft > 0;
       if (nos && (!spec.sport || !engineOn || stopping || input.brake || document.hidden)) {
@@ -411,8 +427,8 @@ function ParkedVehicle({
       }
       steering.current = stopping
         ? 0
-        : rideSteering(steering.current, input.steer, dt, bike, p.speed);
-      throttle = stopping || !engineOn ? 0 : input.throttle;
+        : rideSteering(steering.current, auto?.steer ?? input.steer, dt, bike, p.speed);
+      throttle = stopping || !engineOn ? 0 : auto ? (auto.speed * 3.6) / spec.topKmh : input.throttle;
       if (nos && throttle >= 0) nitro = Math.min(1, boostLeft / 180);
       const flying = explorer && hops.current.air > 0;
       if (bikeModel(v.model) && !stopping && !flying)
@@ -428,7 +444,7 @@ function ParkedVehicle({
           throttle,
           steer: flying ? 0 : steering.current,
           bikeSlip: corner?.slip ?? 0,
-          brake: stopping || input.brake,
+          brake: stopping || braking,
         },
         dt * crashTimeScale(clock.elapsedTime - recoilAt.current),
         nos,
@@ -454,7 +470,7 @@ function ParkedVehicle({
       // The deck profile already has smooth grades. Damping this height again makes fast
       // vehicles sink on the way up and float on the way down.
       const ramp = roadHeight(next.x, next.z, p.y);
-      if (ramp !== null && inBromo(next.x, next.z)) {
+      if (ramp !== null && inBromo(next.x, next.z) && !onTour(next.x,next.z)) {
         const loose = surface(next.x, next.z);
         if (loose && !flying) {
           if (next.speed > 5) next.speed *= Math.exp(-loose.drag * dt);
@@ -536,7 +552,11 @@ function ParkedVehicle({
           },
         );
       const hit = distance > 0.0001 ? sweep(dx, dz, distance) : null;
-      const allowed = inBromo(p.x, p.z)
+      const touring = tourRegion(p.x,p.z) || entry(p.x,p.z);
+      const allowed = touring
+        ? (x:number,z:number) => (z<=892 && !inBromo(x,z)) || (!!v.personal && v.model !== "truck" && v.model !== "viar" && onTour(x,z)) ||
+          (inBromo(x,z) && canTraverse(x,z,v))
+        : inBromo(p.x, p.z)
         ? (x: number, z: number) => canTraverse(x, z, v)
         : inMandalika(p.x, p.z)
           ? onCircuitLand
@@ -545,7 +565,7 @@ function ParkedVehicle({
             : isGangPosition;
       // Only water surrounds the city, so nothing invisible stops a vehicle there.
       const city =
-        !inBromo(p.x, p.z) &&
+        !touring && !inBromo(p.x, p.z) &&
         !inMandalika(p.x, p.z) &&
         !inAirport(p.x, p.z) &&
         !isGangPosition(p.x, p.z);
@@ -799,7 +819,7 @@ function ParkedVehicle({
           else hops.current = { vy: 0, air: 0 };
         }
       } else Object.assign(p, next);
-      if (explorer && needsRecovery(trail.current, p, hops.current, dt)) {
+      if (explorer && !touring && needsRecovery(trail.current, p, hops.current, dt)) {
         const safe = recoverOnRoad(trail.current.road ?? p, v, (candidate) => {
           if (
             boundaryDepth(candidate, bounds.half, allowed) > 0 ||
@@ -845,7 +865,7 @@ function ParkedVehicle({
       ) {
         useGame.getState().setToast("Bayar di Gerbang Tol Pakis dahulu untuk kembali ke Jakarta.");
       }
-      const boundaryWarning = inBromo(p.x, p.z)
+      const boundaryWarning = touring ? false : inBromo(p.x, p.z)
         ? bromoWarning(p, bounds.half, v)
         : inMandalika(p.x, p.z) || inAirport(p.x, p.z)
           ? blocked && "edge"
@@ -1231,14 +1251,14 @@ export function PlayerVehicles({
         playerPos,
         heading,
         previous?.id,
-        inMandalika(playerPos[0], playerPos[2])
+        tourRegion(playerPos[0], playerPos[2]) ? onTour : inMandalika(playerPos[0], playerPos[2])
           ? onCircuitLand
           : inAirport(playerPos[0], playerPos[2])
             ? airportRoad
             : inBromo(playerPos[0], playerPos[2])
               ? (x, z) => canSummon(x, z, model)
               : isGangPosition,
-        inBromo(playerPos[0], playerPos[2]) ? elevation : undefined,
+        tourRegion(playerPos[0],playerPos[2]) ? (x,z)=>roadLevel(x,z) ?? playerPos[1]-.83 : inBromo(playerPos[0], playerPos[2]) ? elevation : undefined,
       );
     };
     summonSpace.findYaw = findYaw;

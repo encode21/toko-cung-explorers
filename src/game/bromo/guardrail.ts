@@ -96,6 +96,12 @@ export function tollRails() {
       for (let i = from; i <= to; i++) {
         const p = edge(i, side),
           previous = path.at(-1);
+        // Eastbound junction to Malang via the non-toll touring road.
+        if (p.x > -8495 && Math.abs(p.z - 2180) < 12) {
+          if (path.length > 1) rail(path);
+          path.length = 0;
+          continue;
+        }
         // A pedestrian opening across the west shoulder at Malang arrivals.
         if (previous && p.x < -8500 && previous.z > 2260 && p.z < 2260 && previous.z < 2270) {
           const at = (z: number) =>

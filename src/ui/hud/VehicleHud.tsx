@@ -1,3 +1,4 @@
+import { TouringPanorama } from "./TouringPanorama";
 import type { Pilot } from "@/game/mountain/flights";
 import { inBromo } from "@/game/bromo/model";
 import { canTow, towToPost } from "@/game/bromo/tow";
@@ -77,6 +78,7 @@ export function VehicleHud({ touch }: { touch: boolean }) {
   return (
     <>
       <div className="vehicle-submerged" data-dark={submerged === "dark"} aria-hidden />
+      {seated && ownDriver && v.personal && <TouringPanorama vehicle={v} />}
       {seated && (
         <VehicleDriveControls vehicle={v} driver={ownDriver} busy={state.busy} touch={touch} />
       )}

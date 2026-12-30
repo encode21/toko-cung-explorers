@@ -80,6 +80,12 @@ export const EXPANSION_DESTINATIONS = [
   ...WORKSHOPS,
   ...ALL_SITES,
   {
+    id: "venue-touring",
+    label: "Jalur Puncak",
+    detail: "Touring ke Malang lewat Ciwidey dengan motor atau mobil pribadi.",
+    position: [-158, 0, 844],
+  },
+  {
     id: "venue-bromo",
     label: "Gerbang Tol Cawang",
     detail: "Bawa mobil pribadi atau ikut teman menuju Malang dan Bromo.",

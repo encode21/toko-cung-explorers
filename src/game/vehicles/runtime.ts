@@ -1,4 +1,5 @@
 import type { BoundaryWarning } from "./boundary";
+import { tourRegion } from "../touring/model";
 import { inBromo } from "@/game/bromo/model";
 import { useBromoTrip } from "@/game/bromo/trip";
 import { setCarIgnition, useCarControls } from "./car-controls";
@@ -542,7 +543,7 @@ export function handleVehiclePose(raw: unknown) {
     Math.abs(pose.x) > 10000 ||
     Math.abs(pose.z) > 10000 ||
     pose.y < -4 ||
-    pose.y > (inBromo(pose.x, pose.z) ? 1300 : 20) ||
+    pose.y > (inBromo(pose.x, pose.z) || tourRegion(pose.x,pose.z) ? 1300 : 20) ||
     Math.abs(pose.yaw) > Math.PI ||
     pose.speed < -REVERSE_SPEED ||
     pose.speed > rideSpeedLimit(v.model) ||

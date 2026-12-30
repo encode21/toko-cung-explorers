@@ -14,6 +14,14 @@ Contoh penerapan ada di [Kepulauan Seribu](kepulauan-seribu.md).
 6. Tambahkan catatan lokasi, tes, dan [catatan rilis](catatan-rilis.md). Jalankan perubahan server dan game bersama saat rilis. Pastikan pemain versi lama tetap mendapat titik masuk yang aman.
 7. Untuk bangunan dengan lingkaran kuning, ikuti [standar pintu otomatis](../style-game.md#pintu-bangunan-dan-lingkaran-kuning). Uji langkah menuju ambang tanpa menekan tombol aksi di desktop dan perangkat sentuh. Pastikan posisi pulang dan posisi yang dipulihkan tidak memicu masuk ulang.
 
+## Touring Jakarta–Malang
+
+Jalan dari Cilandak, Puncak, Ciwidey dan Situ Patenggang, cabang Batu serta pantai selatan dan Kota Malang memakai lingkungan luar Jakarta. Pakis tersambung di x −7400, z 2180. Perjalanan melalui simpang itu mempertahankan kendaraan, kamera dan kendali. Aturan Bromo berlaku setelah simpang.
+
+Server menyimpan `world_player_presence.tour_stop` per penumpang aktif saat kendaraan melintas. Masuk lagi, termasuk keesokan hari, memakai `scene=touring` dengan koordinat bahu parkir dari [daftar tempat istirahat](../src/game/touring/model.ts). Klien hanya menerima titik yang dikenal. Cadangan sebelum pemberhentian pertama atau saat data rusak adalah GBK di (−388, 0,83, −282). Keluar ke Jakarta atau masuk Bromo mengakhiri penyimpanan touring. Kursi dan kendaraan lama tidak dipulihkan oleh penanda ini.
+
+Jalankan migrasi `2027_01_21_100000_add_world_touring` dan pasang layanan server lebih dulu. Setelah mengubah garis jalan atau titik istirahat, jalankan `node --import tsx scripts/export-touring.mjs ../toko-cung/config/world-touring.json`. Periksa `tests/touring.test.mjs`, `tests/resume.test.mjs`, `WorldMobilityTest`, `WorldCommunityTest` dan `WorldIntegrationTest`. Sumber geografis dan lisensi ada di [kredit touring](../public/assets/touring/LICENSE.md).
+
 ## Bioskop Cung, Cung Arcade, dan Cung Bowling
 
 Ketiganya memakai koordinat Jakarta yang sudah tersimpan di lokasi server `city`. Saat masuk atau melanjutkan permainan, [pemilih lokasi](../src/game/engine/use-scene-travel.ts) memeriksa posisi tujuan lewat [hallAt](../src/game/entertainment/layout.ts). Di luar gedung cukup muat fasad dan penghalang gedung. Di dalam, muat hanya ruangan tujuan selama layar perpindahan tampil. Jika posisi lama terhalang perabot, gunakan `roomSpawn`. Saat keluar atau jika pemuatan gagal, gunakan `cityReturn` di trotoar. Jaga kedua titik di luar jangkauan lingkaran agar pemain tidak langsung berpindah kembali.
