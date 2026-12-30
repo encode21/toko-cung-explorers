@@ -1,7 +1,8 @@
 import { useEffect } from "react";
-import { Video, Square, Download, X } from "lucide-react";
+import { Camera, Video, Square, Download, X } from "lucide-react";
 import { useGame } from "@/state/game-store";
 import { useHud } from "@/state/hud-store";
+import { parkingAt } from "@/game/touring/parking";
 import { nearest } from "@/game/touring/model";
 import {
   panoramaSpot,
@@ -15,6 +16,26 @@ import type { RideVehicle } from "@/game/vehicles/model";
 import { GameButton, GameIconButton } from "../game-ui/GamePanel";
 import "./touring-panorama.css";
 
+export function ParkingPanorama({ vehicle }: { vehicle?: RideVehicle }) {
+  const stop = useGame(({ playerPos: [x, , z] }) => parkingAt(x, z));
+  if (!stop) return null;
+  function open() {
+    const p = vehicle && (renderedVehicles.get(vehicle.id) ?? vehicle.pose);
+    if (p && (Math.abs(p.speed) > 0.1 || !parkingAt(p.x, p.z))) {
+      useGame.getState().setToast("Berhenti dulu di petak parkir.");
+      return;
+    }
+    useHud.getState().setSheet("camera", "parking");
+  }
+  return (
+    <div className="touring-panorama game-light" data-hud-control>
+      <GameButton onClick={open} title={stop.label}>
+        <Camera size={17} /> Panorama udara
+      </GameButton>
+    </div>
+  );
+}
+
 export function TouringPanorama({ vehicle }: { vehicle: RideVehicle }) {
   const { shot, clip } = usePanorama();
   const spot = useGame(({ playerPos: [x, , z] }) => panoramaSpot(nearest(x, z)?.segment));
@@ -24,7 +45,10 @@ export function TouringPanorama({ vehicle }: { vehicle: RideVehicle }) {
   useEffect(() => {
     if (panel || cabin) endPanorama();
   }, [panel, cabin]);
-  if (panel || cabin || (!shot && !clip && !spot)) return null;
+  const parking = useGame(({ playerPos: [x, , z] }) => parkingAt(x, z));
+  if (panel || cabin) return null;
+  if (!shot && !clip && parking) return <ParkingPanorama vehicle={vehicle} />;
+  if (!shot && !clip && !spot) return null;
   function begin() {
     const error = vehicleEngineOn(vehicle)
       ? startShot(vehicle.id, renderedVehicles.get(vehicle.id) ?? vehicle.pose)

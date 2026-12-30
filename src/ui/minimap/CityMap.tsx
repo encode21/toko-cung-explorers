@@ -59,6 +59,7 @@ const CITY_PINS = new Set([
   "venue-ragunan",
   "venue-monas",
   "venue-gbk",
+  "venue-touring",
 ]);
 const OVERVIEW_LABELS: Partial<Record<MapSpot["id"], string>> = {
   "venue-gbk": "GBK",

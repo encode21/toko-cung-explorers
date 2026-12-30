@@ -6,6 +6,7 @@ import * as THREE from "three";
 import type { OutdoorPart } from "@/game/world/OutdoorBatch";
 import { cellView, gridCells } from "@/game/world/batch-culler";
 import { useRenderBudget } from "@/game/engine/AdaptiveQuality";
+import { ridgeFog } from "../time/atmosphere";
 import { sceneLighting } from "../time/lighting";
 import { reducedMotion } from "@/game/vehicles/visual";
 import { snowTop } from "../world/snow";
@@ -85,13 +86,27 @@ export function MountainNatureBatch({
     });
     if (wind || leafMap) {
       m.onBeforeCompile = (shader) => {
+        ridgeFog(shader);
         if (leafMap) {
           // Two-sided leaves transmit skylight even inside the shaded crown.
           shader.uniforms["leafSky"] = uniforms.sky;
-          shader.fragmentShader = "uniform float leafSky;\n" + shader.fragmentShader;
+          shader.uniforms["leafSun"] = { value: sceneLighting.direction };
+          shader.fragmentShader =
+            "uniform float leafSky; uniform vec3 leafSun;\n" + shader.fragmentShader;
           shader.fragmentShader = shader.fragmentShader.replace(
             "#include <opaque_fragment>",
             `outgoingLight = max(outgoingLight, leafSky * (diffuseColor.rgb * .38 + vec3(.018,.052,.009)));
+             // Transmitted light on the upper sprays. Limit the grazing
+             // specular of a reversed, double-sided leaf to its own pigment.
+             if(morning>.0){
+               float back=pow(max(0.,dot(-normalize(vViewPosition)*mat3(viewMatrix),leafSun)),2.);
+               float edge=smoothstep(.22,.94,vMapUv.y);
+               float sunlit=smoothstep(.02,.27,diffuseColor.g);
+               vec3 pigment=diffuseColor.rgb*vec3(1.28,.95,.82);
+               vec3 green=min(outgoingLight,pigment*1.3+vec3(.04,.033,.016));
+               green+=sunlit*(.17+.83*back)*(.12+.88*edge)*vec3(.153,.125,.032);
+               outgoingLight=mix(outgoingLight,green,morning);
+             }
              #include <opaque_fragment>`,
           );
           shader.fragmentShader = shader.fragmentShader.replace(

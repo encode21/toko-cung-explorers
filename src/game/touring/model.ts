@@ -5,6 +5,13 @@ export type Branch = "high" | "coast";
 export type Route = "main" | Branch | "town" | "pakis";
 export const routes: Route[] = ["main", "high", "coast", "town", "pakis"];
 export const paths = data as Record<Route, Point[]> & { shore: number[][]; island: number[][] };
+export const panoramaZones = [
+  ["main", 350, 514, "Puncak"],
+  ["main", 974, 1127, "Rancabali"],
+  ["main", 1162, 1199, "Situ Patenggang"],
+  ["high", 630, 738, "Batu"],
+  ["coast", 406, 535, "Pantai selatan"],
+] as const;
 export const stops = [
   ["gbk", "GBK Senayan", [-388, 0, -282]],
   ["mas", "Gunung Mas", paths.main[316]!],
@@ -126,6 +133,13 @@ export function biome(s: Segment) {
       return "village";
   }
   return s.route === "town" || s.route === "pakis" ? "town" : "forest";
+}
+
+export function touringAmbience(x: number, z: number) {
+  if (z <= 892 || x >= 100 || plaza(x, z)) return;
+  const s = nearest(x, z)?.segment;
+  if (!s || s.route === "town" || (s.route === "pakis" && s.i >= 338)) return;
+  return biome(s) === "coast" ? "coast" : "highlands";
 }
 
 // Keep restart points clear of passing traffic, on the same side as the lay-by.

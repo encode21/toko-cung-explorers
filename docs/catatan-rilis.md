@@ -8,6 +8,27 @@
 
 Periksa nama kurir, kendaraan, ongkir dan biaya sebelum mengetuk **Izinkan berangkat**. Pilih **Nanti** untuk memutuskan lewat **Warungku → Pesan antar**. Jika ada kendala di jalan, ketuk **Cek antaran** untuk melihat pesanan.
 
+### Pemandangan dan jalan touring
+
+- Game-New: Panorama udara bisa dipakai untuk memotret atau merekam rombongan di lima parkiran touring.
+- Game-New: Mobil warga sesekali melintas di kedua arah sepanjang jalur touring.
+- Game-New: Peta Touring menandai spot panorama dan menyediakan tombol Ke jalur Puncak dari Jakarta.
+- Game-Fix: Tepi parkiran touring kini menyatu dengan lereng di sekitarnya, lengkap dengan taman dan bangku teduh.
+- Game-Fix: Saat pagi cerah, sinar hangat menerangi jalur touring dan awan mengisi lembah tanpa menutupi jalan.
+- Game-Fix: Cahaya di sela pepohonan, pantulan aspal dan asap kedai kini terlihat lebih alami.
+- Game-Fix: Pijar lampu jalan, jendela kedai dan reflektor membantu menerangi tikungan pada malam hari.
+- Game-Fix: Marka, pagar dan kemudi otomatis mengikuti tikungan yang lebih mulus.
+- Game-Fix: Ruko dan pot tanaman di simpang Jl. Sagu kini tidak menghalangi jalan ke Puncak.
+- Game-Fix: Pagar reflektif di lereng dan pembatas rendah di permukiman memperjelas batas jalan.
+- Game-Fix: Kicau burung, angin pelan dan jangkrik malam menggantikan suara lalu lintas kota di pegunungan.
+- Game-Fix: Kebun, dermaga, pesisir dan pertokoan di sepanjang rute ke Malang kini lebih beragam.
+
+Buka Handphone, pilih Peta lalu Touring dan tekan Ke jalur Puncak. Ikuti petunjuk ke Jl. Cilandak KKO dan terus lurus di simpang Jl. Sagu. Kamu bisa berangkat langsung atau berkumpul di GBK Senayan lebih dulu.
+
+Cari ruas jingga di peta untuk merekam panorama. Dari Situ Patenggang, pilih jalur kebun apel Batu atau pantai selatan dengan pemandangan pulau dan jembatan. Kedua jalur bertemu di Malang.
+
+Berhenti di parkiran Gunung Mas, Ciwidey, Situ Patenggang, Gardu Pandang Batu atau Teluk Selatan. Tekan Panorama udara dari kamera luar atau saat berjalan kaki, lalu geser bingkai untuk memutar kamera dan mengatur ketinggian. Pilih Ambil foto atau Rekam saat rombongan sudah siap.
+
 ### Tikungan dan terasering Ngadas
 
 - Game-New: Di sebagian lereng Ngadas kini ada petak sayur bertingkat di antara padang rumput dan rumpun cemara.

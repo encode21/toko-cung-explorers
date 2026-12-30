@@ -1,30 +1,21 @@
+import { bend, offset } from "./curve";
+import { farmland } from "./regions";
 import { lots } from "./estate";
 import * as T from "three";
 import { type OutdoorPart } from "../world/OutdoorBatch";
 import { powerLine } from "../bromo/MalangRoadside";
-import type { Post } from "../bromo/guardrail";
+import { railBuilder, type Post } from "../bromo/guardrail";
 import {
   type Point,
   type Segment,
-  paths,
   nearest,
   biome,
   nearJunction,
   plaza,
   atStop,
-  pointAt,
   halfRoad,
+  roadLevel,
 } from "./model";
-
-function edge(s: Segment, end: number, d: number): Point {
-  const i = s.i + end,
-    line = paths[s.route],
-    p = line[i]!;
-  const a = line[i - 1] ?? p,
-    b = line[i + 1] ?? p;
-  const k = d / Math.hypot(b[0] - a[0], b[2] - a[2]);
-  return [p[0] + (b[2] - a[2]) * k, p[1], p[2] - (b[0] - a[0]) * k];
-}
 
 function shoulder(p: Point, d: number, s: Segment): Point {
   const [x, y, z] = p;
@@ -35,6 +26,8 @@ function shoulder(p: Point, d: number, s: Segment): Point {
   const wave = Math.sin(x * 0.045) + Math.cos(z * 0.07);
   const rise = Math.max(0, Math.abs(d) - 8.8);
   const water = d > 0 && biome(s) === "coast";
+  if (s.route === "pakis" && x < -7400)
+    return [x, y - 0.21 - Math.max(0, Math.abs(d) - 10) * Math.sign(d) * 0.15, z];
   const slope = water ? -0.72 : village ? 0.09 : (0.28 + 0.078 * wave) * (d < 0 ? 1.24 : 0.66);
   return [x, y + rise * slope - 0.19, z];
 }
@@ -55,6 +48,7 @@ export function landscape(group: Segment[]) {
     bushes: OutdoorPart[] = [],
     grass: OutdoorPart[] = [],
     pines: OutdoorPart[] = [];
+  const rails = railBuilder();
   const ink = new T.Color();
   function strip(quad: Point[], color: string, dy = 0, walk = false, paint = false) {
     const k = vertices.length / 3;
@@ -82,49 +76,109 @@ export function landscape(group: Segment[]) {
   for (const s of group) {
     const { i, dx, dz, len } = s,
       style = biome(s);
-    s0 = s1;
-    s1 += len;
+
     const yaw = Math.atan2(dx, dz);
     const open = nearJunction(s.a[0], s.a[2], 32);
     let seed = (i + 71) * 13791;
     const rng = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296;
-    const lane = (a: number, b: number, color: string, h = 0, walk = false) =>
-      strip([edge(s, 0, a), edge(s, 0, b), edge(s, 1, a), edge(s, 1, b)], color, h, walk, !open);
-    if (!open) lane(-halfRoad, halfRoad, "#404146", 0.018, true);
-    else lane(-9, 9, "#48474a", 0.018, true);
+    const start = bend(s.route, i, 0),
+      end = bend(s.route, i, 1);
+    const turn = Math.hypot(start.nx - end.nx, start.nz - end.nz);
+    const steps = turn > 0.23 ? 12 : turn > 0.09 ? 6 : 4;
+    const curve = Array.from({ length: steps + 1 }, (_, k) => bend(s.route, i, k / steps));
+    const width = open ? 9 : halfRoad;
+    for (let k = 1; k <= steps; k++) {
+      const a = curve[k - 1]!,
+        b = curve[k]!;
+      s0 = s1;
+      s1 += len / steps;
+      strip(
+        [offset(a, -width), offset(a, width), offset(b, -width), offset(b, width)],
+        open ? "#48474a" : "#404146",
+        0.018,
+        true,
+        !open,
+      );
+    }
     for (const side of [-1, 1]) {
       const water = side > 0 && (style === "coast" || style === "lake");
-      const bank = (d: number, end: number) => shoulder(edge(s, end, d), d, s);
-      const levels = [halfRoad, 7.6, 9.5];
-      for (let j = 1; j < levels.length; j++) {
-        const [a, b] = side < 0 ? [-levels[j]!, -levels[j - 1]!] : [levels[j - 1]!, levels[j]!];
-        const flat = atStop(s.a[0], s.a[2]) || style === "town";
-        const color =
-          j === 1
-            ? "#575241"
-            : water
-              ? "#9b8766"
-              : style === "tea"
-                ? "#708040"
-                : flat
-                  ? "#757554"
-                  : "#505834";
-        const sidePoint = (d: number, end: number) => {
-          const p = bank(d, end);
-          if (Math.abs(d) <= 7.6)
-            p[1] = edge(s, end, d)[1] - (Math.abs(d) === halfRoad ? 0.005 : 0.11);
-          return p;
-        };
-        strip([sidePoint(a, 0), sidePoint(b, 0), sidePoint(a, 1), sidePoint(b, 1)], color, 0, true);
+      const flat = atStop(s.a[0], s.a[2]) || style === "town";
+      function bank(k: number, d: number) {
+        const p = offset(curve[k]!, side * d);
+        if (d > 7.6) return shoulder(p, side * d, s);
+        p[1] -= d === halfRoad ? 0.005 : 0.11;
+        return p;
+      }
+      const verge = water ? "#9b8766" : style === "tea" ? "#708040" : flat ? "#757554" : "#505834";
+      for (let k = 1; k <= steps; k++) {
+        strip(
+          [bank(k - 1, halfRoad), bank(k - 1, 7.6), bank(k, halfRoad), bank(k, 7.6)],
+          "#575241",
+          0,
+          true,
+        );
+        strip([bank(k - 1, 7.6), bank(k - 1, 9.5), bank(k, 7.6), bank(k, 9.5)], verge, 0, true);
       }
       const root = (distance: number, t = rng()) =>
-        shoulder(pointAt(s, side * distance, t), distance * side, s);
+        shoulder(offset(bend(s.route, i, t), side * distance), distance * side, s);
       const clear = ([x, , z]: Point) =>
         !plaza(x, z) &&
-        !atStop(x, z) &&
+        (!atStop(x, z) || (side < 0 && style === "tea")) &&
         !nearJunction(x, z, 36) &&
         (nearest(x, z)?.distance ?? 50) > 7.55;
-      if (s.a[2] < 897 || (s.a[0] < -7400 && s.route === "pakis") || !clear(root(8, 0))) {
+      // Test just outside the shoulder. Never run a rail across a fork or a lay-by.
+      const spans = (t: number) => {
+        const [x, , z] = offset(bend(s.route, i, t), side * 8.4);
+        if (roadLevel(x, z) === undefined) return true;
+        // On the inside of a hairpin the survey chord can be nearer than the smoothed road.
+        const n = nearest(x, z);
+        return (
+          !open &&
+          !plaza(x, z) &&
+          !atStop(x, z) &&
+          n?.segment.route === s.route &&
+          Math.abs(n.segment.i - i) <= 1
+        );
+      };
+      if (
+        s.a[2] >= 892 &&
+        (s.route !== "pakis" || s.a[0] > -8450) &&
+        spans(0) &&
+        spans(0.5) &&
+        spans(1)
+      ) {
+        const posts = curve.map((p) => {
+          let [x, y, z] = offset(p, side * 7.18);
+          // Keep the rail inside the server corridor at the two tight lay-by exits.
+          const extra = (nearest(x, z)?.distance ?? 0) - 7.23;
+          if (extra > 0) [x, y, z] = offset(p, side * (7.18 - extra * 1.2));
+          return {
+            x,
+            y: y - 0.1,
+            z,
+            yaw: Math.atan2(-p.nz, p.nx),
+            nx: side * p.nx,
+            nz: side * p.nz,
+          };
+        });
+        if (style === "village" || style === "town") {
+          for (let k = 1; k < posts.length; k++) {
+            const a = posts[k - 1]!,
+              b = posts[k]!;
+            const j = solid.length / 3;
+            for (const p of [a, b]) solid.push(p.x, p.y - 0.2, p.z, p.x, p.y + 0.49, p.z);
+            faces.push(j, j + 2, j + 3, j, j + 3, j + 1);
+            parts.push({
+              p: [(a.x + b.x) / 2, (a.y + b.y) / 2 + 0.18, (a.z + b.z) / 2],
+              ry: Math.atan2(b.x - a.x, b.z - a.z),
+              rx: -Math.atan2(b.y - a.y, Math.hypot(b.x - a.x, b.z - a.z)),
+              s: [0.39, 0.58, Math.hypot(b.x - a.x, b.y - a.y, b.z - a.z) + 0.03],
+              color: k % 2 ? "#494a45" : "#cac7b5",
+            });
+          }
+        } else rails.rail(posts, steps / 2);
+      }
+      if (s.a[2] < 897 || (s.route === "pakis" && s.a[0] < -8450) || !clear(root(8, 0))) {
         if (side < 0) last = undefined;
         continue;
       }
@@ -148,20 +202,46 @@ export function landscape(group: Segment[]) {
           color: "#c7baa0",
         });
       }
-      if (water) {
-        const p = root(7.6, 0.5);
-        parts.push({
-          p: [p[0], p[1] + 0.64, p[2]],
-          s: [0.15, 0.29, len + 0.4],
-          ry: yaw,
-          rx: -Math.atan2(s.b[1] - s.a[1], len),
-          color: "#b7b9af",
-        });
-        for (const t of [0, 0.5]) {
-          const [x, y, z] = root(7.6, t);
-          parts.push({ p: [x, y + 0.39, z], s: [0.18, 0.83, 0.18], color: "#535350" });
+      // Keep vegetation low on the shoulder so it cannot hide a reflector or an entrance.
+      if (!open && (!atStop(s.a[0], s.a[2]) || (side < 0 && style === "tea"))) {
+        const n = Math.ceil(len * 2.7);
+        for (let j = 0; j < n; j++) {
+          const k = (j + 0.5) / n;
+          const seed = Math.sin(i * 3.12 + j * 7.7 + side);
+          const p = root(6.64 + 0.46 * seed, k);
+          p[1] += 0.12;
+          grass.push({
+            p,
+            s: [1.35, 0.47 + 0.2 * seed, 1.35],
+            ry: j,
+            color: j % 3 ? "#848347" : "#657437",
+          });
+          if (j % 3 === 0 && style !== "town") {
+            const pos = root(7.75 + 0.36 * seed, k);
+            if (!clear(pos)) continue;
+            pos[1] += 0.46;
+            bushes.push({
+              p: pos,
+              s: [1.8, 1.26 + seed * 0.5, 2.2],
+              ry: yaw + seed,
+              color: j % 2 ? "#687635" : "#8b913c",
+            });
+          }
         }
-        if (style === "coast" && rng() < 0.28) {
+      }
+      if (water) {
+        if (i % 5 !== 1) {
+          for (let j = 0; j < 4; j++) {
+            const [x, y, z] = root(8 + rng() * 1.5);
+            bushes.push({
+              p: [x, y + 0.34, z],
+              s: [2.36, 0.85 + rng(), 2.2],
+              ry: i + j,
+              color: j % 2 ? "#879148" : "#687833",
+            });
+          }
+        }
+        if ((style === "coast" && rng() < 0.36) || (style === "lake" && i < 1190 && rng() < 0.19)) {
           const [x, y, z] = root(10),
             h = 7 + rng() * 5;
           parts.push({ p: [x, y + h / 2, z], s: [0.32, h, 0.32], color: "#795841" });
@@ -169,6 +249,7 @@ export function landscape(group: Segment[]) {
         }
         continue;
       }
+      const field = farmland(s, side * 19);
       const frontage = lots.some(
         (lot) =>
           lot.segment.route === s.route &&
@@ -228,7 +309,7 @@ export function landscape(group: Segment[]) {
           ry: i + j,
           color: rng() < 0.55 ? "#697d38" : "#475c2c",
         });
-        if (style === "forest" || style === "coast") {
+        if (!field && (style === "forest" || style === "coast")) {
           const q = root(9 + rng() * 7);
           if (clear(q))
             bushes.push({
@@ -240,7 +321,8 @@ export function landscape(group: Segment[]) {
         }
       }
       for (const distance of [10 + rng() * 6, 20 + rng() * 10, 35 + rng() * 7]) {
-        if (style === "tea" && (distance > 12 || rng() < 0.8)) continue;
+        if (s.route === "pakis" && s.a[0] < -7400 && distance > 17) continue;
+        if ((field || style === "tea") && (distance > 12 || rng() < 0.8)) continue;
         const p = root(distance),
           k = 0.87 + rng() * 1.2;
         if (!clear(p)) continue;
@@ -249,7 +331,7 @@ export function landscape(group: Segment[]) {
         else
           trees.push({
             p,
-            s: [k, 1.1 + rng() * 1.9, k],
+            s: [k, Math.min(1.1 + rng() * 1.9, style === "tea" ? k * 1.46 : 3), k],
             ry: i,
             color: rng() < 0.45 ? "#968855" : "#8f9666",
           });
@@ -264,6 +346,7 @@ export function landscape(group: Segment[]) {
   ground.computeVertexNormals();
   return {
     ground,
+    rails: rails.build(),
     collider: [new Float32Array(solid), new Uint32Array(faces)] as [Float32Array, Uint32Array],
     parts,
     heads,

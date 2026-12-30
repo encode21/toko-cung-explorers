@@ -27,6 +27,7 @@ import {
   RAGUNAN_PARK,
   SEMANGGI,
   TOWN_RESERVE,
+  TOURING_EXIT,
   VISITOR_PARKING,
   nearSemanggiRamp,
 } from "./jakarta.ts";
@@ -45,6 +46,7 @@ const inside = (b: Box, x: number, z: number, margin: number) =>
 export function freeGround(x: number, z: number, margin: number) {
   return (
     Math.hypot(x - HI.x, z - HI.z) > 31 + margin &&
+    !inside(TOURING_EXIT, x, z, margin) &&
     !JAKARTA_ROAD_RECTS.some((b) => inside(b, x, z, margin)) &&
     !JAKARTA_SIDEWALKS.some((b) => inside(b, x, z, margin)) &&
     !JAKARTA_BLOCKS.some((b) =>

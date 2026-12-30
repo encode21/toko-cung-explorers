@@ -1,20 +1,17 @@
 import { create } from "zustand";
 import type { Camera } from "three";
+import type { VehiclePose } from "../traffic/traffic-math";
 import type { RidePose } from "../vehicles/model";
 import { rideCurvature } from "../vehicles/model";
-import { nearest, pointAt, segments, type Segment } from "./model";
+import { bend, offset } from "./curve";
+import { nearest, panoramaZones, segments, type Segment } from "./model";
 
 export const shotDuration = 12000;
 export function panoramaSpot(s?: Segment) {
   if (!s) return;
-  if (s.route === "main") {
-    if (s.i >= 350 && s.i <= 514) return "Puncak";
-    if (s.i >= 974 && s.i <= 1127) return "Rancabali";
-    if (s.i >= 1162 && s.i <= 1199) return "Situ Patenggang";
-  }
-  if (s.route === "high" && s.i >= 630 && s.i <= 738) return "Batu";
-  if (s.route === "coast" && s.i >= 406 && s.i <= 535) return "Pantai selatan";
-  return undefined;
+  return panoramaZones.find(
+    ([route, from, to]) => route === s.route && s.i >= from && s.i <= to,
+  )?.[3];
 }
 type Shot = { id: string; start: number; direction: number; side: number };
 export const usePanorama = create(() => ({
@@ -60,6 +57,7 @@ export function followLane(
   bike: boolean,
   sport: boolean,
   traffic?: Iterable<RidePose>,
+  npcs?: Iterable<VehiclePose>,
 ) {
   const n = nearest(p.x, p.z);
   if (!n || n.distance > 5.05) return;
@@ -73,27 +71,29 @@ export function followLane(
     t = direction > 0 ? ((t - 1) * s.len) / next.len : 1 + (t * s.len) / next.len;
     s = next;
   }
-  const [x, , z] = pointAt(s, direction * 2.4, t);
+  const [x, , z] = offset(bend(s.route, s.i, t), direction * 2.4);
   const dx = x - p.x,
     dz = z - p.z;
   if (dx * Math.sin(p.yaw) + dz * Math.cos(p.yaw) <= 0) return;
   const curvature = (2 * (dz * Math.sin(p.yaw) - dx * Math.cos(p.yaw))) / (dx * dx + dz * dz);
   const steer = curvature / rideCurvature(1, p.speed, bike, sport);
   let speed = Math.max(5, Math.min(10, Math.sqrt(4 / (Math.abs(curvature) + 0.001))));
-  if (traffic)
-    for (const v of traffic) {
-      const a = v.x - p.x,
-        b = v.z - p.z;
-      const gap = a * Math.sin(p.yaw) + b * Math.cos(p.yaw);
-      if (
-        gap < 1 ||
-        gap > 22 ||
-        Math.abs(v.y - p.y) > 4 ||
-        Math.abs(a * Math.cos(p.yaw) - b * Math.sin(p.yaw)) > 2.15
-      )
-        continue;
-      speed = Math.min(speed, Math.max(0, v.speed * Math.cos(v.yaw - p.yaw) + (gap - 7) * 1.1));
-    }
+  function follow(v: RidePose | VehiclePose) {
+    const a = v.x - p.x,
+      b = v.z - p.z;
+    const gap = a * Math.sin(p.yaw) + b * Math.cos(p.yaw);
+    if (
+      gap < 1 ||
+      gap > 22 ||
+      Math.abs((v.y ?? 0) - p.y) > 4 ||
+      Math.abs(a * Math.cos(p.yaw) - b * Math.sin(p.yaw)) > 2.15
+    )
+      return;
+    const yaw = "yaw" in v ? v.yaw : Math.atan2(v.dx, v.dz);
+    speed = Math.min(speed, Math.max(0, v.speed * Math.cos(yaw - p.yaw) + (gap - 7) * 1.1));
+  }
+  if (traffic) for (const v of traffic) follow(v);
+  if (npcs) for (const v of npcs) follow(v);
   return { steer: Math.max(-1, Math.min(1, steer * 1.26)), speed, brake: speed < p.speed - 3 };
 }
 

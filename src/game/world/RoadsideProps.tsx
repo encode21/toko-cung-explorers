@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef, type ReactNode } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as T from "three";
 import type { Group } from "three";
-import { wetness } from "../time/atmosphere";
+import { highland, wetness } from "../time/atmosphere";
 import { projectPool, type LightPaving } from "./light-paving";
 import { registerPools } from "../time/local-light";
 import { sceneLighting, streetLevel } from "../time/lighting";
@@ -50,26 +50,27 @@ const makeHaloMaterial = (recessed: boolean) =>
     transparent: true,
     depthWrite: false,
     blending: T.AdditiveBlending,
-    uniforms: { night: streetLevel, wet: wetness, recessed: { value: recessed } },
-    vertexShader: `uniform bool recessed;
+    uniforms: { highland, night: streetLevel, wet: wetness, recessed: { value: recessed } },
+    vertexShader: `uniform bool recessed; uniform float highland;
     varying vec2 at;
     varying float fade;
     void main(){
       at=uv*2.-1.;
       vec4 center=modelViewMatrix*instanceMatrix[3];
       fade=1.-smoothstep(55.,145.,-center.z);
-      center.xy+=position.xy*3.;
+      center.xy+=position.xy*(3.+5.*highland);
       // Keep the glow behind the shade and its 1.2 m arm without shifting it on screen.
       if(recessed) center.xyz*=1.+1.3/max(.1,-center.z);
       else center.z+=.24;
       gl_Position=projectionMatrix*center;
     }`,
-    fragmentShader: `uniform float night,wet;
+    fragmentShader: `uniform float night,wet,highland;
     varying vec2 at;
     varying float fade;
     void main(){
       float r=dot(at,at);
-      float light=exp(-5.*r)*.22+exp(-44.*r)*.59;
+      float core=r*mix(1.,6.,highland);
+      float light=exp(-5.*core)*.22+exp(-44.*core)*.59+exp(-5.4*r)*.16*highland;
       gl_FragColor=vec4(vec3(1.,.72,.41)*light*night*fade*(1.+.32*wet),1.);
     }`,
   });

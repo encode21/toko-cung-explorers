@@ -6,15 +6,34 @@ import {
   restAreas,
   segments,
   nearest,
+  nearJunction,
   paths,
   pointAt,
   roadLevel,
   onTour,
 } from "../src/game/touring/model.ts";
+import { bend, offset } from "../src/game/touring/curve.ts";
 import { VEHICLE_DEFINITIONS } from "../src/game/vehicles/definitions.ts";
 import { overCityWater } from "../src/game/vehicles/plunge.ts";
 import { inMandalika } from "../src/game/mandalika/model.ts";
 import { inBromo, canTraverse, setHeightData, terrain } from "../src/game/bromo/model.ts";
+import { JAKARTA_BLOCKS, JAKARTA_SIDEWALKS } from "../src/game/world/jakarta.ts";
+import { POCKET_PARKS } from "../src/game/world/pocket-parks.ts";
+import { intersects, rect } from "../src/game/world/outdoor-layout.ts";
+
+test("the Cilandak KKO exit keeps both lanes and shoulders clear past Jl. Sagu", () => {
+  const [x, , z] = paths.main[0];
+  const exit = rect(x, (892 + z) / 2, 15.2, 892 - z);
+  for (const b of JAKARTA_BLOCKS) assert.ok(!intersects(exit, rect(b.x, b.z, b.w, b.d), 2), b.id);
+  for (const walk of JAKARTA_SIDEWALKS) assert.ok(!intersects(exit, walk));
+  for (const {
+    p: [a, , b],
+    s: [w, , d],
+    ry,
+  } of POCKET_PARKS.beds) {
+    assert.ok(!intersects(exit, rect(a, b, ry ? d : w, ry ? w : d)));
+  }
+});
 
 test("the two physical routes connect to Cilandak, Malang and Pakis without a jump", () => {
   assert.deepEqual(paths.main[0], [-158, 0, 850]);
@@ -122,6 +141,16 @@ test("panorama requires a button at a scenic spot and slows for a stopped vehicl
   const input = followLane(pose, 1, true, false, [pose, lead]);
   assert.equal(input.speed, 0);
   assert.ok(input.brake);
+  const npc = followLane(
+    pose,
+    1,
+    false,
+    false,
+    [],
+    [{ x: lead.x, y, z: lead.z, dx: Math.sin(yaw), dz: Math.cos(yaw), speed: 0 }],
+  );
+  assert.equal(npc.speed, 0);
+  assert.ok(npc.brake);
   endPanorama();
   assert.equal(usePanorama.getState().shot, null);
 });
@@ -166,4 +195,214 @@ test("panorama stays in the left lane through each shot in either direction", as
       }
     }
   }
+});
+
+test("regional cross-sections, islets and Blender scenery align with the touring routes", async () => {
+  const { seaDistance, coverAt, islands, riseAt } = await import("../src/game/touring/regions.ts");
+  const coast = segments.filter((s) => s.route === "coast" && s.i > 164 && s.i < 1390);
+  assert.ok(coast.every((s) => seaDistance(s.i) > 33 && seaDistance(s.i) < 135));
+  const temple = islands.find((site) => site.id === 932744422);
+  assert.ok(temple.s.i >= 406 && temple.s.i <= 535);
+  for (const { x, z, shape } of islands) {
+    assert.ok(shape.length >= 3);
+    for (const [u, v] of shape) assert.equal(nearest(x + u, z + v), undefined);
+  }
+  const alpine = segments.filter((s) => s.route === "high");
+  assert.ok(alpine.some((s) => coverAt(s, 80) === 3));
+  assert.ok(alpine.some((s) => riseAt(s, -150) > 25));
+  assert.ok(alpine.some((s) => riseAt(s, 150) < -25));
+  const glb = readFileSync(new URL("../public/assets/touring/daerah.glb", import.meta.url));
+  const json = JSON.parse(glb.subarray(20, 20 + glb.readUInt32LE(12)));
+  for (const name of [
+    "Toko",
+    "TokoMenara",
+    "KapalMerah",
+    "KapalBiru",
+    "Dermaga",
+    "Jami",
+    "Pura",
+    "Buah",
+    "Apel",
+    "Sungkup",
+  ])
+    assert.ok(
+      json.nodes.some((n) => n.name === "GEO-" + name),
+      name,
+    );
+});
+
+test("touring traffic follows the left lane in both directions on both branches", async () => {
+  const { carAt, scheduled, touringFleet, followingSpeed } =
+    await import("../src/game/touring/traffic.ts");
+  for (const dir of [-1, 1]) {
+    const cars = touringFleet.filter((c) => c.direction === dir);
+    const start = cars.map((c) => scheduled(c, 1800000221)).sort((a, b) => a - b);
+    assert.ok(start.slice(1).every((p, i) => p - start[i] > 500));
+    for (const car of cars.slice(0, 2)) {
+      const routes = new Set();
+      for (let i = 120; i < 26500; i += 13) {
+        const p = carAt(car, i);
+        if (!p) continue;
+        const n = nearest(p.x, p.z);
+        assert.ok(n && n.distance < 4 && Math.abs(n.y - p.y) < 0.3);
+        const s = n.segment;
+        if (!nearJunction(p.x, p.z)) {
+          routes.add(s.route);
+          const axis = bend(s.route, s.i, n.t);
+          const lateral = dir * ((p.x - axis.x) * axis.nx + (p.z - axis.z) * axis.nz);
+          assert.ok(Math.abs(lateral - 2.55) < 0.25);
+        }
+      }
+      assert.deepEqual(
+        [...routes].sort(),
+        [car.seaside ? "coast" : "high", "main", "pakis", "town"].sort(),
+      );
+    }
+  }
+  assert.equal(followingSpeed(5), 0);
+  assert.ok(followingSpeed(12) < followingSpeed(25));
+});
+
+test("road ribbons share tangents, clear the inside rail and stay in the server corridor", () => {
+  for (const s of segments) {
+    let a = bend(s.route, s.i, 0);
+    if (s.i > 0) {
+      const b = bend(s.route, s.i - 1, 1);
+      for (const key of ["x", "y", "z", "nx", "nz", "grade"])
+        assert.ok(Math.abs(a[key] - b[key]) < 1e-8);
+    }
+    for (let k = 1; k <= 12; k++) {
+      const b = bend(s.route, s.i, k / 12);
+      assert.ok(Math.hypot(b.x - a.x, b.z - a.z) > 9.5 * Math.hypot(b.nx - a.nx, b.nz - a.nz));
+      for (const d of [-5.2, 5.2]) {
+        const [x, , z] = offset(b, d);
+        assert.notEqual(roadLevel(x, z), undefined);
+      }
+      a = b;
+    }
+  }
+});
+
+test("highland light peaks at a low sun, fades in rain and resets on leaving the route", async () => {
+  const { sceneLighting, updateSceneLighting } = await import("../src/game/time/lighting.ts");
+  const { touringLight, highland, lowSun } = await import("../src/game/touring/atmosphere.ts");
+  function sample(hour, rain = 0, active = true, where = paths.main[435]) {
+    updateSceneLighting(hour * 60, rain);
+    const base = sceneLighting.intensity;
+    const fog = touringLight(active, ...where, rain);
+    return { fog, extra: sceneLighting.intensity - base, shafts: lowSun.value };
+  }
+  const morning = sample(7),
+    noon = sample(12),
+    evening = sample(17),
+    night = sample(21);
+  assert.ok(morning.fog > noon.fog && evening.fog > noon.fog);
+  assert.ok(morning.extra > 0 && evening.extra > 0 && night.extra === 0);
+  assert.ok(night.fog > noon.fog && night.shafts === 0);
+  assert.equal(sample(7, 1).shafts, 0);
+  assert.equal(sample(7, 0, false).fog, 0);
+  assert.equal(sample(7, 0, true, paths.main[0]).fog, 0);
+  assert.equal(highland.value, 0);
+});
+
+test("parking photos frame the group only on the five pull-offs and release on close", async () => {
+  const { PerspectiveCamera, Vector3 } = await import("three");
+  const { parkingAt, parkingCamera } = await import("../src/game/touring/parking.ts");
+  const { useHud } = await import("../src/state/hud-store.ts");
+  const { usePhoto, localSelfie } = await import("../src/game/photo/photo-store.ts");
+  const camera = new PerspectiveCamera(58, 2, 0.1, 460);
+  for (const stop of restAreas) {
+    const [x, y, z] = stop.spawn;
+    assert.equal(parkingAt(stop.center[0], stop.center[2]), undefined);
+    if (stop.id === "malang" || stop.id === "gbk") {
+      assert.equal(parkingAt(x, z), undefined);
+      continue;
+    }
+    assert.equal(parkingAt(x, z), stop);
+    for (const zoom of [0.5, 1, 2])
+      for (const pitch of [-0.5, 0, 0.6]) {
+        camera.zoom = zoom;
+        camera.updateProjectionMatrix();
+        assert.ok(parkingCamera(camera, x, z, 0.8, pitch, zoom));
+        camera.updateMatrixWorld();
+        const ndc = new Vector3(x, y, z).project(camera);
+        assert.ok(Math.abs(ndc.x) < 0.01 && Math.abs(ndc.y) < 0.75 && ndc.z < 1);
+      }
+  }
+  useHud.getState().setSheet("camera", "parking");
+  usePhoto.getState().aim(2, 1);
+  assert.equal(usePhoto.getState().pitch, 0.6);
+  assert.equal(usePhoto.getState().yaw, 2);
+  assert.equal(localSelfie(), null);
+  useHud.getState().setSheet(null);
+  assert.equal(useHud.getState().parkingPhoto, false);
+  usePhoto.getState().reset();
+});
+
+test("clear morning lighting reaches each touring branch and releases in town or bad weather", async () => {
+  const { sceneLighting, updateSceneLighting } = await import("../src/game/time/lighting.ts");
+  const { touringLight, weatherVeil } = await import("../src/game/touring/atmosphere.ts");
+  const { morning } = await import("../src/game/time/atmosphere.ts");
+  function sample(p, minutes = 425, rain = 0) {
+    updateSceneLighting(minutes, rain);
+    touringLight(true, ...p, rain);
+    return morning.value;
+  }
+  for (const p of [
+    paths.main[369],
+    paths.main[1001],
+    paths.high[676],
+    paths.coast[93],
+    paths.coast[500],
+    paths.pakis[98],
+  ]) {
+    assert.ok(sample(p) > 0.45);
+    assert.equal(weatherVeil.value, 0);
+    const elevation = (Math.asin(sceneLighting.direction.y) * 180) / Math.PI;
+    assert.ok(elevation >= 12 && elevation <= 20);
+    for (const time of [750, 1015, 1260]) assert.equal(sample(p, time), 0);
+    assert.equal(sample(p, 425, 0.5), 0);
+    assert.equal(weatherVeil.value, 1);
+  }
+  assert.equal(sample(paths.main[0]), 0);
+  assert.equal(sample(paths.town[55]), 0);
+});
+
+test("the morning cloud map fixes each basin in the world and keeps travel lanes clear", async () => {
+  const { valleyMap, touringLight } = await import("../src/game/touring/atmosphere.ts");
+  const { updateSceneLighting } = await import("../src/game/time/lighting.ts");
+  const map = valleyMap();
+  const { width, data } = map.image;
+  function cell(x, z) {
+    return 2 * (Math.floor((x + 9216) / 12) + width * Math.floor((z - 800) / 12));
+  }
+  for (const {
+    a: [x, , z],
+  } of segments)
+    assert.equal(data[cell(x, z) + 1], 0);
+  for (const [r, i] of [
+    ["main", 315],
+    ["main", 1001],
+    ["high", 661],
+    ["coast", 93],
+    ["pakis", 209],
+  ]) {
+    const segment = segments.find((s) => s.route === r && s.i === i);
+    const h = segment.a[1];
+    const sample = [-75, 75]
+      .map((d) => {
+        const [x, , z] = pointAt(segment, d);
+        return cell(x, z);
+      })
+      .find((k) => data[k + 1] > 60);
+    assert.ok(sample !== undefined, r + i);
+    const level = data[sample] * 2.5;
+    assert.ok(level < h);
+    for (const j of [i + 5, i - 5, i]) {
+      updateSceneLighting(425, 0);
+      touringLight(true, ...paths[r][j], 0);
+      assert.equal(data[sample] * 2.5, level);
+    }
+  }
+  map.dispose();
 });

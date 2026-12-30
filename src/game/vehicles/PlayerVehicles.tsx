@@ -1,4 +1,5 @@
 /** @jsxImportSource @/game/jsx */
+import { useHud } from "@/state/hud-store";
 import { endPanorama, followLane, usePanorama } from "../touring/panorama";
 import { entry, onTour, roadLevel, tourRegion } from "../touring/model";
 import { inMandalika, onCircuitLand } from "../mandalika/model";
@@ -405,6 +406,7 @@ function ParkedVehicle({
         useLoader.getState().loader?.art === "garasi";
       const stopping =
         useMobility.getState().vehicleLeaving ||
+        (useHud.getState().sheet === "camera" && useHud.getState().parkingPhoto) ||
         transitioning ||
         clock.elapsedTime < crashBrakeUntil.current;
       const shot = usePanorama.getState().shot;
@@ -418,7 +420,14 @@ function ParkedVehicle({
         Math.abs(input.steer) < 0.08 &&
         !input.cabinVehicleId &&
         !input.boostVehicleId
-          ? followLane(p, shot.direction, bike, spec.sportHandling, renderedVehicles.values())
+          ? followLane(
+              p,
+              shot.direction,
+              bike,
+              spec.sportHandling,
+              renderedVehicles.values(),
+              trafficVehicles.values(),
+            )
           : undefined;
       if (shot?.id === v.id && !auto) endPanorama();
       driverInput = !stopping;

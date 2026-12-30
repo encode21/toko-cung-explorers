@@ -56,6 +56,20 @@ try {
   await page.goto(server.resolvedUrls.local[0] + "?worldTime=08:00");
   await page.waitForFunction(() => !!window.move);
   for (const [name, r, i, a = 0, height = 0] of [
+    ["gerbang", "main", 0],
+    ["lalu-lintas", "main", 369],
+    ["cipanas", "main", 587, 0.64],
+    ["cianjur", "main", 675, 0.54],
+    ["soreang", "main", 760, -0.78],
+    ["ciwidey", "main", 875, 0.55],
+    ["kebun-apel", "high", 650, 0.85],
+    ["lembah-batu", "high", 683, 1.26, 11],
+    ["dermaga", "main", 1214, 1.56, 8],
+    ["balekambang", "coast", 499, 1.04, 6],
+    ["teluk", "coast", 703, 1.2, 6],
+    ["kayutangan", "town", 57],
+    ["jami", "town", 108, -0.2],
+    ["sawah-pakis", "pakis", 94, 0.92],
     ["cisarua", "main", 133],
     ["perkebunan", "main", 490, 0.48],
     ["lembah", "main", 400, 1.17, 13],
@@ -73,10 +87,11 @@ try {
     ["malang", "town", 108, 1.45],
     ["pakis", "pakis", 146],
   ]) {
+    if (name === "lalu-lintas") await page.evaluate(() => window.schedule());
     await page.evaluate(([r, i, a, height]) => window.move(r, i, a, height), [r, i, a, height]);
     await page.waitForFunction(
       (name) => window.ready(name),
-      name === "situ" ? "Saung" : "TouringRoad",
+      name === "gerbang" ? "JakartaBuildings" : name === "situ" ? "Saung" : "TouringRoad",
     );
     await page.evaluate(
       () =>
@@ -89,8 +104,51 @@ try {
           frame();
         }),
     );
+    if (name === "gerbang") {
+      assert.deepEqual(await page.evaluate(() => window.clearance(0)), []);
+    }
+    if (name === "lalu-lintas") {
+      const distances = await page.evaluate(() => window.clearance(369));
+      assert.ok(
+        distances.every((d) => d > 6.85 && d < 7.4),
+        JSON.stringify(distances),
+      );
+      await page.waitForFunction(() => window.traffic().length > 0, null, { timeout: 4800 });
+      const before = await page.evaluate(() => window.traffic());
+      assert.ok(before.length <= 2);
+      await page.waitForTimeout(1250);
+      await page.waitForFunction(() => window.nearTraffic(), null, { timeout: 18000 });
+      const after = await page.evaluate(() => window.traffic());
+      assert.ok(
+        after.some(
+          ([id, p]) =>
+            id === before[0][0] && Math.hypot(p.x - before[0][1].x, p.z - before[0][1].z) > 1,
+        ),
+      );
+    }
     await page.screenshot({ path: output + "/" + name + ".jpg", quality: 92 });
     console.log(name);
+  }
+  for (const [name, i, time] of [
+    ["pagi", 369, "07:15"],
+    ["lembah-pagi", 396, "07:12"],
+    ["tikungan", 319, "09:00"],
+    ["gunung-mas-pagi", 435, "07:32"],
+    ["gunung-mas-siang", 435, "12:30"],
+    ["gunung-mas-sore", 435, "16:43"],
+    ["gunung-mas-malam", 435, "21:00"],
+    ["hutan", 195, "16:55"],
+    ["rancabali-sore", 1040, "16:55"],
+  ]) {
+    await page.evaluate(
+      ([i, time]) => {
+        window.sceneTime.setWorldTime(time);
+        window.move("main", i);
+      },
+      [i, time],
+    );
+    await page.waitForTimeout(600);
+    await page.screenshot({ path: output + "/" + name + ".jpg", quality: 94 });
   }
   await page.setViewportSize({ width: 844, height: 390 });
   await page.evaluate(() => {
@@ -119,6 +177,71 @@ try {
   await file.saveAs(output + "/" + file.suggestedFilename());
   await page.getByRole("button", { name: "Tutup rekaman" }).click();
   await page.getByRole("button", { name: "Rekam panorama" }).waitFor();
+  await page.evaluate(() => window.sceneTime.setWorldTime("07:05"));
+  for (const [name, index] of [
+    ["mas", 1],
+    ["ciwidey", 2],
+    ["situ", 3],
+    ["batu", 4],
+    ["pantai", 5],
+  ]) {
+    if (index === 3) await page.setViewportSize({ width: 844, height: 390 });
+    await page.evaluate((i) => window.park(i), index);
+    await page.waitForFunction(() => window.ready("Saung"));
+    await page.waitForTimeout(500);
+    await page.getByRole("button", { name: "Panorama udara" }).click();
+    const shutter = page.getByRole("button", { name: "Ambil foto" });
+    await shutter.waitFor();
+    await page.waitForTimeout(750);
+    await page.screenshot({ path: output + "/parkir-" + name + ".jpg", quality: 94 });
+    if (index === 1 || index === 3) {
+      await page.locator("[data-photo-frame]").press("ArrowUp");
+      await page.locator("[data-photo-frame]").press("ArrowRight");
+      await shutter.click();
+      await page.getByAltText("Hasil foto di Toko Cung").waitFor();
+      const save = page.waitForEvent("download");
+      await page.getByRole("button", { name: "Unduh" }).click();
+      await (await save).saveAs(output + "/udara-" + name + ".png");
+    }
+    await page.getByRole("button", { name: "Tutup kamera" }).click();
+    await page.getByRole("button", { name: "Panorama udara" }).waitFor();
+    if (index === 1) {
+      await page.evaluate(() => window.sceneTime.setWorldTime("20:30"));
+      await page.getByRole("button", { name: "Panorama udara" }).click();
+      await shutter.waitFor();
+      await page.waitForTimeout(450);
+      await page.screenshot({ path: output + "/parkir-malam.jpg", quality: 94 });
+      await page.getByRole("button", { name: "Tutup kamera" }).click();
+      await page.evaluate(() => window.sceneTime.setWorldTime("07:05"));
+    }
+    console.log("parking", name);
+  }
+  // Same bend and two fixed cameras for sunrise and lighting regressions.
+  await page.setViewportSize({ width: 1280, height: 736 });
+  for (const [name, time] of [
+    ["pagi", "07:05"],
+    ["siang", "12:30"],
+    ["malam", "21:00"],
+    ["hujan", "07:05"],
+  ]) {
+    if (name === "pagi" || name === "hujan") {
+      const weather = name === "hujan" ? "rain" : "clear";
+      await page.goto(server.resolvedUrls.local[0] + "?worldTime=" + time + "&weather=" + weather);
+      await page.waitForFunction(() => !!window.estate);
+    }
+    await page.evaluate((t) => window.sceneTime.setWorldTime(t), time);
+    for (const drone of [false, true]) {
+      await page.evaluate((d) => window.estate(1001, d), drone);
+      await page.waitForFunction(
+        () => window.ready("TouringRoad") && window.ready("VehicleLensGlow"),
+      );
+      await page.waitForTimeout(750);
+      await page.screenshot({
+        path: output + "/rancabali-" + name + (drone ? "-drone" : "-motor") + ".jpg",
+        quality: 96,
+      });
+    }
+  }
   assert.deepEqual(errors, []);
 } finally {
   await browser.close();

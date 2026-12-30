@@ -24,6 +24,7 @@ import { LRT, lrtPose } from "@/game/world/lrt";
 import { inLrtStation } from "@/game/world/lrt-layout";
 import { BRT_STOPS } from "@/game/world/transjakarta";
 import { inAirport } from "@/game/airport/model";
+import { touringAmbience } from "@/game/touring/model";
 import { inBromo } from "@/game/bromo/model";
 import { useLrtRide } from "@/game/world/lrt-ride";
 
@@ -185,6 +186,8 @@ function placeAt(x: number, y: number, z: number): AmbiencePlace {
   if (trip) return view === "cabin" ? "cabin" : "city";
   if (isMountainPosition(x, z)) return "mountain";
   if (isGangPosition(x, z)) return "gang";
+  const touring = touringAmbience(x, z);
+  if (touring) return touring;
   if (inBromo(x, z)) return "bromo";
   if (inAirport(x, z)) return "airport";
   const site = siteAt(x, z);
@@ -210,6 +213,7 @@ export function startCityAmbience() {
   let streetArea = "";
   let rumble: NoiseLoop | undefined;
   let nextBird = 0;
+  let nextCricket = 0;
   let lastThunder = -1;
   let nextRooster = 0;
   let nextBike = 0;
@@ -285,7 +289,11 @@ export function startCityAmbience() {
     }
 
     // Both piers are within earshot. Ease the surf out before releasing its source.
-    const surf = input.indoor ? 0 : Math.max(0, 1 - surfDistance(x, y, z) / 46);
+    const surf = input.indoor
+      ? 0
+      : place === "coast"
+        ? 0.54
+        : Math.max(0, 1 - surfDistance(x, y, z) / 46);
     const wash = surf * surf * (3 - 2 * surf);
     if (surf > 0) beds["ambience/surf"] ??= startBed(ctx, audioBus("ambience"), "ambience/surf");
     const waves = beds["ambience/surf"];
@@ -344,14 +352,18 @@ export function startCityAmbience() {
       ["ambience/park-birds", morning ? 0.18 : 0],
     ] as const) {
       // The city recordings include horns. Keep only the birds and local village sounds.
-      if (gang && name !== "ambience/park-birds") {
+      if ((gang || place === "highlands" || place === "coast") && name !== "ambience/park-birds") {
         beds[name]?.stop();
         delete beds[name];
         continue;
       }
-      const target = level * outdoors * (name === "ambience/park-birds" ? 1 : traffic);
+      const target =
+        name === "ambience/park-birds"
+          ? lv.birdsGain + level * outdoors
+          : level * outdoors * traffic;
       if (target > 0 && hasBed(name)) beds[name] ??= startBed(ctx, audioBus("ambience"), name);
-      beds[name]?.gain.gain.setTargetAtTime(target, at, 1.5);
+      const fade = place === "highlands" && target === 0 ? 0.25 : 1.5;
+      beds[name]?.gain.gain.setTargetAtTime(target, at, fade);
     }
     // Mountain keeps its own wildlife/wind in world-feedback.ts.
     if (mountain) {
@@ -361,7 +373,11 @@ export function startCityAmbience() {
       cricketLoop = trafficLoop = windLoop = undefined;
       return;
     }
-    // Crickets: a thin steady high band rather than per-chirp voices.
+    // A quiet insect bed with occasional stereo calls in the tea gardens.
+    if (place === "highlands" && lv.cricketGain && now >= nextCricket) {
+      playWildlife("cricket", rand(0.32, 0.55));
+      nextCricket = now + rand(3700, 7300);
+    }
     if (lv.cricketGain) {
       if (!cricketLoop) {
         cricketLoop = noiseLoop();
@@ -393,6 +409,12 @@ export function startCityAmbience() {
         windLoop.low.frequency.value = 1400;
       }
       const gust = 0.7 + 0.3 * Math.sin(now / 2300);
+      // Let the high frequencies of a soft breeze rustle through the canopy.
+      windLoop.low.frequency.setTargetAtTime(
+        place === "highlands" ? 1450 + gust * 1250 : 1400,
+        at,
+        0.9,
+      );
       windLoop.gain.gain.setTargetAtTime(lv.windGain * gust, at, 0.8);
     } else if (windLoop) {
       windLoop.stop();
@@ -406,7 +428,12 @@ export function startCityAmbience() {
     const birdEvery = birdIntervalMs(input);
     // No trees, so no birds, on the Sea of Sand.
     if (birdEvery !== Infinity && now > nextBird && (gang || z > -2650)) {
-      if (nextBird) playWildlife(Math.random() < 0.6 ? "trill" : "whistle", rand(0.4, 0.8));
+      if (nextBird) {
+        const call = Math.random() < 0.6 ? "trill" : "whistle";
+        if (place === "highlands")
+          playWildlife(Math.random() < 0.36 ? "coo" : call, rand(0.25, 0.48));
+        else playWildlife(call, rand(0.4, 0.8));
+      }
       nextBird = now + birdEvery * rand(0.5, 1.5);
     }
 

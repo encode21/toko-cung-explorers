@@ -1,3 +1,4 @@
+import { parkingCamera } from "../touring/parking";
 import { panoramaCamera, usePanorama } from "../touring/panorama";
 import { bowlingCamera } from "../entertainment/bowling";
 import { BARISTA, BELT_SPEED, escalatorAt, inMall, LEVEL, MALL, SLOPE } from "../mall/layout";
@@ -706,6 +707,15 @@ export function Player() {
     inCabin = false,
   ) {
     const photo = usePhoto.getState();
+    if (useHud.getState().parkingPhoto) {
+      if (!parkingCamera(camera, p.x, p.z, photo.yaw, photo.pitch, photo.zoom)) {
+        useHud.getState().setSheet(null);
+        return;
+      }
+      if (visual.current) visual.current.visible = true;
+      if (!photo.ready) usePhoto.setState({ ready: true });
+      return;
+    }
     const v = scratch.current;
     if (visual.current) visual.current.visible = photo.mode === "selfie";
     photoCameraPose(
@@ -1102,6 +1112,7 @@ export function Player() {
       useHud.getState().sheet === "camera" &&
       !useHud.getState().principalPanel &&
       !gameUiBlocked(1) &&
+      !useHud.getState().parkingPhoto &&
       !usePhoto.getState().preview &&
       !usePhoto.getState().busy;
     // DEV/world teleports must move the rigidbody — zustand playerPos alone is display sync.
@@ -1787,7 +1798,8 @@ export function Player() {
       }
       // Keep a current chase pose for an immediate cut back. Never sweep or shake
       // the driver's eyes through the windscreen, even during a collision.
-      if (drives && useHud.getState().sheet === "camera") useHud.getState().setSheet(null);
+      if (drives && useHud.getState().sheet === "camera" && (!useHud.getState().parkingPhoto || cabin))
+        useHud.getState().setSheet(null);
       if (cabin && ridingVehicle && camera instanceof THREE.PerspectiveCamera) {
         boardingCamera.reset();
         impactCamera.at = -Infinity;
@@ -1926,7 +1938,8 @@ export function Player() {
       }
       if (ridingVehicle && useHud.getState().sheet === "camera") {
         const side = passengerCameraSide(ridingVehicle, playerId);
-        if (side && seat) {
+        if (useHud.getState().parkingPhoto) aimPhoto(t as RidePose, 0);
+        else if (side && seat) {
           const inCabin = hasCabin(ridingVehicle.model) && !standsInJeep(ridingVehicle, seat.seat);
           aimPhoto(anchor, anchor.ry, side, ridingVehicle.id, inCabin);
         } else useHud.getState().setSheet(null);

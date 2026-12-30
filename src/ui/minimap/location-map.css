@@ -360,6 +360,30 @@
 .gang-map.is-overview .gang-map-house[data-selected="true"] .world-map-disc {
   background: #ed782d;
 }
+.touring-start {
+  position: absolute;
+  bottom: max(14px, env(safe-area-inset-bottom));
+  left: max(14px, env(safe-area-inset-left));
+  z-index: 5;
+}
+.touring-start .game-button {
+  background: #eb792d;
+  color: #fff;
+  font-size: 15px;
+  font-weight: 800;
+  border: 2px solid #fff8ed;
+  border-radius: 14px;
+  min-height: 44px;
+  box-shadow: 0 3px 0 #91522d66;
+}
+.touring-map[data-legend-open="true"] + .touring-start {
+  display: none;
+}
+.touring-map .airport-info svg {
+  display: inline;
+  vertical-align: middle;
+  color: #a9481f;
+}
 .airport-map .region-map-stage {
   background: #adc66f;
 }

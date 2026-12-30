@@ -68,6 +68,7 @@ const compiled = ts.transpileModule(
 // Run the production frame callback with a stub scene or the real Rapier road colliders.
 function setup(inside, world = { castShape: () => null, intersectionWithShape: () => null }) {
   const useGang = create(() => ({ inside }));
+  const useHud = create(() => ({ sheet: null, parkingPhoto: false }));
   const useLoader = create(() => ({ loader: null }));
   let engineOn = true;
   const useVehicleInput = create(() => ({
@@ -202,6 +203,7 @@ function setup(inside, world = { castShape: () => null, intersectionWithShape: (
     cancelVehicleBoost: () => useVehicleInput.setState({ boostVehicleId: null, boostUntil: 0 }),
     useGang,
     useLoader,
+    useHud,
     useVehicleInput,
     connectionId: "me",
     performance: { now: () => 0 },
@@ -248,6 +250,7 @@ function setup(inside, world = { castShape: () => null, intersectionWithShape: (
     },
     useGang,
     useLoader,
+    useHud,
     useVehicleInput,
     cross: (pose) => {
       crossing = pose;
@@ -388,6 +391,25 @@ test("vehicle lights follow the seated driver, independently of passengers and o
     assert.equal(lights(), false, "reserved");
     v.occupants = [{ ...driver, transition: { phase: "seated" } }];
     assert.equal(lights(), true, "driver returns");
+    scene.unmount();
+  }
+});
+
+test("parking panorama holds the driver for a picture and releases on close", () => {
+  for (const kind of ["sedan", "motorcycle"]) {
+    const s = setup(null);
+    const [x, y, z] = tour.paths.main[316];
+    const v = { ...driver({ x: x + 9, y, z: z + 9, yaw: 0, speed: 0 }, kind), personal: true };
+    const scene = s.mount(v);
+    s.useHud.setState({ sheet: "camera", parkingPhoto: true });
+    s.useVehicleInput.setState({ throttle: 1, steer: 0.6 });
+    for (let i = 0; i < 25; i++) scene.frame();
+    const pose = () => s.renderedVehicles.get(v.id);
+    assert.equal(pose().speed, 0);
+    assert.equal(pose().z, v.pose.z);
+    s.useHud.setState({ sheet: null, parkingPhoto: false });
+    for (let i = 0; i < 15; i++) scene.frame();
+    assert.ok(pose().speed > 0);
     scene.unmount();
   }
 });

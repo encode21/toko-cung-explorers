@@ -85,3 +85,37 @@ test("each place has its own recording, and only city places hear the city", () 
   assert(birdIntervalMs({ ...base, place: "bromo" }) < Infinity);
   assert.equal(ambienceLevels({ ...base, hour: 23, place: "bromo" }).cricketGain, 1);
 });
+
+test("touring meadows have no city horns, birds at dawn and crickets after dark", async () => {
+  const { paths, touringAmbience } = await import("../src/game/touring/model.ts");
+  for (const [route, i] of [
+    ["main", 369],
+    ["main", 1040],
+    ["main", 1214],
+    ["high", 706],
+    ["pakis", 63],
+    ["coast", 490],
+  ]) {
+    const [x, , z] = paths[route][i];
+    const place = touringAmbience(x, z);
+    assert.equal(place, route === "coast" ? "coast" : "highlands");
+    assert.equal(PLACE_SOUND[place].city, 0);
+    assert.equal(ambienceLevels({ ...base, place }).trafficGain, 0);
+  }
+  for (const [x, z] of [
+    [-158, 840],
+    [-6680, 2180],
+    [-8500, 2300],
+  ])
+    assert.equal(touringAmbience(x, z), undefined);
+  const hills = { ...base, place: "highlands" };
+  assert(ambienceLevels(hills).windGain > 0);
+  assert(ambienceLevels({ ...hills, hour: 7 }).birdsGain > ambienceLevels(hills).birdsGain);
+  assert(birdIntervalMs(hills) < Infinity);
+  for (const conditions of [{ rain: 0.88 }, { hour: 21 }, { indoor: true }]) {
+    const quiet = { ...hills, ...conditions };
+    assert.equal(ambienceLevels(quiet).birdsGain, 0);
+    assert.equal(birdIntervalMs(quiet), Infinity);
+  }
+  assert.equal(ambienceLevels({ ...hills, hour: 21 }).cricketGain, 1);
+});

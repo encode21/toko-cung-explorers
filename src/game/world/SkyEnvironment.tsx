@@ -3,24 +3,10 @@ import { useFrame } from "@react-three/fiber";
 import { useEffect, useMemo } from "react";
 import * as THREE from "three";
 import { LOW_QUALITY } from "@/game/engine/quality";
-import { stormLight, windTime } from "../time/atmosphere";
+import { highland, morning, stormLight, windTime } from "../time/atmosphere";
 import { rainLevel, sceneLighting as light } from "@/game/time/lighting";
 
-// One repeatable noise tile shared by all cloud layers. Project onto a high
-// horizontal plane so the clouds recede towards the horizon as the camera turns.
-function cloudNoise() {
-  const pixels = new Uint8Array(256 * 256);
-  let seed = 431;
-  for (let i = 0; i < pixels.length; i++) {
-    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
-    pixels[i] = seed >>> 24;
-  }
-  const map = new THREE.DataTexture(pixels, 256, 256, THREE.RedFormat);
-  map.wrapS = map.wrapT = THREE.RepeatWrapping;
-  map.magFilter = map.minFilter = THREE.LinearFilter;
-  map.needsUpdate = true;
-  return map;
-}
+import { cloudNoise } from "../time/cloud-noise";
 
 export function SkyEnvironment() {
   const noise = useMemo(cloudNoise, []);
@@ -46,6 +32,8 @@ export function SkyEnvironment() {
               Math.sqrt(1 - (1.9 / 175) ** 2),
             ),
           },
+          highland,
+          morning,
           rain: rainLevel,
           drift: { value: 0 },
           noiseMap: { value: noise },
@@ -62,7 +50,7 @@ export function SkyEnvironment() {
           uniform vec3 horizonColor,topColor,cloudColor,sunColor,moonColor,sunDirection;
           uniform vec2 visibility,discCos;
           uniform sampler2D noiseMap;
-          uniform float drift, rain, flash;
+          uniform float drift, rain, flash, highland, morning;
           float coverage(vec2 p){
             float v=0., weight=.52;
             for(int i=0;i<${LOW_QUALITY ? 3 : 5};i++){
@@ -111,13 +99,57 @@ export function SkyEnvironment() {
               }
               sky+=flash*vec3(.18,.24,.37)*alpha*max(0.,dot(dir,vec3(.6,.7,-.38)));
             }
+            // Two ridgelines beyond the streamed foothills. Sky-space azimuth
+            // keeps their silhouettes fixed while the camera orbits the convoy.
+            float exposed=1.;
+            vec2 profile=vec2(1.);
+            if(highland>0.){
+              float glow=lowSun*(.46*pow(sun,6.)+1.7*pow(sun,60.)+2.1*pow(sun,520.));
+              vec3 haze=mix(horizonColor,vec3(1.,.86,.66),lowSun*.46)+glow*sunColor;
+              sky+=glow*sunColor;
+              if(dir.y<.52){
+                for(int i=0;i<2;i++){
+                  vec2 q=mix(dir.xz,normalize(dir.xz),morning)*(5.+float(i)*3.)+float(i)*27.;
+                  float mountain=coverage(q);
+                  float ridge=.052+.34*mountain-float(i)*.108;
+                  float dawnRidge=.068+.395*mountain-.078*float(i)-.114*pow(sun,18.);
+                  ridge=mix(ridge,dawnRidge,morning);
+                  float edge=smoothstep(ridge-.005,ridge+.002,dir.y);
+                  profile[i]=edge;
+                  float density=smoothstep(.02,.19,h);
+                  vec3 blue=mix(haze,topColor*vec3(.42,.58,.61),density*(.54+.28*float(i)));
+                  blue+=sunColor*glow*.23;
+                  sky=mix(sky,blue,highland*(1.-edge)*(1.-rain*.76));
+                  exposed*=mix(1.,edge,highland);
+                }
+                sky=mix(sky,haze,highland*exp(-h*12.));
+              }
+            }
             gl_FragColor=vec4(sky,1.);
             #include <tonemapping_fragment>
+            gl_FragColor.rgb=mix(gl_FragColor.rgb,horizonColor,highland*(1.-smoothstep(.0,.15,h))*(1.-pow(sun,10.)));
+            // Roll off the halo before the disc so only its core can reach white.
+            if(morning>0.) {
+              float halo=pow(sun,4.)*.34+pow(sun,21.)*.54+pow(sun,154.)*.44;
+              vec3 air=mix(topColor,vec3(1.,.87,.68),clamp(halo,0.,1.));
+              vec3 lit=mix(gl_FragColor.rgb,air,.64*smoothstep(.03,.36,h));
+              lit=mix(horizonColor,lit,smoothstep(-.03,.115,h));
+              lit=min(lit,vec3(.9,.84,.75)+vec3(.065,.111,.18)*pow(sun,70.));
+              // Pale blue back ridge, darker foothills. Dissolve the bases
+              // into the same horizon used by the scene fog.
+              vec3 farRidge=mix(vec3(.42,.54,.62),vec3(.84,.79,.72),pow(sun,7.));
+              vec3 nearRidge=mix(vec3(.23,.36,.42),vec3(.77,.69,.6),pow(sun,11.));
+              vec3 base=mix(horizonColor,vec3(.99,.914,.813),pow(sun,5.));
+              lit=mix(lit,mix(base,farRidge,smoothstep(.012,.305,h)),1.-profile.x);
+              lit=mix(lit,mix(base,nearRidge,smoothstep(.014,.265,h)),1.-profile.y);
+              gl_FragColor.rgb=mix(gl_FragColor.rgb,lit,morning);
+            }
             // Keep both discs in the opaque sky pass. Even a ridge kilometres away
             // must cover the disc and its glow wherever it interrupts the horizon.
             float edge=max(.5*fwidth(alignment),1.e-7);
-            vec2 discs=smoothstep(discCos-edge,discCos+edge,vec2(alignment,-alignment))*visibility;
-            gl_FragColor.rgb=mix(gl_FragColor.rgb,sunColor,discs.x);
+            vec2 halo=discCos-vec2(.00084*lowSun,0.);
+            vec2 discs=smoothstep(halo-edge,halo+edge,vec2(alignment,-alignment))*visibility*exposed;
+            gl_FragColor.rgb=mix(gl_FragColor.rgb,mix(sunColor,vec3(1.,1.,.986),smoothstep(0.,.46,lowSun)),discs.x);
             gl_FragColor.rgb=mix(gl_FragColor.rgb,moonColor,discs.y);
             #include <colorspace_fragment>
           }`,

@@ -1,4 +1,5 @@
 /** @jsxImportSource @/game/jsx */
+import { touringLight } from "../touring/atmosphere";
 import { UnderwaterView } from "../swimming/UnderwaterView";
 import { inMall } from "@/game/mall/layout";
 import { BOWLING, hallAt } from "@/game/entertainment/layout";
@@ -32,6 +33,7 @@ import {
   windTime,
   sunVeil,
   moonlight,
+  morning,
 } from "./atmosphere";
 import { currentWeather } from "@/game/weather/store";
 
@@ -93,6 +95,7 @@ export function SceneEnvironment({
     const rain = exterior ? currentWeather().rain : 0;
     const minutes = useSceneTime.getState().minutes;
     updateSceneLighting(minutes, rain);
+    const highlandMist = touringLight(exterior && area === "kota", ...player, rain);
     if ((area === "mandalika" || area === "seribu") && minutes > 900) {
       const dusk = Math.max(0, 1 - Math.abs(light.direction.y - 0.1) * 4) * light.sunVisibility;
       light.horizon.lerp(coastSunset, 0.31 * dusk);
@@ -134,9 +137,13 @@ export function SceneEnvironment({
     sun.current.intensity = light.intensity * (low ? 1.02 : 1.15) * cloudShade;
     // Keep skylight cool on shaded faces and bounce warmer light up from the ground.
     hemisphere.current.color.copy(light.horizon).lerp(dayFill, 0.48).lerp(nightFillColor, night);
+    hemisphere.current.color.lerp(dayFill, 0.76 * morning.value);
     hemisphere.current.groundColor.copy(groundDay).lerp(groundNight, night);
     hemisphere.current.intensity =
-      light.hemisphere * (low ? 1.22 : 1) + night * 0.23 + rain * 0.23 + stormLight.value * 0.36;
+      (light.hemisphere + 0.19 * morning.value) * (low ? 1.22 : 1) +
+      night * 0.23 +
+      rain * 0.23 +
+      stormLight.value * 0.36;
     ambient.current.color.copy(hemisphere.current.color);
     ambient.current.intensity = light.ambient + night * 0.15;
     if (!exterior) {
@@ -189,7 +196,7 @@ export function SceneEnvironment({
     const mist =
       exterior && (area === "gunung" || area === "gang")
         ? (area === "gunung" ? 0.24 : 0.12) * Math.max(night, 1 - sunStrength) * (1 - rain)
-        : 0;
+        : highlandMist;
     sky.addScalar(stormLight.value * 0.065);
     // The Rumah paints its own dark surround; don't repaint it with the sky.
     const home = isHomeRoom(player[0], player[2]);
@@ -200,6 +207,8 @@ export function SceneEnvironment({
           // Pull distant silhouettes into the haze without changing the camera or culling.
           scene.fog.near = view.fogNear * (exterior ? 0.5 - 0.32 * rain - mist : 1);
           scene.fog.far = view.fogFar * (1 - 0.44 * rain - mist);
+          scene.fog.near += view.fogNear * 0.28 * morning.value;
+          scene.fog.far += view.fogFar * 0.075 * morning.value;
         }
       }
       if (scene.background instanceof Color) scene.background.copy(sky);
@@ -208,7 +217,7 @@ export function SceneEnvironment({
       gl.domElement.style.backgroundColor = sky.getStyle();
     }
     scene.environmentIntensity = stableLighting && low ? 0 : exterior ? 0.42 - night * 0.3 : 0.54;
-    gl.toneMappingExposure = 1 + adaptation.current;
+    gl.toneMappingExposure = 1 + adaptation.current - 0.045 * morning.value;
   }, -2);
   return (
     <group name="SceneTimeLighting">

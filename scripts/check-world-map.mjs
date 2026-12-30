@@ -36,7 +36,7 @@ const mocks = {
   "@/net/channel-store": { connectionId: "self", useChannels: store(() => ({ lease: null })) },
   "@/services/world/client": { worldRequest: async () => ({}) },
   "react/jsx-runtime": jsx,
-  "@/game/social/community": { useCommunity: store(() => ({ ride: null })) },
+  "@/game/social/community": { useCommunity: store(() => ({ ride: null, inbox: {} })) },
   "@/game/mobility/store": { useMobility: store(() => ({ vehicles: [] })) },
   "@/game/missions/runtime": { missionInteraction: () => null },
   "@/game/missions/store": { useMissions: store(() => ({ session: { active: null } })) },
@@ -453,7 +453,7 @@ tree = renderLocations();
 const destinations = tree.filter((n) => n.props?.["data-world-location"]);
 assert.deepEqual(
   destinations.map((n) => n.props["data-world-location"]),
-  ["city", "kampung", "mountain", "bromo", "seribu", "mandalika", "bandara"],
+  ["city", "kampung", "mountain", "touring", "bromo", "seribu", "mandalika", "bandara"],
 );
 assert(
   tree.some((n) => n.type === WorldMap),
@@ -465,6 +465,7 @@ assert.deepEqual(updates, [
   [0, "city"],
   [0, "kampung"],
   [0, "mountain"],
+  [0, "touring"],
   [0, "bromo"],
   [0, "seribu"],
   [0, "mandalika"],
@@ -489,6 +490,15 @@ const unavailable = tree.find((n) => n.props?.className === "location-map-helipa
 assert.equal(unavailable.props.disabled, true);
 unavailable.props.onClick();
 assert.deepEqual(calls, [], "World guidance respects an active Principal run");
+reset();
+const touring = renderLocations("touring");
+const startTour = touring.find((n) => n.props?.className === "touring-start").props.children;
+assert(startTour);
+startTour.props.onClick();
+assert.deepEqual(calls, [
+  ["waypoint", "venue-touring"],
+  ["sheet", null],
+]);
 reset();
 const dock = load("src/game/mandalika/model.ts").MANDALIKA_DOCK;
 const circuitPreview = renderLocations("mandalika");
@@ -545,7 +555,7 @@ const cityCurrent = tree.find((n) => n.props?.["data-world-location"] === "city"
 assert(kampungCurrent.props["aria-current"] === "location", "Kampung is marked as current");
 assert(!cityCurrent.props["aria-current"], "City is not marked inside Kampung");
 console.log(
-  "PASS: seven world regions, local details, guidance, explicit spawn locations and no automatic teleport",
+  "PASS: eight world regions, local details, guidance, explicit spawn locations and no automatic teleport",
 );
 
 reset("map-store");
@@ -573,6 +583,7 @@ assert.deepEqual(street.project(6018, 3034), [street.px(18), street.py(34)]);
 const areas = [
   ["city", 100, 80],
   ["mountain", 1040, 157],
+  ["touring", -2020, 8354],
   ["bromo", -6600, -1755],
   ["mandalika", -4610, 5673],
   [1, 6000, 3051],

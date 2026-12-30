@@ -3,20 +3,23 @@ import { Text, useGLTF } from "@react-three/drei";
 import { useFrame } from "@react-three/fiber";
 import { CuboidCollider, RigidBody } from "@react-three/rapier";
 import { Suspense, useMemo, useRef } from "react";
-import type { Group } from "three";
+import { MeshStandardMaterial, type Group } from "three";
 import { LodAvatar } from "../npc/LodAvatar";
 import { OutdoorBatch, type OutdoorPart } from "../world/OutdoorBatch";
-import { BoulevardTrees } from "../world/BoulevardTrees";
+import { MountainNatureBatch } from "../mountain/MountainNatureBatch";
+import { BoulevardTrees, useShrub } from "../world/BoulevardTrees";
+import { LampGlow } from "../world/RoadsideProps";
+import { fadeShadow } from "./atmosphere";
 import { restAreas, type Point } from "./model";
 
-function Sign({ name, p }: { name: string; p: Point }) {
+function Sign({ name, p, width = 10 }: { name: string; p: Point; width?: number }) {
   return (
     <Suspense fallback={null}>
       <Text
         position={p}
         rotation-y={Math.PI}
-        fontSize={0.62}
-        maxWidth={10}
+        fontSize={Math.min(0.62, (width * 1.64) / name.length)}
+        maxWidth={width}
         color="#fff5db"
         outlineWidth={0.03}
         outlineColor="#22322b"
@@ -36,12 +39,137 @@ function Saung() {
     />
   );
 }
-function Platform({ p, w, d, color }: { p: Point; w: number; d: number; color: string }) {
+const pavers = new MeshStandardMaterial({ color: "#756f61", roughness: 0.85 });
+pavers.onBeforeCompile = (shader) => {
+  fadeShadow(shader);
+  shader.vertexShader =
+    "varying vec2 paving;\n" +
+    shader.vertexShader.replace(
+      "#include <begin_vertex>",
+      "#include <begin_vertex>\npaving=position.xz;",
+    );
+  shader.fragmentShader =
+    "varying vec2 paving;\n" +
+    shader.fragmentShader.replace(
+      "#include <color_fragment>",
+      `
+    #include <color_fragment>
+    vec2 p=paving*vec2(2.4,4.8);
+    p.x+=mod(floor(p.y),2.)*.5;
+    vec2 edge=abs(fract(p)-.5);
+    float seams=smoothstep(.44,.5,max(edge.x,edge.y))*(1.-smoothstep(.17,.7,length(fwidth(p))));
+    float stone=fract(sin(dot(floor(p),vec2(13.71,72.19)))*2517.3);
+    float shelter=1.-smoothstep(1.3,3.5,length((paving-vec2(5.,0.))*vec2(1.,.78)));
+    float verge=smoothstep(7.,11.,paving.x)+smoothstep(17.,20.,abs(paving.y));
+    diffuseColor.rgb*=mix(vec3(1.),vec3(.54,.6,.39),verge*.68)* (1.-.43*shelter);
+    diffuseColor.rgb*=.88+.24*stone-.22*seams+.06*sin(paving.x*.4+paving.y);
+  `,
+    );
+};
+const timber: OutdoorPart[] = [],
+  border: OutdoorPart[] = [],
+  blossoms: OutdoorPart[] = [];
+const canopy: OutdoorPart[] = [
+  { p: [28.5, -0.38, 12.5], s: [1.18, 1.56, 1.16], ry: 0.6, color: "#8e9957" },
+  { p: [29.2, -0.4, 17.6], s: [0.78, 0.92, 0.73], ry: 2.3, color: "#718b48" },
+  { p: [23, -0.34, -21.4], s: [1.11, 1.26, 1.33], ry: 3.6, color: "#829448" },
+  { p: [28.4, -0.34, -8], s: [0.98, 1.1, 0.86], ry: 1.6, color: "#779250" },
+];
+// Irregular clumps of hydrangeas in front of the rail and around the shelter.
+function flowers(x: number, z: number, n: number) {
+  for (let i = 0; i < n; i++) {
+    const a = i * 2.4,
+      r = Math.sqrt(i / n),
+      h = 0.6 + 0.22 * Math.cos(i + z);
+    const u = x + Math.sin(a) * r,
+      v = z + Math.cos(a) * r * 1.62;
+    border.push({
+      p: [u, h * 0.38, v],
+      s: [1.04, h * 1.35, 1.09],
+      ry: a,
+      color: i % 2 ? "#526b30" : "#77903c",
+    });
+    for (let j = 0; j < 3; j++)
+      blossoms.push({
+        p: [u + 0.26 * Math.sin(j * 2 + a), h + 0.04, v + 0.26 * Math.cos(j * 2 + a)],
+        s: [0.27, 0.23, 0.29],
+        ry: j,
+        color: i % 5 === 0 ? "#fff0c8" : z > 0 ? "#f58477" : "#ba9cdc",
+      });
+  }
+}
+flowers(20.2, -4.1, 11);
+flowers(22.3, 3.3, 7);
+flowers(25.8, -11.7, 12);
+flowers(25.2, 6, 9);
+flowers(25.5, 17.7, 10);
+for (let i = -6; i <= 6; i++) {
+  timber.push({ p: [26.7, 0.33, 3 * i], s: [0.18, 1.3, 0.18], color: "#64402d" });
+  if (i < 6)
+    for (const y of [0.4, 0.87])
+      timber.push({ p: [26.7, y, 3 * i + 1.5], s: [0.14, 0.13, 3.1], color: "#926e48" });
+}
+for (const side of [-1, 1]) {
+  for (let i = 0; i < 4; i++) {
+    const z = side * (6 + 4 * i);
+    timber.push({ p: [18.7, 0.1, z], s: [0.24, 0.22, 2.45], color: "#d7c6a1" });
+  }
+  for (const z of [side * 9, side * 15]) {
+    for (const x of [23.32, 23.53, 23.74])
+      timber.push({ p: [x, 0.52, z], s: [0.18, 0.1, 2.6], color: "#ae7247" });
+    for (const k of [-1, 1])
+      timber.push({ p: [23.5, 0.24, z + k * 0.9], s: [0.44, 0.5, 0.2], color: "#665648" });
+  }
+  for (let i = 0; i < 46; i++) {
+    const k = 1.56 + 0.54 * Math.cos(i * 4.6) + 0.54 * Math.sin(i * 0.63 + side);
+    const p: Point =
+      i < 24
+        ? [28 + Math.cos(i * 2.41), 0.29, side * i * 0.86]
+        : [11 + (i - 24) * 0.75, 0.24, side * (20.7 + Math.cos(i))];
+    border.push({ p, s: [2.85, k, 2.9], ry: i, color: i % 3 ? "#788835" : "#4d652e" });
+  }
+}
+const lanterns = [
+  [24.8, 1.62, -11.7],
+  [19, 2.23, 2.4],
+  [25.2, 1.62, 11.7],
+] as const;
+for (const [x, y, z] of lanterns) {
+  timber.push(
+    { p: [x, y / 2 - 0.09, z], s: [0.14, y - 0.18, 0.14], color: "#634531" },
+    { p: [x, y + 0.22, z], s: [0.51, 0.09, 0.51], color: "#363b31" },
+    { p: [x, y - 0.2, z], s: [0.38, 0.09, 0.38], color: "#564936" },
+  );
+}
+function Garden() {
+  const { geometry, map } = useShrub();
+  return (
+    <>
+      <OutdoorBatch items={timber} />
+      <OutdoorBatch items={blossoms} shape="foliage" shadows={false} />
+      <BoulevardTrees items={canopy} roadside={false} distance={170} />
+      <MountainNatureBatch
+        items={border}
+        geometry={geometry}
+        leafMap={map}
+        name="ParkingGarden"
+        skyExposure={0.68}
+        shadows
+        wind
+      />
+    </>
+  );
+}
+function Platform({ p, w, d, color }: { p: Point; w: number; d: number; color?: string }) {
   return (
     <>
       <mesh position={p} receiveShadow>
         <boxGeometry args={[w, 0.16, d]} />
-        <meshStandardMaterial color={color} />
+        {color ? (
+          <meshStandardMaterial color={color} />
+        ) : (
+          <primitive object={pavers} attach="material" />
+        )}
       </mesh>
       <RigidBody type="fixed" colliders={false} userData={{ rampDeck: true }}>
         <CuboidCollider position={p} args={[w / 2, 0.08, d / 2]} />
@@ -59,24 +187,47 @@ function Box({ p, s, color }: { p: Point; s: Point; color: string }) {
 }
 export function RestStop({ stop }: { stop: (typeof restAreas)[number] }) {
   const [x, y, z] = stop.center;
+  // LampGlow also indexes the ground pools for nearby vehicles in world space.
+  const lights = useMemo(() => {
+    const c = Math.cos(stop.yaw),
+      s = Math.sin(stop.yaw);
+    const heads: OutdoorPart[] = [],
+      pools: OutdoorPart[] = [];
+    for (const [u, h, v] of lanterns) {
+      const a = x + u * c + v * s,
+        b = z - u * s + v * c;
+      heads.push({ p: [a, y + h, b], s: [0.29, 0.34, 0.29], ry: stop.yaw, color: "#ffe2ac" });
+      pools.push({ p: [a, y + 0.016, b], s: [8, 1, 8], color: "#d4bb9c" });
+    }
+    return { heads, pools };
+  }, [x, y, z, stop.yaw]);
   return (
-    <group position={[x, y, z]} rotation-y={stop.yaw}>
-      <Platform p={[16, -0.089, 0]} w={22} d={39} color="#8b8577" />
-      {[-16, -12, -8, 8, 12, 16].map((a) => (
-        <Box key={a} p={[15, 0.006, a]} s={[6, 0.02, 0.12]} color="#e3e1c9" />
-      ))}
-      <Suspense fallback={null}>
-        <Saung />
-      </Suspense>
-      <group position={[20, 0, -3.3]} rotation-y={0.67}>
-        <Box p={[0, 1.74, 0]} s={[7, 1.3, 0.24]} color="#235344" />
-        <Sign name={stop.label} p={[0, 1.75, -0.15]} />
+    <>
+      <LampGlow {...lights} />
+      <group position={[x, y, z]} rotation-y={stop.yaw}>
+        <Platform p={[16, -0.089, 0]} w={22} d={39} />
+        <Garden />
+        {[-16, -12, -8, 8, 12, 16].map((a) => (
+          <Box key={a} p={[15, 0.006, a]} s={[6, 0.02, 0.12]} color="#e3e1c9" />
+        ))}
+        <Suspense fallback={null}>
+          <Saung />
+        </Suspense>
+        <group position={[20, 0, -3.3]} rotation-y={0.67}>
+          <RigidBody type="fixed" colliders="cuboid">
+            {[-1.94, 1.94].map((x) => (
+              <Box key={x} p={[x, 0.93, 0]} s={[0.17, 1.86, 0.16]} color="#7c5235" />
+            ))}
+            <Box p={[0, 1.5, 0]} s={[4.85, 1, 0.21]} color="#285148" />
+          </RigidBody>
+          <Box p={[0, 2, 0]} s={[5.16, 0.13, 0.43]} color="#bd8752" />
+          <Sign name={stop.label} width={4.48} p={[0, 1.5, -0.13]} />
+        </group>
+        <RigidBody type="fixed" colliders="cuboid">
+          <Box p={[21, 0.22, 0]} s={[0.56, 0.44, 3.2]} color="#7c5235" />
+        </RigidBody>
       </group>
-      <RigidBody type="fixed" colliders="cuboid">
-        <Box p={[21, 0.22, 0]} s={[0.56, 0.44, 3.2]} color="#7c5235" />
-        <Box p={[20, 1, -3.3]} s={[0.21, 2, 0.21]} color="#67482d" />
-      </RigidBody>
-    </group>
+    </>
   );
 }
 
@@ -128,15 +279,6 @@ function block(
   solid = false,
 ) {
   (solid ? walls : facades).push({ p: [x, 370 + y, z], s: [w, h, d], color });
-}
-for (let i = 0; i < 8; i++) {
-  const x = -6750 + i * 20,
-    h = i % 3 === 0 ? 10 : 7;
-  block(x, h / 2, 2222, 19, h, 13, ["#c69a77", "#ebe1cb", "#a7b6ad"][i % 3]!, true);
-  block(x, 4, 2215, 19, 0.32, 2, "#6a4031");
-  block(x, 2, 2215.4, 14, 2.9, 0.2, "#395454");
-  for (const dx of [-6, 0, 6]) block(x + dx, 5.7, 2215.28, 3.7, 1.66, 0.16, "#415457");
-  block(x, h + 0.23, 2222, 19.7, 0.5, 14, "#934e37");
 }
 for (let i = 0; i < 15; i++) {
   const x = -6750 + i * 10;
@@ -191,6 +333,9 @@ export function Malang() {
       <Platform p={[-6680, 369.91, 2180]} w={172} d={116} color="#97928a" />
       <OutdoorBatch items={facades} />
       <RigidBody type="fixed" colliders={false}>
+        {shops.map((name, i) => (
+          <CuboidCollider key={name} position={[-6750 + i * 20, 374, 2222]} args={[9.4, 4, 6.5]} />
+        ))}
         {walls.map(({ p, s }, i) => (
           <CuboidCollider key={i} position={p} args={[s[0] / 2, s[1] / 2, s[2] / 2]} />
         ))}

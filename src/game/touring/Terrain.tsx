@@ -4,10 +4,13 @@ import { memo, useMemo, useEffect } from "react";
 import * as T from "three";
 import { MountainNatureBatch } from "../mountain/MountainNatureBatch";
 import type { useShrub } from "../world/BoulevardTrees";
-import { biome, nearest, paths, segments, plaza, atStop, nearJunction } from "./model";
+import { biome, nearest, paths, segments, restAreas, plaza, atStop, nearJunction } from "./model";
 import { conifer } from "../world/conifer";
 import type { OutdoorPart } from "../world/OutdoorBatch";
-import { landUse } from "./estate";
+import { ridgeFog } from "../time/atmosphere";
+import { fadeShadow } from "./atmosphere";
+import { landUse, hamlets } from "./estate";
+import { coverAt, farmland, riseAt, seaDistance, shoreX, shoreZ } from "./regions";
 import { teaMaterial, terraceTea } from "./tea";
 import relief from "./relief.json";
 
@@ -15,8 +18,6 @@ const clamp = (t: number) => Math.max(0, Math.min(1, t));
 const mix = (a: number, b: number, t: number) => a + (b - a) * clamp(t);
 const smooth = (t: number) => clamp(t) ** 2 * (3 - 2 * clamp(t));
 const anchors = segments.filter((s) => s.i % 5 === 0);
-export const shoreX = 78,
-  shoreZ = -168;
 function inLake(x: number, z: number) {
   if (x < -1985 || x > -1380 || z < 7970 || z > 8700) return false;
   let inside = false;
@@ -47,13 +48,22 @@ export function reliefAt(x: number, z: number, base: number) {
 }
 
 function tile(cx: number, cz: number) {
+  const stops = restAreas.filter(
+    ({ id, center: [x, , z] }) =>
+      id !== "gbk" && id !== "malang" && Math.abs(cx - x) < 112 && Math.abs(cz - z) < 112,
+  );
+  const homes = hamlets
+    .filter(([x, z]) => Math.abs(x! - cx) < 69 && Math.abs(z! - cz) < 69)
+    .map(([x, z, i]) => ({ x: x!, z: z!, y: reliefAt(x!, z!, paths.main[i!]![1]) }));
   const nearby = anchors.filter(({ a: [x, , z] }) => Math.hypot(x - cx, z - cz) < 830);
   const land = new T.PlaneGeometry(96, 96, 24, 24).rotateX(-Math.PI / 2).translate(cx, 0, cz);
   const p = land.getAttribute("position"),
     colors: number[] = [];
   const c = new T.Color();
-  const shadeTrees: OutdoorPart[] = [];
+  const shadeTrees: OutdoorPart[] = [],
+    scrub: OutdoorPart[] = [];
   const cover = new Float32Array(p.count);
+  const beds = new Float32Array(p.count);
   for (let i = 0; i < p.count; i++) {
     const x = p.getX(i),
       z = p.getZ(i);
@@ -89,14 +99,31 @@ function tile(cx: number, cz: number) {
     const verge = h - 0.26 + Math.max(0, d - 8.8) * slope;
     const hill = reliefAt(x, z, sum / weight + (village ? 16 : 48) * (1 + foothills));
     let y = mix(verge, coast ? 18 : hill, smooth((d - 33) / 105));
+    const signed = side ? d : -d;
+    const mapped = coverAt(s, signed);
+    const farm = farmland(s, signed);
+    const high = s.route === "high";
+    const orchard = high && s.i > 610 && s.i < 742 && side;
+    if (coast) {
+      const beach = seaDistance(s.i);
+      const cut = smooth((d - 10) / (beach - 10));
+      const sand = 28 + (beach - d) * 0.12;
+      y = mix(h - 0.26, sand, cut) + 0.38 * waves * cut;
+    } else if (high || style === "coast" || (s.route === "pakis" && x > -7400)) {
+      const dem = riseAt(s, signed);
+      const delta = orchard ? -Math.min(27, d * 0.19) + dem * 0.25 : dem;
+      const base = sum / weight + delta + (high ? 17 : 8) * foothills;
+      y = mix(verge, base, smooth((d - 26) / 92));
+    } else if (farm) {
+      y = mix(verge, sum / weight + 5 + 18 * foothills, smooth((d - 26) / 82));
+    }
+    let shadeChance = 0;
     if (style === "tea") {
       // Ease the roadside bank into the surveyed hills beyond the first rows.
-      const use = landUse(x, z);
+      const use =
+        s.i < 600 ? landUse(x, z) : mapped === 5 ? 2 : mapped === 2 ? 3 : mapped === 4 ? 1 : 0;
       const end = s.i < 600 ? Math.min(s.i - 285, 526 - s.i) : Math.min(s.i - 969, 1150 - s.i);
-      const clearing = smooth(
-        (Math.hypot(x - paths.main[316]![0], z - paths.main[316]![2]) - 34) / 14,
-      );
-      const edge = smooth((d - 9) / 6) * smooth((235 - d) / 73) * smooth(end / 8) * clearing;
+      const edge = smooth((d - 9) / 6) * smooth((235 - d) / 73) * smooth(end / 8);
       const orchard = use === 1 || d < 74 || s.i > 960;
       // Footpaths divide the garden into plots even between mapped tracks.
       const trail = Math.abs(
@@ -110,58 +137,224 @@ function tile(cx: number, cz: number) {
       const field = hillside + (2.4 * foothills + 1.3 * waves) * smooth((d - 20) / 38);
       const bank = mix(h, hillside, smooth((d - 10) / 22)) - 0.26 + (d - 9) * (side ? -0.12 : 0.2);
       y = mix(y, mix(bank, field, smooth((d - 12) / 36)), edge);
-      const random = Math.abs(Math.sin(x * 78.233 + z * 12.989) * 43758.5453) % 1;
-      if (
-        i % 25 &&
-        i >= 25 &&
-        d > 25 &&
-        d < 222 &&
-        use !== 3 &&
-        random < (orchard ? 0.014 : 0.061)
-      ) {
+      if (use !== 3) shadeChance = orchard ? 0.021 : 0.087;
+    }
+    const wet = lake > 0 && inLake(x, z);
+    if (lake) {
+      const bank = wet ? 272.3 : 275.35 + Math.max(0, d - 75) * (0.14 + foothills * 0.11);
+      y = mix(y, bank, lake * smooth((x + 2030) / 28) * smooth((d - 20) / 16));
+    }
+    // Feather only the rotated parking footprint. Keep the opposite hillside intact.
+    let gap = Infinity;
+    for (const {
+      center: [a, b, c],
+      yaw,
+    } of stops) {
+      const u = (x - a) * Math.cos(yaw) - (z - c) * Math.sin(yaw);
+      const v = (x - a) * Math.sin(yaw) + (z - c) * Math.cos(yaw);
+      gap = Math.hypot(Math.max(0, Math.abs(u - 16) - 11), Math.max(0, Math.abs(v) - 19.5));
+      if (gap > 28 || d < 8) continue;
+      y = mix(d < 11 ? h - 0.24 : b - 0.26, y, smooth((gap - 5) / 23));
+      cover[i]! *= smooth((gap - 4) / 13);
+    }
+    // Seat hillside houses on a level patch at the same DEM height as the building.
+    for (const home of homes) {
+      const r = Math.hypot(x - home.x, z - home.z);
+      if (r >= 20) continue;
+      y = mix(home.y - 0.26, y, smooth((r - 8) / 12));
+      cover[i]! *= smooth((r - 8) / 8);
+      if (r < 10) shadeChance = 0;
+    }
+    const stop = atStop(x, z) || nearJunction(x, z, 23);
+    const random = Math.abs(Math.sin(x * 78.233 + z * 12.989) * 43758.5453) % 1;
+    if (i % 25 && i >= 25 && !wet && gap > 3) {
+      if (d > 25 && d < 222 && random < shadeChance) {
         const k = 0.64 + 0.45 * Math.abs(Math.sin(x + z));
         shadeTrees.push({
           p: [x, y - 0.35, z],
-          s: [k, k * 1.55, k],
+          s: [k * 1.19, k * (1.42 + 0.3 * Math.sin(z)), k * 1.19],
           ry: z,
           color: random < 0.01 ? "#52653d" : "#374e35",
         });
       }
+      if (d > 10 && gap < 20 && random < 0.87 - gap * 0.027) {
+        const k = 1.2 + 1.5 * Math.abs(Math.sin(x * 0.19 + z * 0.17));
+        scrub.push({
+          p: [x, y + 0.23, z],
+          s: [k * 2.38, k * 1.28, k * 2.16],
+          ry: x,
+          color: random < 0.24 ? "#849f37" : "#50662c",
+        });
+      }
     }
-    if (lake) {
-      const bank = inLake(x, z) ? 272.3 : 275.35 + Math.max(0, d - 75) * (0.09 + foothills * 0.09);
-      y = mix(y, bank, lake * smooth((x + 2030) / 28) * smooth((d - 20) / 16));
+    if (
+      i % 25 &&
+      i >= 25 &&
+      !stop &&
+      !wet &&
+      d > 12 &&
+      d < 180 &&
+      (s.route !== "pakis" || x > -7400)
+    ) {
+      if (
+        (coast && y > 31 && random < 0.53) ||
+        (lake > 0.7 && random < 0.35 && Math.abs(z - 8354) > 24)
+      ) {
+        const k = 1.6 + random * 4;
+        scrub.push({
+          p: [x, y + 0.45, z],
+          s: [k * 1.6, k, k * 1.6],
+          ry: x,
+          color: random < 0.23 ? "#819739" : "#516b37",
+        });
+      } else if (
+        !coast &&
+        !farm &&
+        d > 24 &&
+        d < 130 &&
+        !plaza(x, z) &&
+        z > 1000 &&
+        (style === "forest" || style === "village") &&
+        random < (style === "forest" ? 0.55 : 0.3)
+      ) {
+        const k = 1.45 + random * 3;
+        scrub.push({
+          p: [x, y + 0.44, z],
+          s: [k * 1.76, k, k * 1.64],
+          ry: z,
+          color: random < 0.21 ? "#6b813b" : "#465f2a",
+        });
+      } else if (farm && d > 31 && d < 142 && high && x % 8 === 0 && z % 8 === 0 && random < 0.78) {
+        const k = 3 + random * 2;
+        scrub.push({
+          p: [x, y + k * 0.33, z],
+          s: [k * 1.38, k, k * 1.4],
+          ry: x,
+          color: random < 0.44 ? "#859837" : "#678739",
+        });
+      }
+    }
+    const rural =
+      style !== "tea" &&
+      !coast &&
+      !wet &&
+      !stop &&
+      !plaza(x, z) &&
+      z > 930 &&
+      (s.route !== "pakis" || x > -7400);
+    if (rural && farm) beds[i] = smooth((d - 11) / 9) * smooth((230 - d) / 54);
+    if (
+      rural &&
+      i % 25 &&
+      i >= 25 &&
+      d > 32 &&
+      d < 265 &&
+      (lake ||
+        high ||
+        style === "coast" ||
+        farm ||
+        mapped === 3 ||
+        style === "forest" ||
+        style === "village")
+    ) {
+      if (
+        random < (farm ? 0.029 : mapped === 3 || lake || style === "forest" ? 0.24 : 0.12) &&
+        !(lake && x > -2010 && x < -1910 && z > 8270 && z < 8460)
+      ) {
+        const k = 0.73 + 0.7 * Math.abs(Math.sin(x + z));
+        shadeTrees.push({
+          p: [x, y - 0.45, z],
+          s: [k, k * (farm ? 1 : 1.48), k],
+          ry: z,
+          color: random < 0.055 ? "#586e37" : "#354f36",
+        });
+      }
     }
     if (plaza(x, z)) y = 369.7;
-    if (atStop(x, z) || nearJunction(x, z, 23)) y = h - 0.24;
+    if (nearJunction(x, z, 23)) y = h - 0.24;
     if (Math.abs(x + 6680) < 96 && Math.abs(z - 2180) < 66) y = 369.7;
     if (z < 920) y = Math.min(y, -0.24);
     if (s.route === "pakis" && x < -7400) y -= Math.min(32, Math.max(0, d - 8));
     p.setY(i, y);
     c.set(
       coast
-        ? "#9a825e"
-        : village
-          ? "#707049"
-          : style === "tea"
-            ? landUse(x, z) === 2
-              ? "#8e824c"
-              : "#698334"
-            : "#58603a",
+        ? y < 31
+          ? "#e7cd99"
+          : "#79783e"
+        : beds[i]! > 0
+          ? high
+            ? "#749137"
+            : "#95a946"
+          : mapped === 3
+            ? "#425833"
+            : village
+              ? "#707049"
+              : style === "tea"
+                ? landUse(x, z) === 2
+                  ? "#8e824c"
+                  : "#698334"
+                : "#58603a",
     );
     const f = 0.84 + 0.1 * waves + 0.1 * Math.sin(z * 0.63 + x * 1.65);
     c.multiplyScalar(f).toArray(colors, i * 3);
   }
   land.setAttribute("color", new T.Float32BufferAttribute(colors, 3));
   const rows = cover.some((v) => v > 0) ? terraceTea(land, cover) : undefined;
+  const planted = !rows && beds.some((v) => v > 0);
+  if (planted) land.setAttribute("bed", new T.BufferAttribute(beds, 1));
   land.computeVertexNormals();
-  return { geometry: land, rows, shadeTrees };
+  return { geometry: land, rows, shadeTrees, scrub, planted };
 }
 const material = new T.MeshStandardMaterial({ vertexColors: true, roughness: 1 });
+// Contour planting and narrow earth paths, fading to averaged colour in the distance.
+material.onBeforeCompile = (shader) => {
+  fadeShadow(shader);
+  ridgeFog(shader);
+  shader.fragmentShader = shader.fragmentShader.replace(
+    "#include <opaque_fragment>",
+    `
+    // Keep picking aisles dark and catch light only on upward facing tea crowns.
+    #ifdef USE_MAP
+      float crown=smoothstep(.12,.38,diffuseColor.g)*smoothstep(.2,.95,(normal*mat3(viewMatrix)).y);
+      outgoingLight*=mix(vec3(1.),vec3(1.08,.92,.88)*(.84+.51*crown),morning);
+    #endif
+    #include <opaque_fragment>`,
+  );
+};
+const fields = material.clone();
+fields.onBeforeCompile = (shader, renderer) => {
+  material.onBeforeCompile(shader, renderer);
+  shader.vertexShader =
+    "attribute float bed; varying vec4 field;\n" +
+    shader.vertexShader.replace(
+      "#include <begin_vertex>",
+      "#include <begin_vertex>\n field=vec4(position,bed);",
+    );
+  shader.fragmentShader =
+    "varying vec4 field;\n" +
+    shader.fragmentShader.replace(
+      "#include <color_fragment>",
+      `#include <color_fragment>
+    vec2 uv=field.xz;
+    float noise=fract(sin(dot(floor(uv*5.),vec2(13.71,72.19)))*2317.3);
+    float line=field.x*.41+field.z*.29+field.y*.66+sin(field.z*.073)+.034*noise;
+    float ridge=smoothstep(.05,.33,abs(fract(line)-.5));
+    float path=smoothstep(.025,.047,abs(fract(field.z*.031-field.x*.008+sin(field.x*.04)*.17)-.5));
+    float weight=field.w*(1.-smoothstep(.22,.8,fwidth(line)));
+    diffuseColor.rgb=mix(diffuseColor.rgb,mix(vec3(.25,.154,.063),diffuseColor.rgb*(.65+.43*ridge+.18*noise),path),weight);`,
+    );
+};
 let tea: T.MeshStandardMaterial | undefined;
+function teaSurface() {
+  if (!tea) {
+    tea = teaMaterial();
+    tea.onBeforeCompile = material.onBeforeCompile;
+  }
+  return tea;
+}
 type TerrainProps = { x: number; z: number; shrub: ReturnType<typeof useShrub> };
 const Tile = memo(function Tile({ x, z, near, shrub }: TerrainProps & { near: boolean }) {
-  const { geometry, rows, shadeTrees } = useMemo(() => tile(x, z), [x, z]);
+  const { geometry, rows, shadeTrees, scrub, planted } = useMemo(() => tile(x, z), [x, z]);
   useEffect(() => () => geometry.dispose(), [geometry]);
   const collider = useMemo(
     () =>
@@ -175,9 +368,20 @@ const Tile = memo(function Tile({ x, z, near, shrub }: TerrainProps & { near: bo
     <>
       <mesh
         geometry={geometry}
-        material={rows ? (tea ??= teaMaterial()) : material}
+        material={rows ? teaSurface() : planted ? fields : material}
         receiveShadow
       />
+      {!!scrub.length && (
+        <MountainNatureBatch
+          name="Orchard"
+          skyExposure={0.62}
+          items={scrub}
+          geometry={shrub.geometry}
+          leafMap={shrub.map}
+          distance={185}
+          wind
+        />
+      )}
       {!!shadeTrees.length && (
         <MountainNatureBatch
           name="TeaShade"
@@ -190,6 +394,7 @@ const Tile = memo(function Tile({ x, z, near, shrub }: TerrainProps & { near: bo
       {!!rows?.length && (
         <MountainNatureBatch
           name="TeaRows"
+          skyExposure={0.6}
           items={rows}
           geometry={shrub.geometry}
           leafMap={shrub.map}

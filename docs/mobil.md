@@ -297,7 +297,11 @@ Motor dan mobil pribadi bisa berangkat dari GBK melalui Jl. Cilandak KKO dan ter
 
 Di lima spot panorama, pengemudi motor dan mobil pribadi bisa menekan **Rekam panorama** dari kamera luar saat kendaraan lurus di lajur kiri dan kecepatannya maksimal 50 km/jam. Kemudi otomatis mengikuti lajur kiri dengan target hingga 36 km/jam selama 12 detik dan melambat bila ada kendaraan dekat di depan. Rem, setir, mundur, NOS, perubahan kamera, menu, hilangnya kursi pengemudi atau berpindah tab menghentikan kemudi otomatis. Anggota lain tetap mengemudi sendiri. **Simpan video** mengunduh hasil rekaman kanvas tanpa HUD dan tanpa audio jika didukung peramban.
 
-Peta menandai tempat istirahat dengan P. Anggota rombongan boleh memakai kendaraan berbeda dan mengambil cabang sendiri. Setiap akun melanjutkan dari tempat istirahat terakhir dengan berjalan kaki dan dapat memanggil kendaraan lewat Garasi. Lihat [posisi touring](lokasi-baru.md#touring-jakartamalang).
+Buka Peta lalu Touring dan tekan **Ke jalur Puncak** untuk menuju simpang Jl. Cilandak KKO dan Jl. Sagu. Minimap menandai tempat istirahat dengan P. Ruas jingga menandai zona panorama. Anggota rombongan boleh memakai kendaraan berbeda dan mengambil cabang sendiri. Setiap akun melanjutkan dari tempat istirahat terakhir dengan berjalan kaki dan dapat memanggil kendaraan lewat Garasi. Lihat [posisi touring](lokasi-baru.md#touring-jakartamalang).
+
+Di parkiran Gunung Mas, Ciwidey, Situ Patenggang, Gardu Pandang Batu dan Teluk Selatan, berhenti dengan kamera luar lalu tekan **Panorama udara**. Bisa juga turun dahulu. Geser bingkai untuk memutar atau menaikkan kamera dan gunakan zoom untuk mengatur komposisi. Mobil tetap direm selama kamera terbuka. Foto tanpa HUD bisa masuk Album atau diunduh. Tombol **Rekam** memakai perekam kamera biasa.
+
+[Mobil warga](../src/game/touring/traffic.ts) melaju di lajur kiri dengan jadwal awal dari jam bersama. Klien menampilkan paling banyak dua mobil di sekitar pemain. Posisi setelah pengereman mengikuti kendaraan di masing-masing klien. Pagar di perbukitan dan pembatas rendah di permukiman mengikuti sisi bahu dengan bukaan di simpang dan tempat istirahat.
 
 ## Berkendara di Bromo
 
@@ -354,6 +358,10 @@ Saat aset atau kursi berubah, jalankan juga `node --import tsx scripts/check-veh
 
 
 ## Riwayat perubahan
+
+- **30 Desember 2026** — Kurva jalan mengatur lajur NPC dan kemudi panorama. Kamera parkir memakai rem pengemudi dan menonaktifkan kemudi otomatis. Kabut, cahaya matahari dan pantulan jalan mengikuti waktu dan cuaca pegunungan. Uji dengan `tests/touring.test.mjs` dan `scripts/check-touring-scene.mjs`.
+
+- **30 Desember 2026** — Jalur touring memakai mobil NPC dengan model dan ukuran tumbukan lalu lintas yang sudah ada. Kemudi panorama membaca kendaraan NPC di depan. [Pemeriksaan jalur](../scripts/check-touring-scene.mjs) mencakup akses Cilandak, pagar Puncak dan mobil yang berpapasan. Kecepatan, ID dan kepemilikan kendaraan pemain tetap.
 
 - **30 Desember 2026** — [Terasering Ngadas](../src/game/bromo/ngadas.ts) memakai permukaan yang sama untuk gambar, tumbukan dan tinggi kontak roda. Tanah di sekitar aspal tetap mengikuti jalur semula. Periksa `tests/bromo-ground.test.mjs` dan `tests/vehicle-scene-handoff.test.mjs`.
 - **30 Desember 2026** — [Kemudi motor](../src/game/vehicles/model.ts) lebih tanggap saat setang ditahan dan Trail MX lebih cepat rebah. [Gerak jatuh](../src/game/vehicles/bike-fall.ts) mengikuti kerasnya benturan, lalu [motor tetap rebah](../src/game/vehicles/PlayerVehicles.tsx) setelah kursi kosong. Status rebah bersifat visual di sesi yang menyaksikan benturan. Batas laju, pemicu jatuh dan durasi turun tetap. Uji dengan `tests/ride-steering.test.mjs`, `tests/bike-fall.test.mjs` dan `tests/vehicle-scene-handoff.test.mjs`.

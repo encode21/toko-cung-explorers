@@ -5,7 +5,9 @@ import type { PhotoMode, SelfieAim } from "./photo-camera";
 /** Cosmetic pose only. Images and capture state stay on the photographer's device. */
 export function localSelfie(): SelfieAim | null {
   const { mode, yaw, pitch } = usePhoto.getState();
-  return useHud.getState().sheet === "camera" && mode === "selfie"
+  return useHud.getState().sheet === "camera" &&
+    !useHud.getState().parkingPhoto &&
+    mode === "selfie"
     ? [Math.round(yaw * 100) / 100, Math.round(pitch * 100) / 100]
     : null;
 }
@@ -78,7 +80,7 @@ export const usePhoto = create<PhotoState>((set, get) => ({
   aim: (x, y) => {
     const s = get();
     if (s.busy || s.preview) return;
-    const limit = s.mode === "selfie" ? 1.15 : Math.PI;
+    const limit = s.mode === "selfie" && !useHud.getState().parkingPhoto ? 1.15 : Math.PI;
     set({
       yaw: Math.max(-limit, Math.min(limit, s.yaw + x)),
       pitch: Math.max(-0.5, Math.min(0.6, s.pitch + y)),

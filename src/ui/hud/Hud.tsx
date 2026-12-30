@@ -24,6 +24,7 @@ import { LrtHud } from "./LrtHud";
 import { MinigamesHud } from "./MinigamesHud";
 import { OjekBidCard } from "./OjekBidCard";
 import { PhoneWorldNotices } from "./PhoneWorldNotices";
+import { ParkingPanorama } from "./TouringPanorama";
 import { VehicleHud } from "./VehicleHud";
 import { VehicleVoiceRuntime, VoiceStatus } from "./VehicleVoice";
 import { TruckHud } from "./TruckHud";
@@ -282,6 +283,7 @@ export function Hud() {
             <VoiceStatus />
             <OjekBidCard floating />
             <MinigamesHud />
+            {!driving && <ParkingPanorama />}
             {!driving && <RekamButton />}
           </>
         )}

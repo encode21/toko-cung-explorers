@@ -387,10 +387,12 @@ const originalWalks = JAKARTA_ROADS.flatMap((r) => {
   });
 });
 const roundabout = rect(HI.x, HI.z, 2 * HI.outer, 2 * HI.outer);
+// Both shoulders from Jl. Sagu to the edge of Jakarta. Keep parcel IDs stable.
+export const TOURING_EXIT = rect(-158, (850 + 892) / 2, 15.2, 892 - 850);
 export const JAKARTA_WALKS = originalWalks.flatMap((walk) =>
   subtract(walk.bounds, roundabout)
     .flatMap((p) => subtract(p, MONAS_WORKSHOP_DRIVE))
-    .flatMap((p) => subtract(p, rect(-158, 855, 12, 5)))
+    .flatMap((p) => subtract(p, TOURING_EXIT))
     .map((bounds) => ({ ...walk, bounds })),
 );
 export const SIDEWALK_Y = 0.085;
@@ -634,6 +636,7 @@ export const VISITOR_PARKING = visitorParking([...ROAD_SEGMENTS, ...JAKARTA_ROAD
 // Reserve visitor bays after lot generation so existing block identities stay stable.
 const reserved = [
   GBK_PARK,
+  TOURING_EXIT,
   ...JAKARTA_ROAD_RECTS.slice(-civicRoads.length - senayanRoads.length),
   ...shoulders.map((s) => s.bounds),
   ...JAKARTA_WALKS.filter(

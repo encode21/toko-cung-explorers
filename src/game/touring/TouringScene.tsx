@@ -1,4 +1,8 @@
 /** @jsxImportSource @/game/jsx */
+import { Haze } from "./Haze";
+import { fadeShadow, highland, lowSun } from "./atmosphere";
+import { morning } from "../time/atmosphere";
+import { sceneLighting, streetLevel } from "../time/lighting";
 import { PanoramaCapture } from "./PanoramaCapture";
 import { memo, Suspense, useEffect, useMemo } from "react";
 import { RigidBody, TrimeshCollider } from "@react-three/rapier";
@@ -16,7 +20,10 @@ import { loadBromo } from "../bromo/model";
 import { shadeRoad } from "../bromo/sand-material";
 import { fronds } from "../bromo/fronds";
 import { biome, nearest, paths, restAreas, segments, type Segment } from "./model";
-import { Terrain, shoreX, shoreZ } from "./Terrain";
+import { Terrain } from "./Terrain";
+import { shoreX, shoreZ } from "./regions";
+import { RegionalScenery, Water } from "./RegionalScenery";
+import { TouringCars } from "./TouringCars";
 import { Roadside } from "./Roadside";
 import { landscape } from "./landscape";
 import { Malang, RestStop } from "./RestStop";
@@ -70,8 +77,52 @@ const roadMaterial = new T.MeshStandardMaterial({
   roughness: 0.94,
 });
 
-roadMaterial.onBeforeCompile = (shader) =>
+roadMaterial.onBeforeCompile = (shader) => {
+  fadeShadow(shader);
   shadeRoad(shader, "paint=stripe(w,.078);white=stripe(w-4.94,.082);tracks=wheel(w,2.6);");
+  Object.assign(shader.uniforms, {
+    highland,
+    lowSun,
+    morning,
+    night: streetLevel,
+    lightDir: { value: sceneLighting.direction },
+    sunTint: { value: sceneLighting.sun },
+  });
+  shader.fragmentShader =
+    `uniform vec3 lightDir,sunTint; uniform float lowSun,highland,night,morning;
+` +
+    shader.fragmentShader.replace(
+      "#include <opaque_fragment>",
+      `
+      vec3 eye=normalize(vViewPosition);
+      vec3 ray=reflect(-eye,normal)*mat3(viewMatrix);
+      float grazing=pow(1.-clamp(dot(eye,normal),0.,1.),3.);
+      float gleam=pow(max(0.,dot(ray,lightDir)),12.);
+      float grain=clamp(.8+fine*.23+broad*.22,.24,1.35);
+      vec3 skylight=mix(vec3(.078,.106,.148),vec3(.024,.05,.1),night);
+      vec3 sheen=skylight*(.34+.66*grazing)+sunTint*gleam*lowSun*.26;
+      float sunlit=smoothstep(.005,.066,length(reflectedLight.directDiffuse));
+      outgoingLight+=highland*grey*sheen*grain*(.31+.57*grazing+film*.72)*(.62+.38*sunlit);
+      // Broad dry aggregate reflection. Leave white and yellow paint intact.
+      float reflection=pow(max(0.,dot(ray,lightDir)),5.)*(.35+.65*grazing);
+      float asphalt=grey*(1.-max(paint,white))*(1.-film);
+      outgoingLight+=morning*asphalt*reflection*grain*vec3(.21,.157,.099)*(.23+.77*sunlit);
+      if(roadAt.x>9000.) outgoingLight*=vec3(.65,.85,.53)*(.9+fine*.62+broad*.55);
+      #include <opaque_fragment>`,
+    );
+};
+
+const railPosts = new T.MeshStandardMaterial({ roughness: 0.72 });
+railPosts.onBeforeCompile = (shader) => {
+  shader.uniforms["night"] = streetLevel;
+  shader.fragmentShader =
+    "uniform float night;\n" +
+    shader.fragmentShader.replace(
+      "#include <emissivemap_fragment>",
+      `#include <emissivemap_fragment>
+    if(diffuseColor.r>diffuseColor.b*2.) totalEmissiveRadiance+=diffuseColor.rgb*night*.75;`,
+    );
+};
 
 function usePlants() {
   const shrub = useShrub();
@@ -95,15 +146,50 @@ const Section = memo(function Section({
   group: Segment[];
   plants: ReturnType<typeof usePlants>;
 }) {
-  const { ground, collider, parts, heads, pools, trees, ferns, bushes, grass, pines, palms } =
-    useMemo(() => landscape(group), [group]);
-  useEffect(() => () => ground.dispose(), [ground]);
+  const {
+    ground,
+    rails,
+    collider,
+    parts,
+    heads,
+    pools,
+    trees,
+    ferns,
+    bushes,
+    grass,
+    pines,
+    palms,
+  } = useMemo(() => landscape(group), [group]);
+  useEffect(
+    () => () => {
+      ground.dispose();
+      rails.beam.dispose();
+    },
+    [ground, rails],
+  );
   return (
     <>
       <mesh name="TouringRoad" geometry={ground} material={roadMaterial} receiveShadow />
       <RigidBody type="fixed" colliders={false} userData={{ rampDeck: true }}>
         <TrimeshCollider args={collider} />
       </RigidBody>
+      {!!rails.parts.length && (
+        <>
+          <mesh geometry={rails.beam} receiveShadow>
+            <meshStandardMaterial
+              color="#b5bdbd"
+              roughness={0.55}
+              metalness={0.23}
+              side={T.DoubleSide}
+              flatShading
+            />
+          </mesh>
+          <OutdoorBatch items={rails.parts} material={railPosts} shadows={false} />
+          <RigidBody type="fixed" colliders={false}>
+            <TrimeshCollider args={[rails.vertices, rails.indices]} />
+          </RigidBody>
+        </>
+      )}
       {!!parts.length && <OutdoorBatch items={parts} />}
       {!!heads.length && <LampGlow heads={heads} pools={pools} />}
       {!!trees.length && <BoulevardTrees items={trees} roadside={false} distance={260} />}
@@ -119,6 +205,7 @@ const Section = memo(function Section({
       {!!bushes.length && (
         <MountainNatureBatch
           name="Kebun"
+          skyExposure={0.64}
           items={bushes}
           geometry={plants.shrub.geometry}
           leafMap={plants.shrub.map}
@@ -129,6 +216,7 @@ const Section = memo(function Section({
       {!!ferns.length && (
         <MountainNatureBatch
           name="Pakis"
+          skyExposure={0.56}
           items={ferns}
           geometry={plants.fern.geometry}
           leafMap={plants.fern.map}
@@ -198,7 +286,7 @@ const Lake = memo(function Lake() {
     <>
       <mesh rotation-x={-Math.PI / 2} position-y={274.4}>
         <shapeGeometry args={[lake]} />
-        <meshStandardMaterial color="#3a8580" roughness={0.27} />
+        <Water lake />
       </mesh>
       <mesh rotation-x={-Math.PI / 2} position-y={275.4}>
         <extrudeGeometry args={[land, { depth: 1.4, bevelEnabled: false }]} />
@@ -242,8 +330,11 @@ function Corridor({ x, z }: { x: number; z: number }) {
       {!!chunks.length && (
         <Suspense fallback={null}>
           <Roadside x={x} z={z} />
+          <RegionalScenery x={x} z={z} />
         </Suspense>
       )}
+      {!!chunks.length && <TouringCars />}
+      {!!chunks.length && <Haze x={x} z={z} />}
       {chunks.map((group) => (
         <Section group={group} key={group[0]!.route + group[0]!.i} plants={plants} />
       ))}
@@ -252,7 +343,7 @@ function Corridor({ x, z }: { x: number; z: number }) {
       {coast && (
         <mesh rotation-x={-Math.PI / 2} position={[x, 28, z]}>
           <planeGeometry args={[1900, 1900]} />
-          <meshStandardMaterial color="#307992" roughness={0.28} />
+          <Water />
         </mesh>
       )}
       {restAreas

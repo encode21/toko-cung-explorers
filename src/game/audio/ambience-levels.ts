@@ -11,6 +11,8 @@ export type AmbiencePlace =
   | "arena"
   | "zoo"
   | "airport"
+  | "highlands"
+  | "coast"
   | "bromo";
 /** The recording that belongs to a place, and how much of the city stays audible around it. */
 export const PLACE_SOUND: Record<AmbiencePlace, { bed?: PlaceBed; level: number; city: number }> = {
@@ -23,6 +25,8 @@ export const PLACE_SOUND: Record<AmbiencePlace, { bed?: PlaceBed; level: number;
   arena: { bed: "ambience/crowd", level: 0.4, city: 0 },
   zoo: { bed: "ambience/zoo", level: 0.36, city: 0 },
   airport: { bed: "ambience/airport", level: 0.45, city: 0 },
+  highlands: { level: 0, city: 0 },
+  coast: { level: 0, city: 0 },
   bromo: { bed: "ambience/bromo-wind", level: 0.5, city: 0 },
 };
 export interface AmbienceInput {
@@ -37,10 +41,17 @@ export const isNightHour = (hour: number) => !isDaylight(hour);
 
 /** Mean ms between bird calls; Infinity when none (night / heavy rain / indoors). */
 export function birdIntervalMs({ rain, indoor, hour, place }: AmbienceInput) {
-  if ((place !== "gang" && place !== "bromo") || indoor || !isDaylight(hour) || rain > 0.6)
+  if (
+    (place !== "gang" && place !== "bromo" && place !== "highlands") ||
+    indoor ||
+    !isDaylight(hour) ||
+    rain > 0.6
+  )
     return Infinity;
   const dawnBoost = hour < 9 ? 0.7 : 1;
-  return (place === "bromo" ? 8000 : 3500) * dawnBoost * (1 + rain * 2);
+  return (
+    (place === "bromo" ? 8000 : place === "highlands" ? 6200 : 3500) * dawnBoost * (1 + rain * 2)
+  );
 }
 
 export function ambienceLevels(input: AmbienceInput) {
@@ -49,15 +60,23 @@ export function ambienceLevels(input: AmbienceInput) {
   const { city } = PLACE_SOUND[place];
   const rain = clamp01(input.rain);
   const outdoor = !indoor;
+  const hills = place === "highlands";
+  const morning = input.hour >= 5 && input.hour < 9;
   return {
     // Drizzle soft + bright (high-passed), heavy fuller; roof rain is muffled and quieter.
     rainGain: rain === 0 ? 0 : (0.009 + 0.045 * rain ** 1.3) * (indoor ? 0.45 : 1),
     rainHighpass: indoor ? 200 : 900 - 700 * rain,
     rainLowpass: indoor ? 700 + 500 * rain : 3200 + 3800 * rain,
+    birdsGain:
+      hills && outdoor && isDaylight(input.hour)
+        ? (morning ? 0.22 : 0.12) * clamp01(1 - rain / 0.6)
+        : 0,
     cricketGain:
-      outdoor && (gang || place === "bromo") && isNightHour(input.hour) && rain < 0.5 ? 1 : 0,
+      outdoor && (gang || hills || place === "bromo") && isNightHour(input.hour) && rain < 0.5
+        ? 1
+        : 0,
     trafficGain: outdoor && !gang ? 0.038 * city * (isDaylight(input.hour) ? 1 : 0.65) : 0,
-    windGain: outdoor && !gang && place !== "bromo" ? 0.018 + rain * 0.012 : 0,
+    windGain: outdoor && !gang && place !== "bromo" ? (hills ? 0.013 : 0.018) + rain * 0.012 : 0,
     chatterIntervalMs:
       outdoor && gang && input.hour >= 6 && input.hour < 20 ? 4800 * (1 + rain) : Infinity,
     thunder: rain > 0.8,

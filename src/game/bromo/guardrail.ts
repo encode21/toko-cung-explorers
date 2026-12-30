@@ -34,7 +34,7 @@ export function railBuilder() {
     wall: number[] = [],
     faces: number[] = [];
   const parts: OutdoorPart[] = [];
-  function rail(path: Post[]) {
+  function rail(path: Post[], postEvery = 1) {
     path.forEach(({ x, y, z, nx, nz, yaw }, i) => {
       const k = wall.length / 3;
       wall.push(x, y - 0.15, z, x, y + 0.86, z);
@@ -45,13 +45,14 @@ export function railBuilder() {
         vertices.push(x + nx * offset, y + lift, z + nz * offset);
         if (i && j) indices.push(a - 1, b - 1, b, a - 1, b, a);
       }
+      if (i % postEvery !== 0 && i !== path.length - 1) return;
       parts.push({
         p: [x + 0.065 * nx, y + 0.35, z + 0.065 * nz],
         s: [0.13, 1.04, 0.12],
         ry: yaw,
         color: "#707978",
       });
-      if (i % 2 === 0 || i === path.length - 1)
+      if (i % (postEvery * 2) === 0 || i === path.length - 1)
         parts.push({
           p: [x + 0.05 * nx, y + 0.91, z + 0.05 * nz],
           s: [0.115, 0.12, 0.056],
