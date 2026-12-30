@@ -18,6 +18,8 @@ export type Fighter = Point & {
   waiting: boolean;
   offline: number;
   kills: number;
+  dealt: number;
+  healed: number;
   hp: number;
   fellAt?: number;
   /** Tier of the World sword earned in this run, 0 for none. */
@@ -224,7 +226,8 @@ export type Snapshot = {
     badges: Record<string, number>;
   };
   medals?: { level: number; stage: number; ticks: number }[];
-  /** Latest first. `hp` is the percentage the boss had left, 0 for a win. */
+  attempts?: { level: number; stage: number; total: number }[];
+  /** Latest first. hp is 0 for victory, remaining boss HP in percent, or -1 for other losses. */
   fights?: {
     at: number;
     level: number;
@@ -232,6 +235,7 @@ export type Snapshot = {
     kit: number;
     ticks: number;
     hp: number;
+    attempt: number;
   }[];
   leaders?: { name: string; points: number; count: number; ticks: number; mine: boolean }[];
   error?: string;
@@ -257,6 +261,13 @@ export function bossOpen(medals: Snapshot["medals"], level: number, stage: numbe
 }
 export function dungeonRole(kit: number, dungeon: boolean) {
   return dungeon ? swords[kit]!.role : null;
+}
+/** Match the 3D figures to their buttons, including defeats without a victory podium. */
+export function dungeonResults(room: Match, selected: string | null, id: string) {
+  const team = room.podium?.length
+    ? room.podium
+    : room.players.filter((p) => p.team === 0 && !p.waiting);
+  return { team, hero: team.find((p) => p.id === (selected ?? id)) };
 }
 export function lobbySquad(data: Snapshot, id: string) {
   const player = data.room?.players.find((p) => p.id === id);
@@ -288,6 +299,9 @@ export const useArena = create<{
   /** The mouse slipped out of a gun match and waits for a click. */
   loose: boolean;
   huntPreview: boolean;
+  heroPanel: -1 | 0 | 1;
+  /** null opens on your own hero, an empty string shows the team. */
+  resultHero: string | null;
   replay: boolean;
   finale: boolean;
   /** The gun whose scope fills the view, or -1. */
@@ -298,6 +312,8 @@ export const useArena = create<{
 }>(() => ({
   data: null,
   huntPreview: true,
+  heroPanel: 0,
+  resultHero: null,
   watch: 0,
   locked: false,
   menu: false,
@@ -339,6 +355,7 @@ export function arenaMessage(data: Snapshot | null) {
     );
   useArena.setState({
     data,
+    resultHero: finish ? previous.resultHero : null,
     finale: start || (finish && previous.finale),
     ...(!data?.room || data.room.phase !== "play"
       ? { watch: 0, locked: false, menu: false, loose: false }

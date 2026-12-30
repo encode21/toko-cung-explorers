@@ -38,7 +38,7 @@ export const Gun = memo(function Gun(props: { kit: number; player?: Fighter | un
 /** A grenade or a smoke canister, in a hand or in the air. */
 /** What a fighter holds instead of the gun, numbered like `hold`. */
 export function Shell({ hold }: { hold: number }) {
-  const nodes = useSceneryModel("/assets/arena/hands.glb?v=2").nodes;
+  const nodes = useSceneryModel("/assets/arena/hands.glb?v=3").nodes;
   const node = nodes[["", "Frag", "Smoke", "Knife"][hold]!]!;
   const model = useMemo(() => node.clone(), [node]);
   const blade = hold === 3;
@@ -55,33 +55,54 @@ export const ElementalWeapons = memo(function ElementalWeapons({
   main,
   offhand,
   scale = 1,
+  preview = false,
 }: {
   kit: number;
   role: string | null;
   main: RefObject<Group | null>;
   offhand: RefObject<Group | null>;
   scale?: number;
+  preview?: boolean;
 }) {
   const dual = role === "Assassin";
+  const paired = dual || role === "Tanker";
   return (
     <>
       <group ref={main} scale={scale}>
         {dual ? <Dagger /> : <ElementalWeapon kit={kit} role={role} />}
+        {role && (
+          <Suspense fallback={<LoadingAsset />}>
+            <WeaponGrip />
+            {!paired &&
+              (preview && role !== "Fighter" ? (
+                <WeaponGrip second />
+              ) : (
+                <group name="FreeGlove" matrixAutoUpdate={false}>
+                  <Forged name="open-glove" />
+                </group>
+              ))}
+          </Suspense>
+        )}
       </group>
-      {(dual || role === "Tanker") && (
+      {paired && (
         <group ref={offhand} scale={dual ? [-scale, scale, scale] : scale}>
-          {dual ? (
-            <Dagger />
-          ) : (
-            <Suspense fallback={<LoadingAsset />}>
-              <Forged name="shield-frost" />
-            </Suspense>
-          )}
+          <Suspense fallback={<LoadingAsset />}>
+            <WeaponGrip />
+            {dual ? <Dagger /> : <Forged name="shield-frost" />}
+          </Suspense>
         </group>
       )}
     </>
   );
 });
+
+function WeaponGrip({ second = false }: { second?: boolean }) {
+  return (
+    <group name={second ? "StaffHand" : "SwordHand"}>
+      <Forged name="sword-grip" />
+    </group>
+  );
+}
 
 function Dagger() {
   return (

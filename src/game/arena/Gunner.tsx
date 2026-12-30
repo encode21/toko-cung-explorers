@@ -1,16 +1,16 @@
 /** @jsxImportSource @/game/jsx */
 import { useFrame } from "@react-three/fiber";
 import { Suspense, useEffect, useMemo, useRef, type MutableRefObject } from "react";
-import { Group, MathUtils, Object3D, Vector3 } from "three";
+import { Group, MathUtils, Object3D, Quaternion, Vector3 } from "three";
 import { type AvatarConfig } from "@/identity/avatar";
 import { DEFAULT_EXPLORER } from "@/identity/explorer";
 import { BaseAvatarV2 } from "../avatar/BaseAvatarV2";
 import { readParachuteGrip } from "../avatar/hand-grip";
 import { useSceneryModel } from "../engine/model-memory";
 import { toss } from "../../../relay/arena-world.mjs";
-import { reach } from "./two-hands";
+import { braceArm, swordHand as triggerHand, shieldHand as supportHand } from "./two-hands";
 import { Gun, Shell } from "./Weapons";
-import { reloadPose } from "./gun-motion";
+import { handSwing, overhand, reloadPose } from "./gun-motion";
 import { type Fighter } from "./store";
 
 // Same order as the relay's outfit list and the sockets exported by cawang.py.
@@ -23,7 +23,7 @@ const fabrics = [
 ] as const;
 export const fieldColors = (outfit = 0) => fabrics[outfit] ?? fabrics[0];
 export const useGear = (outfit: number) =>
-  useSceneryModel("/assets/arena/outfit-" + outfit + ".glb");
+  useSceneryModel("/assets/arena/outfit-" + outfit + ".glb?v=2");
 
 function fieldAvatar(avatar: AvatarConfig, outfit: number) {
   const config = avatar.explorer ?? DEFAULT_EXPLORER;
@@ -61,8 +61,10 @@ type Stance = {
   load: number;
   ready: number;
   kick: number;
-  /** How far the gun is put away for a grenade, and how far the arm has swung. */
-  stow: number;
+  gripAt: Vector3;
+  supportAt: Vector3;
+  angle: Quaternion;
+  follow: number;
   swing: number;
 };
 function gunPose(
@@ -71,7 +73,7 @@ function gunPose(
   held: Group,
   kit: number,
   p: Fighter | undefined,
-  { crouch, aim, pitch, load, ready, kick, stow, swing }: Stance,
+  { crouch, aim, pitch, load, ready, kick, gripAt, supportAt, angle, follow, swing }: Stance,
 ) {
   const slide = MathUtils.smoothstep(crouch, 0, 1);
   if (slide > 0) {
@@ -92,43 +94,62 @@ function gunPose(
       knee.rotation.x = MathUtils.lerp(knee.rotation.x, shin!, slide);
     }
   }
-  const right = scene.getObjectByName("RightArm"),
-    left = scene.getObjectByName("LeftArm");
+  const right = scene.getObjectByName(triggerHand + "Arm"),
+    left = scene.getObjectByName(supportHand + "Arm");
   if (!right || !left) return;
-  if (stow > 0.5) {
-    // Back over the shoulder, then forward past the head.
+  // Ease the targets before solving the arms so the fingers travel with the weapon.
+  if (p?.hold) {
+    const knife = p?.hold === 3;
+    const lob = overhand(swing, p.charge / toss.full);
     const wind = MathUtils.smoothstep(swing, 0, 0.25),
-      cast = MathUtils.smoothstep(swing, 0.25, 0.48);
+      cast = MathUtils.smoothstep(swing, 0.25, 0.48),
+      recover = 1 - MathUtils.smoothstep(swing, 0.56, 1);
     body.worldToLocal(right.getWorldPosition(target));
-    target.x -= 0.03;
-    target.y += MathUtils.lerp(MathUtils.lerp(-0.06, 0.27, wind), 0.12, cast);
-    target.z += MathUtils.lerp(MathUtils.lerp(0.24, -0.13, wind), 0.3, cast);
-    reach(scene, "Right", body, target);
-    if (readParachuteGrip(scene, "Right", body, palm)) held.position.copy(palm);
-    held.rotation.set(0, 0, 0);
+    if (knife) {
+      target.x += (-0.18 * wind + 0.42 * cast) * recover - 0.035;
+      target.y += -0.2 + (0.17 * wind - 0.09 * cast) * recover;
+      target.z += 0.23 + 0.1 * cast * recover;
+      held.rotation.set(
+        -0.16 + 0.63 * cast * recover,
+        0,
+        -0.32 + (0.93 * wind - 1.8 * cast) * recover,
+      );
+    } else {
+      target.x += -0.075 - 0.06 * lob.wind + 0.11 * lob.reach + 0.18 * lob.down;
+      target.y += -0.07 + 0.26 * lob.wind + 0.19 * lob.crest + 0.25 * lob.reach - 0.16 * lob.down;
+      target.z += 0.24 - 0.4 * lob.wind + 0.08 * lob.crest + 0.08 * lob.reach - 0.1 * lob.down;
+      held.rotation.set(0, 0, 0);
+    }
+    held.quaternion.copy(angle.slerp(held.quaternion, follow));
+    braceArm(scene, triggerHand, body, gripAt.lerp(target, follow));
+    if (readParachuteGrip(scene, triggerHand, body, palm)) held.position.copy(palm);
     body.worldToLocal(left.getWorldPosition(target));
-    target.y += MathUtils.lerp(-0.12, 0.08, wind * (1 - cast));
-    target.z += 0.25;
-    reach(scene, "Left", body, target);
+    target.y += MathUtils.lerp(-0.12, 0.08, knife ? wind * (1 - cast) : lob.wind);
+    target.z += knife ? 0.25 : 0.22 + 0.11 * lob.wind - 0.16 * lob.reach;
+    braceArm(scene, supportHand, body, supportAt.lerp(target, follow));
     return;
   }
   const jog = Math.min(1, (p?.speed ?? 0) / 8) * (1 - aim) * (1 - slide);
   const pistol = kit === 4;
   const { grip, drop } = reloadPose(kit, p?.reload ?? 0);
   const tilt = pitch - (0.12 + 0.18 * jog) * (1 - ready) + 0.24 * load + 0.085 * kick;
-  const across = p ? (0.27 + 0.5 * jog) * (1 - ready) : 0.68;
-  held.rotation.set(tilt, Math.PI - across, 0.08 + 0.55 * load, "YXZ");
-  const weight = pistol ? 0.25 : 0.156 - 0.038 * ready;
+  const across = p ? (0.6 + 0.45 * jog) * (1 - ready) : 1.12;
+  held.rotation.set(tilt, Math.PI + across, -0.08 - 0.55 * load, "YXZ");
+  held.quaternion.copy(angle.slerp(held.quaternion, follow));
+  const weight = pistol ? 0.25 : 0.21 - 0.052 * ready;
   body.worldToLocal(right.getWorldPosition(target));
-  target.x = pistol ? 0.022 : 0.115 - 0.07 * ready;
+  target.x = pistol ? -0.022 : -0.115 + 0.07 * ready;
   target.y += -0.16 + 0.05 * aim + 0.01 * load - 0.067 * Math.sin(pitch);
   target.z += weight - 0.04 * kick;
-  const front = [-0.19, -0.17, -0.198, -0.204, -0.03][kit]!;
+  // Slide the support hand back as the barrel turns away from the chest.
+  const front = pistol
+    ? -0.03
+    : MathUtils.lerp(-0.124, kit === 1 ? -0.245 : -0.265, MathUtils.smoothstep(across, 0.16, 1.1));
   supportOffset
-    .set(0.053, pistol ? -0.072 : -0.031, front)
+    .set(pistol ? -0.053 : -0.02, pistol ? -0.072 : -0.014 - 0.045 * ready, front)
     .lerp(
       zero.set(
-        0.025,
+        -0.025,
         (pistol ? -0.18 : -0.119) - drop * 0.24,
         (pistol ? 0.035 : -0.125) + drop * 0.045,
       ),
@@ -139,12 +160,12 @@ function gunPose(
   // Bring the weapon to the support shoulder, keeping a little bend in the 35 cm arm.
   body.worldToLocal(left.getWorldPosition(shoulder));
   target.add(supportOffset).sub(shoulder).clampLength(0, 0.32).add(shoulder).sub(supportOffset);
-  reach(scene, "Right", body, target);
-  if (!readParachuteGrip(scene, "Right", body, palm)) return;
+  braceArm(scene, triggerHand, body, gripAt.lerp(target, follow));
+  if (!readParachuteGrip(scene, triggerHand, body, palm)) return;
   const handle = zero.set(0, -0.068, 0.016).applyQuaternion(held.quaternion);
   held.position.copy(palm).sub(handle);
   target.copy(palm).add(supportOffset);
-  reach(scene, "Left", body, target);
+  braceArm(scene, supportHand, body, supportAt.lerp(target, follow));
 }
 
 type Props = {
@@ -170,7 +191,10 @@ export function Gunner({ avatar, kit, outfit, player: p, speed }: Props) {
     load: 0,
     ready: 0,
     kick: 0,
-    stow: 0,
+    gripAt: new Vector3(),
+    supportAt: new Vector3(),
+    angle: new Quaternion(),
+    follow: 1,
     swing: 0,
     left: 0,
   });
@@ -188,10 +212,10 @@ export function Gunner({ avatar, kit, outfit, player: p, speed }: Props) {
     r.kick = MathUtils.damp(r.kick, Math.min(1, (p?.swing ?? 0) / 0.12), 36, dt);
     r.pitch = MathUtils.damp(r.pitch, p?.pitch ?? 0.05, 21, dt);
     r.crouch = MathUtils.damp(r.crouch, p?.crouch ?? 0, 28, dt);
-    r.stow = MathUtils.damp(r.stow, Number((p?.hold ?? 0) > 0), 14, dt);
+    r.follow = r.gripAt.lengthSq() ? 1 - Math.exp(-dt * (p?.throw ? 39 : 23)) : 1;
     if ((p?.throw ?? 0) > r.left) r.swing = 0;
     r.left = p?.throw ?? 0;
-    r.swing = p?.throw ? Math.max(r.swing + dt / toss.swing, 1 - p.throw / toss.swing) : 0;
+    r.swing = handSwing(r.swing * toss.swing, p?.draw ? 0 : r.left, dt) / toss.swing;
     r.load = MathUtils.damp(r.load, reloadPose(kit, p?.reload ?? 0).raise, 24, dt);
     body.current!.position.y = -0.43 * r.crouch;
   });
@@ -201,6 +225,8 @@ export function Gunner({ avatar, kit, outfit, player: p, speed }: Props) {
       for (const part of pieces) {
         const bone = scene.getObjectByName(part.name);
         if (bone) bone.add(part);
+        const skin = part.name.endsWith("Wrist") && bone?.getObjectByName(part.name + "_skin");
+        if (skin) skin.visible = false;
       }
     }
     gunPose(scene, body.current, held.current, kit, p, state.current);

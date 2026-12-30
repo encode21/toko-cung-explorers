@@ -8,6 +8,7 @@ import { createArena } from "./arena.mjs";
 import { fighter, finish, retry, start, tick } from "./combat.mjs";
 import {
   DT,
+  toss,
   huntLevels,
   rescue,
   riseTicks,
@@ -498,6 +499,7 @@ test("only the host can advance past Kaldera and retry keeps earned tiers", (t) 
     assert.equal(m.winner, 0);
   };
   clear();
+  assert.equal(book.fights("p1")[0].stage, 3);
   send(1, "challenge");
   assert.equal(m.stage, 3);
   let hp = m.bots[0].max;
@@ -1182,6 +1184,53 @@ test("a zone turns neutral before it changes hands, and all three pay out togeth
   assert.ok(m.points[0].fill > 99, "an empty zone settles back to its owner");
 });
 
+test("grenade and smoke wait for release at full power and travel farther with a longer hold", () => {
+  for (const kind of ["nade", "smoke"]) {
+    const distance = (ticks) => {
+      const m = match("deathmatch"),
+        [p] = m.players;
+      m.map.boxes = [];
+      Object.assign(p, { x: 0, y: 0, z: 10, nadeCD: 0, smokeCD: 0 });
+      tick(m, input({ [kind]: true }));
+      steps(m, 16);
+      if (ticks) steps(m, ticks, input({ fire: true }, { fire: true, ticks }));
+      assert.equal(m.nades.length, 0);
+      assert.equal(p.throw, 0);
+      assert.equal(p.nadeCD + p.smokeCD, 0);
+      if (ticks * DT >= toss.full) assert.equal(p.charge, toss.full);
+      tick(m, input({ fire: !ticks, lob: true }));
+      steps(m, 16);
+      assert.equal(m.nades.length, 1);
+      assert.equal(m.nades[0].smoke, kind === "smoke");
+      assert.equal(p.charge, 0);
+      return 10 - m.nades[0].z;
+    };
+    const tap = distance(0),
+      half = distance(18),
+      full = distance(36);
+    assert.ok(tap > 0 && tap < half && half < full);
+    assert.equal(distance(90), full);
+  }
+});
+
+test("a lost trigger or a weapon switch cancels grenade power without spending a grenade", () => {
+  const m = match("deathmatch"),
+    [p] = m.players;
+  p.nadeCD = 0;
+  tick(m, input({ nade: true }));
+  steps(m, 18);
+  steps(m, 9, input({ fire: true }, { fire: true }));
+  assert.equal(p.charge, 0);
+  tick(m, input({ lob: true }));
+  assert.equal(p.throw, 0);
+  steps(m, 6, input({ fire: true }, { fire: true }));
+  assert.ok(p.charge > 0);
+  tick(m, input({ one: true }));
+  tick(m, input({ lob: true }));
+  steps(m, 10);
+  assert.deepEqual([p.hold, p.charge, p.throw, p.nadeCD, m.nades.length], [0, 0, 0, 0, 0]);
+});
+
 test("a grenade hurts everyone by distance, not through walls, and then cools down", () => {
   const m = match("deathmatch", 2),
     [p, near, mate, far] = m.players;
@@ -1199,7 +1248,7 @@ test("a grenade hurts everyone by distance, not through walls, and then cools do
     assert.equal(p.hold, 1);
     steps(m, 40);
     assert.equal(m.nades.length, 0, "it stays in the hand until the trigger");
-    tick(m, input({ fire: true }));
+    tick(m, input({ fire: true, lob: true }));
     steps(m, 8);
     assert.equal(p.fired, 0, "the gun stays silent");
     assert.equal(m.nades.length, 1);
@@ -1921,8 +1970,20 @@ test("a clear grants each participating account one medal, survives a wipe, retr
   assert.equal(m.winner, 0);
   assert.equal(users[0].data.medals.length, 4);
   assert.equal(users[0].data.leaders[0].points, 3000);
+  assert.deepEqual(
+    users[0].data.fights.map((f) => [f.stage, f.hp, f.attempt]),
+    [
+      [3, 0, 1],
+      [2, 0, 1],
+      [1, 0, 2],
+      [1, -1, 1],
+      [0, 0, 1],
+    ],
+  );
+  assert.equal(users[0].data.attempts.find((f) => f.stage === 1).total, 2);
   book.close();
   book = createKalderaBook(path);
+  assert.equal(book.attempts("p0").find((f) => f.stage === 1).total, 2);
   assert.equal(book.tier("p0"), 4);
   book.clear(m.players[0], 2, 3, 9999);
   assert.equal(book.records("p0").length, 4);
@@ -2010,7 +2071,7 @@ test("a smoke opens where it lands, hides people from bots and clears again", ()
   assert.deepEqual([p.hold, p.slot, p.smokeCD], [0, 0, 0], "put away unused, same gun");
   tick(m, input({ smoke: true }));
   steps(m, 15);
-  tick(m, input({ fire: true }));
+  tick(m, input({ fire: true, lob: true }));
   steps(m, 9);
   assert.equal(m.nades.length, 1);
   assert.ok(p.smokeCD > 19 && !p.nadeCD, "each has its own wait");
@@ -2344,6 +2405,10 @@ test("a boss opens for direct fights once the one before it fell, and every figh
   assert.equal(book.fights("p1").length, 2);
   send(0, "sync");
   assert.equal(users[0].data.fights.length, 2);
+  assert.deepEqual(
+    users[0].data.fights.map((f) => f.attempt),
+    [2, 1],
+  );
   send(0, "challenge");
   assert.equal(m.stage, 5);
   assert.equal(m.players[0].blade, 0);
@@ -2351,6 +2416,16 @@ test("a boss opens for direct fights once the one before it fell, and every figh
   for (let i = 0; i < 30; i++) book.log({ id: "p9", kit: 0 }, 1, 4, i, 0);
   assert.equal(book.fights("p9").length, 20);
   assert.equal(book.fights("p9")[0].ticks, 29);
+  assert.equal(book.fights("p9")[0].attempt, 30);
+  book.log({ id: "p9", kit: 1 }, 2, 4, 10, 9);
+  book.log({ id: "p9", kit: 2 }, 1, 5, 20, 6);
+  assert.deepEqual(
+    book
+      .fights("p9")
+      .slice(0, 3)
+      .map((f) => f.attempt),
+    [1, 1, 30],
+  );
   book.close();
 });
 test("a gun lobby keeps its team size, gives a bot's seat to a person and invites across World", () => {

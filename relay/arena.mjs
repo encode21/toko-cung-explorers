@@ -18,6 +18,7 @@ import { newBrain, think } from "./bots.mjs";
 
 const actions = [
   "fire",
+  "lob",
   "jump",
   "slide",
   "dash",
@@ -82,6 +83,7 @@ export function createArena(send, book, reach) {
       else {
         payload.medals = book.records(a.id);
         payload.fights = book.fights(a.id);
+        payload.attempts = book.attempts(a.id);
         payload.leaders = book.leaders(a.id);
       }
     }
@@ -506,20 +508,22 @@ export function createArena(send, book, reach) {
           }
         const fighting = m.mode === "hunt" && m.map.trail.phase === "fight";
         tick(m, r.inputs);
-        if (book && fighting && m.map.trail.phase === "exit") {
+        const cleared = fighting && m.map.trail.phase === "exit";
+        if (book && m.mode === "hunt" && (cleared || (m.phase === "done" && m.winner === 1))) {
+          const boss = m.bots[0];
+          const hp = cleared
+            ? 0
+            : stage >= 4
+              ? Math.max(1, Math.ceil((100 * boss.hp) / boss.max))
+              : -1;
           for (const player of m.players) {
             if (player.waiting || player.offline || player.team !== 0) continue;
+            book.log(player, m.level, stage, m.roundTick, hp);
             // Carried along by a host who opened this boss earns no medal yet.
-            if (!opened(player.id, m.level, stage)) continue;
+            if (!cleared || !opened(player.id, m.level, stage)) continue;
             if (stage >= book.tier(player.id)) player.blade = stage + 1;
             book.clear(player, m.level, stage, m.roundTick);
           }
-        }
-        if (book && fighting && stage >= 4 && m.phase === "done") {
-          const boss = m.bots[0];
-          const hp = m.winner === 0 ? 0 : Math.max(1, Math.ceil((100 * boss.hp) / boss.max));
-          for (const v of m.players)
-            if (!v.waiting && !v.offline) book.log(v, m.level, stage, m.roundTick, hp);
         }
         if (m.round !== round) {
           r.inputs.clear();

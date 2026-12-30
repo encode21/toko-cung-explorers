@@ -129,7 +129,7 @@ def hand(name, curls, thumb, spread=0, mirror=False):
         points.append(at.copy())
     soft += limb(points, [.0205, .0165, .0135])
     glove = join(soft, name)
-    for kind, value in [('REMESH', .0042), ('SMOOTH', 5), ('DECIMATE', .12)]:
+    for kind, value in [('REMESH', .0033), ('SMOOTH', 6), ('DECIMATE', .14)]:
         mod = glove.modifiers.new(kind, kind)
         if kind == 'REMESH':
             mod.mode, mod.voxel_size = 'VOXEL', value
@@ -163,6 +163,13 @@ def place(o, fingers, palm, wrist):
 fist = [(82, 88, 48), (84, 90, 50), (84, 90, 50)]
 place(hand('RightGrip', [(12, 26, 14)] + fist, [(-.5, .62, -.55), (.1, .75, -.7)]),
       (0, 1, .10), (-1, 0, 0), (.054, -.100, -.083))
+# All four fingers wrap the knife. The index tucks just under the guard.
+place(hand('RightKnife', [(78, 94, 53), (80, 96, 51), (78, 94, 52), (76, 89, 52)],
+           [(-.14, .45, -.88), (.48, .74, -.43)]),
+      (0, 1, 0), (-1, 0, 0), (.036, -.112, -.057))
+place(hand('LeftGuard', [(14, 21, 9), (18, 28, 12), (24, 32, 16), (30, 39, 18)],
+           [(-.84, .46, -.30), (-.58, .82, -.24)], spread=5, mirror=True),
+      (.26, 1, .13), (.8, 0, -.6), (0, 0, 0))
 # Cradles the handguard, whose middle is at y 0.
 place(hand('LeftSupport', [(52, 48, 26), (56, 50, 28), (56, 50, 28), (52, 48, 26)],
            [(-.75, .45, -.55), (-.2, .55, -.8)], mirror=True),
@@ -220,7 +227,7 @@ can = [cone((0, 0, -.060), (0, 0, .052), .034, .034, 'Canister', 28),
 for z in (-.058, -.036, .034, .050):
     can.append(cone((0, 0, z - .002), (0, 0, z + .002), .0356, .0356, 'Pad', 28))
 join(can + fuse(.058), 'Smoke')
-# Combat knife, blade up out of the fist of RightGrip.
+# Combat knife, blade up out of the closed fist of RightKnife.
 def prism(outline, thick, name, bevel):
     n = len(outline)
     mesh = bpy.data.meshes.new(name)

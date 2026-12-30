@@ -90,6 +90,53 @@ function Title() {
   );
 }
 
+export function LobbyMenu({
+  data,
+  create,
+  view,
+  setView,
+  showBoard,
+  exit,
+  score,
+}: Pick<Props, "data" | "showBoard" | "exit"> & {
+  create: () => void;
+  view: string;
+  setView: (next: "" | "find" | "settings") => void;
+  score: string;
+}) {
+  return (
+    <>
+      <nav className="prep-menu" aria-label="Menu utama">
+        <Button className="prep-play" onClick={create}>
+          Buat Lobby
+        </Button>
+        <Button
+          aria-pressed={view === "find"}
+          onClick={() => setView(view === "find" ? "" : "find")}
+        >
+          Find Lobby
+        </Button>
+        <Button disabled={!data} onClick={showBoard}>
+          {score}
+        </Button>
+        <Button onClick={() => setView("settings")}>Settings</Button>
+        <Button onClick={exit}>Exit</Button>
+      </nav>
+      {view === "settings" && (
+        <GameModal
+          title="Settings"
+          className="game-settings-modal"
+          bodyClassName="game-settings-body"
+          wide
+          onClose={() => setView("")}
+        >
+          <GameSettingsPanel arena />
+        </GameModal>
+      )}
+    </>
+  );
+}
+
 /** Before a room: the menu on the left, your fighter in the middle, open lobbies on the right. */
 function Menu({ data, send, exit, mode, setMode, details, showBoard }: Props) {
   const [view, setView] = useState<"" | "create" | "find" | "settings">("");
@@ -120,22 +167,7 @@ function Menu({ data, send, exit, mode, setMode, details, showBoard }: Props) {
         </p>
       )}
       {view !== "create" ? (
-        <nav className="prep-menu" aria-label="Menu utama">
-          <Button className="prep-play" onClick={create}>
-            Buat Lobby
-          </Button>
-          <Button
-            aria-pressed={view === "find"}
-            onClick={() => setView(view === "find" ? "" : "find")}
-          >
-            Find Lobby
-          </Button>
-          <Button disabled={!data} onClick={showBoard}>
-            Score
-          </Button>
-          <Button onClick={() => setView("settings")}>Settings</Button>
-          <Button onClick={exit}>Exit</Button>
-        </nav>
+        <LobbyMenu {...{ data, create, view, setView, showBoard, exit }} score="Score" />
       ) : (
         <section className="prep-create" aria-label="Buat Lobby">
           <div className="prep-steps">
@@ -256,17 +288,6 @@ function Menu({ data, send, exit, mode, setMode, details, showBoard }: Props) {
             )}
           </div>
         </aside>
-      )}
-      {view === "settings" && (
-        <GameModal
-          title="Settings"
-          className="game-settings-modal"
-          bodyClassName="game-settings-body"
-          wide
-          onClose={() => setView("")}
-        >
-          <GameSettingsPanel arena />
-        </GameModal>
       )}
     </>
   );

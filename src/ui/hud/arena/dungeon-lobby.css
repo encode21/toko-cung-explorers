@@ -1,5 +1,4 @@
-/* Gua Kaldera: solid temple-stone plaques with the stepped corners of a candi, after the brick gate
-   behind the hero. Every surface is opaque, so text never competes with the lava. */
+/* Kaldera shares Cawang's lobby layout, with the lava stage's stone and gold. */
 .battle-sword {
   --stone: #2b2024;
   --stone-deep: #1b1316;
@@ -10,184 +9,427 @@
   --cream: #fdf0d8;
   --sand: #d8c3b2;
   --plaque: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='48' height='48' shape-rendering='crispEdges'%3E%3Cpath d='M12 0h24v4h4v4h4v4h4v24h-4v4h-4v4h-4v4H12v-4H8v-4H4v-4H0V12h4V8h4V4h4z' fill='%231b1316'/%3E%3Cpath d='M13 2h22v4h4v3h3v4h4v22h-4v4h-3v3h-4v4H13v-4H9v-3H6v-4H2V13h4V9h3V6h4z' fill='%23c98f35'/%3E%3Cpath d='M15 4h18v4h4v3h3v4h4v18h-4v4h-3v3h-4v4H15v-4h-4v-3H8v-4H4V15h4v-4h3V8h4z' fill='%232b2024'/%3E%3C/svg%3E");
-  --slab: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='48' height='48' shape-rendering='crispEdges'%3E%3Cpath d='M12 0h24v4h4v4h4v4h4v24h-4v4h-4v4h-4v4H12v-4H8v-4H4v-4H0V12h4V8h4V4h4z' fill='%236b3311'/%3E%3Cpath d='M13 2h22v4h4v3h3v4h4v18h-4v4h-3v3h-4v4H13v-4H9v-3H6v-4H2V13h4V9h3V6h4z' fill='%23f2bc4e'/%3E%3C/svg%3E");
 }
-.cave {
-  --side: clamp(236px, 34vw, 400px);
-  --rim: clamp(8px, 1.6vh, 12px);
-  --body: clamp(11px, 1.42vw, 15px);
-  position: absolute;
-  inset: 0;
-  display: grid;
-  grid-template: auto minmax(0, 1fr) / var(--side) minmax(0, 1fr) var(--side);
-  gap: 8px;
-  padding: 0 var(--game-edge-right) var(--game-edge-bottom) var(--game-edge-left);
-  pointer-events: auto;
+
+.arena-lobby.cave {
+  --hud-font: "Barlow Condensed", "Plus Jakarta Sans", ui-sans-serif, system-ui;
+  --side: var(--gold);
+  --body: clamp(11px, 1.4vw, 16px);
+  --floor: calc(var(--bar) + var(--game-edge-bottom) + 6px);
   color: var(--cream);
-  font-size: var(--body);
-  line-height: 1.3;
+  background: linear-gradient(#1b1316ad, transparent 22%, transparent 68%, #1b13167a);
+  font-family: var(--hud-font);
+  font-size-adjust: 0.55;
+  letter-spacing: 0.015em;
+  text-shadow: 0 2px 5px var(--stone-deep);
 }
-.cave :is(h1, h2, p, ul) {
+.arena-lobby.cave:has(.prep-menu) {
+  background:
+    linear-gradient(90deg, #1b1316e6, #1b131694 22%, transparent 43%),
+    linear-gradient(#1b1316a8, transparent 24%, transparent 70%, #1b1316b3);
+}
+.cave :is(h2, p, ul) {
   margin: 0;
   padding: 0;
   list-style: none;
 }
-.cave h1,
-.cave h2,
-.cave-go {
-  font-family: var(--font-display);
-  font-weight: 400;
-  letter-spacing: 0.03em;
-  line-height: 1;
+.cave .prep-title :is(small, svg),
+.cave .prep-menu .prep-play,
+.cave .prep-room strong small,
+.cave .prep-heading small {
+  color: var(--gold);
 }
+.cave.arena-lobby .prep-menu {
+  top: calc((100% - var(--floor) + var(--game-edge-top) + 44px) / 2);
+  transform: translateY(-50%);
+}
+.cave.arena-lobby .prep-menu button {
+  line-height: 1.25;
+  color: var(--cream);
+}
+.cave .prep-title button svg {
+  display: block;
+  width: 22px;
+}
+.cave .prep-title button {
+  padding: 0;
+}
+.cave button {
+  background: var(--block);
+  border-color: var(--block-edge);
+}
+.cave button:is(:hover, :focus-visible):enabled {
+  background: #59434b;
+}
+.cave aside:is(.cave-plaque, .prep-rooms) {
+  display: flex;
+  flex-direction: column;
+  background: linear-gradient(110deg, var(--stone), var(--stone-deep));
+  border-color: var(--block-edge);
+  border-left-color: var(--gold);
+  color: var(--cream);
+  bottom: auto;
+  top: calc(var(--game-edge-top) + 48px);
+  max-height: calc(100% - var(--game-edge-top) - 54px - var(--floor));
+}
+.cave aside.prep-rooms[data-full="true"] {
+  bottom: var(--floor);
+  max-height: none;
+}
+.cave .prep-content :is(p, small),
 .cave p {
   color: var(--sand);
 }
-.cave button {
-  min-height: 44px;
-  padding: 4px 8px;
-  color: var(--cream);
+.cave .prep-rooms .prep-heading {
+  min-height: clamp(36px, 6vh, 50px);
+  font-size: clamp(14px, 1.25vw, 20px);
+  letter-spacing: 0.055em;
+}
+.cave .prep-room b {
   font-size: var(--body);
-  font-weight: 700;
+}
+.cave .prep-room small {
+  font-size: clamp(11px, 1.1vw, 15px);
+}
+.cave aside.cave-plaque {
+  width: clamp(248px, 33vw, 428px);
+  overflow-y: auto;
+  scrollbar-color: var(--block-edge) var(--stone-deep);
+  touch-action: pan-y;
+  overscroll-behavior: contain;
+  padding: clamp(6px, 1.4vh, 16px);
+  gap: clamp(3px, 1vh, 12px);
   line-height: 1.15;
-  background: var(--block);
-  border: 2px solid var(--block-edge);
-  border-radius: 4px;
+  font-size: var(--body);
 }
-.cave button:hover:enabled:not([aria-pressed="true"]) {
-  background: #59434b;
+.cave:has(.cave-party) aside:is(.cave-skills, .cave-invite) {
+  top: calc(var(--game-edge-top) + 70px);
+  max-height: calc(100% - var(--game-edge-top) - 74px - var(--floor));
 }
-.cave button:active:enabled {
-  translate: 0 1px;
+.cave aside.cave-skills {
+  left: auto;
+  right: max(2.3vw, var(--game-edge-right));
 }
-.cave button[aria-pressed="true"] {
-  color: #2a1708;
-  background: var(--gold);
-  border-color: #ffe3a1;
+.cave .cave-plaque button {
+  padding: 2px;
 }
-.cave button:disabled {
-  opacity: 1;
+.cave .cave-invite .prep-content {
+  padding: 0;
 }
-.cave button:disabled:not([aria-pressed="true"]) {
-  color: #b39d97;
-  background: var(--stone-deep);
-  border-color: var(--block);
+.cave .cave-invite .prep-room {
+  padding-inline: 10px;
 }
-.cave > header {
-  grid-column: 1 / -1;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  margin-inline: calc(-1 * var(--game-edge-left)) calc(-1 * var(--game-edge-right));
-  padding: max(3px, env(safe-area-inset-top, 0px)) var(--game-edge-right) 3px var(--game-edge-left);
-  background: var(--stone-deep);
-  border-bottom: 2px solid #c98f35;
-}
-.cave h1 {
-  font-size: clamp(24px, 2.7vw, 38px);
+.cave .cave-plaque h2 {
+  font-size: clamp(14px, 1.55vw, 24px);
+  text-transform: uppercase;
+  font-weight: 800;
   color: var(--gold);
 }
-.cave > header > * {
+/* The two game modes share the same sloping edge as the mission choices. */
+.cave.arena-lobby.cave-create {
+  --gap: clamp(6px, 1.8vh, 18px);
+  --tilt: 7deg;
+  display: grid;
+  grid-template-columns: minmax(0, 1.36fr) minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr) clamp(46px, 13vh, 92px);
+  gap: var(--gap) clamp(22px, 4vw, 110px);
+  padding: max(3vh, var(--game-edge-top)) calc(11vh + max(4vw, var(--game-edge-right)))
+    max(5vh, var(--game-edge-bottom)) max(4vw, var(--game-edge-left));
+  background:
+    radial-gradient(ellipse at 44% 54%, #28131adb 12%, #200e19a6 64%),
+    linear-gradient(145deg, #2c151e77, #68251061 64%, #190b15bb);
+  backdrop-filter: blur(6px);
+}
+.cave.cave-create header {
+  position: static;
+  padding: 0;
+  justify-content: flex-start;
+  font-size: clamp(18px, 3vw, 42px);
+  gap: max(12px, 1.5vw);
+}
+.cave-create header::after {
+  content: "";
+  background: linear-gradient(90deg, var(--gold), transparent);
+  height: 2px;
   flex: 1;
 }
-.cave > header > strong {
-  text-align: center;
-  white-space: nowrap;
+.cave-create .cave-tiles,
+.cave-options {
+  display: grid;
+  gap: var(--gap);
 }
-.cave > header .cave-choices {
-  flex: 0 0 auto;
+.cave-create :is(.cave-options, .cave-modes, .cave-rules, .cave-go) {
+  transform: skewX(calc(-1 * var(--tilt)));
+  transform-origin: bottom;
 }
-.cave > header .cave-choices button {
-  min-width: 88px;
+.cave-create :is(.cave-options, .cave-rules) {
+  grid-area: 2 / 1 / 4;
+  grid-auto-rows: minmax(0, 1fr);
+  padding-block: 2vh;
 }
-.cave nav {
-  display: flex;
-  justify-content: flex-end;
-  gap: 6px;
+.cave-create .cave-options {
+  grid-template-rows: auto minmax(0, 1fr);
 }
-.cave nav b {
+.cave-create .cave-tabs {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0;
+  background: #1b1017a6;
+}
+.cave .cave-tabs button {
+  border: 0;
+  border-radius: 0;
+  padding: 0;
+  gap: 0.36em;
+  font-size: clamp(12px, 1.7vw, 22px);
+  height: clamp(44px, 8.5vh, 76px);
+  background: none;
+  border-bottom: 2px solid var(--block-edge);
+}
+.cave .cave-tabs svg {
+  width: 1.24em;
+  height: auto;
+}
+.cave .cave-tabs [aria-pressed="true"] {
   color: var(--gold);
+  border-color: currentColor;
+  background: linear-gradient(transparent, #ffb0383d);
 }
-.cave nav button[aria-pressed="true"] b {
-  color: inherit;
+.cave-create .cave-modes {
+  grid-area: 1 / 2 / 3;
+  grid-template-rows: repeat(2, minmax(0, 1fr));
+  margin-left: 1.6vh;
+  margin-right: -1.6vh;
 }
-.cave-plaque {
+.cave.cave-create .cave-go {
+  width: 100%;
+  height: 100%;
+  font-size: clamp(18px, 2.5vw, 40px);
+  gap: 0.45em;
+}
+.cave.cave-create .cave-go svg {
+  width: 1.1em;
+  height: auto;
+  stroke-width: 3;
+}
+.cave-options .cave-tiles {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--gap);
+}
+.cave .cave-tiles button {
+  position: relative;
+  padding: 0;
+  overflow: hidden;
+  font-size: clamp(13px, min(2.2vw, 3.9vh), 28px);
+  line-height: 1.1;
+  background: linear-gradient(140deg, #593943cf, #291822ea 75%);
+  border: 2px solid #966a56;
+  border-radius: 3px;
+  box-shadow:
+    inset 0 0 0 2px #210e1880,
+    0 4px 9px #19091166;
+}
+.cave .cave-tiles button:disabled {
+  opacity: 1;
+  color: var(--sand);
+  border-color: var(--block-edge);
+}
+.cave.arena-lobby .cave-tiles button[aria-pressed="true"] {
+  color: var(--stone-deep);
+  text-shadow: none;
+  background: linear-gradient(145deg, #fff1b7, var(--gold) 57%, #da802e);
+  border-color: #fff0bd;
+  box-shadow:
+    inset 0 0 0 2px #df973e,
+    0 0 18px #f2bc4e50;
+}
+.cave .cave-tiles button:enabled:is(:hover, :focus-visible) {
+  border-color: #ffe4a1;
+  filter: brightness(1.15);
+}
+.cave-tile-art,
+.cave-level {
   display: flex;
   flex-direction: column;
-  gap: clamp(3px, 1vh, 9px);
-  min-height: 0;
-  max-height: 100%;
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  touch-action: pan-y;
-  scrollbar-width: thin;
-  scrollbar-color: #c98f35 var(--stone-deep);
-  border: var(--rim) solid transparent;
-  border-image: var(--plaque) 12 fill / var(--rim);
+  align-items: center;
+  gap: 0.22em;
 }
-.cave-role,
-.cave-mission {
-  grid-row: 2;
-  align-self: center;
+.cave-tile-art {
+  transform: skewX(var(--tilt, 0deg));
 }
-.cave-mission {
-  grid-column: 3;
-  display: flex;
-  flex-direction: column;
-  gap: 3px;
-  min-height: 0;
-  max-height: 100%;
-}
-.cave-choices {
-  display: flex;
-  gap: 5px;
-}
-.cave-plaque .cave-choices button {
-  flex: 1 1 0;
-  min-width: 0;
-  flex-direction: column;
-  gap: 2px;
-  padding-inline: 2px;
-}
-.cave-plaque h2 {
-  font-size: clamp(17px, 1.75vw, 25px);
+.cave-tile-art > svg,
+.cave-level svg {
+  width: 2.3em;
+  height: auto;
   color: var(--gold);
+  filter: drop-shadow(0 2px 0 #190d174d);
 }
-.cave-plaque .cave-choices + h2,
-.cave-plaque p + h2,
-.cave-party + h2 {
-  margin-top: 4px;
+.cave-tile-art > svg {
+  fill: #f2bc4e24;
+}
+.cave-level {
+  gap: 0.08em;
+}
+.cave-level svg {
+  width: 2em;
+}
+.cave-level[data-level="0"] svg {
+  color: #8fe39a;
+}
+.cave-level[data-level="2"] svg {
+  color: #ff8066;
+}
+.cave .cave-tiles [aria-pressed="true"] .cave-tile-art svg {
+  color: var(--stone);
+}
+.cave-tile-art small {
+  display: block;
+  font-size: 0.82em;
+  font-weight: 650;
+}
+.cave-stages img {
+  height: 2.7em;
+  width: auto;
+  mask-image: linear-gradient(black 72%, transparent);
+}
+.cave-stages button:disabled img {
+  opacity: 0.7;
+}
+.cave-tiles .cave-badge {
+  position: absolute;
+  right: 0;
+  top: 0;
+  width: clamp(20px, 1.6em, 38px);
+  height: auto;
+  padding: 0.2em;
+  background: var(--stone-deep);
+  border-bottom-left-radius: 6px;
+  color: var(--gold);
+  stroke-width: 2.7;
+}
+.cave-modes .cave-tile-art {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  transform: none;
+  justify-content: end;
+  background: var(--stone-deep);
+}
+.cave-modes img {
+  position: absolute;
+  transform: skewX(var(--tilt)) scaleX(1.13);
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 50% 36%;
+  opacity: 0.64;
+  transition: opacity 160ms;
+}
+.cave-modes :is([aria-pressed="true"], button:hover) img {
+  opacity: 1;
+}
+.cave-modes b {
+  position: relative;
+  width: 100%;
+  padding: 0.7em 0 0.24em;
+  background: linear-gradient(transparent, #1b0d17e6 60%);
+  color: var(--cream);
+  text-shadow: 0 2px 4px var(--stone-deep);
+  font-size: clamp(19px, min(3.2vw, 5.6vh), 40px);
+  text-transform: uppercase;
+  font-style: italic;
+  font-weight: 950;
+}
+.cave-modes [aria-pressed="true"] b {
+  color: var(--gold);
+  border-bottom: 0.12em solid;
+}
+.cave-modes small {
+  color: var(--cream);
+  font-size: 0.55em;
+  text-transform: none;
+  font-style: normal;
+}
+.cave-create .cave-options .cave-tile-art {
+  width: 85%;
+  gap: 0.4em;
+}
+.cave-teams b,
+.cave-create .cave-stages small {
+  min-height: 2.2em;
+}
+.cave-create .cave-options .cave-tile-art > svg,
+.cave-create .cave-level svg {
+  width: min(7.5vw, 15vh);
+  margin-bottom: min(2.5vh, 1.5vw);
+  stroke-width: 1.65;
+}
+.cave-create .cave-level {
+  gap: 0.32em;
+}
+.cave-create .cave-options .cave-stages svg:not(.cave-badge),
+.cave-create .cave-stages img {
+  width: min(12vw, 20vh);
+  height: min(10vw, 17vh);
+  margin: 0;
+  object-fit: contain;
+}
+.cave-create .cave-options .cave-tiles button::before {
+  content: "";
+  position: absolute;
+  inset: 3px;
+  border: 1px solid #ffd98040;
+  background:
+    linear-gradient(45deg, #ffcc6d0c 25%, transparent 25% 75%, #ffcc6d0c 75%),
+    radial-gradient(ellipse at 50% 38%, #ffb95529, transparent 72%);
+}
+.cave-create .cave-options .cave-tiles button[aria-pressed="true"]::before {
+  border-color: #fff3ca99;
+  background: radial-gradient(ellipse at 50% 38%, #ffe69a, transparent 68%);
+}
+.cave-rules .cave-tile-art {
+  width: 83%;
+  flex-direction: row;
+  text-align: left;
+  gap: 1em;
+}
+.cave-rules .cave-tile-art > svg {
+  flex: none;
+}
+.cave-rules small {
+  margin-top: 0.3em;
+  line-height: 1.2;
+}
+.cave aside.cave-mission {
+  --gap: clamp(5px, 0.8vw, 12px);
+  top: calc(50% - var(--bar) / 2 + 24px);
+  transform: translateY(-50%);
+  max-height: none;
+  border: 0;
+  overflow: visible;
+  background: none;
+  padding: 0;
+  width: clamp(214px, 31vw, 390px);
+}
+.cave-mission .cave-tiles button {
+  height: clamp(72px, min(22vh, 11vw), 130px);
+  font-size: clamp(11px, 1.46vw, 17px);
+}
+.cave-mission .cave-badge {
+  width: 17px;
 }
 .cave-line {
   display: flex;
-  align-items: baseline;
+  align-items: center;
   justify-content: space-between;
-  gap: 8px;
+  gap: 6px;
 }
 .cave-line h2 {
   flex: none;
 }
 .cave-line p {
   text-align: right;
-  text-wrap: balance;
-}
-.cave-choices b {
-  display: inline-flex;
-  align-items: center;
-  gap: 3px;
-}
-.cave-flames {
-  display: flex;
-  color: #ff8a4c;
-}
-.cave button[aria-pressed="true"] .cave-flames {
-  color: #a5300f;
-}
-.cave-role .cave-choices button {
-  min-height: 46px;
-  padding-inline: 0;
-  font-size: clamp(10px, 1.18vw, 13px);
 }
 .cave-detail {
   display: grid;
@@ -206,7 +448,7 @@
   grid-template-columns: 26px minmax(0, 1fr) auto;
   gap: 9px;
   align-items: center;
-  padding-block: clamp(2px, 0.7vh, 9px);
+  padding-block: clamp(2px, 0.6vh, 9px);
   border-top: 2px solid var(--stone-deep);
 }
 .cave-detail ul {
@@ -228,8 +470,8 @@
   color: var(--cream);
 }
 .cave-detail li strong {
-  font-family: var(--font-display);
-  font-weight: 400;
+  font-family: var(--hud-font);
+  font-weight: 800;
   font-size: clamp(19px, 1.9vw, 27px);
   line-height: 0.95;
   text-align: right;
@@ -242,51 +484,8 @@
 .cave-detail li strong[data-heal="true"] {
   color: #8fe39a;
 }
-.cave-hero {
-  grid-area: 2 / 2;
-  align-self: end;
-  justify-self: center;
-  display: grid;
-  justify-items: center;
-  gap: 4px;
-  max-width: 100%;
-}
-.cave-hero > strong,
-.cave-hero > div {
-  display: flex;
-  align-items: center;
-  gap: 5px;
-  max-width: 100%;
-}
-.cave-hero > strong {
-  padding: 3px 12px;
-  font-size: clamp(13px, 1.3vw, 18px);
-  background: var(--stone-deep);
-  border-radius: 4px;
-}
-.cave-hero > strong svg {
-  flex: none;
-  color: var(--gold);
-}
-.cave-hero > strong span {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.cave-hero > div {
-  background: var(--stone);
-  border-radius: 4px;
-}
-.cave-hero > div button {
-  width: 44px;
-  padding: 0;
-}
-.cave-hero > div span {
-  flex: 0 1 11em;
-  text-align: center;
-  font-weight: 700;
-}
 .cave-party {
+  width: clamp(275px, 40vw, 620px);
   display: grid;
   grid-auto-flow: column;
   grid-auto-columns: minmax(0, 1fr);
@@ -335,48 +534,153 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.cave-back {
+
+.cave-hero {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  bottom: calc(var(--floor) + clamp(0px, 5vh - 20px, 48px));
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  gap: 4px;
+  text-align: center;
+  line-height: 1.15;
+  background: linear-gradient(90deg, transparent, #1b1316e0 20% 80%, transparent);
 }
-.cave .cave-room {
-  flex: none;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 1px;
-  text-align: left;
+.cave .cave-hero button {
+  padding: 0;
+  color: var(--gold);
+  background: #1b1316bf;
 }
-.cave-room span {
-  font-weight: 500;
-  color: var(--sand);
+.cave-hero div {
+  width: clamp(110px, 14vw, 224px);
+  font-size: clamp(12px, 1.25vw, 18px);
+  padding-block: 3px;
 }
-.cave > [role="alert"] {
-  grid-area: 2 / 2;
-  align-self: start;
-  justify-self: center;
-  z-index: 1;
-  padding: 7px 11px;
-  color: #fff;
-  font-weight: 700;
-  background: #8c2323;
-  border-radius: 4px;
+.cave-hero b {
+  display: block;
+  color: var(--gold);
+  font-size: 1.18em;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
-.cave .cave-go {
-  flex: none;
-  min-height: clamp(46px, 13vh, 76px);
-  color: #2a1708;
-  font-family: var(--font-display);
-  font-size: clamp(27px, 3vw, 42px);
-  font-weight: 400;
-  background: none;
-  border: 12px solid transparent;
-  border-image: var(--slab) 12 fill / 12px;
+.cave footer {
+  background: linear-gradient(100deg, var(--stone-deep), var(--stone));
+  border-color: var(--block-edge);
+}
+.cave footer nav button {
+  height: var(--bar);
+  width: clamp(46px, 8vw, 115px);
   padding: 0;
 }
-.cave .cave-go:hover:enabled {
-  background: none;
-  filter: brightness(1.08);
+.cave footer nav svg {
+  width: clamp(23px, 2.2vw, 36px);
+  height: auto;
+  filter: drop-shadow(0 2px 2px var(--stone-deep));
+}
+.cave footer nav button[aria-pressed="true"] {
+  color: var(--gold);
+  background: linear-gradient(transparent, #f2bc4e36);
+}
+.cave footer .prep-mode {
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  width: auto;
+  padding-inline: 12px;
+  background: var(--block);
+  border-color: var(--gold);
+}
+.cave .cave-guide {
+  flex: none;
+}
+.cave .cave-guide[aria-pressed="true"] {
+  color: var(--gold);
+  border-color: var(--gold);
+}
+.cave .cave-solo {
+  position: absolute;
+  right: max(2.3vw, var(--game-edge-right));
+  bottom: var(--game-edge-bottom);
+  height: var(--bar);
+  width: clamp(150px, 20vw, 325px);
+}
+.cave .cave-go {
+  background: linear-gradient(120deg, #ffe3a1, var(--gold) 66%);
+  color: var(--stone-deep);
+}
+@media (max-width: 780px) {
+  .cave footer .cave-go {
+    width: 18vw;
+    font-size: 14px;
+  }
+  .cave .prep-exit {
+    gap: 3px;
+  }
+  .cave aside.prep-rooms[data-full="true"],
+  .cave aside.prep-rooms {
+    width: 33vw;
+  }
+  .cave-hero div {
+    width: 92px;
+  }
+  .cave aside.cave-plaque {
+    width: 31.8vw;
+    min-width: 222px;
+  }
+  .cave .prep-filter {
+    padding-inline: 6px;
+  }
+  .cave .prep-filter button {
+    padding-inline: 6px;
+  }
+}
+@media (max-height: 480px) {
+  .cave:has(.prep-exit):has(.cave-skills) header {
+    justify-content: flex-start;
+    padding-right: calc(36vw + 6px);
+  }
+  .cave:has(.prep-exit):has(.cave-skills) .prep-title {
+    display: none;
+  }
+  .cave:has(.cave-skills) .prep-exit {
+    order: -1;
+    flex: none;
+  }
+  .cave:has(.cave-skills) .cave-party {
+    min-width: 0;
+  }
+  .cave:has(.prep-exit) aside.cave-skills {
+    top: var(--game-edge-top);
+    max-height: calc(100% - var(--game-edge-top) - var(--floor));
+  }
+  .cave aside.cave-plaque:not(.cave-mission) {
+    gap: 3px;
+    padding: 5px;
+    font-size: 11px;
+    font-size-adjust: none;
+  }
+  .cave .cave-detail li {
+    padding-block: 2px;
+    grid-template-columns: 20px minmax(0, 1fr) auto;
+    gap: 5px;
+  }
+  .cave-detail li > svg {
+    width: 20px;
+    height: 20px;
+    padding: 2px;
+  }
+  .cave-detail li > span:last-child {
+    grid-column: 2 / -1;
+  }
+  .cave-detail li strong {
+    font-size: 16px;
+  }
+  .cave-detail li strong small {
+    font-size: 9px;
+  }
 }
 @keyframes cave-carve {
   from {
@@ -388,21 +692,6 @@
     animation: none;
   }
 }
-@media (max-width: 760px) {
-  .cave-role .cave-choices {
-    gap: 2px;
-  }
-  .cave-role .cave-choices button {
-    border-width: 1px;
-    letter-spacing: -0.05em;
-  }
-}
-@media (max-width: 1000px) {
-  .cave nav button:not(:last-child) span {
-    display: none;
-  }
-}
-
 /* The result of a run uses the same stone. Doubled classes outrank arena.css, which loads later. */
 .battle.battle-sword .battle-lobby:not(.battle-victory) .battle-panel {
   color: var(--cream);

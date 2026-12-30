@@ -167,7 +167,7 @@ export function DungeonEffects({ m, id, still }: { m: Match; id: string; still: 
       if (attr) {
         attr.setXYZW(i, t, mode, obj.position.x * 3 + obj.position.z, strength);
         tint.convertLinearToSRGB();
-        if (color === FIRE || color === "#ff6833") {
+        if (color === FIRE) {
           tint.g *= 0.66;
           tint.b *= 0.38;
         }
@@ -651,8 +651,8 @@ export function DungeonEffects({ m, id, still }: { m: Match; id: string; still: 
       if (m.zones.some((v, j) => !v.r && j > i && Math.hypot(v.x - z.x, v.z - z.z) < 0.72))
         continue;
       const level = unit(z.ttl * 1.6);
-      floor(z.x, z.z, 1.55, FIRE, s.time, level * 0.23, 3);
-      if (!still) pillar(z.x, z.z, 1.75, 1.28, FIRE, level * 0.38, true);
+      floor(z.x, z.z, 1.55, tone(0), s.time, level * 0.23, 3);
+      if (!still) pillar(z.x, z.z, 1.75, 1.28, tone(0), level * 0.38, true);
     }
     for (let n = s.bursts.length - 1; n >= 0; n--) {
       const b = s.bursts[n]!,
@@ -890,17 +890,38 @@ export function DungeonEffects({ m, id, still }: { m: Match; id: string; still: 
         const radius = swords[kit]!.radius;
         floor(x, z, radius, c, still ? 0.4 : t, fade, 1);
         if (still) continue;
-        floor(x, z, radius * expand, kit === 0 ? GOLD : c, t, 1.25 * fade);
+        if (kit === 0) {
+          obj.position.set(x, 0.09, z);
+          obj.rotation.set(-Math.PI / 2, -yaw, 0, "YXZ");
+          obj.scale.set(radius * 2, radius * 2, 1);
+          draw("ground", GOLD, fade, t, 12);
+          // The four ends erupt in sequence with the expanding fissures.
+          for (let j = 0; j < (CONSTRAINED ? 8 : 16); j++) {
+            const a = yaw + (j + 0.5) * (Math.PI / 2);
+            const reach = j < 4 ? 0.85 : 0.24 + 0.54 * seed(j);
+            const u = unit((t - 0.11 * reach) * 1.9);
+            if (!u || u === 1) continue;
+            const r = radius * (reach + 0.14 * u);
+            const px = x + r * Math.cos(a),
+              pz = z + r * Math.sin(a);
+            const lift = 4 * u * (1 - u);
+            if (j < 4) pillar(px, pz, 1.6, lift * 2.8, c, 1 - u, true);
+            obj.position.set(px, lift * (0.62 + 1.27 * seed(j + 27)), pz);
+            obj.rotation.set(7 * u, a + 4 * u, a);
+            obj.scale.setScalar((0.1 + 0.19 * seed(j + 13)) * (1 - u));
+            draw("shards", "#705150");
+          }
+          continue;
+        }
+        floor(x, z, radius * expand, c, t, 1.25 * fade);
         const n = CONSTRAINED ? 10 : 16;
         for (let j = 0; j < n; j++) {
           const a = (TAU * j) / n + (kit === 3 ? 5 * t : 0);
-          const r = radius * (kit === 3 ? fade : 0.72 + 0.23 * seed(j)) * (kit === 0 ? expand : 1);
+          const r = radius * (kit === 3 ? fade : 0.72 + 0.23 * seed(j));
           const px = x + r * Math.cos(a),
             pz = z + r * Math.sin(a);
           const height = (2.5 + seed(j + 11) * 3.4) * pulse;
-          if (kit === 0) {
-            pillar(px, pz, 2.25, height, c, fade * 0.94, true);
-          } else if (kit === 1 && j % 2 === 0) {
+          if (kit === 1 && j % 2 === 0) {
             bolt(px, 8 + height, pz, px, 0.1, pz, t, c);
             glow(px, 0.55, pz, 3, 2, c, fade);
           } else if (kit === 2) {

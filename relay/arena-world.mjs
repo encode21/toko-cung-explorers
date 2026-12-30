@@ -118,8 +118,8 @@ export const loud = (p) => p.speed > 6.8 && !p.vy && !p.slide;
 export const grenade = { fuse: 1.7, radius: 5.5, damage: 90, cooldown: 9 };
 /** `grow` is how long the cloud takes to fill its radius. */
 export const smoke = { fuse: 1.3, radius: 3.6, last: 12, grow: 1.1, cooldown: 20 };
-/** Seconds to swap the gun for a grenade, to swing the arm, and what is left of the swing on release. */
-export const toss = { draw: 0.45, swing: 0.5, release: 0.28 };
+/** In seconds. Power caps at full, but the arm waits for the trigger to come up. */
+export const toss = { draw: 0.45, swing: 0.5, release: 0.28, full: 1.2 };
 /** Swings on the same clock as a throw. `back` is a stab from behind. */
 export const knife = { draw: 0.25, reach: 2.3, damage: 55, back: 120, pace: 1.12 };
 /** Whether a smoke cloud hides `to` from `from`. */
@@ -195,7 +195,7 @@ export const swords = [
     raid: [84, 60, 210],
     radius: 6,
     ultimate: "Letusan api dan jalur bara",
-    color: "#ff6833",
+    color: "#ffce39",
     skills: ["Flame Slash", "Burning Trail", "Caldera Nova"],
     guide: [
       "Terjang lalu dua tebasan api",

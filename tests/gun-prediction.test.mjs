@@ -1,12 +1,64 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { DT, weapons } from "../relay/arena-world.mjs";
+import { Group, Quaternion, Vector3 } from "three";
+import { DT, toss, weapons } from "../relay/arena-world.mjs";
 import { fighter, start, tick } from "../relay/combat.mjs";
-import { newTrigger, pullTrigger, swapTrigger } from "../src/game/arena/gun-motion.ts";
+import {
+  freeHand,
+  handSwing,
+  overhand,
+  newTrigger,
+  pullTrigger,
+  swapTrigger,
+} from "../src/game/arena/gun-motion.ts";
 import { aimFriction } from "../src/game/arena/aim-assist.ts";
 import { createPrediction } from "../src/game/arena/prediction.ts";
 
 const FRAME = 1 / 60;
+test("late knife and throw snapshots never skip the hand wind-up or rewind it", () => {
+  for (const fps of [30, 60, 120]) {
+    let elapsed = 0;
+    for (let i = 0; i < fps / 2; i++) {
+      const packet = toss.swing - (Math.floor((i * 15) / fps) + 1) / 15;
+      const next = handSwing(elapsed, Math.max(0.01, packet), 1 / fps);
+      assert.ok(next >= elapsed && next - elapsed < 1.46 / fps);
+      elapsed = next;
+    }
+    assert.equal(elapsed, toss.swing);
+    assert.equal(handSwing(elapsed, 0, 1 / fps), 0);
+  }
+});
+
+test("rolling a knife keeps the glove and cuff on the same wrist and the sleeve aimed at the elbow", () => {
+  const hand = new Group(),
+    glove = new Group(),
+    sleeve = new Group();
+  hand.add(glove, sleeve);
+  glove.position.set(0.036, -0.057, 0.112);
+  const elbow = new Vector3(0.49, -0.37, -0.12);
+  for (const roll of [0.48, 0.79, 1.95]) {
+    const wrist = new Vector3(0.315, -0.198, -0.46);
+    freeHand(hand, glove, sleeve, wrist, elbow, roll, -0.17);
+    for (const part of [glove, sleeve])
+      assert.ok(part.getWorldPosition(new Vector3()).distanceTo(wrist) < 1e-6);
+    const arm = new Vector3(0, 0, 1).applyQuaternion(sleeve.getWorldQuaternion(new Quaternion()));
+    assert.ok(arm.angleTo(elbow.clone().sub(wrist)) < 1e-6);
+    assert.ok(arm.angleTo(new Vector3(0, 0, 1).applyQuaternion(hand.quaternion)) < 0.18);
+  }
+});
+
+test("a tap and a full throw both crest before release and follow through afterwards", () => {
+  const release = 1 - toss.release / toss.swing;
+  for (const charge of [0, 1]) {
+    assert.equal(overhand(0, charge).wind, charge);
+    const top = overhand(release * 0.55, charge);
+    assert.ok(!top.open && top.crest > 0.85 && top.reach < 0.15);
+    const cast = overhand(release, charge);
+    assert.ok(cast.open && cast.reach === 1 && cast.down === 0);
+    assert.equal(overhand(1, charge).down, 1);
+  }
+});
+
 /** Plays a script against the real relay rules over a delayed, uneven connection. */
 function play(script, { rtt, jitter, kit = 0, seconds = 3 }) {
   let seed = 7;

@@ -83,8 +83,8 @@ def helmet():
     # Raised open visor, swept white horsehair and sunburst crest.
     rings([(-.19,.429,.43,0,-.02,steel),(-.12,.475,.45,0,-.02,steel),
            (.14,.506,.5,0,-.015,silver),(.2,.511,.506,0,-.015,gold),
-           (.335,.457,.447,0,-.02,silver),(.475,.345,.335,0,-.014,silver),
-           (.569,.201,.22,0,-.016,white),(.582,0,0,0,0,silver)],
+           (.335,.476,.464,0,-.02,silver),(.475,.411,.395,0,-.014,silver),
+           (.57,.293,.296,0,-.016,white),(.615,0,0,0,0,silver)],
           32, lambda a,x,y,z:(x, y+max(0,.16-y)*min(1,max(0,cos(a)*2.8)), z))
     def visor(a, x, y, z):
         return (x, y+(.072 if y < .21 else .19)*(1-abs(sin(a))), z)
@@ -176,8 +176,8 @@ def frost():
     rings([(-.25,.448,.44,0,-.045,navy),(-.18,.49,.47,0,-.03,ice),
            (.09,.526,.517,0,-.01,navy),(.142,.548,.554,0,0,silver),
            (.195,.547,.548,0,0,blue),(.218,.535,.546,0,0,ice),
-           (.395,.443,.446,0,0,navy),(.531,.286,.3,0,0,blue),
-           (.6,0,0,0,0,silver)],16,
+           (.395,.453,.446,0,0,navy),(.531,.356,.354,0,0,blue),
+           (.596,.245,.241,0,0,silver),(.633,0,0,0,0,silver)],16,
           lambda a,x,y,z:(x,y+max(0,.19-y)*min(1,max(0,cos(a)*2.1)),z))
     for s in [-1,1]:
         bead(s*.48,.09,.045,.116,.19,.19,steel)
@@ -190,11 +190,11 @@ def frost():
 
 def hood():
     # The hood opens around the cheeks and drops to a point behind the neck.
-    rings([(-.318,.454,.461,0,-.057,plum),(-.26,.525,.512,0,-.043,violet),
+    rings([(-.318,.364,.394,0,-.057,plum),(-.26,.417,.423,0,-.043,violet),
            (.03,.542,.538,0,-.017,plum),(.217,.533,.553,0,-.012,violet),
-           (.391,.438,.473,0,-.041,plum),(.553,.283,.326,0,-.087,violet),
-           (.662,0,0,0,-.283,plum)],24,
-          lambda a,x,y,z:(x,y+max(0,.235-y)*min(1,max(0,cos(a)*2.38)),z))
+           (.391,.453,.467,0,-.021,plum),(.524,.384,.414,0,-.035,violet),
+           (.614,.251,.302,0,-.047,plum),(.662,0,0,0,-.283,plum)],24,
+          lambda a,x,y,z:(x,y+max(0,.235-y)*min(1,max(0,(cos(a)-.26)*2.3)),z))
     for s in [-1,1]:
         bar((0,.155,.567),(s*.331,.248,.449),.029,ruby,.022)
         bar((s*.331,.248,.449),(s*.494,.05,.229),.023,ruby,.011)
@@ -215,6 +215,45 @@ def circlet():
     rings([(.598,.392,.392,0,-.065,gold),(.588,.438,.438,0,-.065,light),
            (.624,.438,.438,0,-.065,gold),(.637,.392,.392,0,-.065,light),
            (.598,.392,.392,0,-.065,gold)],40)
+
+
+def sword_grip():
+    # The index finger sits by the guard (+Y). The thumb crosses it from the palm.
+    bead(0,0,-.036,.059,.065,.039,steel)
+    bead(-.032,.001,-.008,.036,.062,.045,silver)
+    for i in range(4):
+        y = .043 - .029*i
+        r = .0155 if i < 3 else .013
+        # Wrap each phalanx tightly around the leather, tapering towards the little finger.
+        arc = [(-.049,y,-.012),(-.047,y,.022),(-.023,y,.046),
+               (.013,y-.002,.051),(.039,y-.006,.032),(.044,y-.008,.009)]
+        for j,(a,b) in enumerate(zip(arc,arc[1:])):
+            radius = r*(1.16-.07*j)
+            bar(a,b,radius,silver,radius*.94)
+            bead(*a,radius,r,radius,silver,8,4)
+        bead(*arc[-1],r*.87,r*.87,r*.87,silver,8,4)
+    bead(.037,.023,-.023,.031,.038,.044,silver)
+    bar((.051,.05,-.018),(.056,.044,.028),.021,silver,.019)
+    bar((.056,.044,.028),(.027,.016,.058),.019,white,.017)
+    bead(.027,.016,.058,.017,.017,.017,white,10,4)
+    bar((-.05,0,-.049),(.05,0,-.049),.023,gold)
+    socket('SwordGrip')
+
+
+def free_glove():
+    # Open left palm in wrist space, with the same gauntlet plates as the hilt hand.
+    bead(0,-.05,0,.057,.066,.076,silver)
+    bead(.018,-.014,0,.051,.031,.067,steel)
+    bar((0,-.022,0),(0,-.033,0),.069,gold)
+    for i in range(4):
+        z = (i-1.5)*.038
+        length = [.134,.151,.16,.146][i]
+        bar((0,-.073,z),(-.006,-.119,z),.021,silver,.019)
+        bar((-.006,-.119,z),(-.023,-length,z),.019,silver,.016)
+        bead(-.023,-length,z,.016,.018,.016,silver,8,4)
+    bar((-.03,-.038,.048),(-.058,-.091,.078),.027,silver,.021)
+    bead(-.058,-.091,.078,.021,.022,.022,white,8,4)
+    socket('OpenGlove')
 
 
 def frost_shield():
@@ -338,12 +377,25 @@ def save(model):
     bpy.ops.object.delete()
 
 
+if '--' not in sys.argv or 'grip' in sys.argv[sys.argv.index('--')+1:]:
+    sword_grip()
+    save('sword-grip')
+    free_glove()
+    save('open-glove')
+
+
 for name,head,cloth,trim,gem in [('surya',helmet,silver,steel,blue),('bulan',hat,violet,iris,ruby),
                                 ('embun',frost,blue,navy,ice),('gerhana',hood,plum,violet,ruby),
                                 ('fajar',circlet,white,teal,jade)]:
     if '--' in sys.argv and name not in sys.argv[sys.argv.index('--')+1:]:
         continue
     head()
+    if name in ('surya', 'embun', 'gerhana'):
+        # Tuck the rim in at the temples. Keep room at the crown for the chibi hair.
+        rim = .84 if name == 'gerhana' else .88
+        for i, (x, y, z) in enumerate(vertices):
+            crown = min(1, max(0, (y-.25)/.22))
+            vertices[i] = (x*(rim+(.97-rim)*crown), y, z*(.84+.13*crown))
     socket('Head')
     dress(name,cloth,trim,gem)
     save('kaldera-'+name)

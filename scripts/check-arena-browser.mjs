@@ -6,7 +6,7 @@ import { fileURLToPath } from "node:url";
 import { createRelay } from "../relay/server.mjs";
 import crypto from "node:crypto";
 import { mkdir } from "node:fs/promises";
-import { fighter, start, retry, tick } from "../relay/combat.mjs";
+import { fighter, finish, start, retry, tick } from "../relay/combat.mjs";
 import { DT, riseTicks } from "../relay/arena-world.mjs";
 const secret = "local-arena-test";
 const relay = createRelay({ secret });
@@ -75,7 +75,9 @@ try {
       hasTouch: touch,
     });
     page.on("response", (response) => {
-      const model = response.url().match(/\/arena\/((?:blade|staff|shield|dagger)-\w+)\.glb/);
+      const model = response
+        .url()
+        .match(/\/arena\/((?:blade|staff|shield|dagger)-\w+|sword-grip)\.glb/);
       if (model && response.ok()) weaponModels.add(model[1]);
     });
     page.on("pageerror", (e) => {
@@ -95,7 +97,7 @@ try {
           ...(venue === "gun" ? { gun: "1" } : {}),
         }),
     );
-    await page.locator(".cave-go, .prep-menu").waitFor({ timeout: 40000 });
+    await page.locator(".prep-menu").waitFor({ timeout: 40000 });
     return page;
   }
   async function checkPad(page) {
@@ -157,7 +159,77 @@ try {
       return start.apply(this, args);
     };
   });
-  // Every size shows the whole lobby without scrolling.
+  const noHeroPicker = async () => {
+    assert.equal(await phone.locator(".cave-hero, .cave-guide, .cave footer nav").count(), 0);
+  };
+  await noHeroPicker();
+  await shot(phone, "lobby");
+  await click(phone, "Prestasi");
+  await phone.getByRole("dialog", { name: "Prestasi Kaldera" }).waitFor();
+  await phone.getByText("Belum ada riwayat").waitFor();
+  await click(phone, "Medali");
+  await shot(phone, "progress");
+  await click(phone, "Tutup prestasi");
+  await click(phone, "Buat Lobby");
+  await noHeroPicker();
+  for (const [width, height] of [
+    [667, 375],
+    [740, 360],
+    [844, 390],
+    [932, 430],
+    [1024, 768],
+  ]) {
+    await phone.setViewportSize({ width, height });
+    for (const mode of ["Duel", "Tim", "Kesulitan", "Tahap"]) {
+      if (mode === "Tim") await click(phone, "Dungeon");
+      await click(phone, mode);
+      const buttons = phone.locator(".cave-create button");
+      assert.equal(await buttons.count(), mode === "Duel" ? 7 : 10);
+      const cut = await buttons.evaluateAll((nodes) =>
+        nodes
+          .filter((node) => {
+            const { x, y, right, bottom, width, height } = node.getBoundingClientRect();
+            return (
+              x < 0 ||
+              y < 0 ||
+              right > innerWidth ||
+              bottom > innerHeight ||
+              width < 44 ||
+              height < 44 ||
+              node.scrollHeight > node.clientHeight + 1 ||
+              !node.contains(document.elementFromPoint(x + width / 2, y + height / 2))
+            );
+          })
+          .map((node) => node.textContent),
+      );
+      assert.deepEqual(cut, [], mode + " " + width + "x" + height);
+    }
+  }
+  await phone.setViewportSize({ width: 844, height: 390 });
+  await click(phone, "Kesulitan");
+  await click(phone, "Sulit");
+  await click(phone, "Tim");
+  await click(phone, "Undang teman");
+  await click(phone, "Duel");
+  await click(phone, "Dungeon");
+  for (const [panel, name] of [
+    ["Tim", "Undang teman"],
+    ["Kesulitan", "Sulit"],
+  ]) {
+    await click(phone, panel);
+    assert.equal(
+      await phone.getByRole("button", { name, exact: true }).getAttribute("aria-pressed"),
+      "true",
+    );
+  }
+  await click(phone, "Tahap");
+  assert.equal(await phone.locator(".cave-stages button:disabled").count(), 2);
+  await shot(phone, "start-stage");
+  await click(phone, "Buat Lobby");
+  await phone.waitForFunction(() => window.arena.getState().data.room?.level === 2);
+  await shot(phone, "room");
+  // Check the role details on short screens.
+  await click(phone, "Jurus");
   for (const [width, height] of [
     [667, 375],
     [740, 360],
@@ -179,11 +251,7 @@ try {
     }
   }
   await phone.setViewportSize({ width: 844, height: 390 });
-  await shot(phone, "lobby");
-  await click(phone, "Prestasi");
-  await phone.getByRole("dialog", { name: "Prestasi Kaldera" }).waitFor();
-  await shot(phone, "progress");
-  await click(phone, "Tutup prestasi");
+  await click(phone, "Tutup jurus");
   await click(phone, "Kostum berikutnya");
   await phone.getByText("Penyihir Bulan", { exact: true }).waitFor();
   for (const [role, costume, name] of [
@@ -199,16 +267,23 @@ try {
   }
   assert.deepEqual(
     weaponModels,
-    new Set(["blade-0", "staff-mage", "blade-2", "shield-frost", "dagger-abyss", "staff-support"]),
+    new Set([
+      "blade-0",
+      "sword-grip",
+      "staff-mage",
+      "blade-2",
+      "shield-frost",
+      "dagger-abyss",
+      "staff-support",
+    ]),
   );
-  await click(phone, "Undang teman");
-  await click(phone, "Sulit");
-  await click(phone, "Buat ruang");
-  await phone.waitForFunction(() => window.arena.getState().data.room?.level === 2);
-  await shot(phone, "room");
   await click(phone, "Tinggalkan ruang");
-  await click(phone, "Solo");
+  await click(phone, "Main solo");
   await click(phone, "Normal");
+  await phone.waitForFunction(() => {
+    const room = window.arena.getState().data.room;
+    return room?.access === "solo" && room.phase === "lobby" && room.level === 1;
+  });
   await click(phone, "Masuk gua");
   await phone.waitForSelector(".battle-pad .is-fire");
   await phone.waitForFunction(() => window.metrics.triangles > 4000);
@@ -280,15 +355,17 @@ try {
   await phone.setViewportSize({ width: 844, height: 390 });
   await phone.getByLabel("Menu arena").tap();
   await click(phone, "Keluar pertandingan");
-  await phone.getByText("Masuk gua", { exact: true }).waitFor();
+  await phone.getByRole("button", { name: "Main solo" }).waitFor();
   await phone.waitForFunction(() => window.dungeonAudio.loops === 0);
   const friend = await open("p3", "sword");
+  await click(phone, "Buat Lobby");
   await click(phone, "Duel");
   await click(phone, "Best of 3");
+  await noHeroPicker();
+  await click(phone, "Buat Lobby");
   await phone.getByRole("button", { name: "Inferno", exact: true }).waitFor();
   assert.equal(await phone.getByRole("button", { name: "Kostum berikutnya" }).count(), 0);
-  await click(phone, "Buat ruang");
-  await click(friend, "Ruang");
+  await click(friend, "Find Lobby");
   await friend.getByRole("button", { name: /Pemain p0.*Best of 3/ }).click();
   await click(friend, "Siap");
   await click(phone, "Mulai");
@@ -385,7 +462,11 @@ try {
     assert.ok(await page.evaluate(() => window.arena.getState().finale));
     assert.equal(await page.locator(".battle-panel").count(), 0);
   }
+  await click(phone, "Lanjut");
   await phone.getByText("Ulang tahap", { exact: true }).waitFor();
+  await click(phone, "Detail Rekan");
+  await phone.locator(".result-name").getByText("Rekan").waitFor();
+  await click(phone, "Hasil tim");
   await phone.waitForFunction(() => window.dungeonAudio.loops === 0);
   party.game++;
   retry(party);
@@ -536,13 +617,50 @@ try {
     await phone.evaluate((room) => window.arenaMessage({ room }), m);
     assert.ok(await phone.evaluate(() => window.arena.getState().finale));
     await shot(phone, "shatter-" + stage, 320);
+    await phone.getByRole("region", { name: "Hasil pribadi" }).waitFor();
+    await shot(phone, "won-" + stage, 900);
+    await click(phone, "Lanjut");
     await phone.getByText("Main lagi", { exact: true }).waitFor();
     assert.equal(await phone.getByText("Tantang bos").count(), stage < 5 ? 1 : 0);
-    await phone.getByRole("region", { name: "MVP pertandingan" }).waitFor();
-    await shot(phone, "won-" + stage, 900);
-    await click(phone, "Skor");
-    await click(phone, "Podium");
+    assert.equal(await phone.getByRole("button", { name: /^Detail / }).count(), 1);
   }
+  // Start on our own hero even when somebody else is MVP. Keep the selected hero on sync.
+  m.players = Array.from({ length: 5 }, (_, i) => fighter("p" + i, "Hero " + i, 0, i));
+  start(m);
+  m.game++;
+  m.stage = 4;
+  m.players[2].dealt = 987;
+  finish(m, 0);
+  const results = {
+    room: m,
+    fights: Array.from({ length: 8 }, (_, i) => ({
+      at: Date.now() - i * 90000,
+      stage: 4,
+      level: 1,
+      kit: i % 5,
+      ticks: 1400,
+      hp: i ? 30 : 0,
+      attempt: 8 - i,
+    })),
+  };
+  const syncResults = () => phone.evaluate((d) => window.arenaMessage(d), results);
+  await syncResults();
+  await phone.locator(".result-name").getByText("Hero 0").waitFor();
+  await click(phone, "Lanjut");
+  assert.equal(await phone.getByRole("button", { name: /^Detail / }).count(), 5);
+  assert.equal(await phone.getByRole("button", { name: /World|Exit/ }).count(), 0);
+  await shot(phone, "dungeon-team");
+  await click(phone, "Detail Hero 2");
+  await syncResults();
+  await phone.locator(".result-name").getByText("MVP").waitFor();
+  await phone.getByText("987").waitFor();
+  await click(phone, "Prestasi");
+  await phone.getByText("Diulang 7×").waitFor();
+  await shot(phone, "dungeon-history");
+  await click(phone, "Lebih lama");
+  await phone.waitForFunction(() => document.querySelector(".record-strip").scrollLeft > 0);
+  await click(phone, "Tutup prestasi");
+  await click(phone, "Hasil tim");
   await phone.close();
   const a = await open("p1", "gun");
   const b = await open("p2", "gun", true);

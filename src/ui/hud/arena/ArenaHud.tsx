@@ -51,9 +51,9 @@ import {
   huntLevels,
   rescue,
   kalderaAwards,
-  guardians,
   bombTimes,
   grenade,
+  toss,
   timeLimits,
   usable,
 } from "../../../../relay/arena-world.mjs";
@@ -67,7 +67,7 @@ import {
   RifleIcon,
   weaponName,
 } from "./CombatIcons";
-import { BladeButton } from "./BladeButton";
+import { DungeonResults } from "./DungeonResults";
 import { KalderaBoard } from "./KalderaBoard";
 import { ArenaLobby } from "./ArenaLobby";
 import { MapLoader } from "./MapLoader";
@@ -301,23 +301,15 @@ export function ArenaPanel({ gun, id, send, exit }: PanelProps) {
   const resultId = room?.id + "/" + room?.game;
   const showPodium = !!mvp && scores !== resultId;
   const finale = useArena((s) => s.finale);
-  const nextBoss =
-    done && hunt && room.winner === 0 && room.stage < 5 ? guardians[room.stage] : undefined;
   useEffect(() => {
     if (!gun) useArena.setState({ huntPreview: hunt });
   }, [gun, hunt]);
   const header = done
-    ? room.mode === "hunt"
-      ? room.winner === 0
-        ? room.stage >= 4
-          ? kalderaAwards[room.stage]
-          : "Kaldera ditaklukkan"
-        : "Kelompok tumbang"
-      : room.winner < 0
-        ? "Seri"
-        : p?.team === room.winner
-          ? "Kamu menang!"
-          : "Tim " + team(room.winner) + " menang"
+    ? room.winner < 0
+      ? "Seri"
+      : p?.team === room.winner
+        ? "Kamu menang!"
+        : "Tim " + team(room.winner) + " menang"
     : gun
       ? "Markas Cawang"
       : "Gua Kaldera";
@@ -357,7 +349,7 @@ export function ArenaPanel({ gun, id, send, exit }: PanelProps) {
                 Lanjut bermain
               </Button>
               <Button onClick={leave}>Keluar pertandingan</Button>
-              <Button onClick={exit}>Kembali ke World</Button>
+              {gun && <Button onClick={exit}>Kembali ke World</Button>}
             </div>
           </section>
         </div>
@@ -397,7 +389,16 @@ export function ArenaPanel({ gun, id, send, exit }: PanelProps) {
           loadout={<Loadout kit={p?.kit ?? data?.kit ?? kit} pick={pick} />}
         />
       )}
-      {done && !finale && (
+      {done && !finale && hunt && data && (
+        <DungeonResults
+          room={room}
+          data={data}
+          id={id}
+          send={send}
+          showBoard={() => setBoard(true)}
+        />
+      )}
+      {done && !finale && !hunt && (
         <div className={"battle-backdrop battle-lobby" + (showPodium ? " battle-victory" : "")}>
           <section className="game-panel battle-panel" data-ui-panel>
             <header>
@@ -411,63 +412,22 @@ export function ArenaPanel({ gun, id, send, exit }: PanelProps) {
                   {showPodium ? "Skor" : "Podium"}
                 </Button>
               )}
-              {(gun || hunt) && data && (
+              {gun && data && (
                 <Button onClick={() => setBoard(true)}>
                   <Trophy size={16} /> Prestasi
                 </Button>
               )}
-              <Button onClick={exit}>
-                <ArrowLeft size={17} /> World
-              </Button>
+              {gun && (
+                <Button onClick={exit}>
+                  <ArrowLeft size={17} /> World
+                </Button>
+              )}
             </header>
             <div className="battle-columns" key={room?.id ?? "lobby"}>
               <div className="battle-options">
-                <strong>
-                  {modes[room.mode]}{" "}
-                  {room.mode === "hunt" && (
-                    <small>
-                      {
-                        ["Solo", "Undangan", "Publik"][
-                          ["solo", "friends", "public"].indexOf(room.access)
-                        ]
-                      }
-                    </small>
-                  )}
-                </strong>
-                <h2>
-                  {room.mode === "hunt"
-                    ? room.stage >= 4
-                      ? "Tantangan " + (room.stage - 3) + " · " + guardians[room.stage - 1]
-                      : room.score[0] + " / 4 tahap"
-                    : room.score.join("   –   ")}
-                </h2>
-                <p>
-                  {nextBoss
-                    ? "Tantangan berikutnya · " + nextBoss
-                    : room.reason || "Pertandingan selesai."}
-                </p>
-                {hunt && !!p?.blade && (
-                  <>
-                    <strong className="battle-blade">
-                      <Swords size={18} /> {bladeNames[p.blade - 1]} didapat!
-                    </strong>
-                    <p>
-                      Hadiah karena {bladeOrigin(p.blade)}. Pakai di punggungmu saat berada di
-                      World.
-                    </p>
-                    <BladeButton />
-                  </>
-                )}
-                {hunt && (
-                  <p>
-                    {huntLevels[level]!.name} ·{" "}
-                    {room.winner === 0
-                      ? data?.medals?.some((v) => v.stage === room.stage && v.level === level)
-                        ? bladeNames[room.stage] + " tercatat di Prestasi."
-                        : "Kalahkan bos sebelumnya dulu supaya kemenangan ini tercatat."
-                      : "Pencapaian tahap yang tuntas tetap tersimpan. Pilih Ulang tahap untuk mencoba lagi."}
-                  </p>
-                )}
+                <strong>{modes[room.mode]}</strong>
+                <h2>{room.score.join("   –   ")}</h2>
+                <p>{room.reason || "Pertandingan selesai."}</p>
                 {gun && p?.badges && Object.keys(p.badges).length > 0 && (
                   <>
                     <strong>Badge kamu</strong>
@@ -479,7 +439,6 @@ export function ArenaPanel({ gun, id, send, exit }: PanelProps) {
                 <strong>
                   <Users size={17} />
                   Peserta · {room.players.length}
-                  {hunt && "/5"}
                   {gun && <small>Eliminasi / assist / tumbang</small>}
                 </strong>
                 {room.players.map((v) => (
@@ -504,21 +463,12 @@ export function ArenaPanel({ gun, id, send, exit }: PanelProps) {
               <Button onClick={leave}>Tinggalkan ruang</Button>
               {showPodium && room && (
                 <span className="battle-result">
-                  {gun
-                    ? modes[room.mode] + " · " + room.score.join(" – ")
-                    : "Pedang " + ["emas", "embun", "gerhana"][room.stage - 3] + " terbuka"}
+                  {modes[room.mode]} · {room.score.join(" – ")}
                 </span>
               )}
-              {host && done && room.mode === "hunt" && room.winner === 1 && (
-                <Button onClick={() => send("retry")}>Ulang tahap</Button>
-              )}
-              {host && nextBoss && <Button onClick={() => send("rematch")}>Main lagi</Button>}
               {host && (
-                <Button
-                  className="battle-cta"
-                  onClick={() => send(nextBoss ? "challenge" : "rematch")}
-                >
-                  {nextBoss ? "Tantang bos" : "Main lagi"}
+                <Button className="battle-cta" onClick={() => send("rematch")}>
+                  Main lagi
                 </Button>
               )}
             </footer>
@@ -540,7 +490,6 @@ export function ArenaPanel({ gun, id, send, exit }: PanelProps) {
                   <span>
                     {v.kills} <Skull size={13} aria-label="eliminasi" /> · {v.dealt} DMG
                   </span>
-                  {hunt && v.healed > 0 && <span>+{v.healed} HP tim</span>}
                   {gun && v.objectives > 0 && (
                     <span>
                       {v.objectives} {room.mode === "capture" ? "titik" : "aksi bom"}
@@ -974,8 +923,15 @@ function CombatHud({
           {p.flash > 0 && <div className="battle-hit" />}
           {enabled && m.intro <= 0 && <UseBomb m={m} p={p} mobile={mobile} />}
           {gun && !fallen && p.hold > 0 && p.hold < 3 && !p.throw && (
-            <div className="battle-hint">
-              {mobile ? "Tekan Tembak untuk melempar" : "Klik untuk melempar · 1 untuk batal"}
+            <div className="battle-hint battle-toss">
+              {p.charge > 0
+                ? "Lepas untuk melempar"
+                : mobile
+                  ? "Tahan Lempar untuk jarak jauh"
+                  : "Tahan klik untuk jarak jauh · 1 batal"}
+              <span>
+                <i style={{ transform: "scaleX(" + p.charge / toss.full + ")" }} />
+              </span>
             </div>
           )}
           {gun && !fallen && <HitFrom m={m} id={p.id} />}

@@ -134,7 +134,7 @@ for kit,body in enumerate(['707760','325759','804631','444d3d','58636c']):
         box((0,length-.118,.16),(.006,.006,.017),accent,.001)
     save('gun-'+str(kit),mag)
 
-for k,col in enumerate(['ff4910','ffbe15','20dfff','993cfd','ffea90']):
+for k,col in enumerate(['ffca30','ffbe15','20dfff','993cfd','ffea90']):
     pipe((0,0,-.25),(0,0,.204),.033,black)
     for i in range(13):
         z=-.206+.029*i

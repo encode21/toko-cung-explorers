@@ -555,12 +555,17 @@ function hurt(m, p, a, amount, weight = 1, head = false, kit = p.slot ? 4 : p.ki
   }
   return damage;
 }
-/** A grenade is thrown on the trigger and gives way to the gun. A knife stays out. Returns true while busy. */
+/** A knife strikes on press. A grenade charges until an explicit release, never on input timeout. */
 function lob(m, p, i, press) {
   // Another choice cuts a swing short. A throw always ends.
   if (p.hold === 3 && (press.one || press.two || press.swap || press.nade || press.smoke))
     p.throw = 0;
   if (p.throw > 0) {
+    // A quick tap during the draw waits for the pin to come out.
+    if (p.draw > 0) {
+      p.draw = Math.max(0, p.draw - DT);
+      return true;
+    }
     const before = p.throw;
     p.throw = Math.max(0, p.throw - DT);
     if (before > toss.release && p.throw <= toss.release)
@@ -574,6 +579,7 @@ function lob(m, p, i, press) {
   const pick =
     press.nade && p.nadeCD <= 0 ? 1 : press.smoke && p.smokeCD <= 0 ? 2 : press.knife ? 3 : 0;
   if (pick && pick !== p.hold) {
+    p.charge = 0;
     p.hold = pick;
     p.draw = pick === 3 ? knife.draw : toss.draw;
     p.reload = 0;
@@ -583,19 +589,26 @@ function lob(m, p, i, press) {
     ((pick && pick !== 3) || press.swap || press.reload || press.one || press.two)
   ) {
     // Changed their mind: put it away. A number also picks the gun.
-    p.hold = 0;
+    p.hold = p.charge = 0;
     p.attack = Math.max(p.attack, 0.25);
     return !press.one && !press.two;
   }
   // The grapple needs a free hand, and must not wait for the throw.
-  if (p.hold && press.hook) p.hold = 0;
+  if (p.hold && press.hook) p.hold = p.charge = 0;
   if (!p.hold) return false;
   p.draw = Math.max(0, p.draw - DT);
-  if ((i.fire || press.fire) && p.draw <= 0) {
-    p.throw = toss.swing;
-    if (p.hold === 3) emit(m, "throw", p);
-    p.immune = 0;
+  if (p.hold === 3) {
+    if (p.draw > 0 || (!i.fire && !press.fire)) return true;
+    emit(m, "throw", p);
+  } else if (p.bot) {
+    if (p.draw > 0 || !i.fire) return true;
+    p.charge = toss.full;
+  } else if (!press.lob || (!press.fire && !p.charge)) {
+    p.charge = i.fire && (press.fire || p.charge) ? Math.min(toss.full, p.charge + DT) : 0;
+    return true;
   }
+  p.throw = toss.swing;
+  p.immune = 0;
   return true;
 }
 /** The nearest foe in front of the blade. */
@@ -625,6 +638,8 @@ function stab(m, p, i) {
 }
 function release(m, p) {
   const cloud = p.hold === 2;
+  const speed = 6 + 13 * (p.charge / toss.full);
+  p.charge = 0;
   if (cloud) p.smokeCD = smoke.cooldown;
   else p.nadeCD = grenade.cooldown;
   p.immune = 0;
@@ -635,9 +650,9 @@ function release(m, p) {
     by: p.id,
     team: p.team,
     ...from,
-    vx: d.x * 19 + p.vx * 0.4,
-    vy: d.y * 19,
-    vz: d.z * 19 + p.vz * 0.4,
+    vx: d.x * speed + p.vx * 0.4,
+    vy: d.y * speed,
+    vz: d.z * speed + p.vz * 0.4,
     ttl: cloud ? smoke.fuse : grenade.fuse,
     smoke: cloud,
     radius: 0.14,

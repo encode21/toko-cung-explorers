@@ -1,0 +1,326 @@
+.game-panel.game-modal.kaldera-board {
+  --record-gold: #ffe394;
+  --muted-record: #bfcee7;
+  --line: #90b7ea4f;
+  --pad: clamp(8px, 2.6vh, 32px);
+  --body: clamp(11px, min(1.52vw, 2.03vh), 19px);
+  width: 100%;
+  height: 100%;
+  max-height: none;
+  padding: var(--game-edge-top) var(--game-edge-right) var(--game-edge-bottom) var(--game-edge-left);
+  border: 0;
+  border-radius: 0;
+  color: #f6f8ff;
+  font-size: var(--body);
+  font-weight: 700;
+  background:
+    linear-gradient(112deg, #0a122aeb, #20386add 64%, #152649ef),
+    url("/assets/travel/kaldera.webp") center/cover,
+    #0f1f41;
+}
+.kaldera-board .game-panel-header {
+  background: none;
+  border-color: var(--line);
+  padding: 0 0 1vh 1vw;
+}
+.kaldera-board .game-panel-header h2 {
+  color: var(--record-gold);
+  font-size: clamp(18px, 3.5vh, 40px);
+  font-style: italic;
+  font-weight: 950;
+  text-transform: uppercase;
+}
+.kaldera-board .game-panel-header-accessory {
+  gap: 0.5vw;
+}
+.kaldera-board .game-panel-header-accessory span {
+  margin-right: 1vw;
+}
+.kaldera-board .game-button {
+  color: inherit;
+  border: 1px solid var(--line);
+  background: #172c51;
+  border-radius: 3px;
+  font-size: inherit;
+  font-weight: 800;
+}
+.kaldera-board header button {
+  width: 44px;
+  padding: 0;
+}
+.kaldera-board.game-panel .game-button {
+  min-height: 44px;
+}
+.kaldera-board button:is(:hover, :focus-visible) {
+  background: #425e91;
+}
+.kaldera-board > .game-scroll {
+  display: grid;
+  grid-template-columns: clamp(120px, 17vw, 300px) minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+  gap: 2vw;
+  overflow: hidden;
+  padding: var(--pad) 0;
+}
+.kaldera-board :is(nav, .record-empty, .record-stats, .record-head, nav div) {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+}
+.kaldera-board .game-scroll nav {
+  gap: 1vh;
+  align-items: stretch;
+}
+.kaldera-board nav div {
+  color: var(--record-gold);
+  margin-bottom: 3vh;
+  gap: 1vh;
+}
+.kaldera-board nav div svg {
+  width: 8vh;
+  height: 8vh;
+  filter: drop-shadow(0 0 14px #ffcb5966);
+}
+.kaldera-board nav div strong {
+  font-size: 1.45em;
+}
+.kaldera-board.game-panel nav button {
+  padding-left: 1.3vw;
+  justify-content: start;
+  min-height: max(44px, 7.8vh);
+  background: linear-gradient(90deg, transparent, #7096de1f);
+  border: 0;
+  font-size: 1.12em;
+  gap: 0.75em;
+}
+.kaldera-board nav button[aria-pressed="true"] {
+  color: #fff5c3;
+  border-block: 1px solid #ffda86;
+  background: linear-gradient(90deg, #ffc35a11, #dea85975);
+  clip-path: polygon(0 0, 91% 0, 100% 50%, 91% 100%, 0 100%);
+}
+.kaldera-board nav button svg {
+  width: 1.4em;
+}
+.record-strip,
+.record-list {
+  min-height: 0;
+  margin: 0;
+  padding: 0 1vw 0 0;
+  scrollbar-color: #90b7eaa8 transparent;
+  scrollbar-width: thin;
+  overscroll-behavior: contain;
+}
+.record-strip {
+  display: flex;
+  gap: 1.2vw;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scroll-snap-type: x mandatory;
+  touch-action: pan-x;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .record-strip {
+    scroll-behavior: smooth;
+  }
+}
+.record-card {
+  --tint: #b5c5e2;
+  display: grid;
+  flex: 0 0 max(142px, 17.6vw);
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  scroll-snap-align: start;
+  text-align: center;
+  position: relative;
+  border-radius: 5px;
+  border: 1px solid #96b8e587;
+  overflow: hidden;
+  background: linear-gradient(155deg, #4b6997, #152644 55%, #0b1733);
+  box-shadow: inset 0 0 0 3px #0e1d3938;
+  line-height: 1.3;
+}
+.record-card[data-win="true"] {
+  --tint: var(--record-gold);
+  background: linear-gradient(155deg, #9f713d, #273457 36%, #0a152f 80%);
+  border-color: #edc684;
+}
+.record-head {
+  background: linear-gradient(110deg, #ffffff20, transparent);
+  border-bottom: 1px solid var(--tint);
+  padding: 1.6vh 0;
+}
+.kaldera-board
+  :is(
+    .record-card strong,
+    .record-card span,
+    .record-card b,
+    td span,
+    .record-ranks span,
+    .record-blade
+  ) {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.38em;
+}
+.record-head strong {
+  font-size: 1.6em;
+  font-weight: 950;
+  text-transform: uppercase;
+  font-style: italic;
+  color: var(--tint);
+  text-shadow: 0 2px 4px #161129;
+}
+.record-art {
+  position: relative;
+  overflow: hidden;
+  background:
+    radial-gradient(ellipse at 50% 75%, var(--aura), transparent 82%),
+    repeating-conic-gradient(
+      from 45deg at 50% 75%,
+      transparent 0 12deg,
+      #fff1 13deg 14deg,
+      transparent 15deg 24deg
+    );
+}
+.record-art img {
+  position: absolute;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 50% 47%;
+  filter: drop-shadow(0 0 8px #fff8);
+}
+.record-art span {
+  position: absolute;
+  inset: auto 0 0;
+  background: linear-gradient(transparent, #0e1b38 90%);
+  padding-top: 4vh;
+  text-shadow: 0 2px 4px #070e22;
+}
+.record-stats {
+  gap: 0.7vh;
+  padding: 1vh 0 1.7vh;
+  color: var(--muted-record);
+  background: #0e1b38;
+}
+.record-stats strong {
+  color: #fff;
+  font-size: 1.09em;
+}
+.record-stats b {
+  color: var(--tint);
+  font-size: 1.12em;
+  padding: 0.5vh 0;
+}
+.record-stats time {
+  font-size: 0.94em;
+}
+.record-list {
+  overflow: auto;
+  touch-action: pan-y;
+}
+.kaldera-board :is(.record-list, .record-card) svg {
+  width: 1.18em;
+  height: 1.18em;
+}
+.kaldera-board .record-blade {
+  gap: 1em;
+  justify-content: start;
+  padding: 1vh 1vw;
+  background: linear-gradient(95deg, #b26e3255, transparent);
+  border-left: 3px solid var(--record-gold);
+}
+.kaldera-board .record-blade svg {
+  width: 2em;
+  height: 2em;
+}
+.record-blade button {
+  margin-left: auto;
+  flex-shrink: 0;
+}
+.kaldera-board :is(.record-blade, .record-empty) strong {
+  font-size: 1.25em;
+  color: var(--record-gold);
+}
+.kaldera-board :is(.record-list, .record-empty) p {
+  color: var(--muted-record);
+  margin: 0;
+}
+.record-empty {
+  gap: 1vh;
+  text-align: center;
+}
+.record-empty svg {
+  width: 10vh;
+  height: 10vh;
+  color: var(--muted-record);
+}
+.kaldera-board table {
+  width: 100%;
+  margin-top: 1vh;
+  text-align: center;
+}
+.kaldera-board :is(td, th, .record-ranks li) {
+  padding: 1.3vh 0.6vw;
+  border-bottom: 1px solid var(--line);
+}
+.kaldera-board th:first-child {
+  text-align: left;
+}
+.kaldera-board td {
+  width: 19%;
+  color: var(--record-gold);
+}
+.kaldera-board td > svg {
+  margin: auto;
+  color: #a1b3ce;
+}
+.kaldera-board small {
+  display: block;
+  color: var(--muted-record);
+  font-size: 0.9em;
+}
+.kaldera-board .record-ranks {
+  padding: 0;
+  margin-top: 2vh;
+}
+.kaldera-board .record-ranks li {
+  display: grid;
+  grid-template-columns: 6% 1fr 12% 18% 18%;
+  align-items: center;
+  font-size: 1.1em;
+  background: #06112744;
+}
+.record-ranks b {
+  color: var(--record-gold);
+}
+.record-ranks b:last-child {
+  text-align: right;
+}
+.record-ranks strong {
+  overflow-wrap: anywhere;
+}
+.kaldera-board .record-ranks [data-mine="true"] {
+  background: #ffbf522b;
+  border-left: 3px solid var(--record-gold);
+}
+@media (max-height: 450px) {
+  .kaldera-board > .game-scroll {
+    padding: 6px 0;
+  }
+  .record-head {
+    padding: 0.6vh 0;
+  }
+  .record-stats {
+    gap: 0.26vh;
+    padding: 0.6vh 0;
+  }
+  .record-stats b {
+    padding: 0;
+  }
+  .record-card {
+    flex-basis: max(131px, 17.6vw);
+  }
+}

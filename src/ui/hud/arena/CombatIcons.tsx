@@ -215,10 +215,14 @@ export function Ability({
         if (slides && e.pointerType !== "mouse") controls.crouch = false;
       }}
       onPointerMove={onMove}
+      onPointerUp={(e) => {
+        if (gun && name === "fire" && drag.current.id === e.pointerId) action(name, false);
+      }}
       onLostPointerCapture={(e) => {
         if (drag.current.id !== e.pointerId) return;
         drag.current.id = -1;
-        if (!(gun && name in held) || e.pointerType === "mouse") action(name, false);
+        if (gun && name === "fire") controls.fire = false;
+        else if (!(gun && name in held) || e.pointerType === "mouse") action(name, false);
       }}
     >
       {hunt && name === "fire" ? (

@@ -57,6 +57,47 @@ def socket(name):
     bpy.context.object.name = name
     parts.clear()
 
+def finger(points, radius, color):
+    curve = bpy.data.curves.new('Finger', 'CURVE')
+    curve.dimensions = '3D'
+    curve.bevel_depth, curve.bevel_resolution = radius, 1
+    curve.resolution_u, curve.use_fill_caps = 3, True
+    path = curve.splines.new('NURBS')
+    path.points.add(len(points)-1)
+    path.use_endpoint_u = True
+    path.order_u = 3
+    for node, xyz in zip(path.points, points):
+        node.co = (*pt(*xyz), 1)
+    path.points[-1].radius = .24
+    obj = bpy.data.objects.new('Finger', curve)
+    bpy.context.collection.objects.link(obj)
+    bpy.ops.object.select_all(action='DESELECT')
+    obj.select_set(True)
+    bpy.context.view_layer.objects.active = obj
+    bpy.ops.object.convert(target='MESH')
+    bpy.ops.object.shade_smooth()
+    paint(color)
+
+def glove(s, base, cloth, trim):
+    # Local -Y follows the forearm. The four fingers curl around the grip along Z.
+    oval(0,-.014,0,.065,.066,.068,base)
+    oval(.033*s,-.063,0,.044,.062,.074,base)
+    plate(.069*s,-.061,0,.024,.067,.111,cloth)
+    plate(.082*s,-.05,0,.006,.009,.062,trim)
+    for i in range(4):
+        z = .052 - .035*i
+        y = -.119 + .004*abs(i-1) + .009*(i==3)
+        finger([(.038*s,-.069,z),(.047*s,y,z),(.002*s,y-.005,z),
+                (-.042*s,y,z),(-.045*s,-.059,z),(-.025*s,-.043,z)],
+               .018 if i<3 else .016,base)
+        plate(.052*s,y+.013,z,.022,.027,.026,cloth,.28*s)
+    finger([(0,-.013,.033),(-.046*s,-.028,.058),(-.068*s,-.053,.042),
+            (-.061*s,-.077,.021),(-.044*s,-.088,.012)],.023,cloth)
+    for y,width,height,color in [(.019,.082,.067,base),(.001,.084,.015,trim)]:
+        bpy.ops.mesh.primitive_cylinder_add(vertices=24,radius=width,depth=height,location=pt(0,y,0))
+        bpy.ops.object.shade_smooth_by_angle(angle=.75)
+        paint(color)
+
 for k,(base,cloth,trim,glow) in enumerate([
     ('202434','374257','f6a722','fff19b'), # Garuda
     ('13182b','28364a','788ba2','31e3ff'), # Recon
@@ -158,8 +199,7 @@ for k,(base,cloth,trim,glow) in enumerate([
             plate(.014,-.094,.156,.119,.067,.018,ivory)
             plate(.014,-.076,.165,.119,.036,.009,red)
         socket(side+'Arm')
-        oval(0,-.073,.001,.078,.107,.083,base)
-        plate(0,.021,.009,.155,.07,.166,trim,.04*s)
+        glove(s,base,cloth,trim)
         socket(side+'Wrist')
     # One small mesh on the support arm, visible up close through the FPS camera.
     if k == 0:

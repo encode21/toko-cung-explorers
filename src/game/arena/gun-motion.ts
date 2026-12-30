@@ -1,5 +1,52 @@
-import { MathUtils } from "three";
-import { DT, weapons } from "../../../relay/arena-world.mjs";
+import { MathUtils, type Object3D, Quaternion, Vector3 } from "three";
+import { DT, toss, weapons } from "../../../relay/arena-world.mjs";
+
+/** A late snapshot can speed up the arm slightly, but must not skip the wind-up. */
+export function handSwing(elapsed: number, remaining: number, dt: number) {
+  if (!remaining) return 0;
+  const next = elapsed + dt;
+  const behind = Math.max(0, toss.swing - remaining - next);
+  return Math.min(toss.swing, next + Math.min(behind, dt * 0.45));
+}
+
+const FORWARD = new Vector3(0, 0, -1);
+const way = new Vector3();
+const inverse = new Quaternion();
+
+// A free hand pivots about the wrist. Rolling the grip must never turn the sleeve
+// away from the elbow, or leave a kink between the glove and its strap.
+export function freeHand(
+  hand: Object3D,
+  glove: Object3D,
+  sleeve: Object3D,
+  wrist: Vector3,
+  elbow: Vector3,
+  roll: number,
+  flex: number,
+) {
+  sleeve.position.copy(glove.position);
+  sleeve.quaternion.setFromUnitVectors(FORWARD, way.subVectors(wrist, elbow).normalize());
+  hand.quaternion.copy(sleeve.quaternion);
+  hand.rotateX(flex);
+  hand.rotateZ(roll);
+  sleeve.quaternion.premultiply(inverse.copy(hand.quaternion).invert());
+  hand.position.copy(wrist).sub(way.copy(glove.position).applyQuaternion(hand.quaternion));
+}
+
+/** The elbow leads. The loaded wrist passes above the eye before the fingers open. */
+export function overhand(swing: number, charge: number) {
+  const release = 1 - toss.release / toss.swing;
+  const up = MathUtils.smoothstep(swing, 0, release * 0.58);
+  const cast = MathUtils.smoothstep(swing, release * 0.43, release);
+  const down = MathUtils.smoothstep(swing, release, 0.96);
+  return {
+    wind: MathUtils.lerp(charge, 1, up) * (1 - cast),
+    crest: up * (1 - cast),
+    reach: cast - down,
+    down,
+    open: swing >= release,
+  };
+}
 
 // Both the world model and the FPS hands follow the relay's reload clock.
 export function reloadPose(kit: number, remaining: number) {

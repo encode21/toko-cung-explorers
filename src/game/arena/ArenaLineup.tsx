@@ -6,8 +6,9 @@ import { avatarFromSeed } from "@/identity/avatar";
 import { useProfile } from "@/identity/profile-store";
 import { useNet } from "@/net/net-store";
 import { Gunner } from "./Gunner";
+import { heroX } from "./hero-preview";
 import { ElementalDisplay } from "./DungeonOutfit";
-import { lobbySquad, podiumX, roomX, useArena, type Winner } from "./store";
+import { dungeonResults, lobbySquad, podiumX, roomX, useArena, type Winner } from "./store";
 import { LoadingAsset } from "../engine/arrival-assets";
 import { Battleground } from "./Battleground";
 import { swords } from "../../../relay/arena-world.mjs";
@@ -16,8 +17,10 @@ import { CawangHangar } from "./CawangHangar";
 // One background pass behind the team, with a misty horizon and a pool of light on the floor.
 const stage = `
 varying vec2 screen;
+uniform float focusX;
+uniform float aspect;
 void main() {
-  vec2 p = screen - vec2(.5, .415);
+  vec2 p = screen - vec2(.5 + focusX, .415);
   float glow = exp(-abs(p.y)*7.0);
   float beam = exp(-abs(p.x)*9.0);
   float edge = 1.0 - 2.5*p.x*p.x;
@@ -27,6 +30,15 @@ void main() {
   for (int i=1; i<=3; i++) {
     float ray = abs(p.x) - float(i)*(.11 + p.y*.17);
     color += vec3(.038,.052,.11)*exp(-abs(ray)*53.)*smoothstep(.0,.29,p.y);
+  }
+  if (focusX > 0.) {
+    vec2 v = vec2(p.x * aspect, p.y - .19);
+    float r = length(v);
+    float angle = atan(v.y, v.x);
+    float crest = exp(-abs(r - .318)*560.) + .65*exp(-abs(r - .294)*420.);
+    float rays = smoothstep(.86,1.,cos(angle*48.))*exp(-abs(r-.306)*74.);
+    color += vec3(.48,.36,.16)*(crest + rays)*smoothstep(-.06,.22,p.y);
+    color += vec3(.08,.145,.26)*exp(-abs(r - .294)*12.);
   }
   if(p.y < 0.0) {
     color *= .32 + .29*glow;
@@ -43,7 +55,8 @@ function Member({
   mine,
   still,
   room,
-  spread = 1,
+  heroes,
+  result,
 }: {
   player: Pick<Winner, "id" | "kit" | "outfit"> & { connection?: string };
   rank: number;
@@ -51,7 +64,8 @@ function Member({
   mine: boolean;
   still: boolean;
   room: boolean;
-  spread?: number;
+  heroes: number;
+  result: number;
 }) {
   const hunt = useArena((s) => s.huntPreview);
   const root = useRef<Group>(null);
@@ -63,25 +77,41 @@ function Member({
     [mine, own, other, player.id],
   );
   const size = useThree((s) => s.size);
-  // A spread below 1 keeps the group between the two panels of the dungeon lobby.
-  const x = room ? roomX(rank) : podiumX(rank) * spread;
+  const panel = useArena((s) => s.heroPanel);
+  // Keep the party in the remaining stage when inspecting skills or mission settings.
+  const space = heroes && panel ? 0.64 : 1;
+  const x =
+    result === -1
+      ? 0.2
+      : result
+        ? heroX(rank, result)
+        : heroes
+          ? heroX(rank, heroes) * space - panel * 0.18
+          : room
+            ? roomX(rank)
+            : podiumX(rank);
   const depth = 4 + Math.abs(x) * 1.8;
   const height = 2 * depth * Math.tan(MathUtils.degToRad(16));
   const width = (height * size.width) / size.height;
   const scale =
-    Math.min(height * (gun ? 0.268 : 0.247), width * 0.16) *
-    (rank ? 0.845 : 1) *
-    (spread < 0.4 ? 0.7 : 1);
+    result === -1
+      ? Math.min(height * 0.34, width * 0.216)
+      : result
+        ? Math.min(height * (rank ? 0.225 : 0.255), width * (result > 3 ? 0.115 : 0.156))
+        : Math.min(height * (gun ? 0.268 : 0.247), width * space * (heroes >= 4 ? 0.12 : 0.16)) *
+          (rank ? 0.845 : 1) *
+          (heroes > 3 ? 0.84 : 1);
   useFrame((_, dt) => {
     const group = root.current!;
     age.current += Math.min(0.05, dt);
     const t = age.current;
     const enter = still ? 1 : MathUtils.smootherstep(t, 0, 0.74);
-    group.position.set(x * width, 0, 4 - depth - (1 - enter) * 0.45);
+    const y = result === -1 ? 0.34 - height * 0.244 : result ? 0.34 - height * 0.125 : 0;
+    group.position.set(x * width, y, 4 - depth - (1 - enter) * 0.45);
     group.rotation.y =
       -Math.atan((x * width) / depth) +
-      (gun ? (x < 0 ? 0.22 : -0.28) : 0.14) +
-      (enter - 1) * (rank ? 0.54 : 1.62) +
+      (gun ? (x < 0 ? 0.22 : -0.28) : result && x > 0 ? -0.21 : 0.14) +
+      (enter - 1) * (heroes ? 0.48 : rank ? 0.54 : 1.62) +
       (still ? 0 : Math.sin(t * 0.78 + rank) * 0.1);
   });
   return (
@@ -90,6 +120,7 @@ function Member({
         <Gunner avatar={avatar} kit={player.kit} outfit={player.outfit ?? 0} />
       ) : (
         <ElementalDisplay
+          still={still || !heroes}
           avatar={avatar}
           kit={player.kit}
           dungeon={hunt}
@@ -112,7 +143,16 @@ function Member({
 
 export function ArenaLineup({ gun, id, still }: { gun: boolean; id: string; still: boolean }) {
   const data = useArena((s) => s.data);
-  const winners = data?.room?.phase === "done" ? data.room.podium : null;
+  const selected = useArena((s) => s.resultHero);
+  const done = data?.room?.phase === "done" ? data.room : null;
+  const results = done?.mode === "hunt" ? dungeonResults(done, selected, id) : null;
+  const winners = results?.hero ? [results.hero] : (results?.team ?? done?.podium);
+  const focusX = results?.hero ? 0.2 : 0;
+  const aspect = useThree((s) => s.size.width / s.size.height);
+  const uniforms = useMemo(
+    () => ({ focusX: { value: focusX }, aspect: { value: aspect } }),
+    [focusX, aspect],
+  );
   const { team, squad } = lobbySquad(data ?? { room: null }, id);
   const figures =
     winners ?? (data?.room ? squad : [{ id, kit: data?.kit ?? 0, outfit: data?.outfit ?? 0 }]);
@@ -139,6 +179,7 @@ export function ArenaLineup({ gun, id, still }: { gun: boolean; id: string; stil
             depthTest={false}
             vertexShader="varying vec2 screen; void main() { screen = uv; gl_Position = vec4(position.xy,0.,1.); }"
             fragmentShader={stage}
+            uniforms={uniforms}
           />
         </mesh>
       ) : gun ? (
@@ -176,7 +217,8 @@ export function ArenaLineup({ gun, id, still }: { gun: boolean; id: string; stil
             mine={player.id === id}
             still={still}
             room={gun && !winners && !!data?.room}
-            spread={gun || winners ? 1 : figures.length > 3 ? 0.28 : 0.42}
+            heroes={gun || winners ? 0 : figures.length}
+            result={results?.hero ? -1 : (results?.team.length ?? 0)}
           />
         </Suspense>
       ))}

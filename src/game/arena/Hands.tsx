@@ -14,12 +14,12 @@ import {
 import { knife, toss } from "../../../relay/arena-world.mjs";
 import { useSceneryModel } from "../engine/model-memory";
 import { fieldColors, useGear } from "./Gunner";
-import { reloadPose } from "./gun-motion";
+import { freeHand, handSwing, overhand, reloadPose } from "./gun-motion";
 import type { Fighter } from "./store";
 
-export const useHands = () => useSceneryModel("/assets/arena/hands.glb?v=2").nodes;
+export const useHands = () => useSceneryModel("/assets/arena/hands.glb?v=3").nodes;
 
-const { lerp, smoothstep } = MathUtils;
+const { smoothstep } = MathUtils;
 const FORWARD = new Vector3(0, 0, -1);
 const way = new Vector3(),
   goal = new Vector3(),
@@ -132,22 +132,24 @@ export function FieldHands({ player: p }: { player: Fighter }) {
   );
 }
 
-const rest = new Vector3(0.17, -0.17, -0.47),
-  below = new Vector3(0.24, -0.62, -0.36),
-  back = new Vector3(0.33, 0.03, -0.24),
-  far = new Vector3(0.05, 0.05, -0.74),
-  after = new Vector3(-0.12, -0.5, -0.55);
-
-const guardAt = new Vector3(0.2, -0.13, -0.5),
-  windAt = new Vector3(0.34, 0.02, -0.4),
-  cutAt = new Vector3(-0.2, -0.16, -0.55);
+const below = new Vector3(0.24, -0.62, -0.36),
+  guardAt = new Vector3(0.315, -0.198, -0.46),
+  windAt = new Vector3(0.415, -0.055, -0.39),
+  cutAt = new Vector3(-0.13, -0.155, -0.61);
 /** The knife is ready in the right fist, and every trigger cuts across the view. */
 export function KnifeHands({ player: p, still }: { player: Fighter; still: boolean }) {
   const { get, arm } = useKit(p.outfit);
   const root = useRef<Group>(null),
-    right = useRef<Group>(null);
+    right = useRef<Group>(null),
+    left = useRef<Group>(null);
   const parts = useMemo(
-    () => ({ fist: get("RightGrip"), blade: get("Knife"), sleeve: arm() }),
+    () => ({
+      fist: get("RightKnife"),
+      blade: get("Knife"),
+      sleeve: arm(),
+      guard: get("LeftGuard"),
+      other: arm(),
+    }),
     [get, arm],
   );
   const clock = useRef({ up: 0, swing: 0, time: 0, left: 0 });
@@ -158,7 +160,7 @@ export function KnifeHands({ player: p, still }: { player: Fighter; still: boole
     // Held attacks follow so closely that the rest between them may never arrive.
     if (p.throw > c.left) c.swing = 0;
     c.left = p.throw;
-    c.swing = p.throw > 0 ? Math.max(c.swing + dt, toss.swing - p.throw) : 0;
+    c.swing = handSwing(c.swing, p.throw, dt);
     root.current!.position.copy(camera.position);
     root.current!.quaternion.copy(camera.quaternion);
     const s = c.swing / toss.swing,
@@ -167,25 +169,51 @@ export function KnifeHands({ player: p, still }: { player: Fighter; still: boole
       cut = smoothstep(s, hit * 0.5, hit + 0.08),
       home = smoothstep(s, hit + 0.14, 1);
     swing.lerpVectors(below, guardAt, smoothstep(c.up, 0, 1));
-    if (!still) swing.y += Math.sin(c.time * 2.1) * 0.004;
+    const stride = still ? 0 : Math.min(1, p.speed / 8) * Math.sin(c.time * 11);
+    if (!still) swing.y += Math.sin(c.time * 2.1) * 0.004 + stride * 0.014;
     swing.lerp(windAt, wind).lerp(cutAt, cut).lerp(guardAt, home);
-    const hand = right.current!;
-    hand.position.copy(swing);
-    const mix = (rest: number, back: number, end: number) =>
-      lerp(lerp(lerp(rest, back, wind), end, cut), rest, home);
-    hand.rotation.set(mix(-0.75, -0.5, -1.25), mix(0.35, -0.35, 1.15), mix(0.3, -0.5, 0.95));
-    bend(parts.sleeve, parts.fist.position, "right", camera);
+    const pull = wind * (1 - home);
+    const sweep = cut * (1 - home);
+    freeHand(
+      right.current!,
+      parts.fist,
+      parts.sleeve,
+      swing,
+      goal.set(0.495 - 0.2 * sweep, -0.37 + 0.09 * pull, -0.12),
+      0.79 - 0.32 * pull + 1.27 * sweep,
+      -0.17 - 0.09 * sweep,
+    );
+    swing.set(
+      -0.326 - pull * 0.065,
+      -0.223 - (1 - c.up) * 0.34 - pull * 0.12 - stride * 0.013,
+      -0.47 + pull * 0.08,
+    );
+    freeHand(
+      left.current!,
+      parts.guard,
+      parts.other,
+      swing,
+      goal.set(-0.49, -0.37, -0.11),
+      -0.18 - pull * 0.26,
+      -0.19,
+    );
   });
   return (
     <group ref={root}>
       <group ref={right}>
-        {Object.entries(parts).map(([k, part]) => (
-          <primitive key={k + part.uuid} object={part} dispose={null} />
+        {(["fist", "blade", "sleeve"] as const).map((k) => (
+          <primitive key={parts[k].uuid} object={parts[k]} dispose={null} />
         ))}
+      </group>
+      <group ref={left}>
+        <primitive object={parts.guard} dispose={null} />
+        <primitive object={parts.other} dispose={null} />
       </group>
     </group>
   );
 }
+
+const rest = new Vector3(0.235, -0.19, -0.43);
 
 /** The grenade comes up, the left hand pulls the ring, and the right arm throws it overhand. */
 export function GrenadeHands({ player: p, still }: { player: Fighter; still: boolean }) {
@@ -205,46 +233,61 @@ export function GrenadeHands({ player: p, still }: { player: Fighter; still: boo
     }),
     [get, arm, p.hold],
   );
-  const clock = useRef({ draw: toss.draw, swing: 0, time: 0 });
+  const clock = useRef({ draw: toss.draw, swing: 0, time: 0, wind: 0 });
   const wrist = useMemo(() => new Vector3(), []);
   useFrame(({ camera }, dt) => {
     const c = clock.current;
     c.time += dt;
-    // Snapshots come 15 times a second. Run the clock locally and never behind them.
+    // Keep the pin pull and the arm swing on separate clocks.
     c.draw = Math.min(Math.max(0, c.draw - dt), p.draw + 0.12);
-    c.swing = p.throw > 0 ? Math.max(c.swing + dt, toss.swing - p.throw) : 0;
+    c.swing = handSwing(c.swing, p.draw ? 0 : p.throw, dt);
     root.current!.position.copy(camera.position);
     root.current!.quaternion.copy(camera.quaternion);
     const t = 1 - c.draw / toss.draw;
-    const s = c.swing / toss.swing,
-      let_go = 1 - toss.release / toss.swing;
-    const wind = smoothstep(s, 0, let_go * 0.55);
-    const cast = smoothstep(s, let_go * 0.55, let_go);
-    const down = smoothstep(s, let_go, 1);
+    if (!p.throw) c.wind = MathUtils.damp(c.wind, p.charge / toss.full, 14, dt);
+    const { wind, crest, reach, down, open } = overhand(
+      c.swing / toss.swing,
+      c.wind * smoothstep(t, 0.6, 1),
+    );
     swing.lerpVectors(below, rest, smoothstep(t, 0, 0.5));
     if (!still) swing.y += Math.sin(c.time * 2.1) * 0.004;
-    swing.lerp(back, wind).lerp(far, cast).lerp(after, down);
-    const hand = right.current!;
-    hand.position.copy(swing);
-    hand.rotation.set(
-      lerp(lerp(0.3, 1.25, wind), -0.55, cast) - down * 0.5,
-      lerp(0.42, 0.1, wind),
-      lerp(0.12, -0.2, wind),
+    swing.x += 0.105 * wind - 0.14 * reach - 0.35 * down;
+    swing.y += 0.21 * wind + 0.21 * crest + 0.32 * reach - 0.28 * down;
+    swing.z += 0.11 * wind + 0.04 * crest - 0.15 * reach - 0.02 * down;
+    freeHand(
+      right.current!,
+      parts.closed,
+      parts.sleeve,
+      swing,
+      goal.set(
+        0.43 + 0.085 * wind - 0.17 * reach - 0.26 * down,
+        -0.36 + 0.17 * wind + 0.225 * reach - 0.22 * down,
+        -0.095 - 0.06 * reach,
+      ),
+      0.14 - 0.39 * wind + 0.9 * reach + 1.27 * down,
+      -0.08 + 0.23 * wind - 0.28 * reach,
     );
-    const gone = s >= let_go;
-    parts.closed.visible = parts.shell.visible = !gone;
-    parts.open.visible = gone;
-    bend(parts.sleeve, parts.closed.position, "right", camera);
+    parts.closed.visible = parts.shell.visible = !open;
+    parts.open.visible = open;
     // The left hand meets the ring, then rips it out to the side.
     const meet = smoothstep(t, 0.15, 0.5),
-      rip = smoothstep(t, 0.62, 0.9);
+      rip = smoothstep(t, 0.59, 0.83);
+    const hand = right.current!;
     const puller = left.current!;
     puller.visible = t < 1 && !c.swing;
     puller.position
       .set(-0.3, -0.5, -0.4)
-      .lerp(goal.set(rest.x - 0.035, rest.y + 0.075, rest.z + 0.01), meet)
-      .lerp(goal.set(-0.24, -0.16, -0.42), rip);
-    puller.rotation.set(0.2, -0.5 - rip * 0.4, -0.35);
+      .lerp(
+        goal.set(hand.position.x - 0.035, hand.position.y + 0.075, hand.position.z + 0.01),
+        meet,
+      )
+      .lerp(goal.set(-0.24, -0.16, -0.42), rip)
+      .lerp(goal.set(-0.38, -0.51, -0.29), smoothstep(t, 0.78, 1));
+    puller.quaternion.setFromUnitVectors(
+      FORWARD,
+      way.subVectors(puller.position, elbows.left).normalize(),
+    );
+    puller.rotateZ(-0.32);
     wrist.copy(parts.pull.position);
     bend(parts.other, wrist, "left", camera);
   });

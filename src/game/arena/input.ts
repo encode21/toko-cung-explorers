@@ -72,6 +72,13 @@ export function action(key: string, down: boolean) {
     else useArena.setState({ locked: true });
     return;
   }
+  // Keep a release distinct from blur, pointer lock loss and missing packets.
+  if (key === "fire" && !down && controls.fire && useArena.getState().data?.room?.gun) {
+    controls.fire = false;
+    controls.press["lob"] = true;
+    flush?.();
+    return;
+  }
   if (key === "jump" || key === "fire" || key === "run" || key === "aim" || key === "use")
     controls[key] = down;
   if (down) {

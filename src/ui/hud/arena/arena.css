@@ -985,6 +985,19 @@
   white-space: nowrap;
   pointer-events: none;
 }
+.battle-toss span {
+  display: block;
+  height: 4px;
+  margin: 4px 0 2px;
+  background: #ffffff40;
+}
+.battle-toss i {
+  display: block;
+  height: 100%;
+  background: var(--accent, #ff962b);
+  transform-origin: left;
+  transition: transform 70ms linear;
+}
 .battle-hint.blast {
   top: 25%;
   display: flex;
@@ -1534,52 +1547,6 @@
 .battle-sword .battle-lobby header button + button {
   margin-left: 0;
 }
-.kaldera-board {
-  background: #19162a91;
-}
-.kaldera-board .battle-columns {
-  grid-template-columns: 1.35fr 1fr;
-  gap: 18px;
-}
-.kaldera-board table {
-  font-size: 12px;
-  text-align: center;
-}
-.kaldera-board :is(td, th, li) {
-  padding: 7px 3px;
-  border-bottom: 1px solid #eadccb;
-}
-.kaldera-board th:first-child {
-  text-align: left;
-}
-.kaldera-board .battle-options small {
-  display: block;
-  color: #876958;
-  background: none;
-  padding: 0;
-}
-.kaldera-board td svg {
-  margin: auto;
-  color: #087da8;
-}
-.kaldera-board li {
-  display: flex;
-  gap: 8px;
-}
-.kaldera-board li span {
-  flex: 1;
-  overflow-wrap: anywhere;
-}
-.kaldera-board .mine {
-  color: #14647a;
-  background: #d8f3f7;
-}
-@media (max-width: 720px) {
-  .kaldera-board .battle-columns {
-    grid-template-columns: 1fr;
-  }
-}
-
 .battle-lobby.battle-victory {
   padding: var(--game-edge-top) var(--game-edge-right) var(--game-edge-bottom) var(--game-edge-left);
   background: linear-gradient(#07091594, transparent 24% 59%, #070915bd);

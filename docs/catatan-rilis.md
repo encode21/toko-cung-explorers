@@ -2,6 +2,66 @@
 
 ## 30 Desember 2026
 
+### Genggaman dan lemparan di Gun
+
+- Game-Fix: Pergelangan tangan kini mengikuti arah lengan saat memegang dan mengayunkan pisau.
+- Game-Fix: Tangan mengayun lewat atas kepala saat melempar granat dan asap.
+- Game-New: Jarak lempar granat dan asap kini mengikuti lama kamu menahan tombol.
+- Game-Fix: Jari tangan kanan menggenggam gagang pisau dan tangan kiri ikut bersiaga.
+- Game-Fix: Siku dan pergelangan kedua tangan mengikuti posisi senapan, pistol, dan pisau.
+
+Pilih **Granat** atau **Asap**. Ketuk **Lempar** atau klik singkat untuk melempar dekat. Tahan untuk menambah jarak, lalu lepaskan untuk melempar. Saat bar penuh, granat tetap di tangan. Ganti senjata untuk membatalkan.
+
+### Gerakan hero Gua Kaldera
+
+- Game-Fix: Kedua tangan hero kini memakai sarung tangan senada di lobi dan saat bertarung.
+- Game-Fix: Fighter menurunkan siku saat mencabut pedang agar gagang tetap bebas dari pergelangan.
+- Game-Fix: Mage, Tanker, Assassin, dan Support kini punya gerakan khas saat bersiaga, menyerang, dan memakai jurus.
+- Game-Fix: Tongkat dan kedua belati mengikuti genggaman hero saat bergerak.
+- Game-New: Hantaman Caldera Nova membelah lantai dengan jejak emas berbentuk X dan melontarkan pecahan batu.
+- Game-Fix: Hero berputar lebih halus saat berbalik arah setelah memakai jurus.
+- Game-Fix: Fighter dan Tanker kini menggenggam pedang dengan tangan kanan dan menekuk siku lebih alami.
+- Game-Fix: Saat diam, Fighter menurunkan gagang pedang ke samping paha dengan ujung bilah mengarah ke bawah.
+- Game-Fix: Bahu, pinggul, dan lutut Fighter ikut bergerak saat menebas dan mendarat.
+
+Pilih hero di lobi lalu gunakan **Q**, **E**, atau **X**. Mage mengangkat tongkat mengikuti sambaran petir, Tanker bertumpu pada kedua kaki saat mendarat, Assassin menyerang bergantian dengan dua belati, dan Support merentangkan tangan untuk melindungi tim.
+
+Pilih Fighter dan gunakan Caldera Nova dengan tombol **X** atau ikon mahkota. Setelah mendarat, gerakkan hero ke arah sebaliknya untuk melihat bahu dan kaki mengikuti putaran badan.
+
+### Hasil dan riwayat Gua Kaldera
+
+- Game-New: Hasil Dungeon menampilkan hero kamu, statistik pribadi, lalu seluruh tim dan MVP saat menang.
+- Game-New: Riwayat menampilkan kartu 20 hasil tahap terakhir beserta jumlah pengulangan.
+- Game-Fix: Akses keluar ke World kini hanya ada di menu utama Gua Kaldera.
+- Game-Fix: Bilah, jejak tebasan, dan jurus Fighter kini berwarna emas agar mudah dibedakan dari serangan musuh.
+
+Ketuk **Lanjut** untuk melihat tim, lalu ketuk hero mana pun untuk memeriksa eliminasi, damage, dan pemulihan HP tim. Ketuk **Hasil tim** untuk kembali. Untuk keluar ke World, pilih **Menu utama** lalu **Exit**.
+
+Buka **Prestasi** dan geser deretan kartu **Riwayat**. Percobaan pertama ditandai **Perdana**. Jika kamu memainkan tahap yang sama pada kesulitan yang sama untuk ketiga kalinya, kartunya bertuliskan **Diulang 2×**.
+
+Tab **Medali** menampilkan waktu terbaik dan total percobaan, termasuk kekalahan. Hitungan awal memakai riwayat lama yang masih tersimpan. Total tetap bertambah meski kartu lama sudah bergeser keluar.
+
+### Pilih peran dan masuk Gua Kaldera
+
+- Game-New: Layar **Buat Lobby** kini punya kartu Dungeon dan Duel serta tab terpisah untuk mengatur tim, kesulitan, dan tahap awal.
+- Game-New: Fighter melakukan salto depan sebelum menghantam tanah dengan Caldera Nova.
+- Game-Fix: Pilihan peran, kostum, dan jurus hanya muncul setelah kamu masuk lobby.
+- Game-Fix: Pedang kini di tangan kanan dan tubuh ikut melangkah serta berputar saat menebas.
+- Game-New: Saat dipilih, Fighter menarik pedang dari sarungnya dan Tanker memasang perisai.
+- Game-New: Kamera Dungeon bisa diputar sampai ke depan karakter saat target bebas.
+- Game-Fix: Daftar lobby terbuka langsung terlihat di sebelah kanan dan undangan muncul paling atas.
+- Game-Fix: Helm lebih pas, jarak antarpemain lebih lega, dan pedang mengarah ke bawah saat diam.
+
+Pilih **Buat Lobby** dan ketuk kartu **Dungeon** atau **Duel** di kanan. Untuk Dungeon, buka **Tim**, **Kesulitan**, atau **Tahap** dalam urutan apa pun. Pilihanmu tetap tersimpan saat pindah tab. Ketuk **Buat Lobby** saat sudah siap.
+
+Mudah memberi poin ×1, Normal ×2, dan Sulit ×3. Tahap 1 dimulai dari gerbang. Tahap 5 dan 6 terbuka setelah kamu mengalahkan bos sebelumnya pada kesulitan yang sama atau lebih tinggi.
+
+**Main solo** membuka lobby pribadi. Di lobby Dungeon, ketuk ikon peran di bawah layar dan gunakan panah di bawah karakter untuk berganti kostum. Ikon buku membuka rincian jurus. Di lobby Duel, pilih pedangmu.
+
+Ketuk serangan tiga kali berurutan untuk melakukan kombo. Tahan lalu lepaskan untuk serangan berat. Saat memakai Fighter, ketuk ikon mahkota atau tekan **X** untuk melakukan Caldera Nova.
+
+Saat bermain Dungeon, lepas kunci target lewat ikon gembok atau tombol **F**. Geser sisi kanan layar atau tahan klik kanan sambil menggeser mouse untuk melihat karakter dari segala arah. Karakter akan menghadap ke arah gerakmu.
+
 ### Pet lebih cepat dewasa
 
 - Game-New: Ajak pet jalan kaki 300 meter setiap hari untuk menambah ikatan.

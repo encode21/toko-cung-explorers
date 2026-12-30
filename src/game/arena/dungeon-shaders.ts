@@ -111,6 +111,19 @@ void main(){
     vec3 lip = vec3(.23,.104,.068)*rim*grit;
     gl_FragColor=vec4((vec3(.043,.014,.01)*trench+lip+ember)*fade,.94*trench*fade);
     return;
+  } else if (mode > 11.5) {
+    // Two crossed cuts open from the point of impact and cool from the tips.
+    float front = 1. - pow(max(0., 1.-t*5.), 3.);
+    float grit = noise(p*39.+seed);
+    float d = abs(p.x)-abs(p.y)+.064*(noise(p*12.+seed)-.5)+.031*(grit-.5);
+    float w = (.023+.046*(1.-r))*(1.-.63*t);
+    float core = line(d,w);
+    float rim = line(d,w*3.6);
+    float edge = 1.-smoothstep(front-.19,front,r);
+    float heat = (1.-smoothstep(.14,.94,t+.27*r))*(.72+.51*grit);
+    vec3 light = tint*(2.*core+.84*rim)+vec3(.88*core);
+    gl_FragColor = vec4(light*heat*edge, rim*edge*params.w);
+    return;
   } else if (mode > 10.5) {
     // The lip splits first, then the glowing cracks race out along the stone.
     float n = noise(p*9.+seed);

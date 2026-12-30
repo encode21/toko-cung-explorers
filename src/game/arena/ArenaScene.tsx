@@ -579,13 +579,13 @@ function Battle({ m, id, view }: { m: Match; id: string; view?: string | undefin
     // A blast nearby rattles the view and the gun with it.
     if (m.gun && self && !still) quake();
     if (!m.gun) {
-      const orbit = !rig.reach || still ? 1 : 1 - Math.exp(-dt * 21);
+      const hunt = m.mode === "hunt";
+      const orbit = !rig.reach || still ? 1 : 1 - Math.exp(-dt * (hunt && !target ? 14 : 21));
       rig.yaw += Math.atan2(Math.sin(yaw - rig.yaw), Math.cos(yaw - rig.yaw)) * orbit;
       rig.pitch += (pitch - rig.pitch) * orbit;
       cam.rotation.set(rig.pitch, -rig.yaw, 0, "YXZ");
       const dir = offset;
       const boss = m.bots.find((b) => b.boss && (b.hp > 0 || m.phase === "done"));
-      const hunt = m.mode === "hunt";
       if (hunt) {
         const ease = rig.reach ? 1 - Math.exp(-dt * 7) : 1;
         const close = boss ? Math.max(0, 1 - Math.hypot(p.x - boss.x, p.z - boss.z) / 10) : 0;
@@ -593,8 +593,8 @@ function Battle({ m, id, view }: { m: Match; id: string; view?: string | undefin
         rig.close += (close - rig.close) * ease;
         rig.collapse += (Number(p.hp <= 0) - rig.collapse) * (still ? 1 : 1 - Math.exp(-dt * 5));
         // Follow the apex more gently than the fighter. Keep the landing spot in view.
-        cam.position.y += 0.17 + 0.72 * rig.boss + rig.close * 0.54 - position.y * 0.44;
-        cam.rotation.x -= 0.11 + 0.03 * rig.boss - rig.close * 0.2;
+        cam.position.y += 0.01 + 0.88 * rig.boss + rig.close * 0.54 - position.y * 0.44;
+        cam.rotation.x -= 0.045 + 0.095 * rig.boss - rig.close * 0.2;
         // Reframe the ground as the fighter falls, even when the boss was overhead.
         if (p.hp <= 0) {
           const fall = rig.collapse;
@@ -609,11 +609,10 @@ function Battle({ m, id, view }: { m: Match; id: string; view?: string | undefin
           cam.rotation.y += Math.atan2(Math.sin(angle), Math.cos(angle)) * fall;
         }
       } else cam.position.y -= 0.15;
-      const follow = hunt ? 3.95 + 0.63 * rig.boss + rig.close * 1.56 + position.y * 0.68 : 3.32;
+      const follow = hunt ? 3.55 + 1.03 * rig.boss + rig.close * 1.56 + position.y * 0.68 : 3.32;
       const side = offset.set(Math.cos(rig.yaw), 0, Math.sin(rig.yaw));
-      // Look past the sword arm so the cape cannot cover the wind-up.
-      if (hunt) side.negate();
-      const shoulder = hunt && target ? 1.58 : target ? 0.62 : 1.21 + 0.19 * rig.boss;
+      // Frame the hero on the left, easing back for bosses and away from narrow walls.
+      const shoulder = hunt ? (target ? 1.38 : 1.04 + 0.2 * rig.boss) : target ? 0.62 : 1.21;
       rig.shoulder += (shoulder * (1 - rig.collapse) - rig.shoulder) * blend;
       rig.shoulder = Math.min(rig.shoulder, Math.max(0, rayMap(m.map, cam.position, side) - 0.2));
       cam.position.addScaledVector(side, rig.shoulder);
@@ -628,7 +627,7 @@ function Battle({ m, id, view }: { m: Match; id: string; view?: string | undefin
       if (hunt) {
         const focusYaw = target ? Math.atan2(rig.shoulder, rig.reach + dist(target)) : 0;
         rig.focusYaw += (focusYaw - rig.focusYaw) * blend;
-        cam.rotation.y -= rig.focusYaw;
+        cam.rotation.y += rig.focusYaw;
       }
       const lift = Math.max(0, 1 - rig.reach / 3);
       cam.position.y += lift * 3.25;
@@ -795,7 +794,7 @@ function Battle({ m, id, view }: { m: Match; id: string; view?: string | undefin
         m.zones.map((z, i) => (
           <mesh key={i} position={[z.x, 0.13, z.z]} rotation-x={-Math.PI / 2}>
             <circleGeometry args={[1.5, 16]} />
-            <meshBasicMaterial color="#ff7317" transparent opacity={z.ttl * 0.41} />
+            <meshBasicMaterial color={swords[0]!.color} transparent opacity={z.ttl * 0.41} />
           </mesh>
         ))
       )}
@@ -846,7 +845,7 @@ export default function ArenaScene({ gun, id }: { gun: boolean; id: string }) {
   const room = useArena((s) => s.data?.room);
   const finale = useArena((s) => s.finale);
   const m = room && (room.phase === "play" || finale) ? room : null;
-  const lineup = !m && (room?.phase !== "done" || !!room.podium?.length);
+  const lineup = !m && (room?.phase !== "done" || room.mode === "hunt" || !!room.podium?.length);
   const { clip, fallen, end } = useReplay(m, id);
   const camera = useThree((s) => s.camera) as PerspectiveCamera;
   useLayoutEffect(() => {
