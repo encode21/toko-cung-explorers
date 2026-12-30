@@ -54,6 +54,7 @@ export function CourierAlert({ visible }: { visible: boolean }) {
           <PhoneAppArtwork kind="warung" />
         )}
         <h2>{alert.title}</h2>
+        {trip?.ride && <span className="courier-alert-ride">{trip.ride.label}</span>}
       </header>
       <div className="courier-alert-body">
         <p>{alert.text}</p>
@@ -66,14 +67,6 @@ export function CourierAlert({ visible }: { visible: boolean }) {
       </div>
       {trip?.ride && (
         <dl className="daily-recap-ledger">
-          <div>
-            <dt>Kurir</dt>
-            <dd>{trip.courier?.name}</dd>
-          </div>
-          <div>
-            <dt>Kendaraan</dt>
-            <dd>{trip.ride.label}</dd>
-          </div>
           <div>
             <dt>Ongkir</dt>
             <dd>{rupiah(trip.offer.ongkir)}</dd>

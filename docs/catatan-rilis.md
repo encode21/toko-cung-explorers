@@ -2,6 +2,12 @@
 
 ## 30 Desember 2026
 
+### Kabar kurir
+
+- Game-Fix: Popup izin berangkat dan kabar pengantaran kini lebih kecil agar tidak menghalangi pandangan saat bermain.
+
+Periksa nama kurir, kendaraan, ongkir dan biaya sebelum mengetuk **Izinkan berangkat**. Pilih **Nanti** untuk memutuskan lewat **Warungku → Pesan antar**. Jika ada kendala di jalan, ketuk **Cek antaran** untuk melihat pesanan.
+
 ### Tikungan dan terasering Ngadas
 
 - Game-New: Di sebagian lereng Ngadas kini ada petak sayur bertingkat di antara padang rumput dan rumpun cemara.

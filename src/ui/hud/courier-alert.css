@@ -1,39 +1,93 @@
-/* Same card as Rekap harian (daily-recap.css); only the message text is new. */
-.courier-alert .daily-recap-heading [role="img"] {
+.game-panel.game-light.courier-alert {
+  --recap-top: calc(var(--hud-top, var(--game-edge-top, 8px)) + var(--hud-avatar, 60px) + 8px);
+  --game-text: 12px;
+  max-width: 280px;
+  border-radius: 16px;
+}
+/* Leave room for the active task on the left and the four shortcuts on the right. */
+.mmo-hud[data-modern]:not(:has(.warung-counter-hud)) .game-panel.courier-alert {
+  left: calc(var(--hud-left) + var(--hud-profile) + 6px);
+  right: calc(var(--hud-right) + 4 * var(--hud-slot) + 6px);
+  width: auto;
+  min-width: 190px;
+}
+.warung-counter-hud ~ .game-panel.courier-alert {
+  --recap-top: calc(var(--game-edge-top, 8px) + 74px);
+  margin-left: 0;
+}
+.warung-counter-hud:has([data-warung-delivery]) ~ .game-panel.courier-alert {
+  margin-left: 78px;
+}
+.courier-alert .daily-recap-heading {
+  gap: 4px;
+  padding: 3px 6px;
+  border-bottom-right-radius: 9px;
+}
+.courier-alert .daily-recap-heading :is([role="img"], .phone-app-artwork) {
   flex: none;
-  width: 46px;
-  height: 46px;
-  border: 2px solid #fff;
+  width: 24px;
+  height: 24px;
+}
+.courier-alert .daily-recap-heading [role="img"] {
+  border: 1px solid #fff;
   border-radius: 50%;
   background: #c8eee4;
 }
 .courier-alert .daily-recap-heading h2 {
-  font-size: 17px;
+  font-size: 12px;
+}
+.courier-alert-ride {
+  margin-left: auto;
+  text-align: right;
+  font-size: 11px;
+  font-weight: 700;
 }
 .courier-alert-body {
-  padding: 12px 16px;
-  font-size: 14px;
-  line-height: 1.45;
+  padding: 3px 6px;
+  font-size: 11px;
+  line-height: 1.35;
 }
 .courier-alert-body p {
   margin: 0;
 }
 .courier-alert-body p + p {
-  margin-top: 4px;
+  margin-top: 2px;
   color: var(--world-muted);
 }
 .courier-alert-body .courier-alert-error {
   color: #98573a;
 }
-.courier-alert-body + .daily-recap-ledger {
-  padding-top: 0;
+.courier-alert .daily-recap-ledger {
+  gap: 0;
+  padding: 0 6px 4px;
+  font-size: 11px;
+  line-height: 1.25;
+}
+.courier-alert .daily-recap-ledger > div {
+  gap: 4px;
+}
+.courier-alert .daily-recap-actions {
+  gap: 4px;
+  padding: 3px 4px;
+}
+.courier-alert .game-button {
+  padding: 2px 4px;
+  line-height: 1.25;
+}
+@media (min-width: 780px) {
+  .game-panel.game-light.courier-alert {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 84px;
+    grid-template-rows: auto 1fr auto;
+  }
+  .courier-alert .daily-recap-actions {
+    grid-column: 2;
+    grid-row: 1 / 4;
+    grid-template-columns: 1fr;
+    grid-template-rows: 1fr 1fr;
+  }
 }
 /* Both cards share one spot. The recap waits until the courier card is closed. */
 .mmo-hud:has(.courier-alert) .daily-recap:not(.courier-alert) {
   display: none;
-}
-@media (max-height: 500px) {
-  .courier-alert-body {
-    padding-block: 8px;
-  }
 }
