@@ -61,12 +61,14 @@ export function fighter(id, name, team, kit) {
 }
 function spawn(m, p) {
   const team = m.players.filter((a) => a.team === p.team && !a.waiting);
-  const s = p.team === 0 ? 1 : -1;
+  // In a house the attackers always start at the far base, so both teams get to play each side.
+  const base = m.map.spawns?.[p.team === m.attack ? 1 : 0];
+  const s = (base ? base.z > 0 : p.team === 0) ? 1 : -1;
   Object.assign(p, {
     // Mirrored like the maps, so both teams line up the same way.
-    x: (m.gun ? s : 1) * (team.indexOf(p) - (team.length - 1) / 2) * 2.1,
+    x: (base?.x ?? 0) + (m.gun ? s : 1) * (team.indexOf(p) - (team.length - 1) / 2) * 2.1,
     y: m.map.air ? 9 : 0,
-    z: s * (m.map.depth + (m.map.trail?.length ?? 0) - 2),
+    z: base?.z ?? s * (m.map.depth + (m.map.trail?.length ?? 0) - 2),
     yaw: s > 0 ? 0 : Math.PI,
     pitch: m.map.air ? -0.29 : 0,
     hp: 100,
@@ -183,9 +185,9 @@ function round(m) {
   m.map = bounds(m.gun, m.size, Math.min(m.stage, 3), m.mode === "hunt", m.field);
   m.nades = [];
   m.smokes = [];
-  m.bomb = null;
-  // Teams take turns to attack.
-  m.attack = (m.round + 1) % 2;
+  m.bomb = m.pack = null;
+  // Teams take turns. Blue defends first.
+  m.attack = m.round % 2;
   m.clock = timeLimits[m.mode] ?? bombTimes.round;
   m.why = "";
   const [a, , c] = m.map.points;
@@ -204,6 +206,14 @@ function round(m) {
   m.breakTime = 0;
   m.phase = "play";
   for (const p of m.players) if (p.team >= 0 && !p.waiting) spawn(m, p);
+  if (m.mode === "bomb") {
+    // One attacker at random starts with the bomb.
+    const all = m.players.filter((p) => p.team === m.attack && !p.waiting);
+    const here = all.filter((p) => !p.offline);
+    const from = here.length ? here : all;
+    const p = from[Math.floor(Math.random() * from.length)];
+    if (p) m.pack = { by: p.id, from: "", wait: 0, x: p.x, y: p.y, z: p.z };
+  }
   if (m.mode !== "hunt") return;
   const { depth, trail } = m.map;
   if (m.stage >= 4) {
@@ -632,7 +642,15 @@ function stab(m, p, i) {
     near = d;
     best = [t, d > 0.01 && (x * Math.sin(t.yaw) - z * Math.cos(t.yaw)) / d > 0.4];
   }
-  if (!best || !hurt(m, p, best[0], best[1] ? knife.back : knife.damage, 1, false, 7)) return;
+  if (!best) {
+    // Nobody there: the blade marks whatever stands in front of it.
+    const dir = dirOf(p),
+      far = rayMap(m.map, from, dir);
+    if (far <= knife.reach)
+      emit(m, "scratch", p, from.x + dir.x * far, from.y + dir.y * far, from.z + dir.z * far);
+    return;
+  }
+  if (!hurt(m, p, best[0], best[1] ? knife.back : knife.damage, 1, false, 7)) return;
   emit(m, "stab", p);
   m.effects.at(-1).to = best[0].id;
 }
@@ -692,11 +710,17 @@ function fly(m) {
     // Anything short of the full step was a wall.
     if (Math.abs(n.x - x - n.vx * DT) > 1e-6) n.vx *= -0.45;
     if (Math.abs(n.z - z - n.vz * DT) > 1e-6) n.vz *= -0.45;
+    const was = n.y;
     n.y += n.vy * DT;
     let floor = 0;
-    for (const b of m.map.boxes)
-      if (Math.abs(n.x - b.x) < b.w / 2 + 0.13 && Math.abs(n.z - b.z) < b.d / 2 + 0.13)
-        floor = Math.max(floor, b.h);
+    for (const b of m.map.boxes) {
+      if (Math.abs(n.x - b.x) >= b.w / 2 + 0.13 || Math.abs(n.z - b.z) >= b.d / 2 + 0.13) continue;
+      if (!b.from || was >= b.from) floor = Math.max(floor, b.h);
+      else if (n.y > b.from - 0.12) {
+        n.y = b.from - 0.12;
+        n.vy *= -0.4;
+      }
+    }
     if (n.y < floor + 0.12) {
       n.y = floor + 0.12;
       n.vy = Math.abs(n.vy) > 2 ? Math.abs(n.vy) * 0.38 : 0;
@@ -760,6 +784,7 @@ function handle(m, p, i) {
   p.use = 0;
   p.objectives++;
   if (job === "plant") {
+    m.pack = null;
     m.bomb = { x: p.x, y: 0, z: p.z, ttl: bombTimes.fuse };
     emit(m, "planted", p);
   } else {
@@ -768,7 +793,42 @@ function handle(m, p, i) {
   }
   return true;
 }
+/** Hand the bomb to a mate close by, or put it down for someone to fetch. */
+function give(m, p) {
+  const { pack } = m;
+  if (pack?.by !== p.id) return;
+  const mate = m.players
+    .filter((v) => v !== p && v.team === p.team && v.hp > 0 && !v.waiting && !v.offline)
+    .filter((v) => distance(v, p) < 3.5 && Math.abs(v.y - p.y) < 1.5)
+    .filter((v) => {
+      // Not through a wall.
+      const way = { x: v.x - p.x, y: v.y - p.y, z: v.z - p.z };
+      return rayMap(m.map, { x: p.x, y: p.y + 1.4, z: p.z }, way) > 1;
+    })
+    .sort((a, b) => distance(a, p) - distance(b, p))[0];
+  Object.assign(pack, { by: mate?.id ?? "", from: p.id, wait: 2 });
+  if (!mate) pack.y = ground(p, m.map);
+}
+/** The bomb goes where its carrier goes, and drops when the carrier falls or leaves. */
+function carry(m, alive) {
+  const { pack } = m;
+  if (!pack) return;
+  pack.wait = Math.max(0, pack.wait - DT);
+  const own = alive.find((p) => p.id === pack.by && !p.offline);
+  if (own) return void Object.assign(pack, { x: own.x, y: own.y, z: own.z });
+  if (pack.by) Object.assign(pack, { by: "", from: "", y: ground(pack, m.map) });
+  const next = alive.find(
+    (p) =>
+      p.team === m.attack &&
+      !p.offline &&
+      !(pack.wait > 0 && p.id === pack.from) &&
+      distance(p, pack) < 1.3 &&
+      Math.abs(p.y - pack.y) < 1.2,
+  );
+  if (next) pack.by = next.id;
+}
 function bombRound(m, alive) {
+  carry(m, alive);
   const { attack } = m,
     left = (t) => alive.some((p) => p.team === t);
   if (m.bomb) {
@@ -1896,6 +1956,7 @@ export function tick(m, inputs) {
       p.pitch = i.pitch;
       i.press = {};
     } else if (i) inputs.delete(p.id);
+    if (press.give) give(m, p);
     if (m.mode === "bomb" && handle(m, p, cmd)) {
       cmd = { x: 0, z: 0 };
       press = {};

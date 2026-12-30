@@ -7,7 +7,11 @@ import {
   LinearFilter,
   type InstancedMesh,
   Matrix4,
+  Mesh,
   Quaternion,
+  Ray,
+  Raycaster,
+  type Scene,
   Vector3,
   type Camera,
 } from "three";
@@ -15,6 +19,7 @@ import { eyeHeight, ground, type ArenaMap } from "../../../relay/arena-world.mjs
 import { impact, type Match } from "./store";
 import { controls } from "./input";
 import { sound } from "./sounds";
+import { GLASS, METAL, WOOD, panesOf, setBroken, type Pane } from "./surface";
 
 type Bit = { p: Vector3; v: Vector3; q: Quaternion; age: number; life: number; size: number };
 const COUNT = {
@@ -23,6 +28,8 @@ const COUNT = {
   puff: 64,
   soot: 40,
   hole: 64,
+  cut: 160,
+  shard: 128,
   shell: 24,
   flash: 10,
   flare: 40,
@@ -99,11 +106,12 @@ function land(from: Vector3, to: Vector3, map: ArenaMap) {
   if (t === 1)
     for (const b of map.boxes) {
       const x = (point.x - b.x) / b.w,
-        y = (point.y - b.h / 2) / b.h,
+        high = b.h - (b.from ?? 0),
+        y = (point.y - b.h + high / 2) / high,
         z = (point.z - b.z) / b.d;
       const gaps = [
         [(0.5 - Math.abs(x)) * b.w, Math.sign(x), 0, 0],
-        [(0.5 - Math.abs(y)) * b.h, 0, Math.sign(y), 0],
+        [(0.5 - Math.abs(y)) * high, 0, Math.sign(y), 0],
         [(0.5 - Math.abs(z)) * b.d, 0, 0, Math.sign(z)],
       ] as const;
       // On the surface: no side more than a hair outside, one side right at the edge.
@@ -116,7 +124,48 @@ function land(from: Vector3, to: Vector3, map: ArenaMap) {
   return { point, kind, normal: normal.lengthSq() ? normal : null };
 }
 
-/** Tracers, sparks, dust, bullet holes, shells, muzzle flashes and blasts in ten draw calls. */
+function models(scene: Scene) {
+  const meshes: Mesh[] = [];
+  scene.traverseVisible((o) => {
+    if (o instanceof Mesh && o.geometry.getAttribute("surface")) meshes.push(o);
+  });
+  return meshes;
+}
+const bullet = new Ray(),
+  spot = new Vector3();
+/** The first pane on the way to where a bullet lands. Windows lie a little behind the collider. */
+function glassOn(scene: Scene, from: Vector3, to: Vector3) {
+  bullet.origin.copy(from);
+  bullet.direction.copy(to).sub(from).normalize();
+  let far = from.distanceTo(to) + 0.5;
+  let hit: { mesh: Mesh; pane: Pane; point: Vector3 } | null = null;
+  for (const mesh of models(scene))
+    for (const pane of panesOf(mesh.geometry))
+      for (let i = 0; i < pane.corners.length; i += 3) {
+        const { corners } = pane;
+        if (!bullet.intersectTriangle(corners[i]!, corners[i + 1]!, corners[i + 2]!, false, spot))
+          continue;
+        const away = spot.distanceTo(from);
+        if (away >= far) continue;
+        far = away;
+        hit = { mesh, pane, point: spot.clone() };
+      }
+  return hit;
+}
+const blade = new Raycaster();
+/** What the blade really touches: colliders know nothing about windows and door panels. */
+function touch(scene: Scene, from: Vector3, to: Vector3) {
+  blade.set(from, to.clone().sub(from).normalize());
+  blade.far = from.distanceTo(to) + 0.5;
+  const [hit] = blade.intersectObjects(models(scene), false);
+  if (!hit?.face) return null;
+  return {
+    point: hit.point,
+    normal: hit.face.normal.clone().transformDirection(hit.object.matrixWorld),
+    kind: (hit.object as Mesh).geometry.getAttribute("surface").getX(hit.face.a),
+  };
+}
+/** Tracers, sparks, dust, bullet holes, shells, muzzle flashes and blasts in thirteen draw calls. */
 export function Shots({
   m,
   eyes,
@@ -130,8 +179,10 @@ export function Shots({
   eject: RefObject<Eject | null>;
 }) {
   const camera = useThree((s) => s.camera);
+  const scene = useThree((s) => s.scene);
   const meshes = useRef<Partial<Record<Kind, InstancedMesh | null>>>({});
   const seen = useRef(0);
+  const broken = useRef<[Mesh["geometry"], Pane][]>([]);
   const pools = useMemo(() => {
     const make = (n: number) => ({
       next: 0,
@@ -178,6 +229,9 @@ export function Shots({
     // A new game counts effects from one again.
     seen.current = 0;
     for (const pool of Object.values(pools)) for (const bit of pool.bits) bit.age = FAR;
+    // The windows are whole again as well.
+    const gone = broken.current;
+    return () => gone.splice(0).forEach(([geometry, pane]) => setBroken(geometry, pane, false));
   }, [m.game, m.round, pools]);
   useEffect(() => {
     for (const e of m.effects) {
@@ -267,9 +321,65 @@ export function Shots({
             scatter(2.4) * big,
           );
       }
-      if (!e.ends) continue;
       const p = m.players.find((v) => v.id === e.actor);
-      if (!p) continue;
+      if (e.kind === "scratch" && p) {
+        const eye = new Vector3(p.x, p.y + eyeHeight(p), p.z);
+        const hit = touch(scene, eye, at.set(e.x, e.y, e.z));
+        if (!hit) continue;
+        const { point, normal, kind } = hit;
+        const glass = kind === GLASS,
+          hot = kind === METAL;
+        const flat = new Quaternion().setFromUnitVectors(Z, normal);
+        const color = glass ? "#d5e6ea" : hot ? "#c9ced1" : kind === WOOD ? "#c79a66" : "#a59c8d";
+        /** A thin line on the surface, from one spot to another, in metres from the hit. */
+        const line = (x0: number, y0: number, x1: number, y1: number, width: number) => {
+          at.set((x0 + x1) / 2, (y0 + y1) / 2, 0.012)
+            .applyQuaternion(flat)
+            .add(point);
+          const cut = add("cut", at, 20, 1, color);
+          cut.v.set(Math.hypot(x1 - x0, y1 - y0), width, 1);
+          cut.q.copy(flat).multiply(spin.setFromAxisAngle(Z, Math.atan2(y1 - y0, x1 - x0)));
+        };
+        if (glass) {
+          // Cracks run out from the hit, with a broken ring around it.
+          const rays = Array.from({ length: 8 }, (_, i) => {
+            const a = (i + Math.random() * 0.7) * (Math.PI / 4),
+              r = 0.09 + Math.random() * 0.06;
+            return { a, x: Math.cos(a) * r, y: Math.sin(a) * r };
+          });
+          rays.forEach(({ a, x, y }, i) => {
+            const r = 0.12 + Math.random() * 0.2,
+              bend = a + scatter(0.4),
+              next = rays[(i + 1) % rays.length]!;
+            line(0, 0, x, y, 0.014);
+            line(x, y, x + Math.cos(bend) * r, y + Math.sin(bend) * r, 0.01);
+            line(x, y, next.x, next.y, 0.008);
+          });
+        } else {
+          const a = (Math.random() < 0.5 ? 1 : -1) * (0.35 + Math.random() * 0.4);
+          for (let i = 0; i < 3; i++) {
+            const x = Math.cos(a) * (0.2 - i * 0.05),
+              y = Math.sin(a) * (0.2 - i * 0.05),
+              off = (i - 1) * 0.035;
+            line(-x, off - y, x, off + y, 0.016 - i * 0.003);
+          }
+        }
+        const chip = glass ? "#cfe3e8" : hot ? "#ffd98a" : color;
+        for (let n = glass ? 16 : hot ? 12 : 5; n--;) {
+          const bit = add("spark", point, 0.3 + Math.random() * 0.3, hot ? 0.03 : 0.045, chip);
+          bit.v
+            .copy(normal)
+            .multiplyScalar(1 + Math.random() * 2)
+            .add(at.set(scatter(1.8), scatter(1.5) + 0.6, scatter(1.8)));
+          if (hot) bit.q.setFromUnitVectors(Z, at.copy(bit.v).normalize());
+        }
+        const right = scale.set(1, 0, 0).applyQuaternion(camera.quaternion);
+        sound(glass ? "crack" : "scratch", 0, e.actor === eyes, {
+          distance: camera.position.distanceTo(point),
+          pan: Math.max(-1, Math.min(1, at.copy(point).sub(camera.position).dot(right) / 8)),
+        });
+      }
+      if (!e.ends || !p) continue;
       const from = new Vector3();
       const own = e.actor === eyes;
       if (own) {
@@ -330,6 +440,75 @@ export function Shots({
               0.075,
               e.head ? "#ffd23c" : "#ff7a52",
             ).v.set(scatter(3), 1 + scatter(2.4), scatter(3));
+          continue;
+        }
+        const glass = glassOn(scene, from, point);
+        if (glass) {
+          if (glass.pane.broken) continue;
+          setBroken(glass.mesh.geometry, glass.pane, true);
+          broken.current.push([glass.mesh.geometry, glass.pane]);
+          const { corners } = glass.pane;
+          const out = new Vector3()
+            .subVectors(corners[1]!, corners[0]!)
+            .cross(at.subVectors(corners[2]!, corners[0]!))
+            .normalize();
+          // Seen from its back it is a window onto the bright sky, where pale pieces would not show.
+          const sky = out.dot(bullet.direction) > 0;
+          if (sky) out.negate();
+          const flat = new Quaternion().setFromUnitVectors(Z, out);
+          const middle = corners
+            .reduce((sum, v) => sum.add(v), new Vector3())
+            .divideScalar(corners.length);
+          // Pieces drop out of the whole pane, and splinters stay behind in the frame.
+          for (let n = 0; n < 26; n++) {
+            const i = Math.floor(Math.random() * (corners.length / 3)) * 3,
+              u = Math.random(),
+              v = Math.random() * (1 - u);
+            at.copy(corners[i]!)
+              .multiplyScalar(1 - u - v)
+              .addScaledVector(corners[i + 1]!, u)
+              .addScaledVector(corners[i + 2]!, v);
+            const color = sky ? "#5f8796" : n % 3 ? "#cfe3e8" : "#8fb0ba";
+            add("spark", at, 0.45 + Math.random() * 0.45, 0.05 + Math.random() * 0.07, color)
+              .v.copy(out)
+              .multiplyScalar(0.6 + Math.random() * 2)
+              .add(at.set(scatter(1), scatter(0.8), scatter(1)));
+          }
+          for (let i = 0; i < corners.length; i++) {
+            const a = corners[i]!,
+              b = corners[i % 3 === 2 ? i - 2 : i + 1]!;
+            // The side two triangles share runs through the middle and is no edge.
+            const shared = corners.some(
+              (v, k) =>
+                Math.floor(k / 3) !== Math.floor(i / 3) &&
+                v.distanceTo(b) < 0.001 &&
+                corners[k % 3 === 2 ? k - 2 : k + 1]!.distanceTo(a) < 0.001,
+            );
+            if (shared) continue;
+            for (let n = 0; n < 4; n++) {
+              const root = new Vector3().lerpVectors(a, b, (n + 0.2 + Math.random() * 0.6) / 4);
+              const tip = middle.clone().sub(root);
+              tip.setLength(Math.min(tip.length() * 0.5, 0.16 + Math.random() * 0.24));
+              const splinter = add(
+                "shard",
+                at.copy(tip).divideScalar(3).add(root).addScaledVector(out, 0.012),
+                20,
+                1,
+                sky ? "#6f98a6" : "#bcd3da",
+              );
+              splinter.v.set(tip.length() / 0.75, 0.1 + Math.random() * 0.12, 1);
+              tip.applyQuaternion(spin.copy(flat).invert());
+              splinter.q.copy(flat).multiply(spin.setFromAxisAngle(Z, Math.atan2(tip.y, tip.x)));
+            }
+          }
+          const right = scale.set(1, 0, 0).applyQuaternion(camera.quaternion);
+          sound("shatter", 0, false, {
+            distance: camera.position.distanceTo(glass.point),
+            pan: Math.max(
+              -1,
+              Math.min(1, at.copy(glass.point).sub(camera.position).dot(right) / 8),
+            ),
+          });
         } else if (normal) {
           const { dust, chip, chips, hot } = surface(kind, m.field);
           for (let n = few ? 2 : chips; n--;) {
@@ -353,7 +532,7 @@ export function Shots({
         }
       }
     }
-  }, [m, eyes, self, camera, map, add]);
+  }, [m, eyes, self, camera, scene, map, add]);
   eject.current = (cam) => {
     at.set(0.2, -0.16, -0.62).applyQuaternion(cam.quaternion).add(cam.position);
     const shell = add("shell", at, 1.1, 1);
@@ -392,6 +571,9 @@ export function Shots({
           // The rim glows for a moment, then stays black.
           if (b.age < 0.5)
             mesh.setColorAt(i, tint.lerpColors(ember, cold, Math.min(1, b.age / 0.3)));
+        } else if (kind === "cut" || kind === "shard") {
+          at.set(b.v.x, b.v.y * Math.min(1, (1 - k) * 8), 1);
+          matrix.compose(b.p, b.q, at);
         } else if (kind === "scorch") {
           matrix.compose(b.p, FLAT, scale.setScalar(b.size * Math.min(1, (1 - k) * 5)));
         } else if (kind === "ring") {
@@ -513,6 +695,16 @@ export function Shots({
       </instancedMesh>
       <instancedMesh {...pool("hole")}>
         <circleGeometry args={[1, 8]} />
+        <meshBasicMaterial polygonOffset polygonOffsetFactor={-2} />
+      </instancedMesh>
+      <instancedMesh {...pool("cut")}>
+        {/* A diamond: every line runs out into a point. */}
+        <circleGeometry args={[0.5, 4]} />
+        <meshBasicMaterial polygonOffset polygonOffsetFactor={-2} />
+      </instancedMesh>
+      <instancedMesh {...pool("shard")}>
+        {/* A triangle with its broad side on the frame. */}
+        <circleGeometry args={[0.5, 3]} />
         <meshBasicMaterial polygonOffset polygonOffsetFactor={-2} />
       </instancedMesh>
       <instancedMesh {...pool("ring")}>

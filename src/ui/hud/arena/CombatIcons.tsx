@@ -323,6 +323,7 @@ export function MiniRadar({ m, p }: { m: Match; p: Fighter }) {
               width={b.w}
               height={b.d}
               fill={b.h > 5 ? "#939fa5" : "#53616d"}
+              opacity={b.from ? 0.35 : 1}
             />
           ))}
           {m.points.map((z) => {
@@ -340,8 +341,17 @@ export function MiniRadar({ m, p }: { m: Match; p: Fighter }) {
           {m.players
             .filter((v) => v.team === p.team && v.hp > 0 && v.id !== p.id)
             .map((v) => (
-              <circle key={v.id} cx={v.x} cy={v.z} r="1.45" fill="#65e4ff" />
+              <circle
+                key={v.id}
+                cx={v.x}
+                cy={v.z}
+                r="1.45"
+                fill={m.pack?.by === v.id ? "#ffac52" : "#65e4ff"}
+              />
             ))}
+          {m.pack && !m.pack.by && p.team === m.attack && (
+            <circle cx={m.pack.x} cy={m.pack.z} r="1.7" fill="#ffac52" stroke="white" />
+          )}
           <g transform={"translate(" + p.x + " " + p.z + ") rotate(" + -angle + ")"}>
             <path d="M0 0L-6 -11Q0 -14 6 -11Z" fill="#fff3" />
             <path d="M0 -3L2.2 2L0 1L-2.2 2Z" fill="white" />

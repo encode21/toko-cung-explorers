@@ -604,8 +604,12 @@ Target pemain bergeser ke pekerja kantoran dewasa (termasuk bagian purchasing) y
 - Di Gun, warna tim tampil sebagai garis tepi pada badan dan kostum. HP 35 ke bawah memakai merah tanpa kedipan.
 
 **Map Gun**
-- Kelima map memakai satu material dari [surface.ts](src/game/arena/surface.ts). Bahannya (beton, aspal, logam, kayu, batu, bata) dipilih dari `kind` collider, jadi objek baru cukup didaftarkan di sana. Teksturnya dibuat oleh `python3 art/arena/surfaces.py`.
+- Semua map memakai satu material dari [surface.ts](src/game/arena/surface.ts). Bahannya (beton, aspal, logam, kayu, batu, bata) dipilih dari `kind` collider, jadi objek baru cukup didaftarkan di sana. Teksturnya dibuat oleh `python3 art/arena/surfaces.py`.
 - Bangunan digambar oleh Blender headless dari collider relay: [fields.py](art/arena/fields.py), satu GLB per map dan satu per ukuran tim untuk Cawang. Setelah mengubah `arena-maps.mjs`, bangun ulang GLB dan rilis keduanya dalam commit yang sama. Bentuk yang terlihat harus mengikuti collider, paling jauh sekitar 30 cm.
+- Map dalam ruang (`indoor: true`: Vila Lux, Burning Hall) memakai cahaya siang yang masuk dari jendela dan kaca atap, tanpa hiasan luar. Vila Lux dan Downtown dibuat dengan `house()`: gambar ruangannya, dindingnya mengikuti.
+- Collider berdiri di tanah, kecuali yang punya `from` (tinggi sisi bawah), seperti jembatan dan balkon Burning Hall. Orang bisa lewat di bawahnya, jadi beri ruang minimal 2,5 m.
+- Map khusus satu mode ditandai `modes` di `gunMaps`. Pemilih mode dan map memakai ubin gambar 16:9 dari `public/assets/arena/maps`, dan ubin terkunci memakai ikon gembok beserta alasannya.
+- Sabetan pisau meninggalkan bekas sesuai bahan: goresan dan percikan di logam, retakan di kaca. Peluru memecahkan satu lembar kaca sampai ronde berikutnya. Jendela yang tembus ke langit diberi `glazing()` di `fields.py` supaya ikut bisa pecah.
 - Cahaya selalu sore (`dusk.tsx`). Hiasan di `Dressing.tsx` tidak punya collider: tingginya di bawah lutut atau di atas kepala, supaya tidak menutupi lawan.
 - Pantulan planar, ambient occlusion, berkas cahaya, bloom, dan color grading (`Cinema.tsx`) hanya untuk tier HIGH. Tier lain memakai pantulan langit dan halo lampu.
 

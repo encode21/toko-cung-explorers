@@ -1,5 +1,5 @@
 /** @jsxImportSource @/game/jsx */
-import { useRef } from "react";
+import { useRef, type ReactNode } from "react";
 import { Billboard, Text } from "@react-three/drei";
 import { useFrame } from "@react-three/fiber";
 import { Color, type Group } from "three";
@@ -92,6 +92,30 @@ export function Grenade({ n }: { n: Match["nades"][number] }) {
     </group>
   );
 }
+/** The bomb itself, lying where it was dropped or planted. */
+export function BombCase({
+  at,
+  children,
+}: {
+  at: { x: number; y: number; z: number };
+  children?: ReactNode;
+}) {
+  return (
+    <group position={[at.x, at.y, at.z]}>
+      <mesh position-y={0.16} castShadow>
+        <boxGeometry args={[0.62, 0.28, 0.42]} />
+        <meshStandardMaterial color="#3a4149" />
+      </mesh>
+      {[-0.17, 0, 0.17].map((x) => (
+        <mesh key={x} position={[x, 0.34, 0]} rotation-x={Math.PI / 2}>
+          <cylinderGeometry args={[0.07, 0.07, 0.36, 10]} />
+          <meshStandardMaterial color="#c4472f" />
+        </mesh>
+      ))}
+      {children}
+    </group>
+  );
+}
 export function Bomb({ bomb }: { bomb: NonNullable<Match["bomb"]> }) {
   const lamp = useRef<Group>(null);
   const next = useRef(0);
@@ -106,23 +130,13 @@ export function Bomb({ bomb }: { bomb: NonNullable<Match["bomb"]> }) {
     if (lamp.current) lamp.current.visible = next.current > Math.max(0.07, bomb.ttl / 56);
   });
   return (
-    <group position={[bomb.x, 0, bomb.z]}>
-      <mesh position-y={0.16} castShadow>
-        <boxGeometry args={[0.62, 0.28, 0.42]} />
-        <meshStandardMaterial color="#3a4149" />
-      </mesh>
-      {[-0.17, 0, 0.17].map((x) => (
-        <mesh key={x} position={[x, 0.34, 0]} rotation-x={Math.PI / 2}>
-          <cylinderGeometry args={[0.07, 0.07, 0.36, 10]} />
-          <meshStandardMaterial color="#c4472f" />
-        </mesh>
-      ))}
+    <BombCase at={{ x: bomb.x, y: 0, z: bomb.z }}>
       <group ref={lamp} position-y={0.5}>
         <mesh>
           <sphereGeometry args={[0.07, 10, 8]} />
           <meshBasicMaterial color={bright("#ff3b2b", 5)} />
         </mesh>
       </group>
-    </group>
+    </BombCase>
   );
 }

@@ -1,5 +1,5 @@
 import { fields } from "./arena-maps.mjs";
-export { fields, gunMaps } from "./arena-maps.mjs";
+export { fields, gunMaps, playable } from "./arena-maps.mjs";
 // Metres, Y up. The renderer and authoritative simulation share the same solid bounds.
 // spread is the hip-fire cone in radians. head multiplies damage. kick lifts the aim per shot.
 // pace scales the carrier's speed: light guns run, heavy ones trudge.
@@ -303,7 +303,7 @@ export const goal = {
   capture: 100,
   deathmatch: 20,
   elimination: 3,
-  bomb: 3,
+  bomb: 5,
   best: 2,
   life: 1,
   duel: 5,
@@ -338,12 +338,12 @@ export const ZONE = 3.8;
 /** Seconds per round in elimination, per match in the other two. Draws cannot stretch elimination past its last round. */
 export const timeLimits = { capture: 480, deathmatch: 480, elimination: 90 };
 export const eliminationRounds = 7;
-export const bombTimes = { round: 90, plant: 3, defuse: 5, fuse: 30, reach: 9 };
-/** What holding the use key does here. The client freezes its own prediction by the same rule. */
+export const bombTimes = { round: 180, plant: 3, defuse: 5, fuse: 30, reach: 9 };
+/** What holding the use key does here. Only the attacker who carries the bomb can plant it. The client freezes its own prediction by the same rule. */
 export function usable(m, p) {
   if (m.mode !== "bomb" || p.hp <= 0 || p.y > 0.3) return null;
   if (p.team === m.attack)
-    return !m.bomb && m.points.some((s) => distance(s, p) < ZONE) ? "plant" : null;
+    return m.pack?.by === p.id && m.points.some((s) => distance(s, p) < ZONE) ? "plant" : null;
   return m.bomb && distance(m.bomb, p) < 2 ? "defuse" : null;
 }
 /** A little over one stair, see arena-maps.mjs. */
@@ -423,7 +423,7 @@ export function rayBox(origin, dir, box) {
     far = Infinity;
   for (const [k, c, r] of [
     ["x", box.x, box.w / 2],
-    ["y", box.h / 2, box.h / 2],
+    ["y", (box.h + (box.from ?? 0)) / 2, (box.h - (box.from ?? 0)) / 2],
     ["z", box.z, box.d / 2],
   ]) {
     const d = dir[k],
@@ -444,6 +444,17 @@ export function rayMap(map, origin, dir) {
   let hit = Infinity;
   for (const b of map.boxes) hit = Math.min(hit, rayBox(origin, dir, b));
   return hit;
+}
+// A box with `from` hangs in the air, so there is room to walk below it.
+const TALL = 1.7;
+export const below = (y, b) => !!b.from && y < Math.min(b.from, b.h - 1.2);
+/** The lowest bridge or gallery right above, as a height. */
+export function roofOf(a, map) {
+  let roof = Infinity;
+  for (const b of map.boxes)
+    if (below(a.y, b) && Math.abs(a.x - b.x) < b.w / 2 + 0.2 && Math.abs(a.z - b.z) < b.d / 2 + 0.2)
+      roof = Math.min(roof, b.from);
+  return roof;
 }
 /** `step` is how high a face the body simply walks up. */
 export function moveBody(a, map, dx, dz, step = 0) {
@@ -469,6 +480,7 @@ export function moveBody(a, map, dx, dz, step = 0) {
     }
     for (const b of map.boxes) {
       if (!trail && a.y >= b.h - step - 0.001) continue;
+      if (b.from && a.y + (a.hp === undefined ? 0.1 : TALL) <= b.from + 0.001) continue;
       if (Math.abs(a.x - b.x) < b.w / 2 + r && Math.abs(a.z - b.z) < b.d / 2 + r) {
         // Rest against the face at any frame rate. Someone already inside must not jump across.
         const face = (axis === "x" ? b.w : b.d) / 2 + r;
@@ -481,7 +493,11 @@ export function moveBody(a, map, dx, dz, step = 0) {
 export function ground(a, map) {
   let h = 0;
   for (const b of map.boxes)
-    if (Math.abs(a.x - b.x) < b.w / 2 + 0.385 && Math.abs(a.z - b.z) < b.d / 2 + 0.385)
+    if (
+      !below(a.y, b) &&
+      Math.abs(a.x - b.x) < b.w / 2 + 0.385 &&
+      Math.abs(a.z - b.z) < b.d / 2 + 0.385
+    )
       h = Math.max(h, b.h);
   return h;
 }
@@ -498,7 +514,7 @@ export function wallNear(a, map) {
       dz = a.z - b.z;
     const gx = Math.abs(dx) - b.w / 2,
       gz = Math.abs(dz) - b.d / 2;
-    if (a.y > b.h - 0.5 || gx > reach || gz > reach) continue;
+    if (below(a.y, b) || a.y > b.h - 0.5 || gx > reach || gz > reach) continue;
     return gx > gz ? { x: Math.sign(dx), z: 0 } : { x: 0, z: Math.sign(dz) };
   }
   return null;
@@ -652,6 +668,11 @@ export function motion(p, i, map, gun, dt) {
   // Stay on the stairs going down as well, instead of falling off every step.
   const settle = gun && grounded && p.vy <= 0 && p.y - floor < STAIR;
   p.y = settle ? floor : clamp(p.y + dy, floor, 23);
+  const roof = roofOf(p, map);
+  if (p.y + TALL > roof) {
+    p.y = Math.max(floor, roof - TALL);
+    p.vy = Math.min(p.vy, 0);
+  }
   if (p.y >= 23) p.vy = Math.min(p.vy, 0);
   if (p.y <= floor) {
     p.vy = 0;

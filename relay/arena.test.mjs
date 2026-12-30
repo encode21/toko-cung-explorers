@@ -1308,7 +1308,11 @@ test("the bomb is planted on a site, defused by hand or explodes, and the teams 
     [p, q] = m.players;
   const use = (id, more = {}) =>
     new Map([[id, { press: {}, ticks: 999, x: 1, z: 0, yaw: 0, pitch: 0, use: true, ...more }]]);
-  assert.equal(m.attack, 0);
+  assert.equal(m.attack, 1, "blue defends first");
+  assert.equal(m.pack.by, "p1");
+  // Let blue attack here, and start with the bomb in the hands of its only player.
+  m.attack = 0;
+  m.pack.by = "p0";
   Object.assign(q, { x: 0, y: 0, z: -9 });
   Object.assign(p, { x: 0, y: 0, z: 0 });
   steps(m, 95, use("p0", { x: 0 }));
@@ -1326,8 +1330,9 @@ test("the bomb is planted on a site, defused by hand or explodes, and the teams 
   assert.deepEqual([m.score, m.why], [[0, 1], "Bom dijinakkan"]);
   assert.equal(q.objectives, 1);
   steps(m, 92);
-  assert.deepEqual([m.round, m.attack, m.bomb, m.score], [2, 1, null, [0, 1]]);
+  assert.deepEqual([m.round, m.attack, m.bomb, m.score], [2, 0, null, [0, 1]]);
   m.intro = 0;
+  m.attack = 1;
   m.bomb = { x: a.x, y: 0, z: a.z, ttl: 0.05 };
   Object.assign(p, { x: a.x, y: 0, z: 3 });
   Object.assign(q, { x: 0, y: 0, z: -9 });
@@ -1337,11 +1342,75 @@ test("the bomb is planted on a site, defused by hand or explodes, and the teams 
     m.effects.filter((e) => e.kind === "splash").map((e) => e.actor),
     [p.id],
   );
-  steps(m, 92);
+  // Every round gets its own three minutes, and five wins end the match.
+  for (const wins of [3, 4, 5]) {
+    steps(m, 92);
+    m.intro = 0;
+    assert.ok(m.clock > 175 && m.clock <= 180);
+    m.score[0] = 0;
+    // The side that defends wins when the time runs out.
+    m.attack = 0;
+    m.clock = 0.05;
+    steps(m, 3);
+    assert.equal(m.score[1], wins);
+  }
+  assert.deepEqual([m.winner, m.score, m.reason], [1, [0, 5], "Waktu habis"]);
+});
+
+test("only the carrier plants, a mate can take the bomb over, and it drops with its carrier", () => {
+  const m = match("bomb", 2);
+  const [p, foe, mate, other] = m.players;
+  const carriers = new Set();
+  for (let i = 0; i < 60; i++) {
+    start(m);
+    carriers.add(m.pack.by);
+  }
+  assert.deepEqual(
+    [...carriers].sort(),
+    [foe.id, other.id].sort(),
+    "any attacker, never a defender",
+  );
   m.intro = 0;
-  m.clock = 0.05;
-  steps(m, 3);
-  assert.deepEqual([m.winner, m.score, m.reason], [1, [0, 3], "Waktu habis"]);
+  m.attack = 0;
+  Object.assign(m.pack, { by: p.id, from: "", wait: 0 });
+  const [a] = m.points;
+  Object.assign(foe, { x: 0, y: 0, z: -20 });
+  Object.assign(other, { x: 2, y: 0, z: -20 });
+  Object.assign(p, { x: a.x + 6, y: 0, z: a.z });
+  Object.assign(mate, { x: a.x, y: 0, z: a.z });
+  const hold = (id, press = {}) =>
+    new Map([[id, { press, ticks: 999, x: 0, z: 0, yaw: 0, pitch: 0, use: true }]]);
+  steps(m, 95, hold(mate.id));
+  assert.equal(m.bomb, null, "a mate without the bomb cannot plant");
+  tick(m, hold(p.id, { give: true }));
+  steps(m, 2);
+  assert.equal(m.pack.by, "", "nobody close: it lies on the ground");
+  Object.assign(mate, { x: p.x + 0.5, z: p.z });
+  steps(m, 2);
+  assert.equal(m.pack.by, mate.id);
+  Object.assign(mate, { x: p.x + 2, z: p.z });
+  tick(m, hold(mate.id, { give: true }));
+  assert.equal(m.pack.by, p.id, "handed over directly");
+  const wall = { x: p.x + 1, z: p.z, w: 0.2, d: 3, h: 4, kind: "wall" };
+  const open = m.map;
+  m.map = { ...open, boxes: [...open.boxes, wall] };
+  tick(m, hold(p.id, { give: true }));
+  assert.equal(m.pack.by, "", "not through a wall");
+  m.map = open;
+  steps(m, 70);
+  assert.equal(m.pack.by, p.id);
+  p.hp = 0;
+  steps(m, 1);
+  assert.equal(m.pack.by, "");
+  Object.assign(foe, { x: m.pack.x, z: m.pack.z });
+  steps(m, 1);
+  assert.equal(m.pack.by, "", "defenders cannot take it");
+  Object.assign(foe, { x: 0, z: -20 });
+  Object.assign(mate, { x: m.pack.x, z: m.pack.z });
+  steps(m, 1);
+  Object.assign(mate, { x: a.x, z: a.z });
+  steps(m, 95, hold(mate.id));
+  assert.ok(m.bomb && !m.pack);
 });
 
 test("only the host sets the bot level, in the lobby, and only to a real one", () => {
@@ -1360,6 +1429,29 @@ test("only the host sets the bot level, in the lobby, and only to a real one", (
   assert.equal(room().phase, "play");
   send(0, "level", { level: 1 });
   assert.equal(room().level, 2);
+});
+
+test("only the host changes the mode, and a map locked in the new mode gives way", () => {
+  const { send, room } = setup("gun", 2);
+  send(0, "create", { mode: "deathmatch", field: "luxville" });
+  assert.notEqual(room().field, "luxville", "locked at creation");
+  send(1, "join", { id: room().id });
+  send(0, "field", { field: "burninghall" });
+  send(1, "mode", { mode: "bomb" });
+  send(0, "mode", { mode: "hunt" });
+  assert.deepEqual([room().mode, room().field], ["deathmatch", "burninghall"]);
+  send(0, "mode", { mode: "bomb" });
+  assert.equal(room().mode, "bomb");
+  assert.notEqual(room().field, "burninghall");
+  send(0, "field", { field: "burninghall" });
+  assert.notEqual(room().field, "burninghall", "stays locked");
+  send(0, "field", { field: "luxville" });
+  assert.equal(room().field, "luxville");
+  send(1, "ready");
+  send(0, "start");
+  assert.equal(room().phase, "play");
+  send(0, "mode", { mode: "deathmatch" });
+  assert.equal(room().mode, "bomb");
 });
 
 test("zones and bomb sites are in the open and equally far for both teams", () => {

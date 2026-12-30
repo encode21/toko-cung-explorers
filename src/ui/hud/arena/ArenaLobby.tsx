@@ -7,13 +7,14 @@ import {
   Crosshair,
   Crown,
   Eye,
+  LockKeyhole,
   LogOut,
+  type LucideIcon,
+  Map as MapIcon,
   MessageCircle,
   Plus,
-  Map as MapIcon,
   Shirt,
   Trophy,
-  type LucideIcon,
   UserPlus,
   X,
 } from "lucide-react";
@@ -37,6 +38,7 @@ import {
   gunTeamSize,
   modes,
   outfits,
+  playable,
   weapons,
 } from "../../../../relay/arena-world.mjs";
 import { ChatForm, ChatLines, useChatKey, useRoomChat } from "./ArenaChat";
@@ -50,7 +52,70 @@ const taglines: Record<string, string> = {
   elimination: "Satu nyawa per ronde",
   bomb: "Pasang bom, atau jinakkan",
 };
+const modePictures: Record<string, string> = {
+  capture: "cawang",
+  deathmatch: "burninghall",
+  elimination: "crackdown",
+  bomb: "luxville",
+};
 const fieldName = (id?: string) => gunMaps.find((v) => v.id === id)?.name;
+/** Picture tiles, like the mode choice of the dungeon. */
+function Tiles({
+  label,
+  items,
+  chosen,
+  disabled,
+  pick,
+}: {
+  label: string;
+  items: { id: string; name: string; detail: string; picture: string; locked?: boolean }[];
+  chosen: string | undefined;
+  disabled?: boolean;
+  pick: (id: string) => void;
+}) {
+  return (
+    <div className="prep-tiles" role="group" aria-label={label}>
+      {items.map((v) => (
+        <Button
+          key={v.id}
+          aria-label={v.name}
+          aria-description={v.detail}
+          title={v.detail}
+          aria-pressed={chosen === v.id}
+          disabled={disabled || v.locked}
+          data-locked={v.locked || undefined}
+          onClick={() => pick(v.id)}
+        >
+          <img src={mapPicture(v.picture)} alt="" loading="lazy" />
+          <b>
+            {v.name}
+            <small>{v.detail}</small>
+          </b>
+          {v.locked ? (
+            <LockKeyhole className="prep-badge" aria-label="Terkunci" />
+          ) : (
+            chosen === v.id && <Check className="prep-badge" aria-hidden />
+          )}
+        </Button>
+      ))}
+    </div>
+  );
+}
+const modeTiles = gunModes.map((id) => ({
+  id,
+  name: modes[id]!,
+  detail: taglines[id]!,
+  picture: modePictures[id]!,
+}));
+/** Every map, with the ones this mode cannot use locked at the end. */
+const mapTiles = (mode: string) =>
+  gunMaps
+    .map((v) => {
+      const locked = !playable(v.id, mode);
+      const detail = locked ? "Khusus " + v.modes!.map((k) => modes[k]).join(", ") : v.detail;
+      return { id: v.id, name: v.name, detail, picture: v.id, locked };
+    })
+    .sort((a, b) => Number(a.locked) - Number(b.locked));
 type Props = {
   showBoard: () => void;
   data: Snapshot | null;
@@ -187,34 +252,29 @@ function Menu({ data, send, exit, mode, setMode, details, showBoard }: Props) {
             ))}
           </div>
           <div className="prep-choices" data-step={step}>
-            {step === 0 &&
-              gunModes.map((v) => (
-                <Button
-                  key={v}
-                  aria-pressed={mode === v}
-                  onClick={() => {
-                    setMode(v);
-                    setStep(1);
-                  }}
-                >
-                  {modes[v]}
-                  <small>{taglines[v]}</small>
-                </Button>
-              ))}
-            {step === 1 &&
-              gunMaps.map((v) => (
-                <Button
-                  key={v.id}
-                  aria-pressed={field === v.id}
-                  onClick={() => {
-                    setField(v.id);
-                    setStep(2);
-                  }}
-                >
-                  {v.name}
-                  <small>{v.detail}</small>
-                </Button>
-              ))}
+            {step === 0 && (
+              <Tiles
+                label="Mode"
+                items={modeTiles}
+                chosen={mode}
+                pick={(v) => {
+                  setMode(v);
+                  if (!playable(field, v)) setField(gunMaps.find((f) => playable(f.id, v))!.id);
+                  setStep(1);
+                }}
+              />
+            )}
+            {step === 1 && (
+              <Tiles
+                label="Map"
+                items={mapTiles(mode)}
+                chosen={field}
+                pick={(v) => {
+                  setField(v);
+                  setStep(2);
+                }}
+              />
+            )}
             {step === 2 &&
               Array.from({ length: gunTeamSize }, (_, i) => i + 1).map((n) => (
                 <Button key={n} aria-pressed={seats === n} onClick={() => setSeats(n)}>
@@ -646,18 +706,13 @@ function Room({ showBoard, data, room, id, send, details, loadout }: Props & { r
             )}
             {panel === "Map" && (
               <>
-                {gunMaps.map((v) => (
-                  <Button
-                    key={v.id}
-                    className="prep-map"
-                    aria-pressed={room.field === v.id}
-                    disabled={!host}
-                    onClick={() => send("field", { field: v.id })}
-                  >
-                    {v.name}
-                    <small>{v.detail}</small>
-                  </Button>
-                ))}
+                <Tiles
+                  label="Map"
+                  items={mapTiles(room.mode)}
+                  chosen={room.field}
+                  disabled={!host}
+                  pick={(field) => send("field", { field })}
+                />
                 {!host && <p>Ketua ruang yang memilih map.</p>}
               </>
             )}
@@ -695,8 +750,15 @@ function Room({ showBoard, data, room, id, send, details, loadout }: Props & { r
             )}
             {panel === "Mode" && (
               <>
-                <strong>{modes[room.mode]}</strong>
+                <Tiles
+                  label="Mode"
+                  items={modeTiles}
+                  chosen={room.mode}
+                  disabled={!host}
+                  pick={(mode) => send("mode", { mode })}
+                />
                 <p>{details[room.mode]}</p>
+                {!host && <p>Ketua ruang yang memilih mode.</p>}
               </>
             )}
           </div>

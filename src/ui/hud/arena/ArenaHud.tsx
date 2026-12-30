@@ -83,7 +83,7 @@ const details: Record<string, string> = {
     "Tim pertama yang mencapai target eliminasi menang, atau skor tertinggi setelah 8 menit. Targetnya 20, naik sampai 50 di 5 lawan 5. Pemain yang tumbang hidup kembali.",
   elimination:
     "Satu nyawa, 90 detik per ronde. Menangkan tiga ronde. Saat waktu habis, tim dengan pemain atau HP terbanyak menang.",
-  bomb: "Penyerang memasang bom di A atau B, penjaga menjinakkannya. Peran bertukar tiap ronde. Menangkan tiga ronde.",
+  bomb: "Satu penyerang acak membawa bom dan hanya dia yang bisa memasangnya di A atau B. Bom bisa diberikan ke teman. Penjaga menjinakkannya. Peran bertukar tiap ronde. Satu ronde 3 menit, menangkan lima ronde.",
   best: "Menangkan dua ronde. HP dan jurus pulih setiap ronde.",
   life: "Duel satu lawan satu. Sekali tumbang, duel selesai.",
   duel: "Raih lima eliminasi untuk menang. Kamu bisa hidup kembali.",
@@ -632,6 +632,15 @@ function CombatHud({
       free();
     };
   }, [gun, mobile, bound, inviting, locked]);
+  // A browser only hands the mouse over on a click, so keep it from round to round and while
+  // watching a teammate. It is free again in the menu, during a pause and after the match.
+  const captive = gun && !menu && !inviting && !m.pause;
+  useEffect(() => {
+    if (!captive) return;
+    return () => {
+      if (document.pointerLockElement) document.exitPointerLock?.();
+    };
+  }, [captive]);
   const spawnYaw = useRef(0);
   spawnYaw.current = p.yaw;
   useEffect(() => {
@@ -678,6 +687,12 @@ function CombatHud({
   }
   // pointerdown only reports the first button, so firing while aiming needs mousedown.
   function press(e: MouseEvent<HTMLDivElement>) {
+    if (captive && spectating && !mobile && e.button === 0) {
+      if (p.team >= 0 && !document.pointerLockElement)
+        void e.currentTarget.requestPointerLock?.()?.catch(() => {});
+      useArena.setState({ watch: watch + 1, loose: false });
+      return;
+    }
     if (!enabled || inviting || (e.button !== 0 && e.button !== 2)) return;
     if (!gun && ((mobile && e.button === 0) || (e.button === 2 && drag.current.orbit))) return;
     if (gun && !document.pointerLockElement) {
@@ -871,7 +886,11 @@ function CombatHud({
         <div className="battle-notice pointer-events-none">Klik untuk lanjut · Esc untuk menu</div>
       ) : m.intro > 0 ? (
         <div className="battle-notice">
-          {gun && gunMaps.find((v) => v.id === m.field)?.name + " · "}
+          {gun && m.round === 1 && gunMaps.find((v) => v.id === m.field)?.name + " · "}
+          {(m.mode === "elimination" || m.mode === "bomb") && "Ronde " + m.round + " · "}
+          {m.mode === "bomb" &&
+            p.team >= 0 &&
+            (p.team === m.attack ? "Kamu menyerang · " : "Kamu bertahan · ")}
           {Math.ceil(m.intro)}
         </div>
       ) : p.respawn > 0 ? (
@@ -902,7 +921,7 @@ function CombatHud({
               : "Menonton"}{" "}
           · {current?.name}
           <Button onClick={() => useArena.setState({ watch: watch + 1 })}>
-            <Eye size={16} /> Ganti
+            <Eye size={16} /> {gun && !mobile ? "Klik untuk ganti" : "Ganti"}
           </Button>
           {p.waiting && (
             <select
@@ -923,6 +942,11 @@ function CombatHud({
           {p.hp <= 35 && !fallen && <div className="battle-low" />}
           {p.flash > 0 && <div className="battle-hit" />}
           {enabled && m.intro <= 0 && <UseBomb m={m} p={p} mobile={mobile} />}
+          {enabled && m.pack?.by === p.id && (
+            <Button className="battle-give" onClick={() => action("give", true)}>
+              <Bomb size={16} /> {mobile ? "Beri bom" : "G · Beri bom"}
+            </Button>
+          )}
           {gun && !fallen && p.hold > 0 && p.hold < 3 && !p.throw && (
             <div className="battle-hint battle-toss">
               {p.charge > 0
@@ -1046,12 +1070,15 @@ const time = (s: number) => {
 function bombStatus(m: Match, p: Fighter) {
   const attacks = p.team === m.attack;
   if (m.bomb) return p.team < 0 ? "Bom aktif" : attacks ? "Jaga bom" : "Jinakkan bom";
-  const job =
-    p.team < 0 ? team(m.attack) + " menyerang" : attacks ? "Pasang bom di A / B" : "Jaga A dan B";
-  return job;
+  if (p.team < 0) return team(m.attack) + " menyerang";
+  if (!attacks) return "Jaga A dan B";
+  if (m.pack?.by === p.id) return "Kamu bawa bom · pasang di A / B";
+  const mate = m.players.find((v) => v.id === m.pack?.by);
+  return mate ? "Bom dibawa " + mate.name : "Bom jatuh · ambil";
 }
 /** Both sides with their score, and between them the time left and what wins. */
 function Versus({ m, p }: { m: Match; p: Fighter }) {
+  const rounds = m.mode === "elimination" || m.mode === "bomb";
   const timed = m.gun && time(m.bomb ? m.bomb.ttl : m.clock);
   const side = (n: number) => (
     <div className={"team" + n} data-mine={p.team === n || undefined}>
@@ -1064,10 +1091,9 @@ function Versus({ m, p }: { m: Match; p: Fighter }) {
       {side(0)}
       <div>
         <b>{timed || "Ronde " + m.round}</b>
+        {timed && rounds && <em>Ronde {m.round}</em>}
         <small>
-          {modes[m.mode]} ·{" "}
-          {timed && m.mode in { elimination: 1, bomb: 1 } && "Ronde " + m.round + " · "}
-          Target {goalOf(m)}
+          {modes[m.mode]} · Target {goalOf(m)}
         </small>
       </div>
       {side(1)}

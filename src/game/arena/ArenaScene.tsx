@@ -50,7 +50,7 @@ import { modelOf } from "./surface";
 import { sound, warmBlade } from "./sounds";
 import { DungeonEffects } from "./DungeonEffects";
 import { Shots, type Eject } from "./Shots";
-import { Bomb, Grenade, Zone } from "./Objectives";
+import { Bomb, BombCase, Grenade, Zone } from "./Objectives";
 import { Smoke } from "./Smoke";
 import { useReplay, type Clip } from "./replay";
 
@@ -84,7 +84,8 @@ function EffectView({
         ? own
           ? "mark"
           : ""
-        : own && e.kind === "shot"
+        : // Shots.tsx knows what the blade scraped over.
+          e.kind === "scratch" || (own && e.kind === "shot")
           ? ""
           : e.kind;
   useEffect(() => {
@@ -156,7 +157,8 @@ function EffectView({
       </Suspense>
     );
   }
-  if (dungeon || e.ends || placed || ["throw", "pin", "stab"].includes(e.kind)) return null;
+  if (dungeon || e.ends || placed || ["throw", "pin", "stab", "scratch"].includes(e.kind))
+    return null;
   if (["hook", "bolt"].includes(e.kind) && p) {
     // Seen from behind the gun, begin past the muzzle.
     const view = m.gun && e.actor === eyes;
@@ -788,6 +790,7 @@ function Battle({ m, id, view }: { m: Match; id: string; view?: string | undefin
         <Smoke key={c.id} c={c} />
       ))}
       {m.bomb && <Bomb bomb={m.bomb} />}
+      {m.pack && !m.pack.by && <BombCase at={m.pack} />}
       {m.mode === "hunt" ? (
         <DungeonEffects key={m.id + "/" + m.game} m={m} id={id} still={still} />
       ) : (

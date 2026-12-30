@@ -12,6 +12,16 @@ export const dusk: Record<string, Air> = {
   redrock: { top: "#4a74a0", low: "#efc295", sun: "#ffc98d", bounce: "#c58d66", fog: [55, 170] },
   crackdown: { top: "#54748f", low: "#dcc3a4", sun: "#ffd4a4", bounce: "#9c958a", fog: [40, 150] },
   nusantara: { top: "#3f7fae", low: "#eacfa8", sun: "#ffd9a8", bounce: "#9db59c", fog: [55, 175] },
+  // Indoors: daylight only falls through the glass in the ceiling, so the walls give more back.
+  burninghall: {
+    top: "#6f8fb0",
+    low: "#f1dcbc",
+    sun: "#ffe0b4",
+    bounce: "#c4a283",
+    fog: [60, 180],
+  },
+  oldtown: { top: "#5d6f86", low: "#e8bf8c", sun: "#ffc484", bounce: "#b0957a", fog: [45, 150] },
+  luxville: { top: "#5b82ae", low: "#f0d9b8", sun: "#ffd7a4", bounce: "#c9ab86", fog: [60, 190] },
 };
 
 function Dome({ air, disc }: { air: Air; disc: number }) {

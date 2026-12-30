@@ -86,6 +86,29 @@ function shot(ctx: AudioContext, kit: number) {
   shots.set(kit, buffer);
   return buffer;
 }
+let glass: AudioBuffer | undefined;
+/** A pane breaking: one bright crash, then pieces ringing as they land, fewer and fewer. */
+function shatter(ctx: AudioContext) {
+  if (glass) return glass;
+  const rate = ctx.sampleRate;
+  glass = ctx.createBuffer(1, Math.ceil(1.1 * rate), rate);
+  const out = glass.getChannelData(0);
+  let last = 0;
+  for (let i = 0; i < 0.3 * rate; i++) {
+    const s = Math.random() * 2 - 1;
+    out[i] = (s - last) * 0.42 * Math.exp(-i / rate / 0.045);
+    last = s;
+  }
+  for (let n = 0; n < 46; n++) {
+    const start = Math.floor(0.8 * Math.random() ** 2 * rate),
+      step = (2 * Math.PI * (2300 + Math.random() * 6200)) / rate,
+      ring = (0.018 + Math.random() * 0.05) * rate,
+      level = (0.06 + Math.random() * 0.13) * Math.exp(-start / rate / 0.5);
+    for (let i = 0; i < ring * 6 && start + i < out.length; i++)
+      out[start + i]! += Math.sin(step * i) * level * Math.exp(-i / ring);
+  }
+  return glass;
+}
 let noise: AudioBuffer | undefined;
 function hiss(ctx: AudioContext) {
   if (noise) return noise;
@@ -189,6 +212,18 @@ export function sound(kind: string, kit: number, own: boolean, ear?: Ear) {
     source.start();
     return;
   }
+  if (kind === "shatter") {
+    const source = ctx.createBufferSource(),
+      gain = ctx.createGain(),
+      pan = ctx.createStereoPanner();
+    source.buffer = shatter(ctx);
+    source.playbackRate.value = 0.88 + Math.random() * 0.24;
+    gain.gain.value = 0.55 * near;
+    pan.pan.value = (ear?.pan ?? 0) * 0.8;
+    source.connect(gain).connect(pan).connect(bus);
+    source.start();
+    return;
+  }
   if (kind === "whizz") {
     // The crack of a passing round, falling in pitch as it leaves.
     const source = ctx.createBufferSource(),
@@ -225,13 +260,15 @@ export function sound(kind: string, kit: number, own: boolean, ear?: Ear) {
     source.start(0, 0, 0.12);
     return;
   }
-  if (kind === "pin" || kind === "clink" || kind === "throw" || kind === "smoke") {
+  if (["pin", "clink", "throw", "smoke", "scratch", "crack"].includes(kind)) {
     // Pin and bounce are small metal, a throw is a swish, and a smoke hisses for a while.
     const [from, to, length, level] = {
       pin: [3600, 5200, 0.09, 0.5],
       clink: [2900, 2300, 0.1, 0.6],
       throw: [500, 1500, 0.22, 0.8],
       smoke: [5200, 2600, 2.4, 0.5],
+      scratch: [4600, 2500, 0.2, 0.7],
+      crack: [7600, 4200, 0.4, 1],
     }[kind] as [number, number, number, number];
     const source = ctx.createBufferSource(),
       filter = ctx.createBiquadFilter(),
@@ -241,7 +278,7 @@ export function sound(kind: string, kit: number, own: boolean, ear?: Ear) {
     source.buffer = hiss(ctx);
     source.loop = true;
     filter.type = "bandpass";
-    filter.Q.value = kind === "pin" || kind === "clink" ? 9 : 0.9;
+    filter.Q.value = ["pin", "clink", "scratch", "crack"].includes(kind) ? 9 : 0.9;
     filter.frequency.setValueAtTime(from, at);
     filter.frequency.exponentialRampToValueAtTime(to, at + length);
     gain.gain.setValueAtTime(level * near, at);

@@ -1025,6 +1025,21 @@
 .battle-hint.blast[data-near] {
   background: #c3201ff0;
 }
+/* Below the radar, away from both thumbs. */
+.battle .battle-give {
+  position: absolute;
+  left: var(--edge);
+  top: calc(var(--game-edge-top) + clamp(78px, 18vh, 146px) + 14px);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 0 12px;
+  color: white;
+  background: #8a4b12e0;
+  border-radius: 4px;
+  font-size: 13px;
+}
 /* An arrow on a ring around the crosshair. */
 .battle-blast {
   position: absolute;
@@ -1136,6 +1151,12 @@
   font-size: 10px;
   color: #eef1fb;
   white-space: nowrap;
+}
+.battle-versus em {
+  color: #ffe08a;
+  font-size: 12px;
+  font-style: normal;
+  font-weight: 700;
 }
 .battle-versus b,
 .battle-versus b:last-child {

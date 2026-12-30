@@ -902,7 +902,7 @@ try {
       g.nades = [{ id: 1, x: zone.x + 1, y: 1.2, z: 1, vx: 0, vy: 0, vz: 0, by: "p2", ttl: 1 }];
       g.effects = [{ id: 9, kind: "boom", actor: "p2", x: zone.x + 2, y: 0.2, z: -4, age: 0 }];
     } else {
-      Object.assign(g.players[0], { team: 1, z: 1.5, use: 2 });
+      Object.assign(g.players[0], { z: 1.5, use: 2 });
       g.bomb = { x: zone.x, y: 0, z: zone.z, ttl: 17 };
     }
     for (const [page, label] of [

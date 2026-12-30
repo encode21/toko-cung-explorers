@@ -11,6 +11,9 @@ import {
   fields,
   ground,
   gunMaps,
+  rayMap,
+  wallNear,
+  playable,
   leanOf,
   loud,
   spreadOf,
@@ -47,16 +50,21 @@ test("every map on foot treats both teams alike and keeps its zones and spawns o
   for (const [id, map] of Object.entries(fields)) {
     for (const b of map.boxes) {
       assert.ok(Math.abs(b.x) + b.w / 2 <= map.wall && Math.abs(b.z) + b.d / 2 <= map.depth, id);
+      // A house has two different bases. There the teams swap sides instead.
       assert.ok(
-        map.boxes.some(
-          (v) => v.x === -b.x && v.z === -b.z && v.w === b.w && v.d === b.d && v.h === b.h,
-        ),
+        map.spawns ||
+          map.boxes.some(
+            (v) => v.x === -b.x && v.z === -b.z && v.w === b.w && v.d === b.d && v.h === b.h,
+          ),
         id + ": " + b.kind + " has no twin",
       );
     }
     for (const z of map.points)
       for (let a = 0; a < 6.3; a += 0.2)
-        assert.ok(ground({ x: z.x + Math.cos(a) * 3, z: Math.sin(a) * 3 }, map) < 0.5, id + z.id);
+        assert.ok(
+          ground({ x: z.x + Math.cos(a) * 3, y: 0, z: z.z + Math.sin(a) * 3 }, map) < 0.5,
+          id + z.id,
+        );
     const m = match(id, "deathmatch", 5);
     for (const p of m.players) assert.equal(ground(p, map), 0, id + " spawn");
   }
@@ -65,7 +73,9 @@ test("every map on foot treats both teams alike and keeps its zones and spawns o
 test("a walk leads from the spawn to every zone and up every deck", () => {
   for (const [id, map] of Object.entries(fields)) {
     const decks = map.boxes.filter((b) => ["deck", "ledge"].includes(b.kind) && b.h > 2);
-    for (const goal of [...map.points, ...decks]) {
+    // Upstairs, by the height to end at.
+    const upper = map.boxes.filter((b) => b.kind === "walk").map((b) => ({ ...b, y: b.h }));
+    for (const goal of [...map.points.map((v) => ({ ...v, y: 0 })), ...decks, ...upper]) {
       const m = match(id);
       const p = m.players[0];
       const high = ground(goal, map);
@@ -90,7 +100,7 @@ test("bots finish a match on every map and mode without getting stuck", () => {
       let stuck = 0,
         walked = 0;
       m.phase = "play";
-      for (let t = 0; m.phase === "play" && m.round < 3 && t < 30 * 240; t++) {
+      for (let t = 0; m.phase === "play" && m.round < 3 && t < 30 * 700; t++) {
         const { round } = m;
         if (m.intro <= 0 && m.breakTime <= 0)
           for (const p of m.players) {
@@ -112,6 +122,82 @@ test("bots finish a match on every map and mode without getting stuck", () => {
       assert.ok(m.round >= 3 || m.phase === "done", id + " " + mode + " never ended");
       assert.ok(stuck / walked < 0.05, id + " " + mode + " stuck " + stuck / walked);
     }
+});
+
+test("in the house, attackers start at the far base and the teams swap every round", () => {
+  const m = match("luxville", "bomb", 5);
+  const north = () => m.players.filter((p) => p.z < 0).map((p) => p.team);
+  assert.deepEqual([m.attack, ...new Set(north())], [1, 1]);
+  assert.equal(north().length, 5);
+  m.players.forEach((p) => (p.hp = p.team ? 0 : p.hp));
+  drive(m, 3.2);
+  assert.equal(m.round, 2);
+  assert.deepEqual([m.attack, ...new Set(north())], [0, 0]);
+});
+
+test("a knife that finds nobody scratches the wall in reach, and nothing further away", () => {
+  const m = match("crackdown", "deathmatch", 1);
+  const [p, foe] = m.players;
+  const wall = m.map.boxes.find((b) => b.kind === "container");
+  const swing = (gap) => {
+    m.effects = [];
+    Object.assign(foe, { x: -m.map.wall + 1, z: -m.map.depth + 1 });
+    Object.assign(p, { x: wall.x, y: 0, z: wall.z + wall.d / 2 + gap, yaw: 0, pitch: 0, hold: 0 });
+    const hit = (press) =>
+      tick(
+        m,
+        new Map([[p.id, { press, ticks: 9, x: 0, z: 0, yaw: 0, pitch: 0, fire: !!press.fire }]]),
+      );
+    hit({ knife: true });
+    drive(m, 0.4);
+    hit({ fire: true });
+    drive(m, 0.3);
+    return m.effects.filter((e) => e.kind === "scratch");
+  };
+  const [mark] = swing(1);
+  assert.ok(Math.abs(mark.z - (wall.z + wall.d / 2)) < 0.01);
+  assert.equal(swing(4).length, 0);
+});
+
+test("every mode has a map, and maps made for one mode stay locked in the others", () => {
+  for (const mode of ["capture", "deathmatch", "elimination", "bomb"])
+    assert.ok(gunMaps.some((v) => playable(v.id, mode)));
+  assert.deepEqual(
+    ["luxville", "oldtown", "burninghall", "downtown"].map((id) => playable(id, "bomb")),
+    [true, true, false, true],
+  );
+  assert.ok(playable("burninghall", "deathmatch") && !playable("luxville", "deathmatch"));
+  assert.ok(!playable("nowhere", "bomb"));
+});
+
+test("the library bridge carries people, and others walk, jump and shoot below it", () => {
+  const m = match("burninghall", "deathmatch", 1);
+  const [p, foe] = m.players;
+  const go = (more) =>
+    new Map([["p0", { press: {}, ticks: 1, x: 0, z: 0, yaw: 0, pitch: 0, ...more }]]);
+  Object.assign(foe, { x: 0, y: 3.2, z: 0, immune: 0 });
+  Object.assign(p, { x: 0, y: 0, z: 3.5 });
+  for (let i = 0; i < 40; i++) tick(m, go({ z: 1, seq: i }));
+  assert.ok(p.z < -2 && p.y === 0, "straight through below");
+  assert.equal(foe.y, 3.2, "stays up on the bridge");
+  Object.assign(p, { x: 0, y: 0, z: 0, vy: 0 });
+  let top = 0;
+  for (let i = 0; i < 30; i++) {
+    tick(m, go({ jump: i < 3, press: { jump: !i } }));
+    top = Math.max(top, p.y);
+  }
+  assert.ok(top > 0.5 && top <= 1.21, "the head stops at the planks: " + top);
+  assert.equal(p.y, 0);
+  const up = rayMap(m.map, { x: 0, y: 1.4, z: 0 }, { x: 0, y: 1, z: 0 });
+  assert.ok(Math.abs(up - 1.5) < 0.01, "planks stop bullets");
+  assert.equal(wallNear({ x: 0, y: 0.5, z: 0 }, m.map), null, "planks above are no wall");
+  const nade = { id: 1, by: "p0", x: 0, y: 1.4, z: 0, vx: 0, vy: 12, vz: 0, ttl: 1.5 };
+  m.nades = [nade];
+  while (m.nades.length) {
+    tick(m, new Map());
+    assert.ok(nade.y < 2.9, "a grenade stays below: " + nade.y);
+  }
+  assert.equal(rayMap(m.map, { x: 0, y: 1.8, z: 5 }, { x: 0, y: 0, z: -1 }) > 10, true);
 });
 
 test("jet, grapple and wall jump stay on Cawang", () => {

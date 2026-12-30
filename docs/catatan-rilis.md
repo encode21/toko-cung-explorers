@@ -2,6 +2,23 @@
 
 ## 30 Desember 2026
 
+### Map baru dan ronde bom di Gun
+
+- Game-New: Tiga map baru: Vila Lux, Downtown, dan Burning Hall.
+- Game-New: Burning Hall punya dua lantai. Kamu bisa bertarung di jembatan atau lewat di bawahnya.
+- Game-New: Pasang Bom kini dimainkan per ronde selama 3 menit. Tim pertama yang menang 5 ronde menang.
+- Game-New: Peran bertukar setiap ronde. Tim Biru bertahan di ronde pertama, lalu memasang bom di ronde kedua.
+- Game-New: Satu pemain acak di tim penyerang membawa bom dan bisa memberikannya ke teman.
+- Game-New: Host bisa mengganti mode di ruang tunggu. Map yang tidak cocok dengan mode itu terkunci.
+- Game-New: Papan skor menampilkan siapa yang masih hidup dan siapa yang sudah tumbang.
+- Game-New: Pisau meninggalkan goresan di logam dan retakan di kaca.
+- Game-New: Kaca pecah berhamburan dengan suaranya saat ditembak.
+- Game-Fix: Mouse langsung aktif di ronde baru tanpa perlu klik lagi.
+
+Hanya pembawa bom yang bisa memasangnya di titik A atau B. Dekati teman lalu tekan **G**, atau tombol **Beri bom** di HP, untuk menyerahkannya. Jika pembawa bom tumbang, bom jatuh dan teman setimnya bisa mengambilnya.
+
+Vila Lux dan Downtown khusus Pasang Bom. Burning Hall khusus Deathmatch. Tahan **Tab** untuk membuka papan skor.
+
 ### Tampilan pertarungan lebih nyaman
 
 - Game-Fix: Cahaya jurus di Gua Kaldera kini mengikuti pilihan kualitas grafis, sehingga layar HP tidak lagi memutih saat tim menyerang bersama.

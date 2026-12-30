@@ -414,6 +414,8 @@ export function Dressing({
   const lit = useMemo(() => lamps(map), [map]);
   const cable = useMemo(() => wires(map), [map]);
   useEffect(() => () => cable?.dispose(), [cable]);
+  // No weeds, puddles or street lamps indoors.
+  if (map.indoor) return <Dust count={low ? 140 : 320} />;
   return (
     <>
       <Scatter key={"w" + weeds.length} spots={weeds} kind="weeds" field={field} />

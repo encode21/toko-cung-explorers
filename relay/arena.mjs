@@ -8,6 +8,7 @@ import {
   duelModes,
   fields,
   gunMaps,
+  playable,
   clamp,
   outfits,
   dungeonOutfits,
@@ -31,6 +32,7 @@ const actions = [
   "parry",
   "nade",
   "smoke",
+  "give",
   "knife",
 ];
 export const RESERVED_NAME = /\bgm\b|game\s*master|admin|toko\s*cung/i;
@@ -379,11 +381,7 @@ export function createArena(send, book, reach) {
           players: [],
           game: 0,
           // Bots start easy. The host can raise it.
-          field: g.gun
-            ? gunMaps.some((v) => v.id === d.field)
-              ? d.field
-              : gunMaps[0].id
-            : undefined,
+          field: g.gun ? (playable(d.field, d.mode) ? d.field : gunMaps[0].id) : undefined,
           seats: g.gun
             ? Number.isInteger(d.seats) && d.seats >= 1 && d.seats <= gunTeamSize
               ? d.seats
@@ -438,10 +436,20 @@ export function createArena(send, book, reach) {
       d.action === "field" &&
       m.gun &&
       m.phase === "lobby" &&
-      gunMaps.some((v) => v.id === d.field)
+      playable(d.field, m.mode)
     )
       m.field = d.field;
-    else if (host && d.action === "unbot" && m.phase === "lobby")
+    else if (
+      host &&
+      d.action === "mode" &&
+      m.gun &&
+      m.phase === "lobby" &&
+      gunModes.includes(d.mode)
+    ) {
+      m.mode = d.mode;
+      // The map may be locked in the new mode.
+      if (!playable(m.field, m.mode)) m.field = gunMaps.find((v) => playable(v.id, m.mode)).id;
+    } else if (host && d.action === "unbot" && m.phase === "lobby")
       m.players = m.players.filter((v) => !v.bot || v.id !== d.id);
     else if (host && d.action === "invite" && m.access === "friends" && g.members.has(d.id))
       r.invites.add(d.id);

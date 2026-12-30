@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Bomb, Crosshair, Skull, Trophy, X } from "lucide-react";
+import { Bomb, Crosshair, Heart, Skull, Trophy, X } from "lucide-react";
 import { GameButton } from "@/ui/game-ui/GamePanel";
 import type { Fighter, Match, Snapshot } from "@/game/arena/store";
 import { badges } from "../../../../relay/arena-world.mjs";
@@ -196,7 +196,11 @@ export function Scoreboard({ m, id }: { m: Match; id: string }) {
         <table key={t} className={"team" + t}>
           <thead>
             <tr>
-              <th scope="col">Tim {t ? "Merah" : "Biru"}</th>
+              <th scope="col">
+                Tim {t ? "Merah" : "Biru"} ·{" "}
+                {m.players.filter((v) => v.team === t && v.hp > 0).length} hidup
+              </th>
+              <th scope="col">Status</th>
               <th scope="col">Eliminasi</th>
               <th scope="col">Assist</th>
               <th scope="col">Tumbang</th>
@@ -208,7 +212,16 @@ export function Scoreboard({ m, id }: { m: Match; id: string }) {
               .sort(rank)
               .map((v) => (
                 <tr key={v.id} data-me={v.id === id || undefined} data-out={v.hp <= 0 || undefined}>
-                  <th scope="row">{v.name}</th>
+                  <th scope="row">
+                    {v.name}
+                    {mine === t && m.pack?.by === v.id && <Bomb size={12} aria-label="Bawa bom" />}
+                  </th>
+                  <td>
+                    <span>
+                      {v.hp > 0 ? <Heart size={12} /> : <Skull size={12} />}
+                      {v.hp > 0 ? "Hidup" : "Mati"}
+                    </span>
+                  </td>
                   <td>{v.kills}</td>
                   <td>{v.assists ?? 0}</td>
                   <td>{v.deaths ?? 0}</td>

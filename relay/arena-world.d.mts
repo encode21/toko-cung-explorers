@@ -48,8 +48,14 @@ export const bombTimes: {
   reach: number;
 };
 export function usable(
-  m: { mode: string; attack: number; bomb: Point | null; points: { x: number; z: number }[] },
-  p: Point & { hp: number; team: number },
+  m: {
+    mode: string;
+    attack: number;
+    bomb: Point | null;
+    pack?: { by: string } | null;
+    points: { x: number; z: number }[];
+  },
+  p: Point & { id: string; hp: number; team: number },
 ): "plant" | "defuse" | null;
 export const huntLevels: {
   name: string;
@@ -91,6 +97,10 @@ export const modes: Record<string, string>,
   duelModes: string[],
   stages: string[];
 export type ArenaMap = {
+  /** Under a roof: no weeds, puddles or street lamps. */
+  indoor?: boolean;
+  /** Maps built from rooms: where the defenders and the attackers start. */
+  spawns?: { x: number; z: number; yaw: number }[];
   trail?: {
     length: number;
     width: number;
@@ -101,7 +111,8 @@ export type ArenaMap = {
   air?: boolean;
   wall: number;
   depth: number;
-  boxes: { x: number; z: number; w: number; d: number; h: number; kind: string }[];
+  /** `from` is the underside of a box that hangs in the air. */
+  boxes: { x: number; z: number; w: number; d: number; h: number; kind: string; from?: number }[];
   points: { id: string; x: number; z: number }[];
 };
 export function bounds(
@@ -112,7 +123,14 @@ export function bounds(
   field?: string,
 ): ArenaMap;
 export const fields: Record<string, ArenaMap>;
-export const gunMaps: { id: string; name: string; detail: string; air?: boolean }[];
+export const gunMaps: {
+  id: string;
+  name: string;
+  detail: string;
+  air?: boolean;
+  modes?: string[];
+}[];
+export function playable(id: string, mode: string): boolean;
 export function trailX(map: ArenaMap, z: number): number;
 export type Point = { x: number; y: number; z: number };
 export function beginMove(

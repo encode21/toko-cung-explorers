@@ -118,8 +118,8 @@ function steer(m, p, b, x, z) {
 }
 
 /** Without a jet there is no going over, so follow the streets and stairs. */
-function walk(m, p, b, x, z) {
-  const to = !m.map.air && b.hold <= 0 && nextStep(m.map, p, { x, z });
+function walk(m, p, b, x, z, y = 0) {
+  const to = !m.map.air && b.hold <= 0 && nextStep(m.map, p, { x, y, z });
   return to && distance(to, p) > 0.1 ? Math.atan2(to.x - p.x, p.z - to.z) : steer(m, p, b, x, z);
 }
 
@@ -163,6 +163,13 @@ function duty(m, p, b) {
   }
   if (m.mode !== "bomb") return null;
   if (m.bomb) return { x: m.bomb.x, z: m.bomb.z, r: p.team === m.attack ? 5 : 1.5 };
+  // Some bot has to fetch a dropped bomb: whichever is closest.
+  if (p.team === m.attack && m.pack && !m.pack.by) {
+    const near = mates
+      .filter((v) => v.bot)
+      .reduce((a, v) => (distance(v, m.pack) < distance(a, m.pack) ? v : a), p);
+    if (near === p) return { x: m.pack.x, z: m.pack.z, r: 0.6 };
+  }
   let site = m.points[(rank + (p.team === m.attack ? m.round >> 1 : 0)) % 2];
   // Defenders help each other: everyone runs to the site that attackers are closing in on.
   if (p.team !== m.attack) {
@@ -248,7 +255,7 @@ export function think(m, p, b) {
   else if (b.hide) heading = distance(b.hide, p) > 0.5 ? toward(b.hide) : null;
   else if (objective) heading = walk(m, p, b, post.x, post.z);
   else if (post) heading = b.spot && distance(b.spot, p) > 0.6 ? toward(b.spot) : null;
-  else if (foe && (!visible || far(foe) > want * 1.6)) heading = walk(m, p, b, foe.x, foe.z);
+  else if (foe && (!visible || far(foe) > want * 1.6)) heading = walk(m, p, b, foe.x, foe.z, foe.y);
   else if (visible) {
     // Close in or back off towards the range this weapon likes, while stepping sideways.
     const gap = clamp((far(foe) - want) / 5, -1, 1);

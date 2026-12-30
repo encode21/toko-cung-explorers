@@ -125,6 +125,7 @@ export function bindCombat(
         Digit4: "nade",
         Digit5: "smoke",
         KeyX: "use",
+        KeyG: "give",
       }
     : {
         Space: "dash",
@@ -215,6 +216,5 @@ export function bindCombat(
     window.removeEventListener("blur", release);
     window.removeEventListener("focusin", write);
     document.removeEventListener("pointerlockchange", unlock);
-    if (m.gun && document.pointerLockElement) document.exitPointerLock();
   };
 }

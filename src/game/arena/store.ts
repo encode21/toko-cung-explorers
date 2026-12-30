@@ -198,6 +198,8 @@ export type Match = {
   })[];
   smokes?: (Point & { id: number; ttl: number })[];
   bomb: (Point & { ttl: number }) | null;
+  /** The bomb before it is planted. `by` is the attacker who carries it, empty on the ground. */
+  pack?: (Point & { by: string }) | null;
   attack: number;
   clock: number;
   why: string;

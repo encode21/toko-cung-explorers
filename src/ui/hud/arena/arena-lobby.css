@@ -253,16 +253,81 @@
 .prep-content .battle-choices button {
   padding-inline: 6px;
 }
-.arena-lobby .prep-map {
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 1px;
-  text-align: left;
+/* Pictures with the name on them, like the mode choice of the dungeon. */
+.prep-tiles {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 7px;
 }
-.prep-map small {
+.arena-lobby .prep-tiles button {
+  position: relative;
+  display: block;
+  min-width: 0;
+  height: auto;
+  min-height: 0;
+  aspect-ratio: 16 / 10;
+  padding: 0;
+  overflow: hidden;
+  background: #0a1428;
+  border: 2px solid #ffffff4d;
+  border-radius: 4px;
+}
+.prep-tiles img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  opacity: 0.68;
+  transition: opacity 160ms;
+}
+.prep-tiles :is([aria-pressed="true"], button:hover) img {
+  opacity: 1;
+}
+.prep-tiles b {
+  position: absolute;
+  inset: auto 0 0;
+  padding: 1.3em 8px 5px;
+  background: linear-gradient(transparent, #050b18eb 62%);
+  color: white;
+  font-size: clamp(14px, 1.45vw, 21px);
+  font-style: italic;
+  font-weight: 950;
+  line-height: 1.12;
+  text-align: left;
+  text-transform: uppercase;
+}
+.prep-tiles small {
+  display: block;
   color: #d7e4fa;
-  font-size: 12px;
-  font-weight: 500;
+  font-size: 11px;
+  font-style: normal;
+  font-weight: 600;
+  text-transform: none;
+}
+.arena-lobby .prep-tiles button[aria-pressed="true"] {
+  border-color: #ffcd42;
+}
+.prep-tiles [aria-pressed="true"] b {
+  color: #ffda69;
+}
+.arena-lobby .prep-tiles [data-locked] {
+  opacity: 1;
+}
+.prep-tiles [data-locked] img {
+  filter: grayscale(1);
+  opacity: 0.3;
+}
+.prep-tiles .prep-badge {
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: 26px;
+  height: 26px;
+  padding: 5px;
+  color: #ffcd42;
+  background: #0a1428;
+  border-bottom-left-radius: 6px;
 }
 .arena-lobby .prep-content p {
   margin: 0;
@@ -480,7 +545,7 @@
   flex: none;
   flex-direction: row;
 }
-.arena-lobby .prep-choices button {
+.arena-lobby .prep-choices > button {
   flex: 1 0 auto;
   flex-direction: column;
   align-items: flex-start;
@@ -493,17 +558,17 @@
   text-align: left;
   text-transform: uppercase;
 }
-.arena-lobby .prep-choices[data-step="2"] button {
+.arena-lobby .prep-choices[data-step="2"] > button {
   flex: 1;
   align-items: center;
   padding-inline: 2px;
   border-left-width: 1px;
 }
-.arena-lobby .prep-choices button[aria-pressed="true"] {
+.arena-lobby .prep-choices > button[aria-pressed="true"] {
   border-color: #ffcd42;
   background: linear-gradient(90deg, #6b5116e6, #14213ae6);
 }
-.prep-choices small {
+.prep-choices > button small {
   color: #d7e4fa;
   font-size: 12px;
   font-weight: 600;

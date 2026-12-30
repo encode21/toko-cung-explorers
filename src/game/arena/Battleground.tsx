@@ -266,7 +266,8 @@ export const Battleground = memo(function Battleground({
   );
   const still = useMemo(() => window.matchMedia("(prefers-reduced-motion: reduce)").matches, []);
   // The low sun reaches every corner of the larger maps.
-  const reach = dungeon ? 68 : gun ? bounds(true, size, 0, false, field).depth + 10 : 35;
+  const { wall, depth } = bounds(true, size, 0, false, field);
+  const reach = dungeon ? 68 : gun ? Math.max(wall, depth) + 10 : 35;
   const sky = dungeon ? "#2c2647" : "#b3b0c0";
   return (
     <>
