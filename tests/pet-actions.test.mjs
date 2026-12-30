@@ -53,40 +53,40 @@ test("care actions track cat growth and leave dog and egg markers alone", async 
     usePets.setState({ data: { kind, bond, egg, adopted }, panel: false });
     return petContextActions()[0].anchor()[1];
   };
-  const heights = [0, 75, 225, 435].map((bond) => marker("persia", bond));
+  const heights = [0, 35, 105, 203].map((bond) => marker("persia", bond));
   assert.ok(heights[0] < 0.35 && heights[3] > 0.68 && heights[3] < 0.8);
   assert.ok(heights.every((h, i) => !i || heights[i - 1] < h));
-  assert.equal(marker("kucing", 435), heights[3]);
+  assert.equal(marker("kucing", 203), heights[3]);
   assert.deepEqual(
-    [0, 75, 225, 435].map((bond) => marker("nila", bond)),
+    [0, 35, 105, 203].map((bond) => marker("nila", bond)),
     heights,
   );
   assert.equal(marker("nila", 0, true), 0.85);
   for (const id of ["hover", "glide", "jump"]) {
     const trick = { kind: "nila", id, started: performance.now() - 750 };
     usePets.setState({ trick });
-    assert.ok(marker("nila", 435) > heights[3] + 0.15);
+    assert.ok(marker("nila", 203) > heights[3] + 0.15);
     assert.equal(marker("nila", 0, true), 0.85);
-    assert.equal(marker("persia", 435), heights[3]);
+    assert.equal(marker("persia", 203), heights[3]);
     usePets.setState({ trick: { ...trick, started: performance.now() - 4000 } });
-    assert.equal(marker("nila", 435), heights[3]);
+    assert.equal(marker("nila", 203), heights[3]);
   }
   assert.equal(marker("oyen", 0, false, false), heights[3]);
   assert.equal(marker("persia", 0, true), 0.85);
-  assert.equal(marker("husky", 435), 0.85);
-  assert.equal(marker("feniks", 435, true), 0.85);
-  assert.equal(marker("feniks", 434), 0.85);
+  assert.equal(marker("husky", 203), 0.85);
+  assert.equal(marker("feniks", 203, true), 0.85);
+  assert.equal(marker("feniks", 202), 0.85);
   for (const kind of ["naga", "naga_mecha", "naga_merah", "celestial", "feniks"]) {
-    const y = marker(kind, 435);
+    const y = marker(kind, 203);
     assert.ok(y > 2.7 && y <= 2.8, kind + " stays inside the landscape touch area");
-    assert.equal(marker(kind, 435, true), 0.85);
+    assert.equal(marker(kind, 203, true), 0.85);
   }
   assert.equal(marker("kirana", 0, true), 0.85);
-  const kirana = [0, 75, 225, 435].map((bond) => marker("kirana", bond));
+  const kirana = [0, 35, 105, 203].map((bond) => marker("kirana", bond));
   assert.ok(kirana.every((h, i) => !i || kirana[i - 1] < h));
   assert.ok(kirana[3] > 2.14 && kirana[3] < 2.3);
   assert.equal(marker("naga", 0, true), 0.85);
-  const dragons = [0, 75, 225, 435].map((bond) => marker("naga", bond));
+  const dragons = [0, 35, 105, 203].map((bond) => marker("naga", bond));
   assert.ok(dragons.every((h, i) => h > [0.31, 1.08, 1.37, 1.64][i]));
 });
 
@@ -123,7 +123,7 @@ test("a nearby adult follower can be ridden without opening the pet panel", asyn
     kind: "pegasus",
     adopted: true,
     egg: false,
-    bond: 435,
+    bond: 203,
     levels: [{ reward: "scarf", reached: true }],
     fedToday: true,
     strokedToday: true,
@@ -149,7 +149,7 @@ test("a nearby adult follower can be ridden without opening the pet panel", asyn
   petScene.position = [81, 0, 64];
   for (const [store, patch] of [
     [usePets, { data: { ...pet, egg: true } }],
-    [usePets, { data: { ...pet, bond: 434 } }],
+    [usePets, { data: { ...pet, bond: 202 } }],
     [usePets, { data: { ...pet, adopted: false } }],
     [usePets, { out: false }],
     [usePets, { panel: true }],
@@ -166,16 +166,16 @@ test("a nearby adult follower can be ridden without opening the pet panel", asyn
   const { rideActivePet } = await load("game/pets/actions");
   for (const blocked of [
     { kind: "naga", egg: true },
-    { kind: "naga", bond: 434 },
+    { kind: "naga", bond: 202 },
     { kind: "naga", adopted: false },
     { kind: "celestial", egg: true },
-    { kind: "celestial", bond: 434 },
+    { kind: "celestial", bond: 202 },
     { kind: "celestial", adopted: false },
     { kind: "gorila", egg: true },
-    { kind: "gorila", bond: 434 },
+    { kind: "gorila", bond: 202 },
     { kind: "gorila", adopted: false },
     { kind: "kirana", egg: true },
-    { kind: "kirana", bond: 434 },
+    { kind: "kirana", bond: 202 },
     { kind: "kirana", adopted: false },
     { kind: "panda" },
     { kind: "oyen" },
@@ -245,7 +245,7 @@ test("a nearby adult follower can be ridden without opening the pet panel", asyn
     assert.equal(usePets.getState().out, true);
     usePets.setState({ out: false });
     assert.ok(!rideValid());
-    usePets.setState({ out: true, data: { ...companion, bond: 434 } });
+    usePets.setState({ out: true, data: { ...companion, bond: 202 } });
     assert.ok(!rideValid());
     usePets.setState({ data: pet });
     assert.ok(!rideValid());
@@ -266,4 +266,33 @@ test("a nearby adult follower can be ridden without opening the pet panel", asyn
   currentContextAction().execute();
   assert.equal(usePetRide.getState().look, petLook(dragon));
   leaveSaddle();
+});
+
+test("following for 300 m claims the daily walk and starts the distance over", async (t) => {
+  const load = await petModules(t);
+  const { usePets, walkPet, walkedMetres, WALK_METRES, resetPets } = await load("game/pets/store");
+  const pet = { kind: "shiba", adopted: true, egg: false, bond: 0, walkedToday: false, levels: [] };
+  const busy = () => usePets.getState().busy;
+  for (const patch of [
+    { walkedToday: null },
+    { walkedToday: true },
+    { egg: true },
+    { adopted: false },
+  ]) {
+    usePets.setState({ data: { ...pet, ...patch } });
+    walkPet(WALK_METRES);
+    assert.equal(busy(), false);
+    assert.equal(walkedMetres("shiba"), 0);
+  }
+  usePets.setState({ data: pet });
+  walkPet(WALK_METRES - 1);
+  assert.equal(busy(), false);
+  assert.equal(walkedMetres("shiba"), WALK_METRES - 1);
+  usePets.setState({ data: { ...pet, kind: "husky" } });
+  walkPet(1);
+  assert.equal(walkedMetres("husky"), 1, "another pet starts its own walk");
+  walkPet(WALK_METRES);
+  assert.equal(busy(), true);
+  assert.equal(walkedMetres("husky"), 0);
+  resetPets();
 });

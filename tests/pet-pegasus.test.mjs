@@ -18,7 +18,7 @@ function hasPaint(mesh, hex) {
 }
 
 test("Pegasus equips its armor at level 30 with or without earned accessories and a rider", () => {
-  for (const bond of [0, 75, 225, 434, 435, 450]) {
+  for (const bond of [0, 35, 105, 202, 203, 450]) {
     for (const reward of [null, "collar", "scarf"]) {
       const levels = reward ? [{ reward, reached: true }] : [];
       const { kind, stage, accessory } = decodePet(petLook({ kind: "pegasus", bond, levels }));

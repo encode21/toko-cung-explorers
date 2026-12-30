@@ -18,6 +18,8 @@ export type PetData = {
   playedToday: boolean;
   bathedToday: boolean;
   restedToday: boolean;
+  /** Null or absent while the server cannot record walks. */
+  walkedToday?: boolean | null;
   adopted: boolean;
   name: string;
   trust: number;
@@ -74,11 +76,31 @@ export type PetItem = {
 };
 export type PetLook = number;
 export const ageNames = ["Bayi", "Junior", "Remaja", "Dewasa"];
-export const levelFor = (bond: number) => Math.min(30, 1 + Math.floor(bond / 15));
+// Mirrored by WorldAdminPets on the server.
+const BOND_PER_LEVEL = 7;
+export const ADULT_BOND = 29 * BOND_PER_LEVEL;
+export const levelFor = (bond: number) => Math.min(30, 1 + Math.floor(bond / BOND_PER_LEVEL));
 export const stageFor = (bond: number) => {
   const lv = levelFor(bond);
   return lv >= 30 ? 3 : lv >= 16 ? 2 : lv >= 6 ? 1 : 0;
 };
+type DailyCare = Pick<
+  PetData,
+  | "bond"
+  | "fedToday"
+  | "strokedToday"
+  | "playedToday"
+  | "bathedToday"
+  | "restedToday"
+  | "walkedToday"
+>;
+/** Fewest days until adulthood with every daily care done; 0 means today. Mirrors config/world-pets.php. */
+export function daysToAdult(pet: DailyCare) {
+  const small = [pet.strokedToday, pet.playedToday, pet.bathedToday, pet.restedToday];
+  if (pet.walkedToday != null) small.push(pet.walkedToday);
+  const today = (pet.fedToday ? 0 : 10) + 5 * small.filter((done) => !done).length;
+  return Math.max(0, Math.ceil((ADULT_BOND - pet.bond - today) / (10 + 5 * small.length)));
+}
 // Stable wire order, independent of the Pet House displays. Each row reserves
 // five stages with three accessories. Dogs use 184–1083, cat coats start at 1084.
 const looks = [

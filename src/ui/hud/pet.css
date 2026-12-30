@@ -277,6 +277,9 @@
 .pet-bond span {
   color: #b5484e;
 }
+.pet-bond small {
+  text-wrap: balance;
+}
 .pet-bond progress {
   width: 100%;
   grid-column: span 2;

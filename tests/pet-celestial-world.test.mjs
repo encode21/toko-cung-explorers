@@ -131,8 +131,8 @@ test("Celestial scene follows travel, owner anchors and confirmed care without n
   world.removeCollider(cliff, true);
   box(0, -0.1, 0, 5, 0.1, 5);
 
-  const before = { kind: "celestial", bond: 14, adopted: true, egg: false };
-  const data = { ...before, bond: 15, enabled: true, levels: [], kas: { cash: null, savings: 0 } };
+  const before = { kind: "celestial", bond: 13, adopted: true, egg: false };
+  const data = { ...before, bond: 14, enabled: true, levels: [], kas: { cash: null, savings: 0 } };
   for (const action of ["read", "select", "hatch", "buyFood", "name"])
     assert.equal(confirmedCelestialCare(before, data, action, 1), null);
   for (const from of [null, data, { ...before, kind: "naga" }, { ...before, egg: true }])
@@ -144,7 +144,7 @@ test("Celestial scene follows travel, owner anchors and confirmed care without n
     { ok: false, status: 409, message: "Ditolak" },
     { ok: true, value: data },
     { ok: true, value: data },
-    { ok: true, value: { ...data, bond: 16 } },
+    { ok: true, value: { ...data, bond: 15 } },
   );
   assert.equal(await feedPet(), false);
   assert.equal(sample(9.5).event, null);

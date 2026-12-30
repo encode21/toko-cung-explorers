@@ -37,7 +37,7 @@ export function confirmedCelestialCare(
     !after.adopted ||
     after.egg ||
     !(after.bond > before.bond) ||
-    !["feed", "stroke", "play", "bath", "rest"].includes(command)
+    !["feed", "stroke", "play", "bath", "rest", "walk"].includes(command)
   )
     return null;
   const action = command === "feed" ? "feed" : command === "stroke" ? "pet" : null;
@@ -83,6 +83,7 @@ export function resetPets() {
   generation++;
   petScene.position = null;
   petScene.mountPoint = null;
+  walk.kind = null;
   usePets.setState({
     data: null,
     panel: false,
@@ -195,6 +196,8 @@ async function request(payload: {
         );
     } else if (unlocked)
       useGame.getState().setToast(`${data.name} makin sayang! Terbuka: ${unlocked.label}`);
+    else if (payload.action === "walk")
+      useGame.getState().setToast(`${data.name} senang diajak jalan! Ikatan bertambah.`);
     return true;
   } catch (e) {
     if (!current() || (read && (!usePets.getState().panel || usePets.getState().data)))
@@ -274,10 +277,26 @@ export function strayMessage(pet: PetData) {
 }
 
 export const petCommand = (
-  action: "buy" | "select" | "hatch" | "bath" | "play" | "rest",
+  action: "buy" | "select" | "hatch" | "bath" | "play" | "rest" | "walk",
   kind: PetKind,
   coat?: number,
 ) => request({ action, kind, ...(action === "buy" && coat != null ? { coat } : {}) });
+
+/** Metres the active pet must follow its owner for the daily walk bond. */
+export const WALK_METRES = 300;
+const walk = { kind: null as PetKind | null, metres: 0 };
+export const walkedMetres = (kind: PetKind) => (walk.kind === kind ? walk.metres : 0);
+// shortcut: the server trusts this distance like the other daily care, verify it there if bond gains value.
+export function walkPet(metres: number) {
+  const { data, busy } = usePets.getState();
+  if (!data?.adopted || data.egg || data.walkedToday !== false) return;
+  if (walk.kind !== data.kind) Object.assign(walk, { kind: data.kind, metres: 0 });
+  walk.metres += metres;
+  if (walk.metres < WALK_METRES || busy) return;
+  // Start over either way, so a failed request waits for another walk instead of repeating every frame.
+  walk.metres = 0;
+  void petCommand("walk", data.kind);
+}
 export const loadPets = () => request({ action: "read" });
 export const feedPet = () => request({ action: "feed" });
 export const strokePet = () => request({ action: "stroke" });

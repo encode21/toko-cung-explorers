@@ -15,6 +15,7 @@ import {
   isPetLook,
   kinds,
   levelFor,
+  daysToAdult,
   createFollower,
   follow,
   followStop,
@@ -48,8 +49,32 @@ test("pet looks round-trip across the network at every growth stage", () => {
   assert.equal(appearance("celestial", 0), 1264);
   assert.equal(appearance("celestial", 4, 3), 1278);
   for (const invalid of [NaN, 0, -1, 1.5, 1279, {}, "3"]) assert.equal(isPetLook(invalid), false);
-  assert.deepEqual([0, 74, 75, 224, 225, 434, 435, 9999].map(stageFor), [0, 0, 1, 1, 2, 2, 3, 3]);
+  assert.deepEqual([0, 34, 35, 104, 105, 202, 203, 9999].map(stageFor), [0, 0, 1, 1, 2, 2, 3, 3]);
   assert.equal(levelFor(99999), 30);
+  const fresh = {
+    bond: 0,
+    fedToday: false,
+    strokedToday: false,
+    playedToday: false,
+    bathedToday: false,
+    restedToday: false,
+  };
+  // Older servers have no walk: 30 a day, so 210 on the seventh day.
+  assert.equal(daysToAdult(fresh), 6);
+  assert.equal(daysToAdult({ ...fresh, walkedToday: false }), 5);
+  assert.equal(daysToAdult({ ...fresh, bond: 173 }), 0);
+  assert.equal(
+    daysToAdult({
+      ...fresh,
+      bond: 202,
+      fedToday: true,
+      strokedToday: true,
+      playedToday: true,
+      bathedToday: true,
+      restedToday: true,
+    }),
+    1,
+  );
 });
 
 test("each companion can grow, walk, idle and roll with bounded geometry", async () => {
@@ -712,7 +737,7 @@ test("each dog coat survives purchase, hatching, accessory and mount changes in 
           seen.add(look);
           assert.deepEqual({ coat: 0, ...decodePet(look) }, { kind, stage, accessory, coat });
         }
-      const pet = { kind, coat, levels: [{ reward: "scarf", reached: true }], bond: 435 };
+      const pet = { kind, coat, levels: [{ reward: "scarf", reached: true }], bond: 203 };
       assert.equal(petLook({ ...pet, egg: true }), appearance(kind, 4, 3, coat));
       assert.equal(petLook({ ...pet, egg: false }), appearance(kind, 3, 3, coat));
     }

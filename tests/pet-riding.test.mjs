@@ -28,10 +28,10 @@ import { showroomWalkStep } from "../src/game/showroom/layout.ts";
 test("only adopted, hatched adults of rideable species can be mounted locally and remotely", () => {
   const groundMounts = ["raptor", "kirana"];
   for (const [adopted, egg, bond, ok] of [
-    [false, false, 435, false],
-    [true, true, 435, false],
-    [true, false, 434, false],
-    [true, false, 435, true],
+    [false, false, 203, false],
+    [true, true, 203, false],
+    [true, false, 202, false],
+    [true, false, 203, true],
   ]) {
     for (const kind of groundMounts) {
       const pet = { kind, adopted, egg, bond };
@@ -55,7 +55,7 @@ test("only adopted, hatched adults of rideable species can be mounted locally an
       kind,
     );
     const canRide = flies || groundMounts.includes(kind);
-    assert.equal(canRidePet({ kind, adopted: true, egg: false, bond: 435 }), canRide, kind);
+    assert.equal(canRidePet({ kind, adopted: true, egg: false, bond: 203 }), canRide, kind);
     for (const stage of [0, 1, 2, 3, 4]) {
       const look = appearance(kind, stage, 3);
       const carry = stage === 3 && kind === "gorila";

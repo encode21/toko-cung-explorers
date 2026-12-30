@@ -2,6 +2,16 @@
 
 ## 30 Desember 2026
 
+### Pet lebih cepat dewasa
+
+- Game-New: Ajak pet jalan kaki 300 meter setiap hari untuk menambah ikatan.
+- Game-Fix: Pet kini bisa dewasa dan ditunggangi mulai hari ke-6 jika semua perawatannya selesai tiap hari.
+- Game-Fix: Menu Rawat kini menampilkan berapa hari lagi pet bisa ditunggangi atau menggendongmu.
+
+Buka **Petku**, pilih **Rawat**, lalu nyalakan **Ajak jalan** dan berjalanlah di luar ruangan. Jarak tercatat di tombolnya. Bonus jalan didapat sekali sehari untuk tiap pet, dan hitungan jarak mulai lagi dari nol jika kamu keluar dari permainan atau berganti pet. Menunggangi pet tidak menambah jarak.
+
+Pet dewasa tetap di level 30, tetapi kini cukup 203 ikatan. Pet yang sudah kamu rawat bisa langsung naik level, dan tidak ada pet yang turun level.
+
 ### Lobi baru Markas Cawang
 
 - Game-New: Markas Cawang punya menu utama baru: **Buat Lobby**, **Find Lobby**, **Score** dan **Settings**.

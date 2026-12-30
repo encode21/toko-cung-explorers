@@ -18,7 +18,9 @@ import { bark } from "@/game/pets/bark";
 import { catCoat, isCat, type CatCoat } from "@/game/pets/catCoats";
 import { dogCoat, isBreed } from "@/game/pets/dogCoats";
 import {
+  ADULT_BOND,
   ageNames,
+  daysToAdult,
   levelFor,
   stageFor,
   hasReward,
@@ -39,6 +41,8 @@ import {
   petScene,
   setPetOut,
   usePets,
+  walkedMetres,
+  WALK_METRES,
 } from "@/game/pets/store";
 
 import { rupiah } from "@/game/warung/model";
@@ -128,6 +132,16 @@ function Care({ pet, busy, mounted }: { pet: PetData; busy: boolean; mounted: bo
   const stock = pet.foodStock ?? 0;
   const balance = pet.kas.cash ?? pet.kas.savings;
   const next = pet.levels.find((l) => !l.reached);
+  const mount = pet.bond < ADULT_BOND ? mountType(pet.kind) : null;
+  const travel = mount === "carry" ? "digendong" : "ditunggangi";
+  const days = daysToAdult(pet);
+  const goal = mount ? ADULT_BOND : next?.bond;
+  const goals = mount
+    ? [
+        ...pet.levels,
+        { reward: "ride", label: "Bisa " + travel, bond: ADULT_BOND, reached: false },
+      ].sort((a, b) => a.bond - b.bond)
+    : pet.levels;
   const [expanded, expand] = useState(false);
   return (
     <>
@@ -140,12 +154,20 @@ function Care({ pet, busy, mounted }: { pet: PetData; busy: boolean; mounted: bo
         <span>
           <Heart size={16} fill="currentColor" /> Ikatan {pet.bond} <Info size={15} />
         </span>
-        <small>{next ? next.label + " · " + next.bond : "Sahabat sejati"}</small>
-        <progress value={pet.bond} max={Math.max(1, next?.bond ?? pet.bond)} aria-label="Ikatan" />
+        <small>
+          {mount
+            ? days
+              ? `Bisa ${travel} paling cepat ${days} hari lagi`
+              : `Bisa ${travel} hari ini`
+            : next
+              ? next.label + " · " + next.bond
+              : "Sahabat sejati"}
+        </small>
+        <progress value={pet.bond} max={Math.max(1, goal ?? pet.bond)} aria-label="Ikatan" />
       </button>
       {expanded ? (
         <ul className="pet-rewards">
-          {pet.levels.map((l) => (
+          {goals.map((l) => (
             <li key={l.reward}>
               {l.reached ? <Check aria-label="Terbuka" /> : <LockKeyhole aria-label="Terkunci" />}
               {l.label}
@@ -196,7 +218,12 @@ function Care({ pet, busy, mounted }: { pet: PetData; busy: boolean; mounted: bo
             disabled={mounted || busy}
             onClick={() => setPetOut(!out)}
           >
-            {out && <Check />} Ajak jalan
+            {(pet.walkedToday || out) && <Check />} Ajak jalan
+            {pet.walkedToday === false && (
+              <small>
+                {Math.floor(walkedMetres(pet.kind))}/{WALK_METRES} m
+              </small>
+            )}
           </GameButton>
         </section>
       )}

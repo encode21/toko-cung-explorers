@@ -34,7 +34,7 @@ import {
   type Follower,
   type PetLook,
 } from "./model";
-import { inOwnGang, petScene, usePets } from "./store";
+import { inOwnGang, petScene, usePets, walkPet } from "./store";
 
 type Point = [number, number, number];
 type Cat = {
@@ -241,6 +241,7 @@ export function Pets() {
           }
           own = follower(cats.current, "own", petLook(pet), feet, greeting, home.inside ? 2 : 4);
           follow(own.body, feet, resetYaw, delta, own.stop);
+          if (!home.inside) walkPet(own.body.speed * delta);
         }
       } else if (inOwnGang() && !home.inside) {
         const spot = strayPosition(useGang.getState().data!, pet.spot);
