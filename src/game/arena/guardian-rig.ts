@@ -257,7 +257,7 @@ export function guardianRig(source: Object3D, species: number, still = false) {
     kickStrength = 0;
   return {
     model,
-    pose(p: Mob, dt: number, scale: number) {
+    pose(p: Mob, dt: number, scale: number, glow = 1) {
       dt = Math.min(0.065, dt);
       // Advance the action clocks between 15 Hz snapshots, including the end of the windup.
       if (last !== p) {
@@ -327,7 +327,7 @@ export function guardianRig(source: Object3D, species: number, still = false) {
       dissolve.value = p.hp > 0 || still ? 0 : Math.min(1, dissolve.value + dt * 3.3);
       const flash = Math.max(0, (p.flash - elapsed) / 0.16);
       recoil = damp(recoil, flash, 28, dt);
-      for (const mat of materials) mat.emissiveIntensity = flash * flash * 1.6;
+      for (const mat of materials) mat.emissiveIntensity = flash * flash * 1.6 * glow;
       heat.value = (type === 2 ? 1.25 : 0.84) + wind * 1.6 + hit * 0.95 + air * 0.12;
       const turn = sweep && p.swing > 0 ? 2 * PI * smoothstep(1 - swingTime / 0.42, 0, 0.91) : 0;
       spin += atan2(sin(turn - spin), cos(turn - spin)) * (1 - Math.exp(-36 * dt));

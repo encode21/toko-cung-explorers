@@ -1,5 +1,5 @@
 /** @jsxImportSource @/game/jsx */
-import { Suspense, useEffect, useMemo, useRef } from "react";
+import { Suspense, useEffect, useMemo, useRef, type ReactNode } from "react";
 import { useFrame, type RootState } from "@react-three/fiber";
 import { Billboard, Text } from "@react-three/drei";
 import { Group, Vector3, MathUtils, type Mesh, type MeshBasicMaterial, type Object3D } from "three";
@@ -7,6 +7,8 @@ import { DungeonOutfit } from "./DungeonOutfit";
 import { Gunner } from "./Gunner";
 import { useSceneryModel } from "../engine/model-memory";
 import { guardianRig } from "./guardian-rig";
+import { HIT_GLOW } from "./glare";
+import { useRenderBudget } from "../engine/AdaptiveQuality";
 import {
   dungeonFacing,
   dungeonStride,
@@ -29,20 +31,35 @@ import { ElementalWeapons } from "./Weapons";
 import { controls } from "./input";
 
 const teamColors = ["#35caff", "#ff614e"];
+/** A friend up close never covers the fight, and a foe far away stays readable. */
+function Tag({ y, friend, children }: { y: number; friend?: boolean; children: ReactNode }) {
+  const tag = useRef<Group>(null);
+  useFrame(({ camera }) => {
+    const g = tag.current!;
+    const away = g.getWorldPosition(tagAt).distanceTo(camera.position);
+    g.scale.setScalar(friend ? Math.min(1, away / 9) : Math.min(3, Math.max(0.6, away / 6)));
+  });
+  return (
+    <Billboard ref={tag} position-y={y}>
+      {children}
+    </Billboard>
+  );
+}
+const tagAt = new Vector3();
 /** A name in the team colour is enough for a mate. The bar marks someone to shoot. */
 function Mate({ p }: { p: Fighter }) {
   return (
-    <Billboard position-y={2}>
+    <Tag y={2} friend>
       <Text fontSize={0.21} color={teamColors[p.team]!} outlineWidth={0.023} outlineColor="#261b31">
         {p.name}
       </Text>
-    </Billboard>
+    </Tag>
   );
 }
 function Health({ p, y }: { p: Mob | Fighter; y: number }) {
   const w = Math.max(0, p.hp / p.max);
   return (
-    <Billboard position-y={y}>
+    <Tag y={y}>
       <Suspense fallback={null}>
         <Text fontSize={0.19} position-y={0.217} outlineWidth={0.023} outlineColor="#261b31">
           {"poise" in p && p.type < 5 ? "Tk. " + (p.type + 1) + " · " : ""}
@@ -63,7 +80,7 @@ function Health({ p, y }: { p: Mob | Fighter; y: number }) {
           <meshBasicMaterial color={p.down > 0 ? "#fff3b0" : "#ffb52e"} />
         </mesh>
       )}
-    </Billboard>
+    </Tag>
   );
 }
 function Shadow({ r, grounded = false }: { r: number; grounded?: boolean }) {
@@ -216,7 +233,7 @@ export function Hero({
   splash?: Effect | undefined;
   still: boolean;
   mine: boolean;
-  /** On your side in a gun match. */
+  /** On your side. */
   mate: boolean;
   dungeon: boolean;
   gun: boolean;
@@ -656,7 +673,8 @@ function GuardianModel({ p, scale, still }: { p: Mob; scale: number; still: bool
   useEffect(() => () => rig.dispose(), [rig]);
   // Ice holds the last pose.
   useFrame((_, dt) => {
-    if (!(p.frozen > 0 && p.hp > 0)) rig.pose(p, dt, scale);
+    if (!(p.frozen > 0 && p.hp > 0))
+      rig.pose(p, dt, scale, HIT_GLOW[still ? "LOW" : useRenderBudget.getState().tier]);
   });
   return (
     <>
@@ -715,15 +733,17 @@ export function Guardian({ p, locked, still }: { p: Mob; locked: boolean; still:
         p.wind > 0 &&
         p.pose !== "mend" &&
         [p.aim, ...(p.marks ?? [])].map(({ x, z }, i) => (
+          // White and magenta appear nowhere else on the lava floor.
           <group key={i} position={[x, 0.096, z]}>
             <mesh rotation-x={-Math.PI / 2}>
               <ringGeometry args={[p.area - 0.1, p.area, 36]} />
-              <meshBasicMaterial color="#ff3722" />
+              <meshBasicMaterial color="#ffffff" toneMapped={false} />
             </mesh>
             <mesh rotation-x={-Math.PI / 2}>
               <circleGeometry args={[p.area, 36]} />
               <meshBasicMaterial
-                color="#ff3d00"
+                color="#ff1fa8"
+                toneMapped={false}
                 transparent
                 opacity={0.61 - (p.wind / p.windMax) * 0.38}
               />

@@ -1,7 +1,16 @@
 /** @jsxImportSource @/game/jsx */
 import { useFrame } from "@react-three/fiber";
 import { Suspense, useEffect, useMemo, useRef, type MutableRefObject } from "react";
-import { Group, MathUtils, Object3D, Quaternion, Vector3 } from "three";
+import {
+  Color,
+  Group,
+  MathUtils,
+  Mesh,
+  type MeshStandardMaterial,
+  Object3D,
+  Quaternion,
+  Vector3,
+} from "three";
 import { type AvatarConfig } from "@/identity/avatar";
 import { DEFAULT_EXPLORER } from "@/identity/explorer";
 import { BaseAvatarV2 } from "../avatar/BaseAvatarV2";
@@ -47,6 +56,25 @@ function fieldAvatar(avatar: AvatarConfig, outfit: number) {
       colors: { ...config.colors, jacket, trim, pants, hem: trim, shoes: "#202334", laces: trim },
     },
   };
+}
+
+/** A rim of light in the team colour, so two players in one costume still read as two sides. */
+const rims = ["#35caff", "#ff614e"].map((c) => {
+  const { r, g, b } = new Color(c);
+  return `vec3(${[r, g, b].map((v) => v.toFixed(4)).join()})`;
+});
+function rimmed(material: MeshStandardMaterial, team: number) {
+  material.onBeforeCompile = (shader) => {
+    shader.fragmentShader = shader.fragmentShader.replace(
+      "#include <opaque_fragment>",
+      `outgoingLight = mix(outgoingLight, ${rims[team]} * 1.3,
+        .85 * smoothstep(.42, .8, 1. - abs(dot(normal, normalize(vViewPosition)))));
+      #include <opaque_fragment>`,
+    );
+  };
+  material.customProgramCacheKey = () => "team-rim-" + team;
+  material.needsUpdate = true;
+  return material;
 }
 
 const zero = new Vector3(),
@@ -182,6 +210,10 @@ export function Gunner({ avatar, kit, outfit, player: p, speed }: Props) {
     () => gear.children.filter((o) => o.name !== "FieldCuff").map((o) => o.clone()),
     [gear],
   );
+  const team = p?.team ?? -1;
+  const lit = useRef<Object3D>(null);
+  const owned = useMemo(() => new Map<MeshStandardMaterial, MeshStandardMaterial>(), []);
+  useEffect(() => () => owned.forEach((m) => m.dispose()), [owned]);
   const body = useRef<Group>(null),
     held = useRef<Group>(null);
   const state = useRef({
@@ -228,6 +260,20 @@ export function Gunner({ avatar, kit, outfit, player: p, speed }: Props) {
         const skin = part.name.endsWith("Wrist") && bone?.getObjectByName(part.name + "_skin");
         if (skin) skin.visible = false;
       }
+    }
+    if (rims[team] && lit.current !== scene) {
+      lit.current = scene;
+      const mine = new Set([...owned.values()]);
+      scene.traverse((o) => {
+        if (!(o instanceof Mesh) || Array.isArray(o.material)) return;
+        const base = o.material as MeshStandardMaterial;
+        if (!base.isMeshStandardMaterial || mine.has(base)) return;
+        // The costume is shared by everyone who wears it. The avatar's own materials are not.
+        const worn = pieces.some((part) => part === o || part.getObjectById(o.id));
+        if (!worn) return void rimmed(base, team);
+        if (!owned.has(base)) owned.set(base, rimmed(base.clone(), team));
+        o.material = owned.get(base)!;
+      });
     }
     gunPose(scene, body.current, held.current, kit, p, state.current);
   }

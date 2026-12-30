@@ -2,6 +2,23 @@
 
 ## 30 Desember 2026
 
+### Tampilan pertarungan lebih nyaman
+
+- Game-Fix: Cahaya jurus di Gua Kaldera kini mengikuti pilihan kualitas grafis, sehingga layar HP tidak lagi memutih saat tim menyerang bersama.
+- Game-Fix: Kilau tubuh monster saat terkena serangan kini lebih redup di kualitas grafis rendah dan sedang.
+- Game-Fix: Area serangan musuh kini berwarna magenta dengan tepi putih agar mudah dibedakan dari lava.
+- Game-Fix: Nama teman yang dekat tidak lagi menutupi musuh, dan nama musuh yang jauh lebih mudah dibaca.
+- Game-Fix: Bilah hindar di dungeon kini berwarna biru muda agar berbeda dari bilah HP.
+- Game-Fix: Daftar HP teman di dungeon kini lebih kecil di HP.
+- Game-New: Pemain di Gun kini memiliki garis tepi biru atau merah sesuai timnya.
+- Game-New: Angka HP, bilah HP, dan tepi layar berubah merah saat HP tersisa 35 atau kurang.
+- Game-Fix: Huruf titik A, B, dan C di Gun lebih besar, dan papan skor di HP lebih ringkas.
+- Game-Fix: Pohon di gerbang Ragunan tidak lagi menutupi pandangan saat kamu datang.
+
+Buka **Pengaturan** lalu pilih kualitas grafis. Rendah memberi cahaya jurus paling lembut, Sedang berada di tengah, dan Tinggi menampilkan cahaya penuh. Pilihan Auto di HP memakai Rendah. Jika **kurangi gerakan** aktif di perangkatmu, cahaya lembut selalu dipakai.
+
+Hindari lingkaran magenta bertepi putih di dungeon. Itulah area yang akan terkena serangan musuh.
+
 ### Genggaman dan lemparan di Gun
 
 - Game-Fix: Pergelangan tangan kini mengikuti arah lengan saat memegang dan mengayunkan pisau.

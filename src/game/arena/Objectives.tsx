@@ -16,6 +16,12 @@ const teamColors = ["#35caff", "#ff614e"];
 export function Zone({ z }: { z: Match["points"][number] }) {
   const fill = z.fill ?? 0;
   const color = teamColors[z.team ?? -1] ?? "#fff190";
+  const sign = useRef<Group>(null);
+  // Keep the letter readable from the far end of the map.
+  useFrame(({ camera }) => {
+    const away = Math.hypot(camera.position.x - z.x, camera.position.z - z.z);
+    sign.current!.scale.setScalar(Math.max(1, away / 18));
+  });
   return (
     <group position={[z.x, 0, z.z]}>
       <mesh rotation-x={-Math.PI / 2} position-y={0.08}>
@@ -33,11 +39,11 @@ export function Zone({ z }: { z: Match["points"][number] }) {
           />
         </mesh>
       )}
-      <Billboard position-y={4.2}>
+      <Billboard ref={sign} position-y={4.2}>
         <Text
           fontSize={1.3}
           color={color}
-          outlineWidth={0.07}
+          outlineWidth={0.13}
           outlineColor="#14202b"
           renderOrder={5}
         >

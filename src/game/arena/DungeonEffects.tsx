@@ -15,6 +15,8 @@ import {
 } from "three";
 import { blends, rescue, swords } from "../../../relay/arena-world.mjs";
 import { CONSTRAINED } from "../engine/quality";
+import { useRenderBudget } from "../engine/AdaptiveQuality";
+import { glareGain } from "./glare";
 import { impact, isCalderaImpact, type Effect, type Fighter, type Match, type Mob } from "./store";
 import { useDungeonAudio } from "./dungeon-audio";
 import { ground, plume, vertex } from "./dungeon-shaders";
@@ -72,6 +74,7 @@ export function DungeonEffects({ m, id, still }: { m: Match; id: string; still: 
     time: 0,
     sample: m,
     age: 0,
+    gain: 1,
     bursts: [] as Burst[],
     scars: [] as Scar[],
   });
@@ -92,6 +95,7 @@ export function DungeonEffects({ m, id, still }: { m: Match; id: string; still: 
     s.sample = m;
     const meshes = layers.current;
     for (const mesh of Object.values(meshes)) mesh.count = 0;
+    let glare = 0;
     for (const e of m.effects) {
       if (e.id <= s.seen) continue;
       s.seen = e.id;
@@ -159,6 +163,15 @@ export function DungeonEffects({ m, id, still }: { m: Match; id: string; still: 
     function draw(layer: Layer, color: string, strength = 1, t = 0, mode = 0) {
       const mesh = meshes[layer];
       if (mesh.count >= budget[layer] || strength <= 0) return;
+      if (layer !== "shards" && layer !== "ice") {
+        const away = camera.position.distanceTo(obj.position);
+        // A streak right at the lens would cover the screen as a flat white shape.
+        if (layer === "sparks") strength *= unit((away - 1.6) / 2.6);
+        if (strength <= 0) return;
+        // The floor is seen at a slant. Warnings stay out of the count.
+        const slant = layer === "ground" ? (mode === 2 ? 0 : 0.3) : 1;
+        glare += (strength * slant * obj.scale.x * obj.scale.y) / (away * away + 1);
+      }
       const i = mesh.count++;
       obj.updateMatrix();
       mesh.setMatrixAt(i, obj.matrix);
@@ -513,7 +526,7 @@ export function DungeonEffects({ m, id, still }: { m: Match; id: string; still: 
           }
         });
       }
-    // Keep the red danger disc visible. The orange inner rim closes at the time of impact.
+    // Keep the magenta danger disc visible. The pale inner rim closes at the time of impact.
     for (const b of m.bots) {
       if (b.hp <= 0) continue;
       const c = guardianColors[b.type]!;
@@ -574,7 +587,7 @@ export function DungeonEffects({ m, id, still }: { m: Match; id: string; still: 
         }
       }
       for (const { x, z } of [b.aim, ...(b.marks ?? [])]) {
-        floor(x, z, b.area, "#ffad47", still ? 0 : t, 0.95, 2);
+        floor(x, z, b.area, "#ffe3f5", still ? 0 : t, 0.95, 2);
         if (b.pose === "fissure" && !still) floor(x, z, b.area * 0.82, c, s.time, t * 0.72, 3);
         if (b.type === 3) {
           glow(x, 0.24, z, 2.7, 1 + t, c, t * 0.55);
@@ -1290,6 +1303,14 @@ export function DungeonEffects({ m, id, still }: { m: Match; id: string; still: 
         }
         draw(rock ? "shards" : "sparks", rock ? "#5c372c" : j % 4 ? c : "#fffde1", rock ? 1 : 1.7);
       }
+    }
+    s.gain = glareGain(s.gain, glare, dt, still ? "LOW" : useRenderBudget.getState().tier);
+    if (s.gain < 1) {
+      for (const k of ["ground", "plume"] as const)
+        for (let i = 0; i < meshes[k].count; i++)
+          if (k === "plume" || fx[k][i * 4 + 1] !== 2) fx[k][i * 4 + 3]! *= s.gain;
+      const sparks = meshes.sparks.instanceColor?.array;
+      if (sparks) for (let i = 0; i < meshes.sparks.count * 3; i++) sparks[i]! *= s.gain;
     }
     for (const mesh of Object.values(meshes)) {
       mesh.instanceMatrix.needsUpdate = true;

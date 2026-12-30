@@ -718,7 +718,7 @@ function Battle({ m, id, view }: { m: Match; id: string; view?: string | undefin
             key={v.id}
             p={v}
             mine={v.id === id}
-            mate={m.gun && v.team === m.players.find((a) => a.id === id)?.team}
+            mate={v.team === m.players.find((a) => a.id === id)?.team}
             dungeon={m.mode === "hunt"}
             position={v.id === id && self ? position : undefined}
             gun={m.gun}

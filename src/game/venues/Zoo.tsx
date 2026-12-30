@@ -65,7 +65,8 @@ function landscaping() {
   for (let i = 0; i < 26; i++)
     for (const s of [-1, 1]) {
       tree(s * (62 + Math.sin(i)), i * 5.4 - 67, i);
-      tree(i * 5 - 62, s * 70, i + 2);
+      // Keep both ends of the main path open, where visitors and their camera arrive.
+      if (Math.abs(i * 5 - 62) > 12) tree(i * 5 - 62, s * 70, i + 2);
     }
   paths.push(slab([0, 0.009, 0], [18, 0.03, 146], "#d9c499"));
   for (let i = -72; i <= 72; i += 2) {

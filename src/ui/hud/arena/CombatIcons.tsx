@@ -268,7 +268,7 @@ export function Vitals({ p, gun, team }: { p: Fighter; gun: boolean; team: strin
   const kit = p.slot ? 4 : p.kit;
   return (
     <>
-      <div className="battle-vitals">
+      <div className="battle-vitals" data-low={(p.hp > 0 && p.hp <= 35) || undefined}>
         <div className="battle-face">
           <ProfilePhotoPortrait character={profile?.equippedCharacter} photo={profile?.photo} />
         </div>

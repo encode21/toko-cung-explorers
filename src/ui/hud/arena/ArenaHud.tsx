@@ -920,6 +920,7 @@ function CombatHud({
         </div>
       ) : (
         <>
+          {p.hp <= 35 && !fallen && <div className="battle-low" />}
           {p.flash > 0 && <div className="battle-hit" />}
           {enabled && m.intro <= 0 && <UseBomb m={m} p={p} mobile={mobile} />}
           {gun && !fallen && p.hold > 0 && p.hold < 3 && !p.throw && (

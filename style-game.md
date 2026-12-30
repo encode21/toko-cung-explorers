@@ -597,6 +597,12 @@ Target pemain bergeser ke pekerja kantoran dewasa (termasuk bagian purchasing) y
 - Bayangan karakter memakai `SoftShadow`: satu material bersama, tepi makin lembut menjauh dari kaki, arah dan panjang mengikuti matahari. Bagian panjangnya hanya digambar di tier LOW karena tier lain sudah memakai shadow map. Jejak kaki (`Footprints`) hanya milik pemain sendiri, maksimal 48 dalam satu draw call, hanya di salju dan pasir, dan memudar dalam 14 detik. Bentuknya tetap sederhana supaya item jejak di Lemari lebih menonjol.
 - Di luar ruangan, pusat bayangan mengikuti pemain. Lampu jalan, terminal, pit dan dermaga memakai waktu yang sama. Untuk deretan lampu statis, gunakan `LampGlow` dengan koordinat dunia agar hanya bagian yang terlihat yang digambar. Sesuaikan kemiringan bidang cahaya dengan permukaan jalan.
 
+**Keterbacaan pertarungan**
+- Magenta `#ff1fa8` dengan tepi putih khusus untuk area serangan musuh. Jangan pakai di jurus hero atau hiasan dungeon.
+- Semua efek aditif dungeon melewati `glareGain` di [glare.ts](src/game/arena/glare.ts). Batas cahayanya mengikuti kualitas grafis, dan mode kurangi gerakan memakai batas LOW. Kilau monster saat terkena serangan memakai `HIT_GLOW`.
+- Label teman tidak membesar saat dekat kamera. Label musuh ikut membesar saat jauh.
+- Di Gun, warna tim tampil sebagai garis tepi pada badan dan kostum. HP 35 ke bawah memakai merah tanpa kedipan.
+
 **Map Gun**
 - Kelima map memakai satu material dari [surface.ts](src/game/arena/surface.ts). Bahannya (beton, aspal, logam, kayu, batu, bata) dipilih dari `kind` collider, jadi objek baru cukup didaftarkan di sana. Teksturnya dibuat oleh `python3 art/arena/surfaces.py`.
 - Bangunan digambar oleh Blender headless dari collider relay: [fields.py](art/arena/fields.py), satu GLB per map dan satu per ukuran tim untuk Cawang. Setelah mengubah `arena-maps.mjs`, bangun ulang GLB dan rilis keduanya dalam commit yang sama. Bentuk yang terlihat harus mengikuti collider, paling jauh sekitar 30 cm.
