@@ -172,6 +172,7 @@ export function Gunner({ avatar, kit, outfit, player: p, speed }: Props) {
     kick: 0,
     stow: 0,
     swing: 0,
+    left: 0,
   });
   useEffect(
     () => () => {
@@ -188,6 +189,8 @@ export function Gunner({ avatar, kit, outfit, player: p, speed }: Props) {
     r.pitch = MathUtils.damp(r.pitch, p?.pitch ?? 0.05, 21, dt);
     r.crouch = MathUtils.damp(r.crouch, p?.crouch ?? 0, 28, dt);
     r.stow = MathUtils.damp(r.stow, Number((p?.hold ?? 0) > 0), 14, dt);
+    if ((p?.throw ?? 0) > r.left) r.swing = 0;
+    r.left = p?.throw ?? 0;
     r.swing = p?.throw ? Math.max(r.swing + dt / toss.swing, 1 - p.throw / toss.swing) : 0;
     r.load = MathUtils.damp(r.load, reloadPose(kit, p?.reload ?? 0).raise, 24, dt);
     body.current!.position.y = -0.43 * r.crouch;
@@ -207,8 +210,8 @@ export function Gunner({ avatar, kit, outfit, player: p, speed }: Props) {
       <BaseAvatarV2 playerAvatar avatar={uniform} speed={speed ?? 0} sportPose={pose} />
       <group ref={held}>
         {p?.hold ? (
-          p.throw > 0 && p.throw <= toss.release ? null : (
-            <Shell smoke={p.hold === 2} />
+          p.hold < 3 && p.throw > 0 && p.throw <= toss.release ? null : (
+            <Shell hold={p.hold} />
           )
         ) : (
           <Gun kit={kit} player={p} />

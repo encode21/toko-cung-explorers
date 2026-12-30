@@ -953,7 +953,7 @@
   right: calc(2.85 * var(--unit));
   bottom: calc(1.45 * var(--unit));
 }
-.battle-gun .battle-pad.mobile :is(.is-reload, .is-swap, .is-nade, .is-smoke) {
+.battle-gun .battle-pad.mobile :is(.is-reload, .is-swap, .is-nade, .is-smoke, .is-knife) {
   --size: 46px;
   --slop: 3px;
   bottom: -63px;
@@ -968,6 +968,9 @@
 .battle-gun .battle-pad.mobile .is-smoke {
   right: calc(317px + 0.1 * var(--unit));
 }
+.battle-gun .battle-pad.mobile .is-knife {
+  right: calc(369px + 0.1 * var(--unit));
+}
 .battle-hint {
   position: absolute;
   left: 50%;
@@ -981,6 +984,39 @@
   font-weight: 700;
   white-space: nowrap;
   pointer-events: none;
+}
+.battle-hint.blast {
+  top: 25%;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  background: #6b4300e8;
+  font-size: 18px;
+}
+.battle-hint.blast[data-near] {
+  background: #c3201ff0;
+}
+/* An arrow on a ring around the crosshair. */
+.battle-blast {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 24px;
+  height: 25px;
+  margin: -12px;
+  background: #ffd257;
+  clip-path: polygon(50% 0, 100% 100%, 50% 78%, 0 100%);
+  pointer-events: none;
+  transform: rotate(var(--turn)) translateY(clamp(-110px, -15vh, -56px));
+}
+.battle-blast[data-near] {
+  background: #ff4a35;
+}
+/* Eleven keys no longer fit between the health and the ammo. */
+@media (max-width: 1290px) {
+  .battle-gun .battle-pad.desktop {
+    bottom: calc(max(14px, var(--game-edge-bottom)) + 58px);
+  }
 }
 .battle-sword .battle-pad .battle-action {
   border: 2px solid #dfc594;

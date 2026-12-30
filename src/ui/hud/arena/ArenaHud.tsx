@@ -53,11 +53,20 @@ import {
   kalderaAwards,
   guardians,
   bombTimes,
+  grenade,
   timeLimits,
   usable,
 } from "../../../../relay/arena-world.mjs";
 import { ConnectionStatus } from "../ConnectionStatus";
-import { Ability, DungeonIcon, MiniRadar, Scope, Vitals, RifleIcon } from "./CombatIcons";
+import {
+  Ability,
+  DungeonIcon,
+  MiniRadar,
+  Scope,
+  Vitals,
+  RifleIcon,
+  weaponName,
+} from "./CombatIcons";
 import { BladeButton } from "./BladeButton";
 import { KalderaBoard } from "./KalderaBoard";
 import { ArenaLobby } from "./ArenaLobby";
@@ -335,10 +344,11 @@ export function ArenaPanel({ gun, id, send, exit }: PanelProps) {
                   {room.map.air
                     ? "Spasi lompat / jet, pantul di dinding, lepas kait · Q / V menghindar · E kait"
                     : "Spasi lompat · Q / E mengintip · V menghindar"}{" "}
-                  · F ganti · R isi ulang · G granat · B bom asap, lalu klik untuk melempar · Tahan
-                  X pasang / jinakkan bom · Klik kanan bidik. Berhenti atau jongkok supaya tembakan
-                  lebih akurat. Langkah lari terdengar lawan. Tahan Tab untuk papan skor. Enter chat
-                  tim, Shift + Enter chat semua.
+                  · 1 senjata utama · 2 pistol · 3 pisau · 4 granat · 5 bom asap · R isi ulang ·
+                  Klik untuk menembak, menebas atau melempar · Tahan X pasang / jinakkan bom · Klik
+                  kanan bidik. Berhenti atau jongkok supaya tembakan lebih akurat. Langkah lari
+                  terdengar lawan. Tahan Tab untuk papan skor. Enter chat tim, Shift + Enter chat
+                  semua.
                 </p>
               ) : (
                 <SwordGuide mobile={mobile} kit={p?.kit ?? 0} hunt={hunt} />
@@ -762,7 +772,7 @@ function CombatHud({
       kit={p.kit}
       cd={cd}
       air={!!air}
-      on={p.hold > 0 && p.hold === ["", "nade", "smoke"].indexOf(key)}
+      on={gun && key === (["", "nade", "smoke", "knife"][p.hold] || (p.slot ? "two" : "one"))}
     />
   );
   const peek = (
@@ -963,18 +973,21 @@ function CombatHud({
         <>
           {p.flash > 0 && <div className="battle-hit" />}
           {enabled && m.intro <= 0 && <UseBomb m={m} p={p} mobile={mobile} />}
-          {gun && !fallen && p.hold > 0 && !p.throw && (
+          {gun && !fallen && p.hold > 0 && p.hold < 3 && !p.throw && (
             <div className="battle-hint">
-              {mobile ? "Tekan Tembak untuk melempar" : "Klik untuk melempar · F untuk batal"}
+              {mobile ? "Tekan Tembak untuk melempar" : "Klik untuk melempar · 1 untuk batal"}
             </div>
           )}
           {gun && !fallen && <HitFrom m={m} id={p.id} />}
+          {gun && !fallen && <BlastAlert m={m} p={p} />}
           {gun && !fallen && scope < 0 && (
             <div
               className={
                 "battle-cross" +
                 (p.ads ? " holo" : "") +
-                (m.effects.some((e) => e.kind === "hit" && e.actor === p.id) ? " hit" : "") +
+                (m.effects.some((e) => (e.kind === "hit" || e.kind === "stab") && e.actor === p.id)
+                  ? " hit"
+                  : "") +
                 (downed ? " kill" : "")
               }
               style={
@@ -1034,7 +1047,15 @@ function CombatHud({
           >
             {gun ? (
               <>
-                {touch("swap", "Ganti")}
+                {mobile ? (
+                  touch("swap", "Ganti")
+                ) : (
+                  <>
+                    {touch("one", "Utama")}
+                    {touch("two", "Pistol")}
+                  </>
+                )}
+                {touch("knife", "Pisau")}
                 {touch("reload", "Isi")}
                 {touch("nade", "Granat", p.nadeCD)}
                 {touch("smoke", "Asap", p.smokeCD)}
@@ -1053,7 +1074,8 @@ function CombatHud({
               </>
             )}
             {touch("dash", "Hindar", p.moveCD)}
-            {(mobile || !gun) && touch("fire", gun ? (p.hold ? "Lempar" : "Tembak") : "Serang")}
+            {(mobile || !gun) &&
+              touch("fire", gun ? ["Tembak", "Lempar", "Lempar", "Tebas"][p.hold]! : "Serang")}
           </div>
         </>
       )}
@@ -1170,6 +1192,44 @@ function NextGun({ kit, send }: { kit: number; send: Command }) {
     </div>
   );
 }
+/** Every blast about to go off nearby: which way it lies, how far, and whether it reaches you. */
+function BlastAlert({ m, p }: { m: Match; p: Fighter }) {
+  const far = (v: { x: number; y: number; z: number }) =>
+    Math.hypot(v.x - p.x, v.y - p.y, v.z - p.z);
+  const threats = [
+    ...m.nades
+      // Your own throw only matters once it has had time to leave.
+      .filter((n) => !n.smoke && (n.by !== p.id || n.ttl < grenade.fuse - 0.6))
+      .map((n) => ({ id: n.id, at: n, reach: grenade.radius, name: "granat" })),
+    ...(m.bomb && m.bomb.ttl < 8
+      ? [{ id: 0, at: m.bomb, reach: bombTimes.reach, name: "bom" }]
+      : []),
+  ]
+    .map((v) => ({ ...v, d: far(v.at) }))
+    .filter((v) => v.d < v.reach * 2)
+    .sort((a, b) => a.d - b.d)
+    .slice(0, 3);
+  const near = threats[0];
+  if (!near) return null;
+  return (
+    <>
+      {threats.map((v) => {
+        const turn = Math.atan2(v.at.x - p.x, p.z - v.at.z) - controls.yaw;
+        return (
+          <div
+            key={v.id}
+            className="battle-blast"
+            data-near={v.d <= v.reach || undefined}
+            style={{ "--turn": turn + "rad" } as CSSProperties}
+          ></div>
+        );
+      })}
+      <div className="battle-hint blast" data-near={near.d <= near.reach || undefined} role="alert">
+        <Bomb size={18} /> Awas {near.name}! {Math.max(1, Math.round(near.d))} m
+      </div>
+    </>
+  );
+}
 /** Arcs around the crosshair that point at whoever just shot you. */
 function HitFrom({ m, id }: { m: Match; id: string }) {
   const [hits, setHits] = useState<{ id: number; x: number; z: number; until: number }[]>([]);
@@ -1208,7 +1268,8 @@ function Wounds({ m, p, skip }: { m: Match; p: Fighter; skip: (() => void) | und
   return (
     <div className="battle-wounds">
       <strong>
-        <Skull size={16} /> Ditumbangkan {name(p.killer)}
+        <Skull size={16} />{" "}
+        {p.killer === p.id ? "Terkena granat sendiri" : "Ditumbangkan " + name(p.killer)}
       </strong>
       {p.wounds.map((w) => (
         <div key={w.by + w.kit}>
@@ -1216,7 +1277,7 @@ function Wounds({ m, p, skip }: { m: Match; p: Fighter; skip: (() => void) | und
           <span>
             {name(w.by)}
             <small>
-              {weapons[w.kit]?.name ?? "Granat"} · {w.hits}× kena
+              {weaponName(w.kit)} · {w.hits}× kena
               {w.heads > 0 && " · " + w.heads + " headshot"} · {w.far} m
             </small>
           </span>

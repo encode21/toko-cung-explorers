@@ -3,6 +3,7 @@ import {
   ZONE,
   clamp,
   distance,
+  grenade,
   ground,
   leanOf,
   loud,
@@ -17,7 +18,8 @@ import { nextStep } from "./routes.mjs";
 // Easy, normal, hard. react: seconds before the first shot. sway: aim error in radians, plus extra
 // while a target is new. turn: how fast it swings round. rest: how long it lets go of the trigger.
 // still: how often it stops to shoot instead of sidestepping. dodge: chance to dash when hit.
-// cover: breaks away to reload or recover. slide: chance to slide into a fight.
+// cover: breaks away to reload or recover. slide: chance to slide into a fight. high: metres above the
+// chest it aims. wary: turns to whoever hits it and runs from grenades.
 const skill = [
   { react: 1.15, sway: 0.09, extra: 0.2, settle: 0.5, turn: 2.2, rest: 0.2, nade: 0, still: 0.35 },
   {
@@ -30,12 +32,23 @@ const skill = [
     nade: 14,
     still: 0.25,
   },
-  { react: 0.38, sway: 0.03, extra: 0.09, settle: 1.4, turn: 5, rest: -0.35, nade: 9, still: 0.1 },
+  {
+    react: 0.3,
+    sway: 0.016,
+    extra: 0.05,
+    settle: 2.6,
+    turn: 8,
+    rest: -0.8,
+    nade: 6,
+    still: 0.05,
+  },
 ].map((s, i) => ({
   ...s,
   run: i > 0,
   cover: i > 0,
   dodge: [0, 0.35, 0.7][i],
+  high: [0, 0, 0.2][i],
+  wary: i > 1,
   slide: [0, 0.2, 0.5][i],
 }));
 /** The distance each weapon likes to fight at. */
@@ -223,9 +236,15 @@ export function think(m, p, b) {
     b.shy = 7;
   }
   if (b.hideT <= 0) b.hide = null;
+  // A hard bot gets out of the blast of any grenade, its own included.
+  const nade =
+    s.wary &&
+    m.nades.find((n) => !n.smoke && n.ttl < grenade.fuse - 0.3 && far(n) < grenade.radius + 0.5);
   let heading = null;
   const toward = (to) => steer(m, p, b, to.x, to.z);
-  if (use) b.fly = b.stuck = 0;
+  if (nade)
+    heading = toward({ x: p.x + (p.x - nade.x || 0.1) * 4, z: p.z + (p.z - nade.z || 0.1) * 4 });
+  else if (use) b.fly = b.stuck = 0;
   else if (b.hide) heading = distance(b.hide, p) > 0.5 ? toward(b.hide) : null;
   else if (objective) heading = walk(m, p, b, post.x, post.z);
   else if (post) heading = b.spot && distance(b.spot, p) > 0.6 ? toward(b.spot) : null;
@@ -259,14 +278,15 @@ export function think(m, p, b) {
     const t = body(visible);
     const flat = Math.hypot(t.x - p.x, t.z - p.z);
     const yaw = Math.atan2(t.x - p.x, p.z - t.z) + Math.sin(b.t * 3.1) * wobble;
-    const pitch = Math.atan2(t.y - eye.y, flat) + Math.sin(b.t * 4.3) * wobble * 0.6;
+    const pitch = Math.atan2(t.y + s.high - eye.y, flat) + Math.sin(b.t * 4.3) * wobble * 0.6;
     b.yaw = turn(b.yaw, yaw, s.turn * DT);
     b.pitch = turn(b.pitch, pitch, s.turn * 0.8 * DT);
   } else {
     // Running boots give a position away. The easy bot does not listen.
     const heard = !m.map.air && s.nade > 0 && foes.find((v) => loud(v) && far(v) < 15);
     // Keep the gun on the corner where someone just disappeared.
-    const watch = heard || (fresh && b.last);
+    const shot = s.wary && p.calm < 1 && foes.find((v) => v.id === p.wounds.at(-1)?.by);
+    const watch = shot || heard || (fresh && b.last);
     const look = watch ? Math.atan2(watch.x - p.x, p.z - watch.z) : heading;
     if (look !== null) b.yaw = turn(b.yaw, look, 5 * DT);
     b.pitch = turn(b.pitch, 0, 3 * DT);
@@ -311,7 +331,14 @@ export function think(m, p, b) {
   let pitch = clamp(b.pitch, -1.42, 1.42);
   b.nade -= DT;
   const gap2 = visible ? distance(visible, p) : 0;
-  if (s.nade && b.nade <= 0 && !use && onTarget && b.seen > 0.9 && gap2 > 7 && gap2 < 18) {
+  // The blast spares nobody, so never lob at someone a mate is close to.
+  const clear =
+    visible &&
+    !m.players.some(
+      (v) =>
+        v !== p && v.team === p.team && v.hp > 0 && distance(v, visible) < grenade.radius + 1.5,
+    );
+  if (s.nade && b.nade <= 0 && !use && clear && onTarget && b.seen > 0.9 && gap2 > 7 && gap2 < 18) {
     b.nade = s.nade * (1 + Math.random());
     press.nade = true;
     b.lob = Math.asin(Math.min(1, (18 * gap2) / 361)) / 2 - 0.12;
@@ -331,10 +358,11 @@ export function think(m, p, b) {
     z,
     yaw: b.yaw,
     pitch,
-    run: s.run && (!visible || !!b.hide),
+    run: s.run && (!visible || !!b.hide || !!nade),
     crouch: s.cover && !!visible && heading === null && !use && far(visible) > 9,
     jump: b.fly > 0,
-    use,
+    // Leave the bomb for a grenade, unless the bomb is about to go off itself.
+    use: use && (!nade || (job === "defuse" && m.bomb.ttl < 9)),
     fire: !press.nade && (fire || p.hold > 0),
     // Aiming slows the legs, so only raise the sights for a target that is not right here.
     aim: !!visible && !b.hide && far(visible) > 6,

@@ -11,13 +11,13 @@ import {
   type Object3D,
   Vector3,
 } from "three";
-import { toss } from "../../../relay/arena-world.mjs";
+import { knife, toss } from "../../../relay/arena-world.mjs";
 import { useSceneryModel } from "../engine/model-memory";
 import { fieldColors, useGear } from "./Gunner";
 import { reloadPose } from "./gun-motion";
 import type { Fighter } from "./store";
 
-export const useHands = () => useSceneryModel("/assets/arena/hands.glb?v=1").nodes;
+export const useHands = () => useSceneryModel("/assets/arena/hands.glb?v=2").nodes;
 
 const { lerp, smoothstep } = MathUtils;
 const FORWARD = new Vector3(0, 0, -1);
@@ -137,6 +137,55 @@ const rest = new Vector3(0.17, -0.17, -0.47),
   back = new Vector3(0.33, 0.03, -0.24),
   far = new Vector3(0.05, 0.05, -0.74),
   after = new Vector3(-0.12, -0.5, -0.55);
+
+const guardAt = new Vector3(0.2, -0.13, -0.5),
+  windAt = new Vector3(0.34, 0.02, -0.4),
+  cutAt = new Vector3(-0.2, -0.16, -0.55);
+/** The knife is ready in the right fist, and every trigger cuts across the view. */
+export function KnifeHands({ player: p, still }: { player: Fighter; still: boolean }) {
+  const { get, arm } = useKit(p.outfit);
+  const root = useRef<Group>(null),
+    right = useRef<Group>(null);
+  const parts = useMemo(
+    () => ({ fist: get("RightGrip"), blade: get("Knife"), sleeve: arm() }),
+    [get, arm],
+  );
+  const clock = useRef({ up: 0, swing: 0, time: 0, left: 0 });
+  useFrame(({ camera }, dt) => {
+    const c = clock.current;
+    c.time += dt;
+    c.up = Math.min(1, c.up + dt / knife.draw);
+    // Held attacks follow so closely that the rest between them may never arrive.
+    if (p.throw > c.left) c.swing = 0;
+    c.left = p.throw;
+    c.swing = p.throw > 0 ? Math.max(c.swing + dt, toss.swing - p.throw) : 0;
+    root.current!.position.copy(camera.position);
+    root.current!.quaternion.copy(camera.quaternion);
+    const s = c.swing / toss.swing,
+      hit = 1 - toss.release / toss.swing;
+    const wind = smoothstep(s, 0, hit * 0.5),
+      cut = smoothstep(s, hit * 0.5, hit + 0.08),
+      home = smoothstep(s, hit + 0.14, 1);
+    swing.lerpVectors(below, guardAt, smoothstep(c.up, 0, 1));
+    if (!still) swing.y += Math.sin(c.time * 2.1) * 0.004;
+    swing.lerp(windAt, wind).lerp(cutAt, cut).lerp(guardAt, home);
+    const hand = right.current!;
+    hand.position.copy(swing);
+    const mix = (rest: number, back: number, end: number) =>
+      lerp(lerp(lerp(rest, back, wind), end, cut), rest, home);
+    hand.rotation.set(mix(-0.75, -0.5, -1.25), mix(0.35, -0.35, 1.15), mix(0.3, -0.5, 0.95));
+    bend(parts.sleeve, parts.fist.position, "right", camera);
+  });
+  return (
+    <group ref={root}>
+      <group ref={right}>
+        {Object.entries(parts).map(([k, part]) => (
+          <primitive key={k + part.uuid} object={part} dispose={null} />
+        ))}
+      </group>
+    </group>
+  );
+}
 
 /** The grenade comes up, the left hand pulls the ring, and the right arm throws it overhand. */
 export function GrenadeHands({ player: p, still }: { player: Fighter; still: boolean }) {

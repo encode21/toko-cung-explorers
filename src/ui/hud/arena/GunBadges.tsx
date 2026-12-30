@@ -177,7 +177,7 @@ export function KillFeed({ m, id }: { m: Match; id: string }) {
       {falls.map((f) => (
         <div key={f.id} data-mine={f.by?.me || f.who.me || undefined}>
           {f.by && <b className={"team" + f.by.team}>{f.by.name}</b>}
-          {f.kit !== undefined && f.kit < 5 ? <RifleIcon kit={f.kit} /> : <Bomb size={14} />}
+          {f.kit !== undefined && f.kit !== 5 ? <RifleIcon kit={f.kit} /> : <Bomb size={14} />}
           {f.head && <Crosshair size={13} aria-label="Headshot" />}
           <b className={"team" + f.who.team}>{f.who.name}</b>
         </div>

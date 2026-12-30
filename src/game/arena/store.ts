@@ -69,7 +69,7 @@ export type Fighter = Point & {
   badges?: Record<string, number>;
   nadeCD: number;
   smokeCD: number;
-  /** 1 holds a grenade, 2 a smoke. Then seconds until it is ready, and of the throw left. */
+  /** 1 holds a grenade, 2 a smoke, 3 a knife. Then seconds until it is ready, and of the throw left. */
   hold: number;
   draw: number;
   throw: number;
@@ -185,7 +185,15 @@ export type Match = {
   reason: string;
   /** Capture zones or bomb sites. fill runs from -100 (red) to 100 (blue), on counts who stands there. */
   points: { id: string; x: number; z: number; team?: number; fill?: number; on?: number[] }[];
-  nades: (Point & { id: number; vx: number; vy: number; vz: number; smoke?: boolean })[];
+  nades: (Point & {
+    id: number;
+    vx: number;
+    vy: number;
+    vz: number;
+    ttl: number;
+    by: string;
+    smoke?: boolean;
+  })[];
   smokes?: (Point & { id: number; ttl: number })[];
   bomb: (Point & { ttl: number }) | null;
   attack: number;

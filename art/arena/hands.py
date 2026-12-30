@@ -220,6 +220,29 @@ can = [cone((0, 0, -.060), (0, 0, .052), .034, .034, 'Canister', 28),
 for z in (-.058, -.036, .034, .050):
     can.append(cone((0, 0, z - .002), (0, 0, z + .002), .0356, .0356, 'Pad', 28))
 join(can + fuse(.058), 'Smoke')
+# Combat knife, blade up out of the fist of RightGrip.
+def prism(outline, thick, name, bevel):
+    n = len(outline)
+    mesh = bpy.data.meshes.new(name)
+    mesh.from_pydata([(s * thick / 2, y, z) for s in (-1, 1) for y, z in outline], [],
+                     [tuple(reversed(range(n))), tuple(range(n, 2 * n))]
+                     + [(i, (i + 1) % n, n + (i + 1) % n, n + i) for i in range(n)])
+    o = bpy.data.objects.new(name, mesh)
+    bpy.context.scene.collection.objects.link(o)
+    bpy.ops.object.select_all(action='DESELECT')
+    o.select_set(True)
+    bpy.context.view_layer.objects.active = o
+    return use(name, bevel)
+
+
+steel = [(-.032, .010), (.004, .010), (.006, .115), (-.012, .176), (-.022, .150), (-.028, .118)]
+blade = prism(steel, .0055, 'Steel', .0018)
+join([blade,
+      prism([(-.006, .022), (.001, .022), (.002, .105), (-.004, .112)], .0072, 'Pad', .0006),
+      box((0, -.014, .004), (.020, .062, .010), 'Pad', .003),
+      cone((0, -.016, .000), (0, -.022, -.112), .0145, .0135, 'Pad', 18),
+      cone((0, -.017, -.012), (0, -.0175, -.017), .0158, .0158, 'Trim', 18),
+      ball((0, -.022, -.116), .0165, 'Steel', (1, 1, .6))], 'Knife')
 bpy.ops.mesh.primitive_torus_add(major_radius=.0165, minor_radius=.0021, major_segments=20, minor_segments=6,
                                  location=(0, 0, 0), rotation=(pi / 2, 0, 0))
 join([use('Steel'), cone((0, 0, .016), (.022, 0, .016), .0018, .0018, 'Steel', 8)], 'Ring')

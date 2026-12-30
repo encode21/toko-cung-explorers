@@ -31,6 +31,7 @@ export function spreadOf(
 ): number;
 export const grenade: { fuse: number; radius: number; damage: number; cooldown: number };
 export const smoke: { fuse: number; radius: number; last: number; grow: number; cooldown: number };
+export const knife: { draw: number; reach: number; damage: number; back: number; pace: number };
 export const toss: { draw: number; swing: number; release: number };
 type Spot = { x: number; y: number; z: number };
 export function smoked(clouds: (Spot & { ttl: number })[], from: Spot, to: Spot): boolean;
@@ -39,7 +40,13 @@ export const botLevels: string[];
 export const ZONE: number;
 export const timeLimits: Record<string, number>;
 export const eliminationRounds: number;
-export const bombTimes: { round: number; plant: number; defuse: number; fuse: number };
+export const bombTimes: {
+  round: number;
+  plant: number;
+  defuse: number;
+  fuse: number;
+  reach: number;
+};
 export function usable(
   m: { mode: string; attack: number; bomb: Point | null; points: { x: number; z: number }[] },
   p: Point & { hp: number; team: number },

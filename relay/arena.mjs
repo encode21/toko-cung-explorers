@@ -30,6 +30,7 @@ const actions = [
   "parry",
   "nade",
   "smoke",
+  "knife",
 ];
 export const RESERVED_NAME = /\bgm\b|game\s*master|admin|toko\s*cung/i;
 /** One message per this many ms, after a short burst. */

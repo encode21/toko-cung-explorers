@@ -1182,7 +1182,7 @@ test("a zone turns neutral before it changes hands, and all three pay out togeth
   assert.ok(m.points[0].fill > 99, "an empty zone settles back to its owner");
 });
 
-test("a grenade hurts the other team by distance, not through walls, and then cools down", () => {
+test("a grenade hurts everyone by distance, not through walls, and then cools down", () => {
   const m = match("deathmatch", 2),
     [p, near, mate, far] = m.players;
   m.map.boxes = [];
@@ -1190,7 +1190,7 @@ test("a grenade hurts the other team by distance, not through walls, and then co
     Object.assign(p, { x: 0, y: 0, z: 14, nadeCD: 0 });
     for (const v of m.players) Object.assign(v, { hp: 100, immune: 0, wounds: [] });
     Object.assign(near, { x: 0, y: 0, z: 1 });
-    Object.assign(mate, { x: 1, y: 0, z: 1 });
+    Object.assign(mate, { x: 0, y: 0, z: -2 });
     Object.assign(far, { x: 4, y: 0, z: 0 });
   };
   const blow = () => {
@@ -1213,21 +1213,41 @@ test("a grenade hurts the other team by distance, not through walls, and then co
   far.bot = true;
   blow();
   assert.ok(near.hp < 30 && far.hp > near.hp && far.hp < 100);
-  assert.equal(mate.hp, 100);
+  assert.ok(mate.hp < 60 && mate.hp > 0, "mates too");
   assert.equal(near.wounds[0].kit, 5);
   const hits = () => m.effects.filter((e) => e.kind === "splash");
   assert.deepEqual(
     hits().map((e) => [e.actor, e.amount]),
     [
       [near.id, 100 - near.hp],
+      [mate.id, 100 - mate.hp],
       [far.id, 100 - far.hp],
     ],
   );
   assert.equal(hits()[0].yaw, 0);
-  assert.equal(hits()[1].yaw, Math.PI / 2);
-  assert.equal(p.dealt, 200 - near.hp - far.hp);
+  assert.equal(hits()[2].yaw, Math.PI / 2);
+  assert.equal(p.dealt, 200 - near.hp - far.hp, "hurting a mate is not damage dealt");
+  // A mate or yourself: no kill, no badge, and the other team scores.
   place();
-  far.immune = 5;
+  const [kills, score] = [p.kills, [...m.score]];
+  Object.assign(near, { x: 30 });
+  Object.assign(far, { x: 30 });
+  mate.hp = p.hp = 20;
+  Object.assign(p, { x: 0, z: 2 });
+  m.nades = [
+    { id: 9, by: p.id, team: 0, x: 0, y: 0.2, z: 0, vx: 0, vy: 0, vz: 0, ttl: DT, radius: 0.14 },
+  ];
+  tick(m, new Map());
+  assert.deepEqual([p.hp, mate.hp, p.kills], [0, 0, kills]);
+  assert.deepEqual(m.score, [score[0], score[1] + 2]);
+  assert.deepEqual(
+    m.effects.filter((e) => e.kind === "out").map((e) => e.badges),
+    [[], []],
+  );
+  p.respawn = mate.respawn = DT;
+  steps(m, 2);
+  place();
+  far.immune = mate.immune = 5;
   m.map.boxes = [{ x: 0, z: 0.55, w: 6, d: 0.2, h: 4 }];
   blow();
   assert.equal(near.hp, 100, "a wall shields");
@@ -2396,4 +2416,86 @@ test("spectators and bots never lock people out of a small gun lobby", () => {
   assert.equal(users[4].data.rooms.length, 1);
   send(4, "join", { id: room().id });
   assert.equal(teams(), "p00 p1-1 p2-1 p41");
+});
+
+test("numbers pick the primary, the pistol, the knife, a grenade and a smoke", () => {
+  const m = match("deathmatch"),
+    [p] = m.players;
+  m.map.boxes = [];
+  const press = (key) => {
+    Object.assign(p, { nadeCD: 0, smokeCD: 0 });
+    tick(m, input({ [key]: true }));
+    return [p.slot, p.hold];
+  };
+  assert.deepEqual(press("one"), [0, 0]);
+  assert.deepEqual(press("two"), [1, 0]);
+  assert.deepEqual(press("two"), [1, 0], "stays");
+  assert.deepEqual(press("knife"), [1, 3]);
+  assert.deepEqual(press("knife"), [1, 3], "stays out");
+  steps(m, 9);
+  tick(m, input({ fire: true }));
+  assert.ok(p.throw > 0);
+  assert.deepEqual(press("one"), [0, 0], "straight from the knife to the primary");
+  assert.deepEqual(press("nade"), [0, 1]);
+  assert.deepEqual(press("smoke"), [0, 2]);
+  assert.deepEqual(press("knife"), [0, 3]);
+  assert.deepEqual(press("two"), [1, 0]);
+});
+
+test("a knife cuts one foe in front, kills from behind, and leaves mates alone", () => {
+  const m = match("deathmatch", 2),
+    [p, foe, mate, other] = m.players;
+  m.map.boxes = [];
+  const cut = (yaw, z, x = 0) => {
+    for (const v of m.players) Object.assign(v, { hp: 100, immune: 0, wounds: [] });
+    Object.assign(p, { x: 0, y: 0, z: 0, yaw: 0, hold: 0, throw: 0 });
+    Object.assign(foe, { x, y: 0, z, yaw });
+    Object.assign(mate, { x: 0.3, y: 0, z: -1 });
+    Object.assign(other, { x: 20, y: 0, z: 20 });
+    tick(m, input({ knife: true }));
+    steps(m, 9);
+    const { fired } = p;
+    tick(m, input({ fire: true }));
+    steps(m, 8);
+    assert.equal(p.fired, fired, "no shot");
+    assert.equal(p.hold, 3, "it stays out");
+    assert.equal(mate.hp, 100);
+    return foe.hp;
+  };
+  assert.equal(cut(Math.PI, -1.6), 45, "face to face");
+  assert.equal(foe.wounds[0].kit, 7);
+  assert.equal(cut(Math.PI, -3), 100, "too far");
+  assert.equal(cut(Math.PI, 1.6), 100, "behind the attacker");
+  const kills = p.kills;
+  assert.equal(cut(0, -1.6), 0, "in the back");
+  assert.equal(p.kills, kills + 1);
+});
+
+test("a hard bot runs from a grenade and never lobs one next to a mate", () => {
+  const m = match("deathmatch", 2),
+    [p, foe, mate] = m.players;
+  m.map.boxes = [];
+  m.level = 2;
+  Object.assign(p, { x: 0, y: 0, z: 0, nadeCD: 0 });
+  Object.assign(foe, { x: 0, y: 0, z: -12, hp: 100 });
+  Object.assign(m.players[3], { hp: 0 });
+  const lobs = (x) => {
+    Object.assign(mate, { x, y: 0, z: -12 });
+    const b = newBrain(0);
+    let n = 0;
+    for (let i = 0; i < 600; i++) if (think(m, p, b).press.nade) n++;
+    return n;
+  };
+  assert.equal(lobs(3), 0);
+  assert.ok(lobs(30) > 0);
+  m.nades = [{ id: 1, by: "", x: 0, y: 0, z: -2, ttl: 1 }];
+  const b = newBrain(0);
+  let i;
+  for (let n = 0; n < 12; n++) i = think(m, p, b);
+  assert.ok(i.run && i.z < -0.9, "straight away from it");
+  // It turns to whoever hit it, but only for a moment, in every mode.
+  m.mode = "elimination";
+  Object.assign(p, { calm: 0, wounds: [{ by: foe.id }] });
+  steps(m, 40);
+  assert.ok(p.calm > 1);
 });

@@ -710,8 +710,24 @@ try {
       window.arena.getState().data.room.players[1].speed > 0,
   );
   await touch.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
-  await a.keyboard.press("f");
-  await b.waitForFunction(() => window.arena.getState().data.room.players[0].slot === 1);
+  // 1 primary, 2 pistol, 3 knife, 4 grenade, 5 smoke.
+  for (const [key, slot, hold] of [
+    ["3", 0, 3],
+    ["4", 0, 1],
+    ["5", 0, 2],
+    ["1", 0, 0],
+    ["2", 1, 0],
+  ]) {
+    await a.keyboard.press(key);
+    await b.waitForFunction(
+      ([slot, hold]) => {
+        const p = window.arena.getState().data.room.players[0];
+        return p.slot === slot && p.hold === hold;
+      },
+      [slot, hold],
+    );
+    if (key === "3") await shot(b, "knife-seen");
+  }
   await b.setViewportSize({ width: 1024, height: 768 });
   await shot(b, "combat-tablet");
   await checkPad(b);
@@ -765,7 +781,7 @@ try {
       Object.assign(zone, { team: 0, fill: 100 });
       Object.assign(middle, { fill: -64, on: [0, 1] });
       Object.assign(g.players[1], { x: 0, y: 0, z: 0 });
-      g.nades = [{ id: 1, x: zone.x + 1, y: 1.2, z: 1, vx: 0, vy: 0, vz: 0 }];
+      g.nades = [{ id: 1, x: zone.x + 1, y: 1.2, z: 1, vx: 0, vy: 0, vz: 0, by: "p2", ttl: 1 }];
       g.effects = [{ id: 9, kind: "boom", actor: "p2", x: zone.x + 2, y: 0.2, z: -4, age: 0 }];
     } else {
       Object.assign(g.players[0], { team: 1, z: 1.5, use: 2 });
@@ -778,6 +794,8 @@ try {
       await page.evaluate((room) => window.arena.setState({ data: { room } }), g);
       await page.waitForSelector(mode === "capture" ? ".battle-zones" : ".battle-use");
       await page.locator(".battle-loader").waitFor({ state: "detached", timeout: 20000 });
+      if (mode === "capture")
+        assert.match(await page.locator(".battle-hint.blast").innerText(), /\d+ m/);
       await shot(page, label);
     }
     await checkPad(c);

@@ -76,7 +76,7 @@ export function action(key: string, down: boolean) {
     controls[key] = down;
   if (down) {
     controls.press[key] = true;
-    if (key === "fire" || key === "swap" || key === "reload" || key === "nade" || key === "smoke")
+    if (["fire", "swap", "one", "two", "knife", "reload", "nade", "smoke"].includes(key))
       movement.press[key] = true;
     if (key === "dash" || key === "slide" || key === "jump") {
       movement.press[key] = true;
@@ -112,9 +112,11 @@ export function bindCombat(
         KeyE: m.air ? "hook" : "leanRight",
         KeyV: "dash",
         KeyR: "reload",
-        KeyF: "swap",
-        KeyG: "nade",
-        KeyB: "smoke",
+        Digit1: "one",
+        Digit2: "two",
+        Digit3: "knife",
+        Digit4: "nade",
+        Digit5: "smoke",
         KeyX: "use",
       }
     : {
@@ -134,8 +136,7 @@ export function bindCombat(
       useArena.setState({ menu: true });
       return;
     }
-    if (!binds[e.code] && !["KeyW", "KeyA", "KeyS", "KeyD", "Digit1", "Digit2"].includes(e.code))
-      return;
+    if (!binds[e.code] && !["KeyW", "KeyA", "KeyS", "KeyD"].includes(e.code)) return;
     // Crouching holds Ctrl, so keep the browser from saving or bookmarking the page.
     e.preventDefault();
     if (e.repeat) return;
@@ -145,10 +146,6 @@ export function bindCombat(
     controls.z = +held.has("KeyW") - +held.has("KeyS");
     const k = binds[e.code];
     if (k) action(k, down);
-    if (m.gun && down && e.code.startsWith("Digit")) {
-      const p = useArena.getState().data?.room?.players.find((v) => v.id === id);
-      if (p && p.slot !== Number(e.code.slice(-1)) - 1) action("swap", true);
-    }
   };
   const mouse = (e: MouseEvent) => {
     if (m.gun && document.pointerLockElement) look(e.movementX, e.movementY, m.gun);

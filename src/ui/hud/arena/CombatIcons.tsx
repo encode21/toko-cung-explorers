@@ -20,6 +20,7 @@ import {
   MoonStar,
   RotateCw,
   Shield,
+  Slice,
   ShieldCheck,
   ShieldHalf,
   Snowflake,
@@ -63,9 +64,9 @@ const keys: Record<string, string> = {
   dash: "Q",
   reload: "R",
   aim: "M2",
-  swap: "F",
-  nade: "G",
-  smoke: "B",
+  knife: "3",
+  nade: "4",
+  smoke: "5",
   ultimate: "X",
   one: "Q",
   two: "E",
@@ -84,6 +85,7 @@ const icons: Record<string, typeof Shield> = {
   reload: RotateCw,
   aim: Focus,
   swap: ArrowLeftRight,
+  knife: Slice,
   nade: Bomb,
   smoke: Cloud,
   parry: Shield,
@@ -124,7 +126,7 @@ export function Ability({
   small: boolean;
   /** The map with jet and grapple, where Q and E are taken. */
   air?: boolean;
-  /** The grenade in your hand right now. */
+  /** What is in your hand right now. */
   on?: boolean;
 }) {
   const Icon =
@@ -132,9 +134,11 @@ export function Ability({
       ? gun
         ? Crosshair
         : Sword
-      : name === "one" || name === "two"
-        ? elements[kit]![name === "one" ? 0 : 1]!
-        : icons[name]!;
+      : gun && (name === "one" || name === "two")
+        ? null
+        : name === "one" || name === "two"
+          ? elements[kit]![name === "one" ? 0 : 1]!
+          : icons[name]!;
   const total =
     name === "ultimate"
       ? swordCooldown[2]
@@ -160,15 +164,19 @@ export function Ability({
     leanRight: controls.lean > 0,
   };
   const shortcut =
-    gun && !air && name === "dash"
-      ? "V"
-      : !gun && name === "dash"
-        ? "Spasi"
-        : !gun && name === "fire"
-          ? "Kiri"
-          : !gun && name === "parry"
-            ? "R / Kanan"
-            : keys[name];
+    gun && (name === "one" || name === "two")
+      ? name === "one"
+        ? "1"
+        : "2"
+      : gun && !air && name === "dash"
+        ? "V"
+        : !gun && name === "dash"
+          ? "Spasi"
+          : !gun && name === "fire"
+            ? "Kiri"
+            : !gun && name === "parry"
+              ? "R / Kanan"
+              : keys[name];
   const onMove = (e: PointerEvent<HTMLButtonElement>) => {
     if (
       gun &&
@@ -215,8 +223,10 @@ export function Ability({
     >
       {hunt && name === "fire" ? (
         <DungeonIcon kit={kit} strokeWidth={2.3} />
-      ) : (
+      ) : Icon ? (
         <Icon strokeWidth={2.3} />
+      ) : (
+        <RifleIcon kit={name === "one" ? kit : 4} />
       )}
       {cd > 0 && <span>{cd.toFixed(1)}</span>}
       {small && <kbd>{shortcut}</kbd>}
@@ -225,9 +235,13 @@ export function Ability({
   );
 }
 
+/** The guns, then what `hold` stands for. */
+export const weaponName = (kit: number) =>
+  weapons[kit]?.name ?? ["Granat", "Bom asap", "Pisau"][kit - 5];
 export function RifleIcon({ kit }: { kit: number }) {
   if (kit === 5) return <Bomb className="battle-rifle" aria-hidden="true" />;
   if (kit === 6) return <Cloud className="battle-rifle" aria-hidden="true" />;
+  if (kit === 7) return <Slice className="battle-rifle" aria-hidden="true" />;
   return (
     <svg viewBox="0 0 120 46" aria-hidden="true" className="battle-rifle" fill="currentColor">
       {kit === 4 ? (
@@ -276,8 +290,8 @@ export function Vitals({ p, gun, team }: { p: Fighter; gun: boolean; team: strin
           <RifleIcon kit={p.hold ? 4 + p.hold : kit} />
           {p.hold ? (
             <div>
-              <small>{p.hold === 2 ? "Bom asap" : "Granat"}</small>
-              <b>1</b>
+              <small>{weaponName(4 + p.hold)}</small>
+              {p.hold < 3 && <b>1</b>}
             </div>
           ) : (
             <div>

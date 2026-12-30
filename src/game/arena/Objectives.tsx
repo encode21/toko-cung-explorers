@@ -82,7 +82,7 @@ export function Grenade({ n }: { n: Match["nades"][number] }) {
   });
   return (
     <group ref={ref}>
-      <Shell smoke={!!n.smoke} />
+      <Shell hold={n.smoke ? 2 : 1} />
     </group>
   );
 }

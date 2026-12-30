@@ -22,6 +22,7 @@ import {
   leanOf,
   clamp,
   grenade,
+  knife,
   smoke,
   toss,
   blends,
@@ -128,7 +129,7 @@ function spawn(m, p) {
     bloom: 0,
     nadeCD: 2,
     smokeCD: 2,
-    // 1 holds a grenade, 2 a smoke. `draw` and `throw` count down.
+    // 1 holds a grenade, 2 a smoke, 3 a knife. `draw` and `throw` count down.
     hold: 0,
     draw: 0,
     throw: 0,
@@ -158,6 +159,8 @@ function remember(m) {
   past.set(m, log);
 }
 /** Where `t` stood at that step, between two of them if needed. Missing history means now. */
+/** Held input keeps moving on, so what its owner sees moves with it. */
+const seenAt = (m, p, i) => Math.max(m.roundTick - REWIND, (i.view ?? Infinity) + p.held - 1);
 function poseAt(m, t, tick) {
   if (tick >= m.roundTick) return t;
   const log = past.get(m) ?? [];
@@ -420,10 +423,13 @@ function infuse(m, p, b) {
 /** Books a gun kill for everyone involved and returns the badges it earned. */
 function credit(m, p, a, head) {
   a.deaths++;
-  a.nemesis = p.id;
   const help = new Map();
-  for (const w of a.wounds) if (w.by !== p.id) help.set(w.by, (help.get(w.by) ?? 0) + w.amount);
+  for (const w of a.wounds)
+    if (w.by !== p.id && w.team !== a.team) help.set(w.by, (help.get(w.by) ?? 0) + w.amount);
   for (const v of m.players) if ((help.get(v.id) ?? 0) >= 30) v.assists++;
+  // Taking down a mate, or yourself, earns nothing.
+  if (p.team === a.team) return [];
+  a.nemesis = p.id;
   p.burst = p.burst && p.multiAt === m.roundTick ? p.burst + 1 : 1;
   p.multi = p.multi && m.roundTick - p.multiAt <= 5 / DT ? p.multi + 1 : 1;
   p.multiAt = m.roundTick;
@@ -484,14 +490,15 @@ function hurt(m, p, a, amount, weight = 1, head = false, kit = p.slot ? 4 : p.ki
   const absorbed = Math.min(a.shield || 0, amount);
   if (absorbed) a.shield -= absorbed;
   const damage = Math.min(a.hp, amount - absorbed);
+  const friendly = !!m.gun && p.team === a.team;
   a.hp -= damage;
-  if (damage && (m.gun || (m.mode === "hunt" && a.team === 1)) && p.kit !== undefined)
+  if (damage && !friendly && (m.gun || (m.mode === "hunt" && a.team === 1)) && p.kit !== undefined)
     p.dealt = (p.dealt ?? 0) + damage;
   if (m.mode === "hunt" && a.team === 0) {
     emit(m, damage ? "wound" : "block", a, a.x, a.y + 1, a.z);
     Object.assign(m.effects.at(-1), { amount: damage || absorbed, big: !!p.boss });
   }
-  if (damage && p.id && p.kit !== undefined) {
+  if (damage && !friendly && p.id && p.kit !== undefined) {
     m.effects.push({
       id: ++m.serial,
       kind: "damage",
@@ -515,7 +522,10 @@ function hurt(m, p, a, amount, weight = 1, head = false, kit = p.slot ? 4 : p.ki
     a.calm = 0;
     // What the fallen player reads next to the replay.
     let wound = a.wounds.find((w) => w.by === p.id && w.kit === kit);
-    if (!wound) a.wounds.push((wound = { by: p.id, kit, hits: 0, heads: 0, amount: 0, far: 0 }));
+    if (!wound)
+      a.wounds.push(
+        (wound = { by: p.id, team: p.team, kit, hits: 0, heads: 0, amount: 0, far: 0 }),
+      );
     wound.hits++;
     if (head) wound.heads++;
     wound.amount += damage;
@@ -529,7 +539,7 @@ function hurt(m, p, a, amount, weight = 1, head = false, kit = p.slot ? 4 : p.ki
   unbalance(m, a, damage * weight);
   if (a.hp <= 0) {
     if (m.mode === "hunt" && a.team === 0) a.fellAt = m.roundTick;
-    p.kills = (p.kills || 0) + 1;
+    if (!friendly) p.kills = (p.kills || 0) + 1;
     emit(m, "out", a);
     Object.assign(m.effects.at(-1), {
       by: p.id,
@@ -538,36 +548,44 @@ function hurt(m, p, a, amount, weight = 1, head = false, kit = p.slot ? 4 : p.ki
     });
     a.killer = p.id ?? "";
     a.speed = 0;
-    if (m.mode === "deathmatch" || m.mode === "duel") point(m, p.team);
+    if (m.mode === "deathmatch" || m.mode === "duel") point(m, friendly ? 1 - a.team : p.team);
     if (["capture", "deathmatch", "duel"].includes(m.mode))
       // Long enough for the replay. A person can skip the second half.
       a.respawn = m.gun && !a.bot ? 5 : 2.5;
   }
   return damage;
 }
-/** Take a grenade in hand, throw it on the trigger, and go back to the gun. Returns true while busy. */
+/** A grenade is thrown on the trigger and gives way to the gun. A knife stays out. Returns true while busy. */
 function lob(m, p, i, press) {
+  // Another choice cuts a swing short. A throw always ends.
+  if (p.hold === 3 && (press.one || press.two || press.swap || press.nade || press.smoke))
+    p.throw = 0;
   if (p.throw > 0) {
     const before = p.throw;
     p.throw = Math.max(0, p.throw - DT);
-    if (before > toss.release && p.throw <= toss.release) release(m, p);
-    if (!p.throw) {
+    if (before > toss.release && p.throw <= toss.release)
+      p.hold === 3 ? stab(m, p, i) : release(m, p);
+    if (!p.throw && p.hold !== 3) {
       p.hold = 0;
       p.attack = Math.max(p.attack, 0.25);
     }
     return true;
   }
-  const pick = press.nade && p.nadeCD <= 0 ? 1 : press.smoke && p.smokeCD <= 0 ? 2 : 0;
+  const pick =
+    press.nade && p.nadeCD <= 0 ? 1 : press.smoke && p.smokeCD <= 0 ? 2 : press.knife ? 3 : 0;
   if (pick && pick !== p.hold) {
     p.hold = pick;
-    p.draw = toss.draw;
+    p.draw = pick === 3 ? knife.draw : toss.draw;
     p.reload = 0;
-    emit(m, "pin", p);
-  } else if (p.hold && (pick || press.swap || press.reload)) {
-    // Changed their mind: put it away.
+    if (pick !== 3) emit(m, "pin", p);
+  } else if (
+    p.hold &&
+    ((pick && pick !== 3) || press.swap || press.reload || press.one || press.two)
+  ) {
+    // Changed their mind: put it away. A number also picks the gun.
     p.hold = 0;
     p.attack = Math.max(p.attack, 0.25);
-    return true;
+    return !press.one && !press.two;
   }
   // The grapple needs a free hand, and must not wait for the throw.
   if (p.hold && press.hook) p.hold = 0;
@@ -575,9 +593,35 @@ function lob(m, p, i, press) {
   p.draw = Math.max(0, p.draw - DT);
   if ((i.fire || press.fire) && p.draw <= 0) {
     p.throw = toss.swing;
+    if (p.hold === 3) emit(m, "throw", p);
     p.immune = 0;
   }
   return true;
+}
+/** The nearest foe in front of the blade. */
+function stab(m, p, i) {
+  const from = eye(m, p),
+    tick = seenAt(m, p, i);
+  let best = null,
+    near = knife.reach;
+  for (const t of m.players) {
+    if (t.hp <= 0 || t.team !== 1 - p.team) continue;
+    const at = poseAt(m, t, tick);
+    const x = at.x - p.x,
+      z = at.z - p.z,
+      d = Math.hypot(x, z);
+    if (d > near || Math.abs(at.y - p.y) > 1.3) continue;
+    if (d > 0.5 && x * Math.sin(p.yaw) - z * Math.cos(p.yaw) < 0.6 * d) continue;
+    const y = at.y + 0.92 - from.y,
+      long = Math.max(0.01, Math.hypot(at.x - from.x, y, at.z - from.z));
+    const dir = { x: (at.x - from.x) / long, y: y / long, z: (at.z - from.z) / long };
+    if (rayMap(m.map, from, dir) < long) continue;
+    near = d;
+    best = [t, d > 0.01 && (x * Math.sin(t.yaw) - z * Math.cos(t.yaw)) / d > 0.4];
+  }
+  if (!best || !hurt(m, p, best[0], best[1] ? knife.back : knife.damage, 1, false, 7)) return;
+  emit(m, "stab", p);
+  m.effects.at(-1).to = best[0].id;
 }
 function release(m, p) {
   const cloud = p.hold === 2;
@@ -612,7 +656,8 @@ function burst(m, n) {
   if (!p) return;
   const o = { x: n.x, y: n.y + 0.25, z: n.z };
   for (const t of m.players) {
-    if (t.team !== 1 - n.team || t.waiting || t.hp <= 0) continue;
+    // Everyone in range, mates and the thrower too.
+    if (t.team < 0 || t.waiting || t.hp <= 0) continue;
     const d = Math.max(0.01, Math.hypot(t.x - o.x, t.y + 0.92 - o.y, t.z - o.z));
     if (d > grenade.radius) continue;
     const dir = { x: (t.x - o.x) / d, y: (t.y + 0.92 - o.y) / d, z: (t.z - o.z) / d };
@@ -717,7 +762,7 @@ function bombRound(m, alive) {
       const { x, z } = m.bomb;
       m.effects.push({ id: ++m.serial, kind: "blast", actor: "", x, y: 0.3, z, age: 0 });
       for (const p of alive)
-        if (Math.hypot(p.x - x, p.y, p.z - z) < 9) {
+        if (Math.hypot(p.x - x, p.y, p.z - z) < bombTimes.reach) {
           splash(m, p, m.bomb, p.hp);
           p.hp = p.speed = 0;
           p.deaths++;
@@ -769,8 +814,9 @@ const eye = (m, p) => {
   };
 };
 function gun(m, p, i, press) {
-  if (press.swap) {
-    p.slot = 1 - p.slot;
+  const slot = press.one ? 0 : press.two ? 1 : press.swap ? 1 - p.slot : p.slot;
+  if (slot !== p.slot) {
+    p.slot = slot;
     p.reload = 0;
     // Each gun keeps its own delay, so the pistol is ready while the sniper still cycles.
     [p.attack, p.stow] = [Math.max(p.stow, 0.2), p.attack];
@@ -809,8 +855,7 @@ function gun(m, p, i, press) {
   const a = eye(m, p);
   const cone = spreadOf(w, p, i.aim, m.map);
   p.bloom = Math.min(1, p.bloom + 0.25);
-  // Held input keeps moving on, so what its owner sees moves with it.
-  const tick = Math.max(m.roundTick - REWIND, (i.view ?? Infinity) + p.held - 1);
+  const tick = seenAt(m, p, i);
   const foes = m.players
     .filter((t) => t.hp > 0 && t.team === 1 - p.team)
     .map((t) => [t, poseAt(m, t, tick)]);
@@ -1797,8 +1842,8 @@ export function tick(m, inputs) {
     }
     p.bloom = Math.max(0, p.bloom - 1.2 * DT);
     // Out of the fight for a while, a gunner recovers. Modes with one life per round stay strict.
+    if (m.gun) p.calm += DT;
     if (m.gun && (m.mode === "capture" || m.mode === "deathmatch")) {
-      p.calm += DT;
       if (p.calm > 5 && p.hp < p.max && m.roundTick % 2 === 0 && ++p.hp === p.max) p.wounds = [];
     }
     for (const k of [

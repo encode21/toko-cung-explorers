@@ -120,6 +120,8 @@ export const grenade = { fuse: 1.7, radius: 5.5, damage: 90, cooldown: 9 };
 export const smoke = { fuse: 1.3, radius: 3.6, last: 12, grow: 1.1, cooldown: 20 };
 /** Seconds to swap the gun for a grenade, to swing the arm, and what is left of the swing on release. */
 export const toss = { draw: 0.45, swing: 0.5, release: 0.28 };
+/** Swings on the same clock as a throw. `back` is a stab from behind. */
+export const knife = { draw: 0.25, reach: 2.3, damage: 55, back: 120, pace: 1.12 };
 /** Whether a smoke cloud hides `to` from `from`. */
 export const smoked = (clouds, from, to) =>
   clouds.some((c) => {
@@ -336,7 +338,7 @@ export const ZONE = 3.8;
 /** Seconds per round in elimination, per match in the other two. Draws cannot stretch elimination past its last round. */
 export const timeLimits = { capture: 480, deathmatch: 480, elimination: 90 };
 export const eliminationRounds = 7;
-export const bombTimes = { round: 90, plant: 3, defuse: 5, fuse: 30 };
+export const bombTimes = { round: 90, plant: 3, defuse: 5, fuse: 30, reach: 9 };
 /** What holding the use key does here. The client freezes its own prediction by the same rule. */
 export function usable(m, p) {
   if (m.mode !== "bomb" || p.hp <= 0 || p.y > 0.3) return null;
@@ -552,7 +554,7 @@ export function motion(p, i, map, gun, dt) {
     const lean = !map.air && grounded && p.slide <= 0 && p.dash <= 0 ? (i.lean ?? 0) : 0;
     p.lean += (lean - p.lean) * (1 - Math.exp(-dt * 14));
   }
-  const pace = gun ? weapons[p.slot ? 4 : p.kit].pace : 1;
+  const pace = !gun ? 1 : p.hold === 3 ? knife.pace : weapons[p.slot ? 4 : p.kit].pace;
   const careful = gun && (i.crouch ? 3 : p.ads || i.lean ? 4 : 0);
   const [run, walk] = gun ? [8.4, 5.8] : [10.4, 6.8];
   const stride = pace * (careful || (i.run && !(gun && p.reload > 0) ? run : walk));

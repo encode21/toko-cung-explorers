@@ -35,10 +35,12 @@ type Gun = { slot: number; kit: number; fired: number; ammo: number[] };
 // The relay fires on whole steps, so its real delay is the listed one rounded up.
 const cadence = (kit: number) => Math.ceil(weapons[kit]!.delay / DT - 1e-6) * DT * 1000;
 
+/** The gun in hand, or the one still on its way. */
+export const slotOf = (t: Trigger, now: number, slot: number) =>
+  t.slot >= 0 && now < t.until ? t.slot : slot;
 /** The same rule as the relay: each gun keeps its own delay. */
 export function swapTrigger(t: Trigger, now: number, slot: number) {
-  // A quick second swap starts from the gun still on its way.
-  const from = t.slot >= 0 && now < t.until ? t.slot : slot;
+  const from = slotOf(t, now, slot);
   [t.next, t.stow] = [Math.max(t.stow, now + 200), t.next];
   // Hold fire until the relay hands over the other gun.
   t.slot = 1 - from;

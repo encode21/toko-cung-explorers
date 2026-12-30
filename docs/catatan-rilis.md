@@ -12,6 +12,16 @@ Buka **Petku**, pilih **Rawat**, lalu nyalakan **Ajak jalan** dan berjalanlah di
 
 Pet dewasa tetap di level 30, tetapi kini cukup 203 ikatan. Pet yang sudah kamu rawat bisa langsung naik level, dan tidak ada pet yang turun level.
 
+### Pisau, tombol angka, dan bot lebih kuat di Markas Cawang
+
+- Game-New: Pisau untuk jarak dekat. Dua tebasan dari depan menumbangkan lawan, dari belakang cukup satu.
+- Game-New: Peringatan **Awas granat** menampilkan jarak dalam meter dan arah ledakannya.
+- Game-Fix: Senjata kini dipilih dengan angka: **1** utama, **2** pistol, **3** pisau, **4** granat, **5** bom asap.
+- Game-Fix: Ledakan granat kini juga melukai teman setim dan dirimu sendiri.
+- Game-Fix: Bot tingkat Sulit membidik dan bereaksi lebih cepat, menghindari granat, serta berbalik saat ditembak dari belakang.
+
+Tulisan peringatan berwarna merah jika kamu berada dalam jangkauan ledakan. Menumbangkan teman atau diri sendiri tidak dihitung sebagai eliminasi, dan di Deathmatch poinnya masuk ke tim lawan. Di HP, ketuk tombol pisau di deretan bawah, lalu tekan tombol tembak untuk menebas.
+
 ### Lobi baru Markas Cawang
 
 - Game-New: Markas Cawang punya menu utama baru: **Buat Lobby**, **Find Lobby**, **Score** dan **Settings**.
@@ -28,7 +38,7 @@ Teman di luar Markas Cawang mendapat kabar di layar. Setelah sampai, lobby kamu 
 
 ### Granat, bom asap, dan HUD baru di Markas Cawang
 
-- Game-New: Bom asap menutup pandangan lawan dan bot selama 12 detik. Tekan **B** di komputer atau tombol awan di HP.
+- Game-New: Bom asap menutup pandangan lawan dan bot selama 12 detik. Tekan **5** di komputer atau tombol awan di HP.
 - Game-New: Badge yang kamu dapat selama pertandingan kini tampil di dekat profilmu, lengkap dengan jumlahnya.
 - Game-New: Layar pembuka menampilkan nama map dan tips sampai map siap dimainkan.
 - Game-Fix: Granat kini diambil dulu ke tangan, lalu dilempar dengan tombol tembak. Ledakannya juga lebih terasa.
@@ -37,7 +47,7 @@ Teman di luar Markas Cawang mendapat kabar di layar. Setelah sampai, lobby kamu 
 - Game-Fix: Huruf dan tombol di layar pertandingan lebih mudah dibaca.
 - Game-Fix: Bangunan di map tidak lagi hilang saat pertandingan dimulai dari lobby.
 
-Tekan **G** untuk granat, lalu klik untuk melempar. Tekan **F** untuk kembali ke senjata tanpa melempar.
+Tekan **4** untuk granat, lalu klik untuk melempar. Tekan **1** untuk kembali ke senjata tanpa melempar.
 
 ### Naga dan Feniks dewasa
 

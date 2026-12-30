@@ -32,11 +32,19 @@ import { Battleground } from "./Battleground";
 import { Field } from "./Field";
 import { Guardian, Hero } from "./Actors";
 import { Gun, useGunModel } from "./Weapons";
-import { newTrigger, pullTrigger, punch, reloadPose, spring, swapTrigger } from "./gun-motion";
+import {
+  newTrigger,
+  pullTrigger,
+  punch,
+  reloadPose,
+  slotOf,
+  spring,
+  swapTrigger,
+} from "./gun-motion";
 import { createPrediction } from "./prediction";
 import { ArenaLineup } from "./ArenaLineup";
 import { useGear } from "./Gunner";
-import { FieldHands, GrenadeHands, useHands } from "./Hands";
+import { FieldHands, GrenadeHands, KnifeHands, useHands } from "./Hands";
 import { useSceneryModel } from "../engine/model-memory";
 import { modelOf } from "./surface";
 import { sound, warmBlade } from "./sounds";
@@ -68,7 +76,17 @@ function EffectView({
   const placed = ["boom", "blast", "smoke"].includes(e.kind);
   // Your own shot already sounded on the trigger. The relay only confirms the hit.
   const heard =
-    own && e.kind === "hit" ? (e.head ? "head" : "mark") : own && e.kind === "shot" ? "" : e.kind;
+    own && e.kind === "hit"
+      ? e.head
+        ? "head"
+        : "mark"
+      : e.kind === "stab"
+        ? own
+          ? "mark"
+          : ""
+        : own && e.kind === "shot"
+          ? ""
+          : e.kind;
   useEffect(() => {
     const sampled =
       dungeon &&
@@ -138,7 +156,7 @@ function EffectView({
       </Suspense>
     );
   }
-  if (dungeon || e.ends || placed || e.kind === "throw" || e.kind === "pin") return null;
+  if (dungeon || e.ends || placed || ["throw", "pin", "stab"].includes(e.kind)) return null;
   if (["hook", "bolt"].includes(e.kind) && p) {
     // Seen from behind the gun, begin past the muzzle.
     const view = m.gun && e.actor === eyes;
@@ -441,9 +459,9 @@ function Battle({ m, id, view }: { m: Match; id: string; view?: string | undefin
       }
     }
     const tapped = movement.press["fire"];
-    const swapping = movement.press["swap"];
+    const { one, two, swap: other } = movement.press;
     const loading = movement.press["reload"];
-    const arming = movement.press["nade"] || movement.press["smoke"];
+    const arming = movement.press["nade"] || movement.press["smoke"] || movement.press["knife"];
     movement.press = {};
     const body = sim ?? p;
     const rig = cameraMotion.current;
@@ -466,10 +484,13 @@ function Battle({ m, id, view }: { m: Match; id: string; view?: string | undefin
         !m.pause &&
         m.intro <= 0 &&
         m.breakTime <= 0;
-      // With a grenade in hand this only puts it away.
-      if (swapping && !p.hold) {
-        rig.switchAt = now + 200;
-        swapTrigger(trigger.current, now, p.slot);
+      // With a grenade or knife in hand this only puts it away.
+      if ((one || two || other) && !p.hold) {
+        const slot = slotOf(trigger.current, now, p.slot);
+        if (other || slot !== (one ? 0 : 1)) {
+          rig.switchAt = now + 200;
+          swapTrigger(trigger.current, now, p.slot);
+        }
       }
       // Give the relay time to answer a reload before showing another shot.
       if (p.hold || arming || (loading && p.ammo[p.slot]! < weapons[kit]!.ammo))
@@ -742,7 +763,11 @@ function Battle({ m, id, view }: { m: Match; id: string; view?: string | undefin
       )}
       {m.gun && p && p.team >= 0 && p.hp > 0 && p.hold > 0 && (
         <Suspense fallback={null}>
-          <GrenadeHands key={p.hold} player={p} still={still} />
+          {p.hold === 3 ? (
+            <KnifeHands player={p} still={still} />
+          ) : (
+            <GrenadeHands key={p.hold} player={p} still={still} />
+          )}
         </Suspense>
       )}
       {m.gun &&

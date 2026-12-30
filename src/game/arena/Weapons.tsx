@@ -36,11 +36,18 @@ export const Gun = memo(function Gun(props: { kit: number; player?: Fighter | un
   );
 });
 /** A grenade or a smoke canister, in a hand or in the air. */
-export function Shell({ smoke }: { smoke: boolean }) {
-  const nodes = useSceneryModel("/assets/arena/hands.glb?v=1").nodes;
-  const node = nodes[smoke ? "Smoke" : "Frag"]!;
+/** What a fighter holds instead of the gun, numbered like `hold`. */
+export function Shell({ hold }: { hold: number }) {
+  const nodes = useSceneryModel("/assets/arena/hands.glb?v=2").nodes;
+  const node = nodes[["", "Frag", "Smoke", "Knife"][hold]!]!;
   const model = useMemo(() => node.clone(), [node]);
-  return <primitive object={model} dispose={null} scale={1.25} />;
+  const blade = hold === 3;
+  return (
+    // The palm holds the middle of the handle, with the blade up where others can see it.
+    <group scale={blade ? 1.6 : 1.25} rotation-x={blade ? 0.5 : 0}>
+      <primitive object={model} dispose={null} position-y={blade ? 0.068 : 0} />
+    </group>
+  );
 }
 export const ElementalWeapons = memo(function ElementalWeapons({
   kit,
