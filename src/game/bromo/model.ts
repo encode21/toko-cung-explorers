@@ -1,6 +1,7 @@
 import { pakisLink, roadLevel } from "../touring/model.ts";
 import { gates, returnPoint } from "../arena/gates.ts";
 import roads from "./roads.json" with { type: "json" };
+import { ngadasHeight, prepareNgadas } from "./ngadas.ts";
 import { detailCrater } from "./crater-relief.ts";
 import { bump, stone } from "./track.ts";
 import type { RidePose, RideVehicle } from "../vehicles/model";
@@ -96,6 +97,7 @@ export function setHeightData(data: ArrayBuffer) {
   if (data.byteLength !== 901 * 1351 * 2) throw new Error("Medan Bromo tidak lengkap.");
   heights = new Uint16Array(data.slice(0));
   detailCrater(heights);
+  prepareNgadas(heights, nearRoad);
   // Grade the east shoulder under the physical Pakis junction, including the terrain colliders.
   for (let x=-8480;x<=-7400;x+=10) {
     for (const z of [2170,2180,2190])
@@ -133,6 +135,8 @@ async function fetchTerrain() {
 // Sample the exact NW–SE triangle split used by both Rapier and the detailed terrain.
 export function terrain(x: number, z: number) {
   if (!heights) return 370;
+  const bed = ngadasHeight(x, z);
+  if (bed !== undefined) return bed;
   const u = Math.max(0, Math.min(900, (x + 9900) / 10)),
     v = Math.max(0, Math.min(1350, (z + 9900) / 10));
   const i = Math.min(899, Math.floor(u)),

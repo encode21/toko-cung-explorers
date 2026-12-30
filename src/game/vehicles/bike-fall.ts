@@ -66,13 +66,18 @@ export function bikeLandings(
   p: RidePose,
   passenger: boolean,
   clear: (x: number, z: number) => number | null,
+  speed = THROW_SPEED,
 ) {
   const exits: BikeFall["exits"] = {};
+  // The server accepts exits within 4 m. Try a longer slide only with a clear sweep.
+  const force = clamp((speed - THROW_SPEED) / 18);
   for (const index of passenger ? [0, 1] : [0]) {
     const sign = index === 0 ? 1 : -1;
     for (const [side, ahead] of [
-      [2.1, 2.55],
-      [-2.1, 2.55],
+      [1.55, 2 + 1.5 * force],
+      [-1.55, 2 + 1.5 * force],
+      [2 + 1.2 * force, 0.55],
+      [-2 - 1.2 * force, 0.55],
       [2.3, 0.4],
       [-2.3, 0.4],
       [1.45, -1.9],
@@ -95,12 +100,16 @@ export function bikeLandings(
 }
 
 const clamp = (n: number) => Math.min(1, Math.max(0, n));
-export function fallenBikeRoll(age: number) {
-  return 1.34 * Math.sin((clamp(age / 540) * Math.PI) / 2) * (1 - clamp((age - 1490) / 490));
+const arcHeight = (t: number) => 4 * t * (1 - t);
+export function fallenBikeRoll(age: number, start = 0) {
+  const tip = clamp(age / 460);
+  const rebound = arcHeight(clamp((age - 460) / 190));
+  const side = start < 0 ? -1 : 1;
+  return start * (1 - tip * tip) + side * (1.41 * tip * tip - 0.09 * rebound);
 }
 
 export function fallAnimation(age: number) {
-  if (age < 380) return "Hit" as const;
+  if (age < 280) return "Hit" as const;
   if (age < 1160) return "Fall" as const;
   return age < 1760 ? ("GetUp" as const) : ("Idle" as const);
 }
@@ -110,27 +119,34 @@ export function thrownRider(
   seat: number,
   from: { x: number; y: number; z: number; ry: number },
   now: number,
+  roadY: number,
 ) {
   const [x, y, z] = fall.exits[seat]!;
   const age = now - fall.at;
-  const flight = clamp(age / 720);
-  const slide = clamp((age - 720) / 410);
-  const distance = flight * 0.82 + 0.18 * slide * (2 - slide);
-  const up = clamp((age - 1160) / 600);
-  const arc = 4 * flight * (1 - flight);
-  const lean = clamp(age / 680) * (1 - up);
+  // Keep horizontal velocity continuous at touchdown, then brake to rest by 1.1 s.
+  const flight = clamp(age / 420);
+  const slide = clamp((age - 420) / 680);
+  const distance = (420 * flight + 340 * slide * (2 - slide)) / 760;
+  const up = clamp((age - 1160) / 640);
+  const arc = arcHeight(flight);
+  const lean = flight * (1 - up * up * (3 - 2 * up));
+  const force = clamp((fall.speed - THROW_SPEED) / 18);
+  const bounce = arcHeight(clamp((age - 420) / 160)) * force;
+  const ground = roadY + 0.83;
   const side = Math.sign((x - from.x) * Math.cos(from.ry) - (z - from.z) * Math.sin(from.ry));
   return {
     x: from.x + (x - from.x) * distance,
     // Avatar roots are at the feet. Lift the hips while the torso lies on its side.
     y:
-      from.y +
-      (y - from.y) * flight +
-      arc * Math.min(1.5, 0.65 + fall.speed * 0.036) +
-      0.26 * lean * lean,
+      ground +
+      (y - ground) * distance +
+      (from.y - ground) * (1 - flight) +
+      arc * (0.24 + 0.16 * force) +
+      0.18 * lean * lean +
+      0.08 * bounce,
     z: from.z + (z - from.z) * distance,
-    rx: 0.72 * arc,
-    ry: from.ry + side * 0.92 * lean,
-    rz: -side * lean * 1.18,
+    rx: (0.5 + 0.4 * force) * arc + 0.2 * bounce,
+    ry: from.ry + side * (0.45 + 0.72 * slide) * lean,
+    rz: -side * (1.36 * lean - 0.14 * bounce),
   };
 }

@@ -4,9 +4,11 @@ This terrain, its height grid and both distant meshes are derived from the [Cope
 
 produced using Copernicus WorldDEM-30 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA; all rights reserved.
 
-# Bromo roads
+# Bromo roads and Ngadas land cover
 
 Roads beyond Jemplang, the crater stairway and landmark positions are derived from [OpenStreetMap](https://www.openstreetmap.org/copyright), © OpenStreetMap contributors, available under the Open Database License (ODbL) 1.0. The game smooths and grades these lines.
+
+The Ngadas land-cover grid is derived from © OpenStreetMap contributors under [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/). The Overpass snapshot of 2026-12-30 is aligned to the in-game village and sampled at 10 m intervals. Individual crop beds are illustrative.
 
 # Bromo horses
 

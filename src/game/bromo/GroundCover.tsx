@@ -10,6 +10,9 @@ import { useShrub } from "../world/BoulevardTrees";
 import { grassGeometry } from "../world/natural-grass-geometry";
 import { elevation, inBromo, nearRoad, plainSand, terrain } from "./model";
 import { atStop } from "./track";
+import { useGame } from "@/state/game-store";
+import { MountainNatureBatch } from "../mountain/MountainNatureBatch";
+import { GARDEN_SIZE, ngadasBeds } from "./ngadas";
 
 const hash = (i: number, j: number, k: number) => {
   const n = Math.sin(i * 127.1 + j * 311.7 + k * 74.7) * 43758.5453;
@@ -169,6 +172,36 @@ function Cover({ name, geometry, map, step, radius, density, size, lift, wide, c
   );
 }
 
+type Shrub = ReturnType<typeof useShrub>;
+function GardenBeds({ x, z, shrub }: { x: number; z: number; shrub: Shrub }) {
+  const rows = useMemo(() => ngadasBeds(x, z), [x, z]);
+  if (!rows.length) return null;
+  return (
+    <MountainNatureBatch
+      name="Ladang Ngadas"
+      items={rows}
+      geometry={shrub.geometry}
+      leafMap={shrub.map}
+      distance={GARDEN_SIZE}
+      wind
+    />
+  );
+}
+
+function NgadasGardens({ shrub }: { shrub: Shrub }) {
+  const x = useGame((s) => Math.floor(s.playerPos[0] / GARDEN_SIZE));
+  const z = useGame((s) => Math.floor(s.playerPos[2] / GARDEN_SIZE));
+  const gardens = [];
+  for (let i = x - 1; i <= x + 1; i++)
+    for (let j = z - 1; j <= z + 1; j++) {
+      const a = i * GARDEN_SIZE,
+        b = j * GARDEN_SIZE;
+      if (a < -7300 && a + GARDEN_SIZE > -9800 && b < 400 && b + GARDEN_SIZE > -1600)
+        gardens.push(<GardenBeds key={i + "/" + j} x={a} z={b} shrub={shrub} />);
+    }
+  return gardens;
+}
+
 const GRASS = ["#8d9c55", "#a0a45c", "#7c8f4b", "#b3ad6b"];
 const BUSH = ["#74864b", "#8a9156", "#667a45"];
 /** Fills the open slopes between the roads and the trees. */
@@ -178,6 +211,7 @@ export function GroundCover() {
   useEffect(() => () => grass.dispose(), [grass]);
   return (
     <>
+      <NgadasGardens shrub={shrub} />
       <Cover
         name="Rumput lereng"
         geometry={grass}

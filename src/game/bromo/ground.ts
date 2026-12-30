@@ -1,4 +1,5 @@
 import * as T from "three";
+import { ngadasLand, SHELF, terraceCell } from "./ngadas.ts";
 import { cemoroFarmland, malangVillage, nearRoad, onPlain, plainSand, terrain } from "./model.ts";
 
 /** Split each asphalt quad at the 10 m grid and its NW–SE diagonals. Every resulting
@@ -67,12 +68,29 @@ function gridTriangles(nx: number, nz: number, stride = 1) {
   return triangles;
 }
 
+// Cut only the cultivated cells. Other parts of the map keep their original index.
+function terraceFaces(x: number, z: number, nx: number, nz: number) {
+  const cells = new Map<number, Float32Array>();
+  let vertices = 0;
+  if (x < -7400 && x + nx * 10 > -9800 && z < 400 && z + nz * 10 > -1600) {
+    for (let j = 0; j < nz; j++)
+      for (let i = 0; i < nx; i++) {
+        const cell = terraceCell(x + i * 10, z + j * 10);
+        if (!cell) continue;
+        cells.set((j * nx + i) * 6, cell);
+        vertices += cell.length / 5;
+      }
+  }
+  return { cells, vertices };
+}
+
 export function ground(x0: number, z0: number, nx: number, nz: number, step: number, extra = 0) {
   const gridSize = (nx + 1) * (nz + 1);
-  const positions = new Float32Array((gridSize + extra) * 3);
+  const farms = step === 10 ? terraceFaces(x0, z0, nx, nz) : null;
+  const positions = new Float32Array((gridSize + extra + (farms?.vertices ?? 0)) * 3);
   const colors = new Float32Array(positions.length);
   const coverage = new Uint8Array(positions.length / 3);
-  const triangles = gridTriangles(nx, nz);
+  let triangles = gridTriangles(nx, nz);
   const green = new T.Color("#5f7340"),
     meadow = new T.Color("#a8a556"),
     sand = new T.Color("#7b736c"),
@@ -82,6 +100,9 @@ export function ground(x0: number, z0: number, nx: number, nz: number, step: num
     straw = new T.Color("#94835a"),
     brush = new T.Color("#4b4d33"),
     soil = new T.Color("#7a5d42"),
+    crop = new T.Color("#3b652e"),
+    sprout = new T.Color("#91ad49"),
+    ink = new T.Color(),
     c = new T.Color();
   for (let j = 0; j <= nz; j++)
     for (let i = 0; i <= nx; i++) {
@@ -127,9 +148,16 @@ export function ground(x0: number, z0: number, nx: number, nz: number, step: num
           .multiplyScalar(1 + 0.12 * rib);
       }
       // Vegetable plots around Cemoro Lawang and the villages below Jemplang.
+      const land = ngadasLand(x, z);
+      if (land === "f") c.lerp(leaf, 0.28);
+      if (land === "w" || land === "s" || land === "r") {
+        c.lerp(green, 0.56)
+          .lerp(brush, 0.25)
+          .multiplyScalar(land === "s" ? 0.86 : 0.52 + variation);
+      } else if (land === "t") c.lerp(soil, 0.62);
       const farm =
         (cemoroFarmland(x, z) && steep < 0.5) ||
-        (z > -1300 && z < 1700 && Math.abs(x + 8500) < 800 && steep < 0.5);
+        (z > 400 && z < 1700 && Math.abs(x + 8500) < 800 && steep < 0.5);
       if (farm) {
         const plot = Math.abs(Math.sin(Math.floor(x / 60) * 12.99 + Math.floor(z / 50) * 78.23));
         c.lerp(plot > 0.66 ? leaf : plot > 0.33 ? soil : meadow, 0.5);
@@ -143,6 +171,58 @@ export function ground(x0: number, z0: number, nx: number, nz: number, step: num
       c.toArray(colors, k * 3);
     }
   const geometry = new T.BufferGeometry<Record<string, T.BufferAttribute>>();
+  if (farms?.vertices) {
+    const beds = new Float32Array(coverage.length * 2);
+    const indices = new Uint32Array(triangles.length - 6 * farms.cells.size + farms.vertices);
+    let index = 0,
+      v = gridSize,
+      prev = 0;
+    for (const [offset, cell] of farms.cells) {
+      indices.set(triangles.subarray(prev, offset), index);
+      index += offset - prev;
+      prev = offset + 6;
+      const base = triangles[offset]!;
+      for (let k = 0; k < cell.length; k += 15) {
+        const level = (cell[k + 4]! + cell[k + 9]! + cell[k + 14]!) / 3;
+        const wall = Math.abs(level - Math.round(level)) > SHELF;
+        const shelf = wall ? Math.floor(level) : Math.round(level);
+        for (let i = k; i < k + 15; i += 5) {
+          const x = cell[i]!,
+            y = cell[i + 1]!,
+            z = cell[i + 2]!;
+          positions[v * 3] = x;
+          positions[v * 3 + 1] = y;
+          positions[v * 3 + 2] = z;
+          indices[index++] = v;
+          const w = cell[i + 3]!;
+          const t = cell[i + 4]! - shelf - (wall ? 0.5 : 0);
+          // Planter coordinates run up the slope, from the outer lip to the next bank.
+          beds[v * 2] = t;
+          beds[v * 2 + 1] = wall ? -w : w;
+          const tone =
+            0.5 + 0.27 * Math.sin(shelf * 1.9 + x * 0.019) + 0.23 * Math.sin(z * 0.036 - x * 0.031);
+          if (wall)
+            c.copy(green)
+              .lerp(soil, 0.12 + 0.62 * tone)
+              .multiplyScalar(1.04 + 1.5 * t);
+          else
+            c.copy(crop)
+              .lerp(sprout, 0.04 + 0.75 * tone)
+              .multiplyScalar(0.78 - 0.27 * t);
+          const u = Math.round((x - positions[base * 3]!) / 10),
+            d = Math.round((z - positions[base * 3 + 2]!) / 10);
+          c.lerp(ink.fromArray(colors, (base + u + d * (nx + 1)) * 3), 1 - w).toArray(
+            colors,
+            v * 3,
+          );
+          v++;
+        }
+      }
+    }
+    indices.set(triangles.subarray(prev), index);
+    triangles = indices;
+    geometry.setAttribute("uv", new T.BufferAttribute(beds, 2));
+  }
   geometry.setAttribute("position", new T.BufferAttribute(positions, 3));
   geometry.setAttribute("color", new T.BufferAttribute(colors, 3));
   geometry.setAttribute("sandCoverage", new T.BufferAttribute(coverage, 1, true));
@@ -151,13 +231,25 @@ export function ground(x0: number, z0: number, nx: number, nz: number, step: num
   return { geometry, positions, triangles };
 }
 
+// Keep the entire cultivated bowl in the detailed mesh when visible from Ngadas.
+// Its outer rim is uncut, so it still meets the far grid every ten metres.
+export function terrainWindow(x: number, z: number) {
+  const gardens = x <= -6900 && z >= -2900 && z <= 1100;
+  return {
+    west: gardens ? -9900 : x - 500,
+    east: gardens ? Math.max(x + 1000, -7400) : x + 1000,
+    north: gardens ? Math.min(z - 500, -1900) : z - 500,
+    south: gardens ? Math.max(z + 1000, 600) : z + 1000,
+  };
+}
+
 /** Both resolutions share the same vertices so climbing past Dingklik on LOW
- * only changes the index. The 3 × 3 detailed tiles fit into a moving opening. */
+ * only changes the index. The detailed tiles fit into a moving opening. */
 export function distantGround() {
   const width = 180,
     depth = 270;
   const gridSize = (width + 1) * (depth + 1);
-  const extra = (4 * 1500) / 10;
+  const extra = (4 * 4000) / 10;
   const { geometry, triangles: full } = ground(-9900, -9900, width, depth, 50, extra);
   const coarse = gridTriangles(width, depth, 2);
   const position = geometry.getAttribute("position");
@@ -173,10 +265,11 @@ export function distantGround() {
     const nx = width / stride,
       nz = depth / stride;
     const triangles = low ? coarse : full;
-    const left = (x + 9900 - 500) / step,
-      right = left + 1500 / step;
-    const top = (z + 9900 - 500) / step,
-      bottom = top + 1500 / step;
+    const { west, east, north, south } = terrainWindow(x, z);
+    const left = (west + 9900) / step,
+      right = (east + 9900) / step;
+    const top = (north + 9900) / step,
+      bottom = (south + 9900) / step;
     if (right <= 0 || left >= nx || bottom <= 0 || top >= nz) return;
     let next = gridSize,
       count = 0,

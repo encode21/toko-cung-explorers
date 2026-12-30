@@ -37,6 +37,7 @@ import { BromoProps } from "./Props";
 import { puff } from "./puff";
 import { Steam } from "./Steam";
 import { PakisTerminal } from "./PakisTerminal";
+import { ngadasLand } from "./ngadas";
 import { Terrain } from "./Terrain";
 import { CemoroRoadside } from "./CemoroRoadside";
 import { GroundCover } from "./GroundCover";
@@ -234,6 +235,28 @@ function Roadside() {
         ry: i,
         color: ["#315743", "#52714d", "#396345"][i % 3]!,
       });
+    }
+    // Follow the mapped woodland and stream margins between the Ngadas plots.
+    for (let i = 0; i < 2600; i++) {
+      const x = -9800 + rng() * 2500,
+        z = -1600 + rng() * 2000;
+      const land = ngadasLand(x, z);
+      if (land === "v" || (land === "s" && i % 4) || (land === "f" && i % 6)) continue;
+      const angle = rng() * Math.PI;
+      for (let j = -3; j <= 3; j++) {
+        const a = x + j * 6 * Math.cos(angle) + rng() * 8;
+        const b = z + j * 6 * Math.sin(angle) + rng() * 8;
+        if (nearRoad(a, b, 30) || ngadasLand(a, b) === "v") continue;
+        const y = elevation(a, b),
+          scale = (land === "f" ? 0.5 : 0.8) + rng() * 1.15;
+        wood.push({ p: [a, y + 1.8 * scale, b], s: [scale, 4.8 * scale, scale], color: "#58463a" });
+        trees.push({
+          p: [a, y, b],
+          s: [scale, scale, scale],
+          ry: a,
+          color: j % 2 ? "#365636" : "#4b693c",
+        });
+      }
     }
     const clearOfTerminal = ({ p: [x, , z] }: OutdoorPart) =>
       x < -8535 || x > -8505 || Math.abs(z - 2260) > 20;

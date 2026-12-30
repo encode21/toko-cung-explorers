@@ -71,6 +71,8 @@ Harga di katalog membuka [Konfirmasi Pembelian](../src/ui/hud/PurchaseConfirmati
 
 **Kemudi motor roda dua.** Saat pelan, setang merespons lebih cepat untuk bermanuver. Saat laju naik, gerakan kecil di sekitar posisi tengah menjadi lebih halus dan radius belok membesar. Ducati tetap lebih lincah pada kecepatan yang sama. Batas rebah Vespa dan PCX 32°, Trail MX 38°, dan Ducati 50°. Ban mulai kehilangan cengkeraman pada 74% batas rebah dan mencapai selip maksimum pada 92%. Lintasan melebar ke luar tikungan sampai motor kembali tegak. Kemiringan melintang jalan tidak memicu selip. Saat mundur atau berhenti, motor tegak. Pengurangan gerakan hanya mematikan animasi rebah.
 
+Pada Trail MX, menahan gas dan setang penuh selama setengah detik dari 50 km/j di jalan datar menghasilkan rebah sekitar 31°. Selip mulai sekitar 28° dan tidak otomatis menjatuhkan motor. Saat benturan melempar pengendara, motor tetap rebah di tempat sampai dinaiki lagi. Pengendara dan penumpang meluncur melambat ke titik aman masing-masing dalam radius 4 m. Jika tidak ada lintasan aman untuk semua penumpang, mereka tetap di jok.
+
 #### Perlengkapan dan kontak trotoar
 
 - Vespa, PCX, Trail MX, dan Ducati mengabaikan permukaan bertanda `sidewalk` saat maju, mundur, dan bergeser. [Trotoar kota dan distrik](../src/game/world/DistrictRoadColliders.tsx) serta [trotoar Jakarta](../src/game/world/JakartaScene.tsx) tidak memicu benturan, biaya kerusakan, atau pengendara jatuh. Objek di atasnya tetap padat. Jangan menandai pembatas bus atau bangunan sebagai trotoar.
@@ -352,6 +354,9 @@ Saat aset atau kursi berubah, jalankan juga `node --import tsx scripts/check-veh
 
 
 ## Riwayat perubahan
+
+- **30 Desember 2026** — [Terasering Ngadas](../src/game/bromo/ngadas.ts) memakai permukaan yang sama untuk gambar, tumbukan dan tinggi kontak roda. Tanah di sekitar aspal tetap mengikuti jalur semula. Periksa `tests/bromo-ground.test.mjs` dan `tests/vehicle-scene-handoff.test.mjs`.
+- **30 Desember 2026** — [Kemudi motor](../src/game/vehicles/model.ts) lebih tanggap saat setang ditahan dan Trail MX lebih cepat rebah. [Gerak jatuh](../src/game/vehicles/bike-fall.ts) mengikuti kerasnya benturan, lalu [motor tetap rebah](../src/game/vehicles/PlayerVehicles.tsx) setelah kursi kosong. Status rebah bersifat visual di sesi yang menyaksikan benturan. Batas laju, pemicu jatuh dan durasi turun tetap. Uji dengan `tests/ride-steering.test.mjs`, `tests/bike-fall.test.mjs` dan `tests/vehicle-scene-handoff.test.mjs`.
 
 - **30 Desember 2026** — Panorama memakai input kemudi, gas dan rem melalui simulasi normal. Gerak kamera mengikuti kendaraan sekitar dan menghormati pengurangan gerak. Pijar lampu depan, belakang dan rem mengikuti geometri lensa dengan satu batch bersama. Uji via `tests/touring.test.mjs`, `tests/vehicle-scene-handoff.test.mjs` dan `node scripts/check-touring-scene.mjs`.
 - **30 Desember 2026** — Jalur touring memakai tinggi jalan di kedua sumbu roda, ruang panggil dan batas bodi motor serta mobil. Cilandak tersambung ke jalur darat dan simpang Pakis memakai dunia fisika yang sama. Identitas, kecepatan, kursi dan kepemilikan tetap. Uji di `tests/touring.test.mjs`, `tests/vehicle-scene-handoff.test.mjs` dan `WorldMobilityTest`.

@@ -10,6 +10,40 @@ import {
   RIDE_TOP_SPEED,
 } from "../src/game/vehicles/model.ts";
 import { MOTORCYCLES } from "../src/game/vehicles/motorcycles.ts";
+import { vehiclePerformance } from "../src/game/vehicles/performance.ts";
+
+test("Trail MX reaches the grip limit in a mountain bend with throttle and steering held", () => {
+  const spec = vehiclePerformance("sport-bike");
+  function ride(kmh, input, hz) {
+    let pose = { x: 0, y: 0, z: 0, yaw: 0, speed: kmh / 3.6 };
+    let steer = 0,
+      lean = 0,
+      slip = 0;
+    for (let i = 0; i < hz / 2; i++) {
+      steer = rideSteering(steer, input, 1 / hz, true, pose.speed);
+      ({ lean, slip } = motorcycleTurn("sport-bike", pose.speed, steer, lean, 1 / hz));
+      pose = advanceRide(
+        pose,
+        { throttle: 1, steer, brake: false, bikeSlip: slip },
+        1 / hz,
+        false,
+        true,
+        spec,
+      );
+    }
+    return { degrees: (lean * 180) / Math.PI, slip, yaw: pose.yaw };
+  }
+  for (const hz of [30, 60, 120]) {
+    assert.equal(ride(25, 1, hz).slip, 0);
+    assert.equal(ride(50, 0.5, hz).slip, 0);
+    const lock = ride(50, 1, hz);
+    const analog = ride(50, 0.9, hz);
+    assert(lock.degrees > 28 && lock.degrees < 38);
+    assert(analog.slip > 0 && analog.slip < lock.slip && lock.slip < 1);
+    assert(analog.yaw < -0.48);
+    assert.equal(ride(50, -1, hz).degrees, -lock.degrees);
+  }
+});
 
 test("deep lean progressively widens a motorcycle turn without adding speed", () => {
   for (const model of Object.keys(MOTORCYCLES)) {

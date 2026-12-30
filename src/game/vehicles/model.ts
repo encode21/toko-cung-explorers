@@ -215,7 +215,8 @@ export function rideSeatPose(
         : visual,
   );
   const fall = bikeFall(v, now);
-  if (occupant && fall?.exits[occupant.seat]) return thrownRider(fall, occupant.seat, target, now);
+  if (occupant && fall?.exits[occupant.seat])
+    return thrownRider(fall, occupant.seat, target, now, p.y);
   const t = occupant?.transition;
   if (!t || t.phase === "seated") return target;
   if (bikeModel(v.model)) {
@@ -259,16 +260,17 @@ export function rideSteering(current: number, input: number, dt: number, bike: b
   // Quick manoeuvres at walking pace, finer corrections around centre at speed.
   const fast = bike ? speed ** 2 / (speed ** 2 + 12 ** 2) : 0;
   const response = bike ? 0.86 - 0.4 * fast : 0.72;
-  const target = stick * (response + (1 - response) * stick * stick);
+  const outer = bike ? ease(0.15, 1, Math.abs(stick)) : stick * stick;
+  const target = stick * (response + (1 - response) * outer);
   const unwind = target * current < 0 || Math.abs(target) < Math.abs(current);
-  const rate = bike ? (unwind ? 16 : 10 - 4 * fast) : unwind ? 13 : 6;
+  const rate = bike ? (unwind ? 24 : 12 - 6.5 * fast) : unwind ? 13 : 6;
   return current + (target - current) * (1 - Math.exp(-rate * dt));
 }
 
 /** Full lock stays useful for parking, but the same input describes a wider arc at speed. */
 export function rideCurvature(steer: number, speed: number, bike: boolean, sport = false) {
   const radius = bike
-    ? 3.6 + (sport ? 0.025 : 0.033) * speed * speed
+    ? 3.6 + (sport ? 0.022 : 0.027) * speed * speed
     : 5.1 + (sport ? 0.015 : 0.021) * speed * speed;
   return Math.max(-1, Math.min(1, steer)) / radius;
 }
@@ -284,9 +286,11 @@ export function motorcycleTurn(
   if (speed <= 0) return { lean: 0, slip: 0 };
   const racing = model === "cung-eclipse";
   const limit = ((racing ? 50 : model === "sport-bike" ? 38 : 32) * Math.PI) / 180;
-  const full = limit * (speed ** 2 / (speed ** 2 + (racing ? 144 : 81)));
+  // Speed in m/s at half lean. The Trail reaches deep lean on slower mountain bends.
+  const halfSpeed = racing ? 12 : model === "sport-bike" ? 6 : 9;
+  const full = limit * (speed ** 2 / (speed ** 2 + halfSpeed ** 2));
   const target = Math.atan(steer * Math.tan(full));
-  const lean = previous + (target - previous) * (1 - Math.exp(-10 * dt));
+  const lean = previous + (target - previous) * (1 - Math.exp(-13 * dt));
   // Only the last part of the lean range breaks traction. Unwinding restores it smoothly.
   const slip = Math.sign(lean) * ease(0.74, 0.92, Math.abs(lean) / limit);
   return { lean, slip };

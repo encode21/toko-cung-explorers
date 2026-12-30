@@ -2,6 +2,17 @@
 
 ## 30 Desember 2026
 
+### Tikungan dan terasering Ngadas
+
+- Game-New: Di sebagian lereng Ngadas kini ada petak sayur bertingkat di antara padang rumput dan rumpun cemara.
+- Game-Fix: Undakan ladang Ngadas mengikuti lekuk bukit dan tetap terlihat dari seberang lembah.
+- Game-Fix: Setang motor lebih responsif dan Trail MX lebih mudah rebah saat menikung.
+- Game-Fix: Saat terlempar karena benturan, pengendara dan penumpang meluncur lalu bangun, sementara motor tetap rebah.
+
+Di jalan menuju Jemplang, coba tahan setang saat menikung dengan Trail MX di sekitar 50 km/jam. Kalau ban mulai selip, kurangi belokan agar motor kembali stabil.
+
+Kalau motor terjatuh, dekati lalu naik lagi untuk menegakkannya.
+
 ### Panorama kebun teh
 
 - Game-New: Tekan Rekam panorama untuk merekam rombongan sambil kendaraan mengikuti jalan selama 12 detik.

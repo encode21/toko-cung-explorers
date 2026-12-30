@@ -27,7 +27,7 @@ const crash = {
   revision: 2,
   speed: 15,
   at: 10000,
-  exits: bikeLandings(pose, true, () => 5.83),
+  exits: bikeLandings(pose, true, () => 5.83, 15),
 };
 
 test("riders separate in the air, slide, get up and finish at their server exits", (t) => {
@@ -48,10 +48,14 @@ test("riders separate in the air, slide, get up and finish at their server exits
     const anim = (age) => rideAnimation(exiting, id, crash.at + age);
     const start = pos(0);
     assert.equal(anim(250), "Hit");
-    assert.ok(pos(360).y > start.y + 0.8);
+    assert.ok(pos(150).y > start.y && pos(150).y < start.y + 0.35);
+    assert.ok(pos(420).y < start.y);
     assert.equal(anim(810), "Fall");
     assert.ok(Math.abs(pos(810).rz) > 1);
-    assert.ok(pos(780).x < pos(1130).x);
+    const early = pos(720).x - pos(420).x;
+    const late = pos(1020).x - pos(720).x;
+    assert.ok(early > late && late > 0);
+    assert.equal(pos(1100).x, pos(1340).x);
     assert.equal(anim(1340), "GetUp");
     assert.equal(anim(1800), "Idle");
     const end = pos(1810);
@@ -61,9 +65,21 @@ test("riders separate in the air, slide, get up and finish at their server exits
     assert.equal(Math.abs(end.rz), 0);
   }
   assert.ok(fallenBikeRoll(960) > 1.3);
-  assert.equal(fallenBikeRoll(2000), 0);
+  assert.equal(fallenBikeRoll(2000), fallenBikeRoll(960));
+  assert.equal(fallenBikeRoll(0, -0.4), -0.4);
+  assert.equal(fallenBikeRoll(2000, -0.4), -fallenBikeRoll(960));
   assert.equal(bikeFall({ ...bike, revision: 4 }, 11900), undefined);
   assert.equal(rideAnimation(bike, "driver", 12000), "RideBike");
+});
+
+test("stronger hits leave a longer slide within the server's exit radius", () => {
+  const distance = (speed) => {
+    const [x, , z] = bikeLandings(pose, true, () => pose.y + 0.83, speed)[0];
+    return Math.hypot(x - pose.x, z - pose.z);
+  };
+  assert.ok(distance(7) < distance(15));
+  assert.ok(distance(15) < distance(30));
+  assert.ok(distance(70) <= 4);
 });
 
 test("a stale or forged broadcast cannot throw a new rider or affect cars", () => {

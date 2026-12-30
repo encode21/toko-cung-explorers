@@ -77,6 +77,7 @@ import {
   rideSteering,
   rideTireSlip,
   seatedDriver,
+  transitionProgress,
   vehicleTransitioning,
   type RidePose,
   type RideVehicle,
@@ -223,6 +224,7 @@ function ParkedVehicle({
   const offStreet = useRef(false);
   const steering = useRef(0);
   const lean = useRef(0);
+  const fallenFrom = useRef<number | undefined>(undefined);
   const remoteBrake = useRef(0);
   const gearbox = useRef<RideGearbox | undefined>(undefined);
   const remoteGas = useRef(0);
@@ -289,6 +291,8 @@ function ParkedVehicle({
     setRideSolid(rb, visible && service?.id !== v.id);
     if (visual.current) visual.current.visible = visible;
     if (revision.current !== v.revision) {
+      if (!v.occupants.length && Math.hypot(v.pose.x - p.x, v.pose.z - p.z) > 4)
+        fallenFrom.current = undefined;
       // Door transitions use the same frozen server anchor for every occupant.
       if (!v.occupants.length || vehicleTransitioning(v)) Object.assign(p, v.pose);
       revision.current = v.revision;
@@ -315,7 +319,7 @@ function ParkedVehicle({
       useVehicleInput.setState({ submerged: "sinking", boundaryWarning: false });
     }
     const engineOn = vehicleEngineOn(v) && !plunge.current;
-    const fall = bike ? bikeFall(v, mobilityNow()) : undefined;
+    let fall = bike ? bikeFall(v, mobilityNow()) : undefined;
     const previousYaw = p.yaw;
     const previousSpeed = p.speed;
     const startX = p.x,
@@ -781,9 +785,9 @@ function ParkedVehicle({
           const passenger =
             v.occupants.some((s) => s.status === "active" && s.seat === 1) ||
             useOjek.getState().picked !== null;
-          const exits = bikeLandings(p, passenger, (x, z) => {
+          const clearLanding = (x: number, z: number) => {
             const floor = exitFloor(p, x, z);
-            if (floor === null || tooDeep(x, z)) return null;
+            if (floor === null || Math.abs(floor + 0.83 - p.y) > 2 || tooDeep(x, z)) return null;
             const d = Math.hypot(x - p.x, z - p.z);
             const obstacle = world.castShape(
               { x: p.x, y: p.y + 0.93, z: p.z },
@@ -807,8 +811,12 @@ function ParkedVehicle({
               },
             );
             return obstacle ? null : floor + 0.83;
-          });
-          if (exits) startBikeFall(v, p, ejectSpeed, exits);
+          };
+          const exits = bikeLandings(p, passenger, clearLanding, ejectSpeed);
+          if (exits) {
+            startBikeFall(v, p, ejectSpeed, exits);
+            fall = bikeFall(v, mobilityNow());
+          }
         }
         // A real impact may have shortened the step or deflected it sideways.
         if (explorer) {
@@ -1013,11 +1021,23 @@ function ParkedVehicle({
             2,
           ))
         : 0;
-    const roll = fall ? fallenBikeRoll(age) : bank;
+    // Seat release ends the rider animation. The empty bike stays down until remount.
+    if (fall) fallenFrom.current ??= lean.current;
+    let tip = 0;
+    if (fallenFrom.current !== undefined) {
+      const rider = v.occupants.find((s) => s.seat === 0);
+      if (fall) tip = fallenBikeRoll(age, fallenFrom.current);
+      else if (!rider || rider.transition?.phase === "exiting") {
+        tip = fallenBikeRoll(Infinity, fallenFrom.current);
+      } else if (rider.transition?.phase === "entering") {
+        const lift = Math.min(1, transitionProgress(rider, mobilityNow()) / 0.22);
+        tip = fallenBikeRoll(Infinity, fallenFrom.current) * (1 - lift);
+      } else fallenFrom.current = undefined;
+    }
     // The rear wheel kicks up around the front contact patch before the bike flops over.
     const kick =
       fall && age < 520 ? Math.sin((Math.PI * age) / 520) * Math.min(0.43, fall.speed * 0.021) : 0;
-    const lift = Math.sin(roll - bank) * 0.27 + Math.sin(kick) * wheelbase * 0.5;
+    const lift = 0.26 * (Math.abs(tip) / 1.41) ** 4 + Math.sin(kick) * wheelbase * 0.5;
     visual.current?.position.set(p.x, p.y + lift, p.z);
     renderedVehicles.set(v.id, { ...p });
     const maxCurve = rideCurvature(1, p.speed, bike, spec.sportHandling);
@@ -1057,8 +1077,8 @@ function ParkedVehicle({
       : undefined;
     const pitch = roadAngle + (leaning?.pitch ?? 0);
     // The shell and both seats share the bank. A crash rotates the whole bike instead.
-    const shellRoll = explorer === "cung-raptor" || (bike && !fall);
-    visual.current?.rotation.set(pitch + kick, p.yaw, shellRoll ? 0 : roll, "YXZ");
+    const roll = bike ? tip : explorer === "cung-raptor" ? 0 : bank;
+    visual.current?.rotation.set(pitch + kick, p.yaw, roll, "YXZ");
     renderedVehicleMotion.set(v.id, {
       gearbox: gearbox.current,
       ...(leaning ?? rideVisual(p, clock.elapsedTime, bike, steer, reduced)),

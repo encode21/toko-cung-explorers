@@ -1,10 +1,14 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
-import { distantGround, ground, paveRoad } from "../src/game/bromo/ground.ts";
-import { setHeightData, terrain } from "../src/game/bromo/model.ts";
+import { distantGround, ground, terrainWindow, paveRoad } from "../src/game/bromo/ground.ts";
+import { ngadasBeds, ngadasLand } from "../src/game/bromo/ngadas.ts";
+import { nearRoad, setHeightData, terrain } from "../src/game/bromo/model.ts";
 
-setHeightData(readFileSync(new URL("../public/assets/bromo/height.bin", import.meta.url)).buffer);
+const heightData = readFileSync(
+  new URL("../public/assets/bromo/height.bin", import.meta.url),
+).buffer;
+setHeightData(heightData);
 
 test("the asphalt beside Malang arrivals follows the walking and tyre surface across the slope", () => {
   const verts = [-8509, 0, 2256, -8492, 0, 2256, -8509, 0, 2265, -8492, 0, 2265];
@@ -30,6 +34,66 @@ test("the asphalt beside Malang arrivals follows the walking and tyre surface ac
   }
 });
 
+test("Ngadas fields continue on the distant hills and leave the road and sand plain clear", () => {
+  assert.equal(ngadasLand(-8870, -810), "v");
+  assert.equal(ngadasLand(-8750, -1010), "f");
+  assert.equal(ngadasLand(-9380, -900), "w");
+  assert.equal(ngadasLand(-8630, -1130), "r");
+  assert.equal(ngadasLand(-8240, -1250), "t");
+  const raw = new Uint16Array(heightData);
+  let planted = 0;
+  for (let x = -8900; x <= -8400; x += 10)
+    for (let z = -900; z <= -400; z += 10) {
+      const original = raw[((z + 9900) / 10) * 901 + (x + 9900) / 10] / 50;
+      const delta = Math.abs(terrain(x, z) - original);
+      if (nearRoad(x, z, 18) || ngadasLand(x, z) !== "f") assert(delta < 0.001);
+      if (delta > 0.02) planted++;
+    }
+  assert(planted > 700 && planted < 1500);
+  assert.equal(terrain(-5400, -5400), raw[450 * 901 + 450] / 50);
+});
+
+test("Ngadas shelves and earth banks are cut into the visible and walkable surface", () => {
+  const { geometry, positions, triangles } = ground(-8400, -900, 50, 50, 10);
+  assert.equal(geometry.index.array, triangles);
+  assert.equal(geometry.getAttribute("position").array, positions);
+  const normal = geometry.getAttribute("normal");
+  let shelves = 0,
+    banks = 0,
+    area = 0;
+  for (let k = 0; k < triangles.length; k += 3) {
+    const a = triangles[k] * 3,
+      b = triangles[k + 1] * 3,
+      c = triangles[k + 2] * 3;
+    const center = (axis) => (positions[a + axis] + positions[b + axis] + positions[c + axis]) / 3;
+    const twice =
+      (positions[b + 2] - positions[a + 2]) * (positions[c] - positions[a]) -
+      (positions[b] - positions[a]) * (positions[c + 2] - positions[a + 2]);
+    assert(twice > 0);
+    area += twice / 2;
+    assert(Math.abs(terrain(center(0), center(2)) - center(1)) < 0.001);
+    if (triangles[k] < 51 * 51) continue;
+    const up = normal.getY(triangles[k]);
+    if (up > 0.995) shelves++;
+    if (up < 0.78) banks++;
+  }
+  assert(Math.abs(area - 500 * 500) < 0.001);
+  assert(shelves > 1000 && banks > 1000);
+  geometry.dispose();
+});
+
+test("Ngadas crops stand on the planting shelves and clear of the road", () => {
+  const rows = ngadasBeds(-8880, -960);
+  assert(rows.length > 100);
+  for (const {
+    p: [x, y, z],
+  } of rows) {
+    assert.equal(ngadasLand(x, z), "f");
+    assert(!nearRoad(x, z, 15));
+    assert(Math.abs(y + 0.07 - terrain(x, z)) < 0.001);
+  }
+});
+
 test("the far grid reuses its buffers and meets the 10 m tiles across Bromo", () => {
   const { geometry, focus } = distantGround();
   const position = geometry.getAttribute("position");
@@ -38,6 +102,8 @@ test("the far grid reuses its buffers and meets the 10 m tiles across Bromo", ()
   for (const [x, z, low] of [
     [-8900, -900, false],
     [-8900, -1900, true],
+    [-6900, 1100, true],
+    [-6900, -2900, false],
     [-7400, -8400, true],
     [-7400, -8900, false],
     [-9900, -9900, false],
@@ -47,10 +113,12 @@ test("the far grid reuses its buffers and meets the 10 m tiles across Bromo", ()
     focus(x, z, low);
     assert.equal(geometry.index, index);
     assert.equal(geometry.getAttribute("position"), position);
-    const left = Math.max(-9900, x - 500),
-      right = Math.min(-900, x + 1000);
-    const top = Math.max(-9900, z - 500),
-      bottom = Math.min(3600, z + 1000);
+    const { west, east, north, south } = terrainWindow(x, z);
+    if (x === -8900) assert(west <= -9800 && east >= -7400 && north <= -1600 && south >= 400);
+    const left = Math.max(-9900, west),
+      right = Math.min(-900, east);
+    const top = Math.max(-9900, north),
+      bottom = Math.min(3600, south);
     const rim = new Set();
     let area = 0;
     for (let i = 0; i < geometry.drawRange.count; i += 3) {

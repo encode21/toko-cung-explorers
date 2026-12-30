@@ -1307,6 +1307,44 @@ test("a bike hitting a wall throws the driver and any pillion onto clear ground 
   }
 });
 
+test("an empty crashed bike stays on its side until someone mounts it", (t) => {
+  const s = setup(null);
+  const v = driver({ ...city, speed: 0 }, "sport-bike");
+  const scene = s.mount(v);
+  t.after(() => {
+    scene.unmount();
+    bikeCrash.bikeFalls.delete(v.id);
+  });
+  let roll;
+  scene.tree.props.children[1].props.ref.current.rotation.set = (x, y, z) => {
+    roll = z;
+  };
+  bikeCrash.bikeFalls.set(v.id, {
+    id: v.id,
+    revision: v.revision,
+    driver: "me",
+    at: 0,
+    speed: 15,
+    exits: bikeCrash.bikeLandings(v.pose, false, () => 0.83, 15),
+  });
+  scene.frame();
+  assert(roll > 1.3);
+  v.occupants = [];
+  v.revision += 2;
+  scene.frame();
+  assert(!bikeCrash.bikeFalls.has(v.id));
+  assert(roll > 1.3);
+  const seat = { seat: 0, connectionId: "me", status: "active" };
+  v.occupants = [{ ...seat, transition: { phase: "entering", startedAt: 800, durationMs: 2000 } }];
+  v.revision++;
+  scene.frame();
+  assert(roll > 0 && roll < 1.3);
+  v.occupants = [seat];
+  v.revision++;
+  scene.frame();
+  assert.equal(roll, 0);
+});
+
 test("the mounted driver's physics and gearbox follow the model and factory trim", () => {
   for (const [kind, stockColor, expectedShifts] of [
     ["cung-velocity", undefined, [2, 3, 4, 5, 6, 7]],

@@ -107,13 +107,13 @@ function Passenger({ order }: { order: OjekOrder }) {
         npcSeats.delete(entering.current.vehicleId);
       entering.current = null;
     }
-    if (aboard && seat && v) {
+    if (aboard && seat && v && pose) {
       const now = mobilityNow();
       const fall = bikeFall(v, now);
       if (fall?.exits[1]) {
         if (!landed.current) useOjek.setState({ passengerDownUntil: Date.now() + 2000 });
         if (speech.current) speech.current.visible = false;
-        const rider = thrownRider(fall, 1, seat, now);
+        const rider = thrownRider(fall, 1, seat, now, pose.y);
         landed.current = fall.exits[1];
         g.position.set(rider.x, rider.y - 0.83, rider.z);
         g.rotation.set(rider.rx, rider.ry, rider.rz, "YXZ");

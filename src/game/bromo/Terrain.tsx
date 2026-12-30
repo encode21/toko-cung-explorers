@@ -6,7 +6,7 @@ import * as T from "three";
 import { useGame } from "@/state/game-store";
 import { mountainTexture } from "../mountain/MountainTextures";
 import { elevation, pavedFrom, post, routes, type Point } from "./model";
-import { distantGround, ground, paveRoad } from "./ground";
+import { distantGround, ground, paveRoad, terrainWindow } from "./ground";
 import { volcanicAsh } from "./crater-relief";
 import { sandMoisture, shadeRoad, shadeSand, shadeTrack } from "./sand-material";
 import { currentWeather } from "../weather/store";
@@ -16,10 +16,11 @@ import { spot, stops, type StopName } from "./track";
 import { useRenderBudget, selectBudgetLow } from "../engine/AdaptiveQuality";
 import { FAST_TABLET, LOW_QUALITY } from "../engine/quality";
 
-function Tile({ x, z }: { x: number; z: number }) {
+function Tile({ x, z, near }: { x: number; z: number; near: boolean }) {
   const tile = useMemo(() => ground(x, z, 50, 50, 10), [x, z]);
   const forest = mountainTexture("ground"),
     rock = mountainTexture("rock");
+  const farms = tile.geometry.hasAttribute("uv");
   const byCrater = Math.hypot(x + 5660, z + 5680) < 870;
   const material = useMemo(() => {
     const mat = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.98 });
@@ -29,6 +30,37 @@ function Tile({ x, z }: { x: number; z: number }) {
       shader.uniforms["earthReady"] = forest.ready;
       shader.uniforms["stoneReady"] = rock.ready;
       shadeSand(shader, true);
+      if (farms) {
+        shader.vertexShader =
+          "varying vec2 bed;\n" +
+          shader.vertexShader.replace(
+            "#include <begin_vertex>",
+            "#include <begin_vertex>\n bed=uv;",
+          );
+        shader.fragmentShader =
+          "varying vec2 bed;\n" +
+          shader.fragmentShader.replace(
+            "#include <roughnessmap_fragment>",
+            `#include <roughnessmap_fragment>
+          if(abs(bed.y)>.01){
+            float grain=texture2D(hollows,worldPoint.xz*.013).r-.5;
+            float moisture=texture2D(hollows,worldPoint.xz*.00048).r-.5;
+            float weight=abs(bed.y);
+            diffuseColor.rgb*=1.+weight*(.19*grain+.33*moisture);
+            if(bed.y>0.) {
+              float row=bed.x/.23+.07*grain;
+              float furrow=1.-smoothstep(.16,.48,fwidth(row));
+              float ridge=cos(6.283*row);
+              diffuseColor.rgb*=1.+weight*(.21*ridge*furrow-.07);
+              float path=smoothstep(.26,.34,bed.x+.04*grain);
+              diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.136,.09,.042),weight*path*.76);
+            }else{
+              float grass=smoothstep(.04,.15,bed.x+grain*.13);
+              diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.066,.123,.024),weight*grass*.59);
+            }
+          }`,
+          );
+      }
       shader.fragmentShader =
         "uniform sampler2D earth,stone; uniform float earthReady,stoneReady;\n" +
         shader.fragmentShader.replace(
@@ -49,11 +81,13 @@ function Tile({ x, z }: { x: number; z: number }) {
         diffuseColor.rgb *= 1.+.1*sin(ridge)*mineral*level*(1.-smoothstep(.5,1.7,fwidth(ridge)));`,
         );
     };
-    mat.customProgramCacheKey = () => (byCrater ? "bromo-crater" : "bromo-terrain");
+    mat.customProgramCacheKey = () =>
+      byCrater ? "bromo-crater" : farms ? "bromo-beds" : "bromo-terrain";
     return mat;
-  }, [forest, rock, byCrater]);
+  }, [forest, rock, byCrater, farms]);
   useEffect(() => () => tile.geometry.dispose(), [tile]);
   useEffect(() => () => material.dispose(), [material]);
+  if (!near) return <mesh geometry={tile.geometry} material={material} receiveShadow />;
   return (
     <RigidBody type="fixed" colliders={false} userData={{ rampDeck: true, mountainTrail: true }}>
       <mesh geometry={tile.geometry} material={material} receiveShadow />
@@ -351,10 +385,18 @@ export function Terrain() {
   // on mobile using the same 500 m cells as the terrain. Keep the full skyline.
 
   const tiles = [];
-  for (let i = x - 500; i <= x + 500; i += 500)
-    for (let j = z - 500; j <= z + 500; j += 500) {
+  const { west, east, north, south } = terrainWindow(x, z);
+  for (let i = west; i < east; i += 500)
+    for (let j = north; j < south; j += 500) {
       if (i >= -9900 && i < -900 && j >= -9900 && j < 3600)
-        tiles.push(<Tile key={i + "/" + j} x={i} z={j} />);
+        tiles.push(
+          <Tile
+            key={i + "/" + j}
+            x={i}
+            z={j}
+            near={Math.abs(i - x) <= 500 && Math.abs(j - z) <= 500}
+          />,
+        );
     }
   return (
     <>
