@@ -2,9 +2,7 @@
 import { useFrame, useThree } from "@react-three/fiber";
 import { Suspense, useMemo, useRef } from "react";
 import { AdditiveBlending, Group, MathUtils, type Points } from "three";
-import { avatarFromSeed } from "@/identity/avatar";
-import { useProfile } from "@/identity/profile-store";
-import { useNet } from "@/net/net-store";
+import { useArenaAvatar } from "./use-arena-avatar";
 import { Gunner } from "./Gunner";
 import { heroX } from "./hero-preview";
 import { ElementalDisplay } from "./DungeonOutfit";
@@ -70,12 +68,7 @@ function Member({
   const hunt = useArena((s) => s.huntPreview);
   const root = useRef<Group>(null);
   const age = useRef(0);
-  const own = useProfile((s) => s.appearanceDraft ?? s.profile?.avatar);
-  const other = useNet((s) => s.roster.find((v) => v.id === player.connection)?.avatar);
-  const avatar = useMemo(
-    () => (mine ? own : other) ?? avatarFromSeed(player.id),
-    [mine, own, other, player.id],
-  );
+  const { avatar, avatarModel } = useArenaAvatar(mine, player);
   const size = useThree((s) => s.size);
   const panel = useArena((s) => s.heroPanel);
   // Keep the party in the remaining stage when inspecting skills or mission settings.
@@ -117,11 +110,17 @@ function Member({
   return (
     <group ref={root} scale={scale}>
       {gun ? (
-        <Gunner avatar={avatar} kit={player.kit} outfit={player.outfit ?? 0} />
+        <Gunner
+          avatar={avatar}
+          avatarModel={avatarModel}
+          kit={player.kit}
+          outfit={player.outfit ?? 0}
+        />
       ) : (
         <ElementalDisplay
           still={still || !heroes}
           avatar={avatar}
+          avatarModel={avatarModel}
           kit={player.kit}
           dungeon={hunt}
           outfit={player.outfit ?? 0}

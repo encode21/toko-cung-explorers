@@ -56,6 +56,7 @@ export const ElementalWeapons = memo(function ElementalWeapons({
   offhand,
   scale = 1,
   preview = false,
+  nativeHands = false,
 }: {
   kit: number;
   role: string | null;
@@ -63,6 +64,7 @@ export const ElementalWeapons = memo(function ElementalWeapons({
   offhand: RefObject<Group | null>;
   scale?: number;
   preview?: boolean;
+  nativeHands?: boolean;
 }) {
   const dual = role === "Assassin";
   const paired = dual || role === "Tanker";
@@ -70,7 +72,7 @@ export const ElementalWeapons = memo(function ElementalWeapons({
     <>
       <group ref={main} scale={scale}>
         {dual ? <Dagger /> : <ElementalWeapon kit={kit} role={role} />}
-        {role && (
+        {role && !nativeHands && (
           <Suspense fallback={<LoadingAsset />}>
             <WeaponGrip />
             {!paired &&
@@ -87,7 +89,7 @@ export const ElementalWeapons = memo(function ElementalWeapons({
       {paired && (
         <group ref={offhand} scale={dual ? [-scale, scale, scale] : scale}>
           <Suspense fallback={<LoadingAsset />}>
-            <WeaponGrip />
+            {!nativeHands && <WeaponGrip />}
             {dual ? <Dagger /> : <Forged name="shield-frost" />}
           </Suspense>
         </group>

@@ -74,7 +74,7 @@ import { alignRemoteHorse } from "@/game/bromo/horse";
 import { inMandalika } from "../mandalika/model";
 import { inBromo } from "@/game/bromo/model";
 import * as THREE from "three";
-import { useNet, type RemoteState } from "@/net/net-store";
+import { useNet, type RemoteState, type RosterEntry } from "@/net/net-store";
 import {
   getLocalNetAnim,
   getLocalRod,
@@ -145,6 +145,7 @@ function RemoteAvatar({
   role,
   adventureBadge,
   avatar,
+  avatarModel,
   character,
   register,
   riderFrame,
@@ -155,6 +156,7 @@ function RemoteAvatar({
   role?: string | undefined;
   adventureBadge?: string | null | undefined;
   avatar?: AvatarConfig | undefined;
+  avatarModel: RosterEntry["avatarModel"];
   character?: string | null | undefined;
   register: (id: string, g: THREE.Group | null) => void;
   riderFrame: { current: number };
@@ -226,6 +228,14 @@ function RemoteAvatar({
     if (horse !== mounted) setMounted(horse);
     if (horse && mount.current && ref.current) alignRemoteHorse(mount.current, ref.current);
   });
+  const playerRig = {
+    playerAvatar: true,
+    remoteGroup: ref,
+    avatar: appearance,
+    localTrial: avatarModel ?? null,
+    character,
+    dancePlayerId: id,
+  };
   const roleDef = roleById(role);
   const carried = useMobility((s) =>
     s.carries.some((p) => p.status === "active" && p.passenger === id),
@@ -263,15 +273,7 @@ function RemoteAvatar({
         <group name="CharacterVisual">
           {ski !== null ? (
             <JetSkiMount index={ski}>
-              <BaseAvatarV2
-                playerAvatar
-                remoteGroup={ref}
-                avatar={appearance}
-                character={character}
-                animation="RideBike"
-                sportPose={sitOnJetSki}
-                dancePlayerId={id}
-              />
+              <BaseAvatarV2 {...playerRig} animation="RideBike" sportPose={sitOnJetSki} />
             </JetSkiMount>
           ) : petMount ? (
             <PetMount
@@ -282,45 +284,30 @@ function RemoteAvatar({
               labels={mountLabels}
             >
               <BaseAvatarV2
-                playerAvatar
-                remoteGroup={ref}
-                avatar={appearance}
-                character={character}
+                {...playerRig}
+                petLook={petMount}
                 contactShadow={false}
                 animation={heldByGorilla ? "Idle" : "RideBike"}
                 {...(heldByGorilla ? {} : { sportPose: sitOnHorse })}
-                dancePlayerId={id}
               />
             </PetMount>
           ) : mounted ? (
             <Suspense fallback={null}>
               <group ref={mount}>
                 <Horse>
-                  <BaseAvatarV2
-                    playerAvatar
-                    remoteGroup={ref}
-                    avatar={appearance}
-                    character={character}
-                    animation="RideBike"
-                    sportPose={sitOnHorse}
-                    dancePlayerId={id}
-                  />
+                  <BaseAvatarV2 {...playerRig} animation="RideBike" sportPose={sitOnHorse} />
                 </Horse>
               </group>
             </Suspense>
           ) : !vehicleId || rigReady ? (
             <BaseAvatarV2
-              playerAvatar
-              remoteGroup={ref}
-              avatar={appearance}
+              {...playerRig}
               mountainOutfit={outfit}
               kalderaId={!vehicleId ? id : undefined}
-              character={character}
               speed={gait}
               animation={poseAnim}
               holdingFish={() => !!remoteStates.get(id)?.trophy}
               selfieCamera={selfie}
-              dancePlayerId={id}
               groundToWorld
             />
           ) : null}
@@ -720,6 +707,7 @@ export function RemotePlayers() {
             role={p.role}
             adventureBadge={p.adventureBadge}
             avatar={p.avatar}
+            avatarModel={p.avatarModel}
             character={p.character}
             register={register}
             riderFrame={riderFrame}

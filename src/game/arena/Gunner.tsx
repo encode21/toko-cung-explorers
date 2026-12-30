@@ -11,6 +11,7 @@ import { toss } from "../../../relay/arena-world.mjs";
 import { braceArm, swordHand as triggerHand, shieldHand as supportHand } from "./two-hands";
 import { Gun, Shell } from "./Weapons";
 import { handSwing, overhand, reloadPose } from "./gun-motion";
+import type { ArenaModel } from "./use-arena-avatar";
 import { type Fighter } from "./store";
 
 // Same order as the relay's outfit list and the sockets exported by cawang.py.
@@ -67,6 +68,18 @@ type Stance = {
   follow: number;
   swing: number;
 };
+// Thigh and shin angles in radians, measured at the leading heel and trailing toe.
+const stances = {
+  aether: {
+    crouch: { Left: [-1.68, 1.68], Right: [-0.16, 1.96] },
+    slide: { Left: [-1.31, 0.43], Right: [-1.71, 1.97] },
+  },
+  explorer: {
+    crouch: { Left: [-1.5, 1.55], Right: [-0.1, 1.75] },
+    slide: { Left: [-1.76, 0.75], Right: [-1.98, 2.32] },
+  },
+} as const;
+
 function gunPose(
   scene: Object3D,
   body: Group,
@@ -75,23 +88,17 @@ function gunPose(
   p: Fighter | undefined,
   { crouch, aim, pitch, load, ready, kick, gripAt, supportAt, angle, follow, swing }: Stance,
 ) {
+  const aether = scene.name === "AetherCombat";
   const slide = MathUtils.smoothstep(crouch, 0, 1);
   if (slide > 0) {
-    for (const side of ["Left", "Right"]) {
+    const legs = stances[aether ? "aether" : "explorer"][p?.slide ? "slide" : "crouch"];
+    for (const side of ["Left", "Right"] as const) {
       const hip = scene.getObjectByName(side + "Leg"),
         knee = scene.getObjectByName(side + "Knee");
       if (!hip || !knee) continue;
-      // Both legs reach forward in a slide. A crouch rests on the right knee.
-      const front = side === "Left";
-      const [thigh, shin] = p?.slide
-        ? front
-          ? [-1.76, 0.75]
-          : [-1.98, 2.32]
-        : front
-          ? [-1.5, 1.55]
-          : [-0.1, 1.75];
-      hip.rotation.x = MathUtils.lerp(hip.rotation.x, thigh!, slide);
-      knee.rotation.x = MathUtils.lerp(knee.rotation.x, shin!, slide);
+      const [thigh, shin] = legs[side];
+      hip.rotation.x = MathUtils.lerp(hip.rotation.x, thigh, slide);
+      knee.rotation.x = MathUtils.lerp(knee.rotation.x, shin, slide);
     }
   }
   const right = scene.getObjectByName(triggerHand + "Arm"),
@@ -140,7 +147,7 @@ function gunPose(
   body.worldToLocal(right.getWorldPosition(target));
   target.x = pistol ? -0.022 : -0.115 + 0.07 * ready;
   target.y += -0.16 + 0.05 * aim + 0.01 * load - 0.067 * Math.sin(pitch);
-  target.z += weight - 0.04 * kick;
+  target.z += weight + (aether ? 0.083 : 0) - 0.04 * kick;
   // Slide the support hand back as the barrel turns away from the chest.
   const front = pistol
     ? -0.03
@@ -157,9 +164,14 @@ function gunPose(
     )
     .sub(zero.set(0, -0.068, 0.016))
     .applyQuaternion(held.quaternion);
-  // Bring the weapon to the support shoulder, keeping a little bend in the 35 cm arm.
+  // Limit the reach of the supporting arm while keeping both palms on the weapon.
   body.worldToLocal(left.getWorldPosition(shoulder));
-  target.add(supportOffset).sub(shoulder).clampLength(0, 0.32).add(shoulder).sub(supportOffset);
+  target
+    .add(supportOffset)
+    .sub(shoulder)
+    .clampLength(0, aether ? 0.45 : 0.32)
+    .add(shoulder)
+    .sub(supportOffset);
   braceArm(scene, triggerHand, body, gripAt.lerp(target, follow));
   if (!readParachuteGrip(scene, triggerHand, body, palm)) return;
   const handle = zero.set(0, -0.068, 0.016).applyQuaternion(held.quaternion);
@@ -170,18 +182,45 @@ function gunPose(
 
 type Props = {
   avatar: AvatarConfig;
+  avatarModel?: ArenaModel;
   kit: number;
   outfit: number;
   player?: Fighter;
-  speed?: MutableRefObject<number>;
+  speed?: MutableRefObject<number> | undefined;
 };
-export function Gunner({ avatar, kit, outfit, player: p, speed }: Props) {
+function Uniform({
+  avatar,
+  outfit,
+  speed,
+  pose,
+}: Pick<Props, "avatar" | "outfit" | "speed"> & { pose: (scene: Object3D) => void }) {
   const uniform = useMemo(() => fieldAvatar(avatar, outfit), [avatar, outfit]);
   const { scene: gear } = useGear(outfit);
   const pieces = useMemo(
     () => gear.children.filter((o) => o.name !== "FieldCuff").map((o) => o.clone()),
     [gear],
   );
+  useEffect(
+    () => () => {
+      for (const part of pieces) part.removeFromParent();
+    },
+    [pieces],
+  );
+  function dress(scene: Object3D) {
+    if (!pieces[0]?.parent) {
+      for (const part of pieces) {
+        const bone = scene.getObjectByName(part.name);
+        if (bone) bone.add(part);
+        const skin = part.name.endsWith("Wrist") && bone?.getObjectByName(part.name + "_skin");
+        if (skin) skin.visible = false;
+      }
+    }
+    pose(scene);
+  }
+  return <BaseAvatarV2 playerAvatar avatar={uniform} speed={speed ?? 0} sportPose={dress} />;
+}
+
+export function Gunner({ avatar, avatarModel, kit, outfit, player: p, speed }: Props) {
   const body = useRef<Group>(null),
     held = useRef<Group>(null);
   const state = useRef({
@@ -198,12 +237,6 @@ export function Gunner({ avatar, kit, outfit, player: p, speed }: Props) {
     swing: 0,
     left: 0,
   });
-  useEffect(
-    () => () => {
-      for (const part of pieces) part.removeFromParent();
-    },
-    [pieces],
-  );
   useFrame((_, dt) => {
     const r = state.current;
     r.aim = MathUtils.damp(r.aim, Number(p?.ads ?? false), 17, dt);
@@ -217,23 +250,27 @@ export function Gunner({ avatar, kit, outfit, player: p, speed }: Props) {
     r.left = p?.throw ?? 0;
     r.swing = handSwing(r.swing * toss.swing, p?.draw ? 0 : r.left, dt) / toss.swing;
     r.load = MathUtils.damp(r.load, reloadPose(kit, p?.reload ?? 0).raise, 24, dt);
-    body.current!.position.y = -0.43 * r.crouch;
+    body.current!.position.y = (avatarModel ? -0.475 : -0.43) * r.crouch;
+    body.current!.position.z = avatarModel ? -0.13 * r.crouch : 0;
   });
   function pose(scene: Object3D) {
     if (!body.current || !held.current) return;
-    if (!pieces[0]?.parent) {
-      for (const part of pieces) {
-        const bone = scene.getObjectByName(part.name);
-        if (bone) bone.add(part);
-        const skin = part.name.endsWith("Wrist") && bone?.getObjectByName(part.name + "_skin");
-        if (skin) skin.visible = false;
-      }
-    }
     gunPose(scene, body.current, held.current, kit, p, state.current);
   }
   return (
     <group ref={body}>
-      <BaseAvatarV2 playerAvatar avatar={uniform} speed={speed ?? 0} sportPose={pose} />
+      {avatarModel ? (
+        <BaseAvatarV2
+          playerAvatar
+          arena={state}
+          localTrial={avatarModel}
+          avatar={avatar}
+          speed={speed ?? 0}
+          sportPose={pose}
+        />
+      ) : (
+        <Uniform avatar={avatar} outfit={outfit} speed={speed} pose={pose} />
+      )}
       <group ref={held}>
         {p?.hold ? (
           p.hold < 3 && p.throw > 0 && p.throw <= toss.release ? null : (

@@ -10,6 +10,7 @@ import { useSceneryModel } from "../engine/model-memory";
 import { LoadingAsset } from "../engine/arrival-assets";
 import { heroPose } from "./hero-preview";
 import { ElementalWeapons } from "./Weapons";
+import type { ArenaModel } from "./use-arena-avatar";
 import { dungeonRole } from "./store";
 
 const sets = [
@@ -53,18 +54,26 @@ function costume(avatar: AvatarConfig, { model, cloth, trim }: Costume): AvatarC
 
 type Props = {
   avatar: AvatarConfig;
+  avatarModel?: ArenaModel;
   outfit: number | undefined;
   speed?: AvatarV2Props["speed"];
   sportPose: (scene: Object3D) => void;
 };
 
 export function DungeonOutfit(props: Props) {
-  const { avatar, speed, sportPose, outfit } = props;
+  const { avatar, avatarModel, speed, sportPose, outfit } = props;
   const personal = (
-    <BaseAvatarV2 playerAvatar avatar={avatar} speed={speed ?? 0} sportPose={sportPose} />
+    <BaseAvatarV2
+      playerAvatar
+      arena="dungeon"
+      localTrial={avatarModel}
+      avatar={avatar}
+      speed={speed ?? 0}
+      sportPose={sportPose}
+    />
   );
   const set = outfit === undefined ? undefined : sets[outfit];
-  if (!set) return personal;
+  if (avatarModel || !set) return personal;
   return (
     <Suspense
       fallback={
@@ -122,20 +131,29 @@ function Scabbard() {
   );
 }
 
-type Preview = Pick<Props, "avatar" | "outfit"> & { kit: number; dungeon: boolean; still: boolean };
+type Preview = Pick<Props, "avatar" | "avatarModel" | "outfit"> & {
+  kit: number;
+  dungeon: boolean;
+  still: boolean;
+};
 
-export function ElementalDisplay({ avatar, kit, outfit, dungeon, still }: Preview) {
+export function ElementalDisplay({ avatar, avatarModel, kit, outfit, dungeon, still }: Preview) {
   // Keep the previous hero on stage while the selected armour loads.
   const pick = useDeferredValue(useMemo(() => ({ kit, outfit, dungeon }), [kit, outfit, dungeon]));
   return (
     <Suspense fallback={<LoadingAsset />}>
-      <HeroPreview key={pick.kit + "/" + pick.dungeon} avatar={avatar} still={still} {...pick} />
+      <HeroPreview
+        key={pick.kit + "/" + pick.dungeon}
+        avatar={avatar}
+        avatarModel={avatarModel}
+        still={still}
+        {...pick}
+      />
     </Suspense>
   );
 }
 
-function HeroPreview({ avatar, kit, outfit, dungeon, still }: Preview) {
-  const set = dungeon && outfit !== undefined ? sets[outfit] : undefined;
+function HeroPreview({ avatar, avatarModel, kit, outfit, dungeon, still }: Preview) {
   const weapon = useRef<Group>(null);
   const offhand = useRef<Group>(null);
   const sheath = useRef<Group>(null);
@@ -159,12 +177,14 @@ function HeroPreview({ avatar, kit, outfit, dungeon, still }: Preview) {
   }
   return (
     <>
-      {set ? (
-        <Armored avatar={avatar} outfit={outfit} set={set} sportPose={pose} />
-      ) : (
-        <BaseAvatarV2 playerAvatar avatar={avatar} speed={0} sportPose={pose} />
-      )}
+      <DungeonOutfit
+        avatar={avatar}
+        avatarModel={avatarModel}
+        outfit={dungeon ? outfit : undefined}
+        sportPose={pose}
+      />
       <ElementalWeapons
+        nativeHands={!!avatarModel}
         preview
         kit={kit}
         role={role}

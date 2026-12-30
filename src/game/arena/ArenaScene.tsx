@@ -43,6 +43,7 @@ import {
 } from "./gun-motion";
 import { createPrediction } from "./prediction";
 import { ArenaLineup } from "./ArenaLineup";
+import { useArenaModel } from "./use-arena-avatar";
 import { useGear } from "./Gunner";
 import { FieldHands, GrenadeHands, KnifeHands, useHands } from "./Hands";
 import { useSceneryModel } from "../engine/model-memory";
@@ -257,6 +258,7 @@ function Battle({ m, id, view }: { m: Match; id: string; view?: string | undefin
     locked = useArena((s) => s.locked);
   const p = view ? m.players.find((v) => v.id === view) : observer(m, id, watch);
   const self = !view && p?.id === id;
+  const viewedModel = useArenaModel(p?.id === id, p?.connection);
   const replay = !!view && view !== id;
   const mine = m.players.find((v) => v.id === id);
   const health = useRef(100);
@@ -735,7 +737,7 @@ function Battle({ m, id, view }: { m: Match; id: string; view?: string | undefin
         <group ref={hand}>
           <Gun kit={p.slot ? 4 : p.kit} player={p} />
           <Suspense fallback={null}>
-            <FieldHands player={p} />
+            <FieldHands avatarModel={viewedModel} player={p} />
           </Suspense>
           <group
             ref={muzzle}
@@ -765,9 +767,9 @@ function Battle({ m, id, view }: { m: Match; id: string; view?: string | undefin
       {m.gun && p && p.team >= 0 && p.hp > 0 && p.hold > 0 && (
         <Suspense fallback={null}>
           {p.hold === 3 ? (
-            <KnifeHands player={p} still={still} />
+            <KnifeHands avatarModel={viewedModel} player={p} still={still} />
           ) : (
-            <GrenadeHands key={p.hold} player={p} still={still} />
+            <GrenadeHands avatarModel={viewedModel} key={p.hold} player={p} still={still} />
           )}
         </Suspense>
       )}

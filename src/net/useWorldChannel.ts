@@ -41,6 +41,8 @@ import { useProfile } from "@/identity/profile-store";
 import { refreshRemoteProfile, refreshStaleProfiles } from "./profile-sync";
 import { useGame } from "@/state/game-store";
 import { useGameSettings } from "@/state/game-settings";
+import { useLocalAvatar } from "@/state/local-avatar";
+import { sharedAvatarModel } from "./avatar-model";
 import { validBoat } from "@/game/fleet/crew";
 import {
   getLocalNetAnim,
@@ -74,6 +76,7 @@ useKioskQueue.subscribe(() => {
   const channel = getActiveChannel();
   if (channel) void channel.track(presencePayload());
 });
+useLocalAvatar.subscribe(refreshWorldPresence);
 useGameSettings.subscribe((next, prev) => {
   if (next.hiddenKalderaBlades !== prev.hiddenKalderaBlades) refreshWorldPresence();
 });
@@ -126,6 +129,8 @@ function presencePayload() {
     userId: profile?.id,
     playerId: profile?.id,
     revision: profile?.updatedAt,
+    // Arena removes the World pose. The connection still shares its public model.
+    avatarModel: sharedAvatarModel(useLocalAvatar.getState()),
     hideKalderaBlade:
       !!profile && useGameSettings.getState().hiddenKalderaBlades.includes(profile.id),
     pose: {
@@ -279,6 +284,7 @@ function joinRoom(room: string) {
         queueSocialHit(hit.vx, hit.vz, hit.vy ?? 2.1);
     })
     .on("presence", { event: "sync" }, () => {
+      if (activeChannel !== channel) return;
       const old = useNet.getState().roster;
       const roster = Object.entries(
         channel.presenceState<
@@ -297,6 +303,8 @@ function joinRoom(room: string) {
         return {
           ...previous,
           id,
+          // Always replace the old override, including when the player returns to Bawaan.
+          avatarModel: sharedAvatarModel(meta?.avatarModel),
           ...(meta?.missionSession ? { missionSession: meta.missionSession } : {}),
           joinedAt: meta?.joinedAt ?? Number.MAX_SAFE_INTEGER,
           available: meta?.available !== false,

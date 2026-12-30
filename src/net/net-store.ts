@@ -2,6 +2,7 @@ import { create } from "zustand";
 import { roomCodeFromUrl } from "@/net/room";
 import type { MountainOutfitId } from "@/game/mountain/outfits";
 import type { AvatarConfig } from "@/identity/avatar";
+import type { sharedAvatarModel } from "./avatar-model";
 import type { PublicFish, RodPose } from "@/game/fishing/display";
 
 export interface RemoteState {
@@ -43,6 +44,8 @@ export interface ChatMessage {
 }
 
 export interface RosterEntry {
+  /** Per-connection display choice, independent of the owned character in the profile. */
+  avatarModel?: ReturnType<typeof sharedAvatarModel>;
   kalderaTier?: number;
   inArena?: boolean;
   busScene?: string;

@@ -74,7 +74,10 @@ const LOCO_BLEND_LOCK = 0.18;
 
 export interface AvatarV2Props {
   playerAvatar?: boolean;
-  localTrial?: LocalAvatar | null;
+  localTrial?: LocalAvatar | null | undefined;
+  /** The FPS stance follows the gunner's smoothed input even when spectating. */
+  arena?: "dungeon" | { current: { crouch: number } };
+  petLook?: import("../pets/model").PetLook | undefined;
   kalderaId?: string | undefined;
   holdingFish?: () => boolean;
   remoteGroup?: { current: T.Group | null };

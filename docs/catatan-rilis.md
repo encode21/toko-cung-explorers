@@ -1,5 +1,13 @@
 # Catatan rilis Toko Cung World
 
+## 31 Desember 2026
+
+### Aether di World dan Arena
+
+- Game-New: Pemain lain sekarang bisa melihatmu sebagai Aether di World, FPS, dan Dungeon Gua Kaldera.
+
+Buka **Handphone → Pengaturan → Karakter pemain** atau Pengaturan di lobi Arena. Pilih **Aether** untuk memakainya atau **Bawaan** untuk kembali ke karakter profil. Pilihan tersimpan di perangkat ini. Saat bermain FPS, kamu melihat tangan dan senjata dari sudut pandang orang pertama.
+
 ## 30 Desember 2026
 
 ### Karakter lokal

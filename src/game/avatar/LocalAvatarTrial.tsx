@@ -17,6 +17,7 @@ import { isRideAnimation } from "./ride-clips";
 import { carBoardingPose, riderSeat } from "../vehicles/runtime";
 import { isMotorcycle } from "../vehicles/motorcycles";
 import { VEHICLE_DEFINITIONS } from "../vehicles/definitions";
+import { createAetherCombat } from "./aether-combat";
 import { createAetherRide } from "./aether-ride";
 import { createLocalSaddle } from "./local-saddle";
 import { usePetRide } from "../pets/ride";
@@ -69,7 +70,11 @@ const models = {
   },
 } as const;
 
-function createTrial(asset: { scene: T.Group; animations: T.AnimationClip[] }, id: LocalAvatar) {
+function createTrial(
+  asset: { scene: T.Group; animations: T.AnimationClip[] },
+  id: LocalAvatar,
+  arena: boolean,
+) {
   const model = models[id];
   const clips = new Map(asset.animations.map((c) => [c.name, c]));
   for (const key of ["Idle", "Walk", "Run", "Jump"]) {
@@ -102,33 +107,35 @@ function createTrial(asset: { scene: T.Group; animations: T.AnimationClip[] }, i
   });
   // Preserve every original joint name. Grip readers expect a wrist with the palm
   // 4 cm below it. Attach an empty socket to the model's existing hand locator.
-  const cup = createDrinkCup(true, false);
+  const cup = arena ? null : createDrinkCup(true, false);
   const mouth = scene.getObjectByName(model.mouth);
   const aim = new T.Vector3(),
     tip = new T.Vector3(),
     tilt = new T.Quaternion();
-  for (const [side, bone] of [
-    ["Left", model.left],
-    ["Right", model.right],
-  ] as const) {
-    const hand = scene.getObjectByName(bone);
-    if (!hand) continue;
-    let anchor = hand;
-    if (id === "valeriy") {
-      // Valeriy's locator is at the wrist. Offset into the palm in bind space.
-      anchor = new T.Group();
-      anchor.position.set(0.0734, -0.0041, side === "Left" ? -0.0068 : 0.0068);
-      hand.add(anchor);
+  if (cup)
+    for (const [side, bone] of [
+      ["Left", model.left],
+      ["Right", model.right],
+    ] as const) {
+      const hand = scene.getObjectByName(bone);
+      if (!hand) continue;
+      let anchor = hand;
+      if (id === "valeriy") {
+        // Valeriy's locator is at the wrist. Offset into the palm in bind space.
+        anchor = new T.Group();
+        anchor.position.set(0.0734, -0.0041, side === "Left" ? -0.0068 : 0.0068);
+        hand.add(anchor);
+      }
+      const grip = new T.Group();
+      grip.name = side + "Hand";
+      grip.position.set(0, 0.04, -0.007);
+      anchor.add(grip);
+      if (side === "Left") anchor.add(cup);
     }
-    const grip = new T.Group();
-    grip.name = side + "Hand";
-    grip.position.set(0, 0.04, -0.007);
-    anchor.add(grip);
-    if (side === "Left") anchor.add(cup);
-  }
   const mixer = new T.AnimationMixer(scene);
-  const ride = id === "aether" ? createAetherRide(scene) : null;
-  const saddle = createLocalSaddle(scene, id);
+  const combat = arena && id === "aether" ? createAetherCombat(scene, clips) : null;
+  const ride = !arena && id === "aether" ? createAetherRide(scene) : null;
+  const saddle = arena ? null : createLocalSaddle(scene, id);
   let active: T.AnimationAction | undefined;
   let lastPhase: string | undefined;
   let velocity = 0,
@@ -205,11 +212,19 @@ function createTrial(asset: { scene: T.Group; animations: T.AnimationClip[] }, i
     next.timeScale = T.MathUtils.damp(next.timeScale, cadence, 10, dt);
     if (dance && clip.name === phase)
       next.time = Math.max(0, (clubNow() - dance.startedAt) / 1000) % clip.duration;
-    saddle.restore();
+    combat?.restore();
+    saddle?.restore();
     ride?.restore();
     mixer.update(dt);
-    updateDrinkCup(cup, scene, phase, next.time, true);
-    if (mouth && cup.visible && cup.parent) {
+    if (combat && props.sportPose) {
+      combat.apply(
+        props.sportPose,
+        typeof props.arena === "object" ? props.arena.current.crouch : 0,
+      );
+      return;
+    }
+    if (cup) updateDrinkCup(cup, scene, phase, next.time, true);
+    if (mouth && cup?.visible && cup.parent) {
       // The left hand lifts the cup. Aim the straw or bite in the palm's
       // coordinates so leaning forward while seated keeps it near the lips.
       cup.parent.worldToLocal(mouth.getWorldPosition(aim)).normalize();
@@ -232,7 +247,11 @@ function createTrial(asset: { scene: T.Group; animations: T.AnimationClip[] }, i
     // The trial has longer shins than Explorer. The bench anchor adds
     // its own offset to the feet-origin visual before this local correction.
     const seated = phase === "Sit" || phase === "SitDrink" || phase.startsWith("SitEat");
-    if (onPet) saddle.apply(placement, usePetRide.getState().look);
+    if (onPet)
+      saddle?.apply(
+        placement,
+        props.remoteGroup ? (props.petLook ?? null) : usePetRide.getState().look,
+      );
     else placement.position.set(0, grounded ? avatarGroundOffset(world) : seated ? -0.125 : 0, 0);
     if (ride && !onPet && props.dancePlayerId) {
       const pose = carBoardingPose(props.dancePlayerId);
@@ -267,7 +286,7 @@ function createTrial(asset: { scene: T.Group; animations: T.AnimationClip[] }, i
   return { scene, update, dispose };
 }
 
-// Only the current player loads this rig, on demand and outside the saved wardrobe.
+// Aether is shared on demand. Additional development models stay on this device.
 export default function LocalAvatarTrial(props: AvatarV2Props & { localTrial: LocalAvatar }) {
   const id = props.localTrial;
   const model = models[id];
@@ -276,7 +295,8 @@ export default function LocalAvatarTrial(props: AvatarV2Props & { localTrial: Lo
       ? `/art/oguri-local/${model.name}.glb`
       : "/assets/characters/aether-v1.glb",
   );
-  const trial = useMemo(() => createTrial(asset, id), [asset, id]);
+  const arena = !!props.arena;
+  const trial = useMemo(() => createTrial(asset, id, arena), [asset, id, arena]);
   const root = useRef<T.Group>(null),
     placement = useRef<T.Group>(null),
     shadow = useRef<T.Mesh>(null);

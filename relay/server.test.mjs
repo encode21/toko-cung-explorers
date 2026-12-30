@@ -7,6 +7,7 @@ import { after, before, test } from "node:test";
 import { createKalderaBook } from "./kaldera.mjs";
 import { createRelay, verifyToken } from "./server.mjs";
 import { RelayChannel } from "../src/net/relay.ts";
+import { sharedAvatarModel } from "../src/net/avatar-model.ts";
 
 const SECRET = "test-secret";
 const sign = (claims, secret = SECRET) => {
@@ -78,6 +79,66 @@ test("broadcast reaches peers but not the sender; presence syncs and clears on l
   assert.deepEqual(Object.keys(b.ch.presenceState()), ["b"]);
   b.ch.close();
 });
+
+test("only the built-in Aether model may be shared through presence", () => {
+  assert.equal(sharedAvatarModel("aether"), "aether");
+  for (const value of [undefined, null, "oguri", "valeriy", "/assets/other.glb", ["aether"]])
+    assert.equal(sharedAvatarModel(value), undefined);
+});
+
+for (const [venue, mode] of [
+  ["gun", "deathmatch"],
+  ["sword", "hunt"],
+]) {
+  test(`Late ${mode} joiners see Aether from World`, { timeout: 5000 }, async (t) => {
+    const channel = "models-" + venue;
+    const claims = (id, inside) => ({
+      sub: id,
+      world_realtime: true,
+      world_channel: channel,
+      connection_id: "tab-" + id,
+      exp: Date.now() / 1000 + 90,
+      visit: inside ? { venue, visitId: "visit-" + id } : undefined,
+    });
+    const topic = "world:" + channel;
+    let auth = sign(claims("a", false));
+    const sender = new RelayChannel(url, topic, "tab-a", () => auth);
+    t.after(() => sender.close());
+    await new Promise((resolve) => sender.subscribe(resolve));
+    const nextRoom = (client) =>
+      new Promise((resolve) =>
+        client.on("broadcast", { event: "arena_state" }, ({ payload }) => {
+          if (payload.room) resolve(payload.room);
+        }),
+      );
+    const hosting = nextRoom(sender);
+    await sender.track({ avatarModel: sharedAvatarModel("aether"), pose: { id: "tab-a" } });
+    auth = sign(claims("a", true));
+    sender.refreshAuth();
+    await sender.send({ type: "broadcast", event: "arena", payload: { action: "create", mode } });
+    const room = await hosting;
+    const { ch: peer } = await join(topic, "tab-b", sign(claims("b", true)));
+    t.after(() => peer.close());
+    const joined = nextRoom(peer);
+    await peer.send({
+      type: "broadcast",
+      event: "arena",
+      payload: { action: "join", id: room.id },
+    });
+    const match = await joined;
+    const fighter = match.players.find((player) => player.id === "a");
+    const remote = () => peer.presenceState()[fighter.connection][0];
+    assert.equal(remote().inArena, true);
+    assert.equal(remote().pose, undefined);
+    assert.equal(sharedAvatarModel(remote().avatarModel), "aether");
+
+    const changed = new Promise((resolve) => peer.on("presence", { event: "sync" }, resolve));
+    await sender.track({ avatarModel: sharedAvatarModel(null) });
+    await changed;
+    assert.equal(sharedAvatarModel(remote().avatarModel), undefined);
+    assert.equal(remote().inArena, true);
+  });
+}
 
 test("a World peer sees the blade earned by the signed account after a restart", async (t) => {
   const a = await join(

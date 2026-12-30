@@ -22,9 +22,7 @@ import {
 import { roleMotion, type RoleMotion } from "./role-motion";
 import { BladeTrail } from "./BladeTrail";
 import { gripBlade, gripPair } from "./two-hands";
-import { avatarFromSeed } from "@/identity/avatar";
-import { useProfile } from "@/identity/profile-store";
-import { useNet } from "@/net/net-store";
+import { useArenaAvatar } from "./use-arena-avatar";
 import { riseTicks, swords } from "../../../relay/arena-world.mjs";
 import { dungeonRole, impact, type Effect, type Fighter, type Mob } from "./store";
 import { ElementalWeapons } from "./Weapons";
@@ -251,12 +249,7 @@ export function Hero({
   floor: number;
 }) {
   const self = !!position;
-  const own = useProfile((s) => s.appearanceDraft ?? s.profile?.avatar);
-  const other = useNet((s) => s.roster.find((v) => v.id === p.connection)?.avatar);
-  const avatar = useMemo(
-    () => (mine ? own : other) ?? avatarFromSeed(p.id),
-    [other, own, mine, p.id],
-  );
+  const { avatar, avatarModel } = useArenaAvatar(mine, p);
   const { group, speed, travel, turn: pivotTurn } = useActor(p, position, dungeon);
   const stride = useRef<ReturnType<typeof dungeonStride> | null>(null);
   const frameTime = useRef(0);
@@ -574,6 +567,7 @@ export function Hero({
               <Gunner
                 player={p}
                 avatar={avatar}
+                avatarModel={avatarModel}
                 speed={speed}
                 kit={p.slot ? 4 : p.kit}
                 outfit={p.outfit ?? 0}
@@ -583,11 +577,18 @@ export function Hero({
             <>
               <DungeonOutfit
                 avatar={avatar}
+                avatarModel={avatarModel}
                 outfit={dungeon ? p.outfit : undefined}
                 speed={speed}
                 sportPose={pose}
               />
-              <ElementalWeapons kit={p.kit} role={role} main={weapon} offhand={offhand} />
+              <ElementalWeapons
+                nativeHands={!!avatarModel}
+                kit={p.kit}
+                role={role}
+                main={weapon}
+                offhand={offhand}
+              />
             </>
           )}
         </group>

@@ -192,26 +192,30 @@ function SoundSettings() {
   );
 }
 
-function LocalAvatarSettings() {
+function AvatarSettings({ arena }: { arena: boolean }) {
   const selected = useLocalAvatar();
+  const active = arena && selected !== "aether" ? null : selected;
   return (
-    <section className="settings-card" aria-label="Karakter lokal">
-      <h3 className="settings-card-title">Karakter lokal</h3>
+    <section className="settings-card" aria-label="Karakter pemain">
+      <h3 className="settings-card-title">Karakter pemain</h3>
       <div className="settings-quality settings-avatar" role="group" aria-label="Pilih karakter">
-        {localAvatarOptions.map(([value, label]) => (
-          <button
-            key={label}
-            type="button"
-            aria-pressed={selected === value}
-            onClick={() => selectLocalAvatar(value)}
-          >
-            {selected === value && <span aria-hidden>✓ </span>}
-            {label}
-          </button>
-        ))}
+        {localAvatarOptions
+          .filter(([value]) => !arena || value === "aether" || value === null)
+          .map(([value, label]) => (
+            <button
+              key={label}
+              type="button"
+              aria-pressed={active === value}
+              onClick={() => selectLocalAvatar(value)}
+            >
+              {active === value && <span aria-hidden>✓ </span>}
+              {label}
+            </button>
+          ))}
       </div>
       <p className="settings-note">
-        Hanya kamu yang melihatnya. Pilihan tersimpan di peramban ini.
+        Pemain lain bisa melihat Aether di World, FPS, dan Dungeon. Pilihan tersimpan di perangkat
+        ini.
       </p>
     </section>
   );
@@ -239,7 +243,7 @@ export function GameSettingsPanel({ arena }: { arena?: boolean }) {
   return (
     <div className="game-settings-layout" data-game-settings>
       <div className="game-settings-column">
-        {!arena && <LocalAvatarSettings />}
+        <AvatarSettings arena={!!arena} />
         <SoundSettings />
         <section className="settings-card" aria-label="Tampilan game">
           <h3 className="settings-card-title">Tampilan game</h3>

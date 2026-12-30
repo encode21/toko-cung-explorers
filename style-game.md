@@ -351,6 +351,8 @@ Modal selesai memakai `QuestCompleteOverlay`: judul **Quest Selesai**, koin Poin
 
 ### Pengaturan
 
+- **Karakter pemain** di World dan lobi Arena memakai pilihan yang sama. Pilihan Aether di perangkat ini terlihat oleh pemain lain. Bawaan mengembalikan tampilan profil. Di FPS, pertahankan kamera orang pertama dan gunakan warna lengan karakter yang sedang ditonton.
+
 - Tampilan HUD memakai dua tombol **HUD Baru** dan **HUD Lama** dengan status terpilih. Terapkan langsung dan simpan per perangkat bersama ukuran UI dan preferensi berkendara.
 
 - Pengaturan volume lengkap tetap di **Pengaturan Game**. Underground menyediakan pintasan mute pemutar lokal dan request musik di samping minimap.

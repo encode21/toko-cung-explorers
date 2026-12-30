@@ -15,6 +15,7 @@ import { knife, toss } from "../../../relay/arena-world.mjs";
 import { useSceneryModel } from "../engine/model-memory";
 import { fieldColors, useGear } from "./Gunner";
 import { freeHand, handSwing, overhand, reloadPose } from "./gun-motion";
+import type { ArenaModel } from "./use-arena-avatar";
 import type { Fighter } from "./store";
 
 export const useHands = () => useSceneryModel("/assets/arena/hands.glb?v=3").nodes;
@@ -28,11 +29,12 @@ const way = new Vector3(),
 const elbows = { left: new Vector3(-0.34, -0.6, 0.1), right: new Vector3(0.36, -0.62, 0.12) };
 
 /** The pieces of hands.glb in the colours of one outfit. */
-function useKit(outfit = 0) {
+function useKit(outfit = 0, avatarModel?: ArenaModel) {
   const nodes = useHands();
   const { nodes: gear } = useGear(outfit);
   const kit = useMemo(() => {
-    const [cloth, trim, glove] = fieldColors(outfit);
+    const [cloth, trim, glove] =
+      avatarModel === "aether" ? (["#352d2a", "#f3c769", "#422b20"] as const) : fieldColors(outfit);
     const paint: Record<string, string> = { Cloth: cloth, Trim: trim, Glove: glove };
     const mine = new Map<string, MeshStandardMaterial>();
     const get = (name: string) => {
@@ -62,7 +64,7 @@ function useKit(outfit = 0) {
       return sleeve;
     };
     return { get, arm, mine };
-  }, [nodes, gear, outfit]);
+  }, [nodes, gear, outfit, avatarModel]);
   useEffect(
     () => () => {
       for (const material of kit.mine.values()) material.dispose();
@@ -83,10 +85,16 @@ function bend(arm: Object3D, wrist: Vector3, side: keyof typeof elbows, camera: 
 /** Where the middle of each handguard is. */
 const guard = [0.33, 0.27, 0.36, 0.36, 0];
 
-export function FieldHands({ player: p }: { player: Fighter }) {
+export function FieldHands({
+  player: p,
+  avatarModel,
+}: {
+  player: Fighter;
+  avatarModel?: ArenaModel;
+}) {
   const kit = p.slot ? 4 : p.kit,
     pistol = kit === 4;
-  const { get, arm } = useKit(p.outfit);
+  const { get, arm } = useKit(p.outfit, avatarModel);
   const parts = useMemo(
     () => ({
       grip: get("RightGrip"),
@@ -137,8 +145,16 @@ const below = new Vector3(0.24, -0.62, -0.36),
   windAt = new Vector3(0.415, -0.055, -0.39),
   cutAt = new Vector3(-0.13, -0.155, -0.61);
 /** The knife is ready in the right fist, and every trigger cuts across the view. */
-export function KnifeHands({ player: p, still }: { player: Fighter; still: boolean }) {
-  const { get, arm } = useKit(p.outfit);
+export function KnifeHands({
+  player: p,
+  still,
+  avatarModel,
+}: {
+  player: Fighter;
+  still: boolean;
+  avatarModel?: ArenaModel;
+}) {
+  const { get, arm } = useKit(p.outfit, avatarModel);
   const root = useRef<Group>(null),
     right = useRef<Group>(null),
     left = useRef<Group>(null);
@@ -216,8 +232,16 @@ export function KnifeHands({ player: p, still }: { player: Fighter; still: boole
 const rest = new Vector3(0.235, -0.19, -0.43);
 
 /** The grenade comes up, the left hand pulls the ring, and the right arm throws it overhand. */
-export function GrenadeHands({ player: p, still }: { player: Fighter; still: boolean }) {
-  const { get, arm } = useKit(p.outfit);
+export function GrenadeHands({
+  player: p,
+  still,
+  avatarModel,
+}: {
+  player: Fighter;
+  still: boolean;
+  avatarModel?: ArenaModel;
+}) {
+  const { get, arm } = useKit(p.outfit, avatarModel);
   const root = useRef<Group>(null),
     right = useRef<Group>(null),
     left = useRef<Group>(null);
