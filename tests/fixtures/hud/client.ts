@@ -22,6 +22,7 @@ export async function worldRequest(operation: string, data: any) {
   if (["events", "jobs"].includes(operation) && w.townTransport)
     return w.townTransport(operation, data);
   if (operation === "events") return { events: [], gameDay: 1, kas: { cash: null } };
+  if (operation === "missions" && w.missionBoard) return w.missionBoard;
   if (operation === "missions")
     return {
       gameDay: 1,

@@ -6,6 +6,7 @@ import { retryIntroCompletion, useIntro } from "@/state/intro-store";
 import { useWarung } from "@/game/warung/store";
 import { useOjek } from "@/game/ojek/store";
 import { useHud } from "@/state/hud-store";
+import { beforePath, finishedAsGuest } from "./guest";
 import { clearProlog, prologCommand, useProlog } from "./store";
 import { PrologUI } from "./PrologUI";
 import { PrologCompletion } from "./PrologCompletion";
@@ -47,6 +48,11 @@ export function PrologRuntime() {
     if (step === "book" || step === "finish") hud.setSheet("kulakan-book");
     else if (step === "reveal" || step === "map" || step === "path") hud.setSheet(null);
   }, [step, version]);
+  // Someone who just finished this as a guest on this device goes straight to the path choice.
+  const skip = !!seenAt && !!data && !data.guest && !data.completedAt && beforePath(data.step);
+  useEffect(() => {
+    if (skip && finishedAsGuest()) void prologCommand("resume");
+  }, [skip]);
   const interval = data && !data.completedAt ? data.pollSeconds : 0;
   useEffect(() => {
     if (!interval) return;

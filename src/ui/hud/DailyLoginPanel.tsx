@@ -15,7 +15,6 @@ export function DailyLoginPanel() {
   }, []);
   const kas = status?.kas;
   const promo = status?.promo;
-  const eligible = kas?.hasWarung || !!promo;
   const promoDone = !!promo && kas?.day === 7 && kas.claimedToday;
   const claimable = canClaimLogin(status);
   function buttonText() {
@@ -24,7 +23,6 @@ export function DailyLoginPanel() {
     if (!status) return "Memuat…";
     if (!status.enabled) return "Event tidak aktif";
     if (!kas) return "Hadiah belum tersedia";
-    if (!eligible) return "Perlu punya warung";
     return kas.claimedToday ? "Sudah diklaim" : "Klaim hadiah";
   }
   return (
@@ -32,8 +30,8 @@ export function DailyLoginPanel() {
       <ol className="daily-login-calendar" aria-label="Hadiah Kas usaha selama tujuh hari">
         {Array.from({ length: 7 }, (_, index) => {
           const day = index + 1;
-          const today = !!kas && eligible && day === kas.day;
-          const claimed = !!kas && eligible && (day < kas.day || (today && kas.claimedToday));
+          const today = !!kas && day === kas.day;
+          const claimed = !!kas && (day < kas.day || (today && kas.claimedToday));
           const state = claimed ? "claimed" : today && claimable ? "available" : "locked";
           return (
             <li
@@ -66,6 +64,9 @@ export function DailyLoginPanel() {
               ? "Modal sudah di tangan. Kembangkan lewat ojek, nelayan, atau warung."
               : `Promo sampai ${new Date(`${promo.until}T12:00:00+07:00`).toLocaleDateString("id-ID", { day: "numeric", month: "long", timeZone: "Asia/Jakarta" })}, sekali per pemain.${kas.hasWarung ? "" : " Hadiah masuk ke tabungan modal."}`}
           </p>
+        )}
+        {!promo && kas && !kas.hasWarung && (
+          <p className="daily-login-promo">Hadiah masuk ke tabungan modal.</p>
         )}
         {promoDone && !error ? (
           <button type="button" onClick={() => useHud.getState().setSheet("usaha")}>

@@ -86,6 +86,7 @@
 }
 .mission-row button {
   min-width: 64px;
+  min-height: 44px;
   padding: 8px 10px;
   border: 0;
   border-radius: 10px;
@@ -93,6 +94,12 @@
   box-shadow: 0 3px 0 #d9741c;
   color: #fff;
   font-weight: 800;
+}
+.mission-row button[data-guide] {
+  border: 1.5px solid #e6d3b8;
+  background: #fff8ec;
+  box-shadow: none;
+  color: #6b5a48;
 }
 .mission-row button:disabled {
   background: #e9dcc8;

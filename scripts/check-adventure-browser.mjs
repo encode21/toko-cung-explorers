@@ -206,6 +206,7 @@ try {
               { name: "Cung Explorer", time: 112499 },
             ],
             best: d.mode === "lap" ? 112499 : null,
+            ...(d.mode === "lap" ? { medals: [180000, 150000, 110000] } : { target: 12000 }),
             offers: [{ id: "id", class: "Sport", model: "cung-supra", name: "Raka" }],
             entries: structuredClone(entries),
           };

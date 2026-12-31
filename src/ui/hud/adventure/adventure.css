@@ -821,3 +821,21 @@
     padding-inline: 8px;
   }
 }
+.adventure-medals {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.adventure-medals li {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: #fff;
+  font-size: 12px;
+}
+.adventure-medals li[data-earned="true"] {
+  background: #ffd65c;
+  font-weight: 800;
+}

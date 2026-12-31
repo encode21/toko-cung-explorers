@@ -117,6 +117,9 @@ export const worldApi = createServerFn({ method: "POST" })
             "lobby",
             "enter",
             "play_1m",
+            "path",
+            "first_goal",
+            "prolog_done",
           ]),
         })
         .parse(data.data);

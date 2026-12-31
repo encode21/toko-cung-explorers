@@ -44,6 +44,7 @@ import { CourierAlert } from "./CourierAlert";
 import { DisasterAlert } from "./DisasterAlert";
 import { DailyRecapCard } from "./DailyRecapCard";
 import { PrologRuntime } from "@/game/prolog/PrologRuntime";
+import { JourneyRuntime } from "@/game/journey/JourneyRuntime";
 import { StoryRuntime } from "@/game/story/StoryRuntime";
 import { DailyRuntime } from "@/game/daily/DailyRuntime";
 import { GameToast } from "@/ui/game-ui/GamePrimitives";
@@ -169,6 +170,7 @@ export function Hud() {
         <PrologRuntime />
         <DailyRuntime />
         <StoryRuntime />
+        <JourneyRuntime />
         <StaffRuntime />
         <GangRuntime />
         <CommunityRuntime />

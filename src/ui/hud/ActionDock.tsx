@@ -5,6 +5,7 @@ import { useProlog } from "@/game/prolog/store";
 import { useGame } from "@/state/game-store";
 import { ParcelShortcut } from "./DeliveryTracking";
 import { DeliveryShortcut } from "./DeliveryShortcut";
+import { missionsReady, useWorldMissions } from "@/game/world-missions/store";
 import { MissionDot } from "./MissionNotifications";
 import { useHud, type HudSheet } from "@/state/hud-store";
 import { useDungeon } from "@/game/dungeon/store";
@@ -71,6 +72,7 @@ export function ActionDock({
   const dungeon = useDungeon((s) => !!s.data?.instance);
   const modern = useModernHud();
   const { inProlog, right } = useCityMenu();
+  const missionsDot = useWorldMissions((s) => missionsReady(s.board));
   const sheet = useHud((s) => s.sheet);
   const accountId = useAccount((s) => s.user?.id ?? null);
   const hintId = useId();
@@ -168,7 +170,13 @@ export function ActionDock({
                     ) : (
                       <HudMenuArtwork kind={id} />
                     )}
-                    {id === "daily-missions" && <MissionDot scope="daily" />}
+                    {id === "daily-missions" && missionsDot && (
+                      <span
+                        className="quest-notification-dot"
+                        role="img"
+                        aria-label="Ada hadiah misi"
+                      />
+                    )}
                     {id === "inventory" && <MissionDot scope="inventory" />}
                     <span className="mmo-side-label">
                       {modern && id === "beginner-guide"

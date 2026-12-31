@@ -22,6 +22,7 @@ function setup(request) {
   const useAccount = create(() => ({ user: { id: "1", guest: true } }));
   let id = 0;
   const signupSeen = new Set();
+  const funnel = [];
   const exports = {};
   vm.runInNewContext(compiled("../src/game/prolog/store.ts"), {
     exports,
@@ -32,9 +33,14 @@ function setup(request) {
     worldRequest: request,
     useAccount,
     storyCommand: () => {},
+    trackFunnel: (step) => funnel.push(step),
+    rememberGuestProlog: () => funnel.push("remember-guest"),
+    forgetGuestProlog: () => funnel.push("forget-guest"),
     prologSignupSeen: (id) => signupSeen.has(id),
+    useProfile: { getState: () => ({ profile: { id: "p1" } }) },
+    markMapAnnouncementSeen: () => {},
   });
-  return { ...exports, useAccount, signupSeen };
+  return { ...exports, useAccount, signupSeen, funnel };
 }
 const data = { enabled: true, step: "goal", path: "dagang", completedAt: null };
 test("guest lost path reply retries the original UUID before another advance", async () => {
@@ -133,4 +139,16 @@ test("signup invitation waits for confirmed completion and respects dismissal pe
   s.useAccount.setState({ user: { id: "2", guest: false } });
   await s.prologCommand("state");
   assert.equal(s.useProlog.getState().registrationPrompt, false);
+});
+
+test("the funnel gets the path, first goal and finish once, and a guest's finish is remembered", async () => {
+  let step = "goal";
+  const s = setup(async () => ({ ...data, step }));
+  await s.prologCommand("choose-path", { path: "dagang" });
+  step = "sleep";
+  await s.prologCommand("advance", { step: "goal" });
+  step = "done";
+  await s.prologCommand("advance", { step: "sleep" });
+  await s.prologCommand("state");
+  assert.deepEqual(s.funnel, ["path", "first_goal", "prolog_done", "remember-guest"]);
 });

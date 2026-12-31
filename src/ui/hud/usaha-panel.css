@@ -242,3 +242,44 @@
   background: #ffdc88;
   color: #895716;
 }
+.usaha-journey {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr));
+  gap: 10px;
+}
+.usaha-phase {
+  padding: 10px 12px;
+  border: 1.5px solid #eadcc6;
+  border-radius: 16px;
+  background: #fff;
+  color: #5b4030;
+}
+.usaha-phase header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 8px;
+}
+.usaha-phase header strong {
+  font-size: 16px;
+}
+.usaha-phase :is(small, p, li) {
+  margin: 0;
+  font-size: 13px;
+  color: #836553;
+}
+.usaha-phase ul {
+  display: grid;
+  gap: 2px;
+  margin: 4px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.usaha-phase li {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+}
+.usaha-phase li[data-done] {
+  color: #17684d;
+}

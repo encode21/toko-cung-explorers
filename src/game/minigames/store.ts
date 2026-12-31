@@ -134,7 +134,7 @@ export async function miniCommand(
           from: "world-event",
           name: "Alun-alun",
           at: Date.now(),
-          text: `${MINI_NAMES[s.schedule.game]} · ${s.serverNow < s.schedule.startsAt ? `${time} WIB` : "sedang dibuka"}. Datang ke panggung, minimal 2 pemain. Hadiah badge!`,
+          text: `${MINI_NAMES[s.schedule.game]} · ${s.serverNow < s.schedule.startsAt ? `${time} WIB` : "sedang dibuka"}. Datang ke panggung, bisa main sendiri. Hadiah badge!`,
         });
       }
     } catch (e) {

@@ -10,11 +10,36 @@ export interface MissionItem {
   title: string;
   progress: number;
   target: number;
+  /** Absent on older servers, like `xp`. */
+  metric?: string | null;
+  xp?: number;
   kas: number;
   points: number;
   claimed: boolean;
   ready: boolean;
   locked: boolean;
+}
+export interface JourneyGoal {
+  kind: "claim" | "story" | "mission" | "phase" | "daily" | "endgame";
+  why: string;
+  label: string;
+  progress: number;
+  target: number;
+  metric: string | null;
+  missionKey?: string;
+  section?: string;
+}
+/** WorldJourney: null until the prolog is finished. */
+export interface Journey {
+  phase: number;
+  phases: number;
+  name: string;
+  next: string | null;
+  goals: { label: string; metric: string; progress: number; target: number; done: boolean }[];
+  main: JourneyGoal;
+  leisure: { metric: string; label: string };
+  /** When a locked Buku Mbah opens its next page. */
+  bookAt: number | null;
 }
 export interface MissionBoard {
   gameDay: number;
@@ -24,6 +49,7 @@ export interface MissionBoard {
   weekly: MissionItem[];
   lines: { key: string; title: string; blurb: string; steps: MissionItem[] }[];
   regulars: { key: string; name: string; avatar: string; steps: MissionItem[] }[];
+  journey?: Journey | null;
   paid?: { kas: number; points: number } | null;
 }
 

@@ -59,7 +59,7 @@ export function meetReason(
     return "Berhenti sampai 0 km/jam dan tetap di kursi pengemudi.";
   return busy ? "Menunggu konfirmasi server…" : "";
 }
-export type RaceAction = "lap" | "open" | "join" | "enter" | "vote" | "cancel";
+export type RaceAction = "lap" | "open" | "join" | "solo" | "enter" | "vote" | "cancel";
 export type Sample = [ms: number, x: number, z: number, yaw: number];
 export interface Race {
   status: "running" | "open" | "invalid" | "finished" | "waiting" | "saved" | "idle";
@@ -75,11 +75,17 @@ export interface Race {
   error?: string;
   elapsed: number;
   other: number | null;
+  /** Drag against the class target; `other` then holds that target. */
+  solo?: boolean;
   best: number;
 }
 export type RaceBoard = {
   week: string;
   best: number | null;
+  /** Time Trial medal times (ms): bronze, silver, gold. Absent on older servers, like `target`. */
+  medals?: [number, number, number];
+  /** Solo drag time to beat (ms). */
+  target?: number;
   leaders: { name: string; time: number }[];
   offers: { id: string; name: string; class: RaceClass; model: RideModel }[];
   vote: string | null;

@@ -5,6 +5,8 @@ import {
   useWorldMissions,
   type MissionItem,
 } from "@/game/world-missions/store";
+import { metricGuide } from "@/game/journey/guide";
+import { startGuideAction } from "@/game/story/guide-action";
 import { TownEventsJournal } from "@/game/town-events/TownEventsUi";
 import "./missions-panel.css";
 
@@ -19,7 +21,8 @@ const rp = (n: number) => `Rp${n.toLocaleString("id-ID")}`;
 
 function Row({ m }: { m: MissionItem }) {
   const busy = useWorldMissions((s) => s.busy);
-  const reward = m.kas ? rp(m.kas) : "";
+  const reward = [m.kas ? rp(m.kas) : "", m.xp ? `${m.xp} XP` : ""].filter(Boolean).join(" · ");
+  const guide = !m.ready && !m.locked ? metricGuide(m.metric) : null;
   return (
     <li
       className="mission-row"
@@ -37,6 +40,10 @@ function Row({ m }: { m: MissionItem }) {
       </div>
       {m.claimed ? (
         <span className="mission-done">✔️</span>
+      ) : guide ? (
+        <button type="button" data-guide onClick={() => startGuideAction(guide)}>
+          {guide.waypoint ? "Tunjukkan" : "Buka"}
+        </button>
       ) : (
         <button type="button" disabled={!m.ready || busy} onClick={() => void claimMission(m.key)}>
           Ambil

@@ -16,6 +16,7 @@ import { usahaCommand, useUsaha } from "@/game/usaha/store";
 import { usahaOpen } from "@/game/usaha/model";
 import { rupiah, warungOpenNow } from "@/game/warung/model";
 import { useWarung } from "@/game/warung/store";
+import { useWorldMissions } from "@/game/world-missions/store";
 import type { WaypointId } from "@/game/navigation/map-destinations";
 import { useGame } from "@/state/game-store";
 import { useHud } from "@/state/hud-store";
@@ -97,6 +98,37 @@ function BusinessArt({ kind }: { kind: "warung" | "ojek" | "nelayan" }) {
 
 const properties = ["warteg", "kos"] as const;
 
+/** Phase and what opens the next one (WorldJourney). Nothing is locked behind it. */
+function JourneyPhase() {
+  const journey = useWorldMissions((s) => s.board?.journey);
+  if (!journey) return null;
+  return (
+    <section className="usaha-phase" data-usaha-row="phase">
+      <header>
+        <strong>{journey.name}</strong>
+        <small>
+          Fase {journey.phase} dari {journey.phases}
+          {journey.next && ` · berikutnya ${journey.next}`}
+        </small>
+      </header>
+      {journey.goals.length ? (
+        <ul>
+          {journey.goals.map((g) => (
+            <li key={g.label} data-done={g.done || undefined}>
+              <span>{g.label}</span>
+              <b>
+                {Math.min(g.progress, g.target)}/{g.target}
+              </b>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p>Semua fase tercapai. Kejar puncak, medali, dan stempel sesukamu.</p>
+      )}
+    </section>
+  );
+}
+
 /** The three playable jobs have direct actions. Fleet and hiring share a shorter second row. */
 export function UsahaListPanel() {
   const warung = useWarung((s) => s.data?.warung);
@@ -122,6 +154,22 @@ export function UsahaListPanel() {
   return (
     <div className="warung-panel usaha-home">
       <div className="warung-panel-body">
+        <div className="usaha-journey">
+          <JourneyPhase />
+          <button
+            type="button"
+            className="warung-secondary usaha-endgame"
+            data-usaha-row="endgame"
+            onClick={() => setSheet("endgame")}
+          >
+            <Trophy aria-hidden />
+            <span>
+              Perjalanan Juragan
+              <small>Puncak usaha, reputasi, mastery, dan legacy</small>
+            </span>
+            <ChevronRight size={20} aria-hidden />
+          </button>
+        </div>
         <div className="usaha-jobs">
           <article data-usaha-row="warung">
             <BusinessArt kind="warung" />
@@ -202,19 +250,6 @@ export function UsahaListPanel() {
             </div>
           </article>
         </div>
-        <button
-          type="button"
-          className="warung-secondary usaha-endgame"
-          data-usaha-row="endgame"
-          onClick={() => setSheet("endgame")}
-        >
-          <Trophy aria-hidden />
-          <span>
-            Perjalanan Juragan
-            <small>Puncak usaha, reputasi, mastery, dan legacy</small>
-          </span>
-          <ChevronRight size={20} aria-hidden />
-        </button>
         <div className="usaha-links">
           {(
             [

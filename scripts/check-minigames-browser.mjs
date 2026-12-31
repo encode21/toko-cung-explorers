@@ -11,7 +11,7 @@ import assert from "node:assert/strict";
 const { chromium } = await import(process.env.PLAYWRIGHT_MODULE || "playwright");
 const root = fileURLToPath(new URL("..", import.meta.url));
 const qa = root + "/tests/fixtures/obby";
-const output = root + "/docs/qa/minigames";
+const output = process.env.MINIGAMES_QA_OUTPUT || root + "/docs/qa/minigames";
 const backend = process.env.WORLD_QA_BACKEND;
 if (!backend) throw new Error("Set WORLD_QA_BACKEND to the local backend checkout");
 const database = (await mkdtemp(tmpdir() + "/tokocung-world-qa-")) + "/test.sqlite";
@@ -143,6 +143,33 @@ try {
     await p.evaluate(({ x, z }) => window.obbyQA.place(x, 0.93, z), { x, z });
     await p.waitForTimeout(120);
   };
+  // The card must never sit on the player or on another control.
+  const clear = async () => {
+    for (const [width, height] of [
+      [740, 360],
+      [1280, 800],
+      [844, 390],
+    ]) {
+      await driver.setViewportSize({ width, height });
+      await driver.waitForTimeout(150);
+      const hits = await driver.evaluate(() => {
+        const box = (el) => el.getBoundingClientRect();
+        const card = box(document.querySelector(".minigames-hud"));
+        const hit = (b) =>
+          b.width &&
+          b.left < card.right &&
+          b.right > card.left &&
+          b.top < card.bottom &&
+          b.bottom > card.top;
+        const all = [...document.querySelectorAll(".mmo-hud button")]
+          .filter((el) => !el.closest(".minigames-hud") && el.checkVisibility() && hit(box(el)))
+          .map((el) => el.getAttribute("aria-label") || el.textContent);
+        return card.bottom > innerHeight * 0.45 ? [...all, "player " + card.bottom] : all;
+      });
+      assert.deepEqual(hits, [], `${width}x${height}`);
+      await driver.screenshot({ path: output + `/card-${width}.png` });
+    }
+  };
   const begin = async (game) => {
     await fixture("schedule", { game });
     for (const [i, p] of pages.entries()) await place(p, 100 + i * 2, 35);
@@ -152,7 +179,8 @@ try {
       await driver.keyboard.press("KeyF");
     } else await driver.getByRole("button", { name: "Gabung ronde", exact: true }).click();
     await driver.waitForFunction(() => window.minigames.getState().round.players.length === 1);
-    assert.equal(await driver.evaluate(() => window.minigames.getState().round.phase), "lobby");
+    assert.equal(await driver.evaluate(() => window.minigames.getState().round.phase), "countdown");
+    await driver.getByText(/untuk lencana/).waitFor();
     await rider.getByRole("button", { name: "Gabung ronde", exact: true }).click();
     await rider.waitForFunction(() => window.minigames.getState().round.phase === "countdown");
     await poll();
@@ -172,6 +200,7 @@ try {
   const after = await driver.evaluate(() => window.game.getState().playerPos);
   assert(Math.hypot(after[0] - before[0], after[2] - before[2]) > 0.1);
   await poll();
+  await clear();
   await driver.screenshot({ path: output + "/quiz-zones.png" });
   await advance(8);
   await driver.waitForFunction(() =>
@@ -237,13 +266,16 @@ try {
       body: JSON.stringify({ connectionId: window.connectionId }),
     });
   });
-  await driver.waitForFunction(() => window.minigames.getState().round.phase === "cancelled");
-  await driver.screenshot({ path: output + "/disconnect-cancelled.png" });
-  report.disconnectCancelled = true;
+  // The remaining player finishes the round alone against the solo target.
+  await driver.getByText(/untuk lencana/).waitFor();
+  assert.equal(await driver.evaluate(() => window.minigames.getState().round.phase), "running");
+  await driver.screenshot({ path: output + "/disconnect-solo.png" });
+  await clear();
+  report.disconnectSolo = true;
   assert.deepEqual(errors, []);
   await writeFile(output + "/report.json", JSON.stringify({ report, errors }, null, 2));
   console.log(
-    "PASS: two players; quiz, sack, chicken; countdown, score, permanent badges and disconnect cancellation",
+    "PASS: two players; quiz, sack, chicken; countdown, score, permanent badges and playing on alone after a disconnect",
   );
 } finally {
   await browser?.close();

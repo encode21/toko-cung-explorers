@@ -80,8 +80,6 @@ export interface FeedEvent {
 
 interface HudState {
   selectedPlayer: string | null;
-  tracker: "quest" | "mission" | "daily" | null;
-  toggleTracker: (tracker: "quest" | "mission" | "daily") => void;
   principalPanel: "missions" | "leaderboard" | null;
   mallFitting: boolean;
   sheet: HudSheet;
@@ -115,8 +113,6 @@ let seq = 0;
 /** State HUD dunia: sheet yang terbuka + feed kejadian ringan. */
 export const useHud = create<HudState>((set) => ({
   selectedPlayer: null,
-  tracker: null,
-  toggleTracker: (tracker) => set((s) => ({ tracker: s.tracker === tracker ? null : tracker })),
   principalPanel: null,
   mallFitting: false,
   sheet: null,

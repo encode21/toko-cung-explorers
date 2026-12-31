@@ -15,7 +15,7 @@ Dokumen ini adalah acuan perubahan HUD, UI pemain, dan visual dunia. HUD dan UI 
 
 CSS gelap bergaya glass yang masih ada pada menu lama bukan acuan desain baru. Saat menyentuh menu lama, gunakan keluarga komponen terbaru tanpa mengubah aturan gameplay yang tidak terkait.
 
-**Jurnal petualangan** (`QuestBoard`) sudah dimigrasikan ke bahasa visual Daily Mission / Play Together (panel putih, header biru, tab kapsul, kartu membulat, tombol orange). Detail quest memakai `QuestTrackerCard` di dalam jurnal. Tidak ada kartu tracker di sisi HUD.
+**Jurnal petualangan** (`QuestBoard`) sudah dimigrasikan ke bahasa visual Daily Mission / Play Together (panel putih, header biru, tab kapsul, kartu membulat, tombol orange). Detail quest memakai `QuestTrackerCard` di dalam jurnal. Di HUD hanya boleh ada satu kartu di bawah profil: tugas aktif (`ActivityQuestCards`), atau `JourneyCard` saat tidak ada tugas.
 
 Jika permintaan pengguna memperbarui standar ini, ikuti permintaan tersebut dan perbarui bagian yang relevan di dokumen ini.
 
@@ -140,6 +140,7 @@ Periksa komponen berikut sebelum membuat varian baru.
 | CungGram, Rekam | [SosmedApp](src/ui/hud/SosmedApp.tsx), [Rekam](src/ui/hud/Rekam.tsx) | [sosmed.css](src/ui/hud/sosmed.css) (linimasa beraksen toska, tab Beranda dan Klip, avatar dan waktu per kiriman, komentar player dengan satu tingkat balasan, tombol Tulis di header; ikon papan pengumuman dipakai di launcher dan header), [rekam.css](src/ui/hud/rekam.css) (titik REC tetap merah, kartu krem, Bagikan ke CungGram cyan) |
 | Energi di kartu profil | [EnergyBar](src/ui/hud/EnergyBar.tsx) di [PlayerStatus](src/ui/hud/PlayerStatus.tsx) | `.mmo-energy` di `player-status.css`; kartu kini ±68 px, maka `--side-menu-top` di `side-menus.css` memberi jarak ±12 px ke menu Daily Mission (compact: 78 px) |
 | Kartu tugas aktif | `ActivityQuestCards` melalui `EasyJobsHud` | `QuestTrackerCard`/`QuestTrackerButton`, `activity-quest-cards.css`; pada HUD Baru saat berjalan, tampilkan nama dan langkah tugas di bawah profil. Ketuk untuk menurunkan daftar: satu kartu per acara warga aktif, kuli dan pengiriman, Lacak/Batalkan, daftar dapat digulir |
+| Kartu tujuan | `JourneyCard` melalui `ActivityQuestCards` | Pil dan posisi yang sama dengan kartu tugas aktif. Satu tujuan utama dari server (`WorldJourney`), lalu ide Santai dan Jelajah saat dibuka. Sembunyi saat ada tugas aktif, menyetir, dungeon, di dalam warung, atau dimatikan di Pengaturan |
 | Plang dunia | [Plang](src/game/world/Plang.tsx) — papan fisik (wall/post/hanging) untuk semua label di dunia; jangan pakai teks melayang | Papan berbingkai, teks tebal kontras; neon hanya untuk BUKA/club |
 | Loader perjalanan | [TravelLoader](src/ui/hud/TravelLoader.tsx) | [travel-loader.css](src/ui/hud/travel-loader.css) — layar turquoise berpola, foto Koko Cung di depan toko dalam bingkai putih miring dengan selotip kuning, tips singkat, indikator memuat |
 
@@ -281,7 +282,7 @@ Untuk dialog terang, Pengaturan dan jurnal, pakai kepala panel biru bersama deng
 
 Tab utama **Kerja Sambilan** dan **Misi** memakai `.missions-tabs` dengan tinggi sentuh 44 px. Gunakan oranye solid untuk pilihan aktif dan krem untuk pilihan lain. Tandai filter pekerjaan dengan garis bawah agar mudah dibedakan dari tab utama.
 
-Seluruh detail quest biasa/rahasia, misi opsional, dan dungeon tersedia melalui menu Quest (`ActivityJournal`). `QuestTrackerCard` hanya dipakai di dalam detail, bukan di samping HUD. Menu Daily menampilkan tujuan, progres, receipt hadiah dan pilihan pelacakan; tidak menyediakan tombol aksi atau klaim.
+Seluruh detail quest biasa/rahasia, misi opsional, dan dungeon tersedia melalui menu Quest (`ActivityJournal`). Di HUD, `QuestTrackerCard` hanya dipakai oleh kartu tugas aktif dan kartu tujuan. Menu Daily menampilkan tujuan, progres, receipt hadiah dan pilihan pelacakan; tidak menyediakan tombol aksi atau klaim.
 
 `context-action.ts` memilih satu aksi: tujuan dungeon aktif → tujuan dilacak → tujuan aktif lain → penerimaan → interaksi umum. Dalam prioritas sama, jarak terdekat lalu ID stabil. `ContextActionButton` dan F memakai resolver yang sama, memvalidasi ulang konteks/jarak/status dan menahan input ganda. Di desktop tampilkan tombol F, kata kerja dan target singkat pada aksi utama. Gunakan penanda objek untuk percakapan dan posisi tengah bawah di atas chat untuk aksi biasa atau saat sasaran F keluar dari layar. Di desktop, beri label Klik dan nama aksi pada percakapan tambahan. Tampilkan nama aksi Gendong dan Ikuti tari di bawah Sapa. Untuk [pintu bangunan berlingkaran kuning](#pintu-bangunan-dan-lingkaran-kuning), langkah masuk otomatis berlaku di semua perangkat. Di layar sentuh, pertahankan ikon aksi lain di samping lompat. Simpan aksi dan nama target di `aria-label` serta pintasan F di `aria-keyshortcuts`. Setelah langkah selesai, arah dan aksi mengikuti langkah berikutnya. VISIT dan DISTANCE tetap tervalidasi otomatis.
 
@@ -575,7 +576,7 @@ Dekati Koko dan tekan **Terima Daily** di kiri lompat. Lima misi diterima sekali
 
 ### Mini-game alun-alun
 
-- Gunakan `MinigamesHud` dan CSS miliknya untuk soal, countdown, skor, dan hasil ronde. Kartu krem ringkas di tengah atas; joystick, lompat, dan slot aksi tetap bisa dipakai.
+- Gunakan `MinigamesHud` dan CSS miliknya untuk soal, countdown, skor, dan hasil ronde. Kartu krem ringkas: judul, skor, waktu, tombol keluar, dan satu baris petunjuk. Di HP kartu mengisi celah antara profil dan ikon kanan, jadi karakter tetap terlihat; joystick, lompat, dan slot aksi tetap bisa dipakai.
 - UI pertandingan tidak memakai modal yang mengunci gerak. Keluar ronde tersedia selama bermain; badge tampil saat hasil dan disimpan server.
 - Balap Karung memakai tombol lompat yang sudah ada; Tangkap Ayam memakai slot aksi kontekstual. Hindari membuat permukaan sentuh kedua.
 

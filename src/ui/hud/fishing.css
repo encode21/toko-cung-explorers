@@ -55,6 +55,61 @@
   color: #98573a;
   overflow-wrap: anywhere;
 }
+.fish-weekly {
+  display: grid;
+  gap: 10px;
+  padding: 12px;
+  border-radius: 12px;
+  background: #fff6dc;
+  color: #5d4a22;
+}
+.fish-weekly header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.fish-weekly header > :first-child {
+  width: 64px;
+  height: 48px;
+  flex: none;
+  object-fit: contain;
+}
+.fish-weekly header div {
+  display: grid;
+}
+.fish-weekly header strong {
+  font-size: 16px;
+}
+.fish-weekly ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.fish-weekly li,
+.fish-medal {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+.fish-weekly ul li {
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: #fff;
+}
+.fish-weekly ul li[data-earned="true"] {
+  background: #ffd65c;
+  font-weight: 800;
+}
+.fish-weekly ol {
+  display: grid;
+  gap: 4px;
+}
+.fish-weekly ol li {
+  justify-content: space-between;
+}
+.fish-medal {
+  justify-content: center;
+}
 .fishing-rod-choice {
   display: grid;
   gap: 6px;

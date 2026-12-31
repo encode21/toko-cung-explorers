@@ -10,6 +10,12 @@ import { isMountainPosition } from "@/game/mountain/model";
 import { MatchResult } from "./MatchResult";
 import { GameButton } from "@/ui/game-ui/GamePanel";
 import "./minigames-hud.css";
+/** What to do, then how to win: alone against the server's target (WorldMinigames::SOLO), or against others. */
+const HINTS = {
+  QUIZ: ["Lari ke sisi B atau S.", "Jawab benar 5 soal untuk lencana.", "Yang bertahan menang."],
+  SACK: ["Lompat 12 kali sampai finis", "untuk lencana.", "lebih dulu dari lawan."],
+  CHICKEN: ["Dekati ayam, lalu Tangkap.", "Target 5 untuk lencana.", "Terbanyak menang."],
+} as const;
 export function MinigamesHud() {
   const s = useMinigames(),
     roster = useNet((v) => v.roster),
@@ -93,100 +99,90 @@ export function MinigamesHud() {
   }
   const seconds = r ? Math.max(0, Math.ceil((r.deadline - miniNow()) / 1000)) : 0;
   const count = r?.players.filter((p) => !p.left).length ?? 0;
+  const playing = !!own && !done;
+  const rivals = r?.players.filter((p) => !p.left && p !== own) ?? [];
+  const hint = r && HINTS[r.game];
   return (
     <section className="minigames-hud" data-hud-control aria-label="Permainan alun-alun">
       <header>
-        <Flag size={17} />
+        <Flag size={16} aria-hidden />
         <strong>{MINI_NAMES[schedule.game]}</strong>
-        <span>
+        {playing && (
+          <b aria-label={`Skormu ${own.score}`}>
+            {own.score}
+            {r?.game === "SACK" ? "/12" : ""}
+          </b>
+        )}
+        <span role="timer">
           {r?.phase === "countdown"
             ? `Mulai ${seconds}s`
             : r?.phase === "running"
               ? `${seconds}s`
               : done
-                ? "Hasil ronde"
+                ? "Hasil"
                 : `${count}/8 pemain`}
         </span>
-        {!own && (
-          <button aria-label="Tutup info alun-alun" onClick={() => dismiss(schedule.id)}>
-            <X size={16} />
-          </button>
-        )}
+        <button
+          type="button"
+          aria-label={playing ? "Keluar ronde" : "Tutup info alun-alun"}
+          disabled={playing && s.busy}
+          onClick={() =>
+            playing ? void miniCommand("leave") : done && own ? close() : dismiss(schedule.id)
+          }
+        >
+          <X size={16} aria-hidden />
+        </button>
       </header>
-      {!r && (
-        <p>
-          Mulai{" "}
-          {new Date(schedule.startsAt).toLocaleTimeString("id-ID", {
-            hour: "2-digit",
-            minute: "2-digit",
-            timeZone: "Asia/Jakarta",
-          })}{" "}
-          WIB · panggung alun-alun.
-        </p>
-      )}
-      {r &&
-        (!own ? (
-          <p>
-            {near
-              ? "Gabung bersama teman. Minimal 2 pemain."
-              : "Datang ke panggung alun-alun di distrik Pasar."}
-          </p>
-        ) : (
+      <p>
+        {!r ? (
           <>
-            {r.phase === "lobby" && <p>Menunggu teman · minimal 2 pemain untuk mulai.</p>}
-            {r.phase === "countdown" && (
-              <p>
-                Bersiap!{" "}
-                {r.game === "QUIZ"
-                  ? "Lari ke sisi B atau S saat soal muncul."
-                  : r.game === "SACK"
-                    ? "Space / tombol Lompat untuk maju."
-                    : "Dekati ayam, lalu tekan F / Tangkap."}
-              </p>
-            )}
-            {r.phase === "running" && (
-              <p>
-                {r.game === "QUIZ"
-                  ? `${r.question + 1}/5 · ${r.prompt}`
-                  : r.game === "SACK"
-                    ? "Lompat sampai garis finis! Space / Lompat."
-                    : "Dekati ayam lalu F / Tangkap. Kumpulkan sebanyak mungkin!"}
-              </p>
-            )}
-            {own.eliminated && (
-              <p className="minigames-muted">Kamu tersingkir. Tonton teman sampai ronde selesai.</p>
-            )}
+            Mulai{" "}
+            {new Date(schedule.startsAt).toLocaleTimeString("id-ID", {
+              hour: "2-digit",
+              minute: "2-digit",
+              timeZone: "Asia/Jakarta",
+            })}{" "}
+            WIB · panggung alun-alun.
           </>
-        ))}
+        ) : r.phase === "cancelled" ? (
+          "Ronde dibatalkan karena semua pemain keluar."
+        ) : done ? (
+          <>
+            <Trophy size={15} aria-hidden /> {winners}
+          </>
+        ) : !own ? (
+          near ? (
+            "Main sendiri atau ajak teman."
+          ) : (
+            "Datang ke panggung alun-alun di distrik Pasar."
+          )
+        ) : own.eliminated ? (
+          "Kamu tersingkir. Tonton sampai ronde selesai."
+        ) : r.game === "QUIZ" && r.phase === "running" ? (
+          `${r.question + 1}/5 · ${r.prompt}`
+        ) : (
+          hint && `${hint[0]} ${rivals.length ? hint[2] : hint[1]}`
+        )}
+      </p>
       {r?.game === "QUIZ" && r.phase === "running" && own && (
         <div className="minigames-zones">
-          <span>B · BENAR (barat)</span>
-          <span>S · SALAH (timur)</span>
+          <span>B · Benar (barat)</span>
+          <span>S · Salah (timur)</span>
         </div>
       )}
-      {r?.phase === "cancelled" && <p>Ronde dibatalkan: pemain aktif kurang dari dua.</p>}
-      {r?.phase === "finished" && (
-        <p>
-          <Trophy size={15} /> {winners}
+      {playing && rivals.length > 0 && (
+        <p className="minigames-rivals">
+          {[...rivals]
+            .sort((a, b) => b.score - a.score)
+            .map((p) => `${name(p.connectionId)} ${p.eliminated ? "gugur" : p.score}`)
+            .join(" · ")}
         </p>
       )}
-      {scores}
-      <footer>
-        {!own && near && r && ["lobby", "countdown"].includes(r.phase) && (
-          <GameButton disabled={s.busy} onClick={() => void miniCommand("join")}>
-            Gabung ronde
-          </GameButton>
-        )}
-        {own && !done && (
-          <GameButton disabled={s.busy} onClick={() => void miniCommand("leave")}>
-            Keluar ronde
-          </GameButton>
-        )}
-        {done && own && <GameButton onClick={close}>Selesai</GameButton>}
-        <small title={s.badges.map((b) => BADGE_NAMES[b]).join(", ")}>
-          Hadiah badge · {s.badges.length} terkumpul
-        </small>
-      </footer>
+      {!own && near && r && ["lobby", "countdown"].includes(r.phase) && (
+        <GameButton disabled={s.busy} onClick={() => void miniCommand("join")}>
+          Gabung ronde
+        </GameButton>
+      )}
     </section>
   );
 }

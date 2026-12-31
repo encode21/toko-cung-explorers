@@ -1,5 +1,5 @@
 import { useEffect, useRef } from "react";
-import { Fish, Settings, Timer, X } from "lucide-react";
+import { Fish, Medal, Settings, Timer, X } from "lucide-react";
 import { FishingActionIcon } from "./FishingActionIcon";
 import {
   showTrophy,
@@ -10,7 +10,7 @@ import {
   useFishing,
 } from "@/game/fishing/store";
 import { reelTarget } from "@/game/fishing/reel";
-import { rareOdds } from "@/game/fishing/model";
+import { FISH_MEDALS, rareOdds } from "@/game/fishing/model";
 import { fightMs, flightMs } from "@/game/fishing/float";
 import { TimingRing } from "./TimingRing";
 import { FishIcon } from "./FishIcon";
@@ -23,6 +23,7 @@ import { useGameUi } from "@/state/game-ui-store";
 import { useTouchControls } from "@/hooks/use-touch";
 import { GameButton, GameIconButton } from "@/ui/game-ui/GamePanel";
 import "./context-actions.css";
+import { WeeklyFishPanel } from "./WeeklyFishPanel";
 import "./fishing.css";
 
 export function FishingHud() {
@@ -118,6 +119,11 @@ export function FishingHud() {
             </span>
           )}
         </div>
+        {caught.medal && (
+          <strong className="fish-medal">
+            <Medal size={16} aria-hidden /> Medali {FISH_MEDALS[caught.medal - 1]} ikan minggu ini
+          </strong>
+        )}
         <div className="fish-prize-actions">
           <GameButton onClick={() => finishCatch(false)}>Simpan</GameButton>
           <GameButton
@@ -248,6 +254,7 @@ export function FishingSettings() {
         menandai ikan langka. Bergerak untuk berhenti.
       </p>
       {s.error && <p role="alert">{s.error}</p>}
+      {s.data?.weekly && <WeeklyFishPanel weekly={s.data.weekly} />}
       <div className="fishing-rod-choice">
         <span>Pancing aktif{active?.rareChance != null && " · " + rareOdds(active)}</span>
         <GameChoice

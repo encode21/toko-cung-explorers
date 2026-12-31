@@ -24,6 +24,35 @@ Saat memakai salah satu dari keduanya, buka **Penampilan → Tubuh**. Pilih **Pr
 
 Buka **Toko → Gaya rambut** dan pilih **Epik**. Coba Illuga untuk melihat poni perak dan ujung kastanye sebelum membeli seharga Rp320.000 dari Kas atau tabungan modal. Setelah membeli, pilih **Pakai**, lalu buka **Sesuaikan → Simpan**. Kamu bisa memakainya lagi dari **Lemari → Gaya rambut**.
 
+### Tujuan berikutnya
+
+- Game-New: Kartu **Tujuan** kini selalu menunjukkan satu hal yang bisa kamu lakukan berikutnya, lengkap dengan petunjuk jalannya.
+- Game-New: Lima fase perjalanan, dari Pendatang sampai Penikmat Hidup, tampil di aplikasi Usaha.
+- Game-New: Misi yang belum selesai kini punya tombol untuk membuka lokasi atau aplikasinya, dan menampilkan hadiah XP.
+- Game-Fix: Misi harian kini hanya memberi tugas yang bisa kamu kerjakan, termasuk saat belum punya warung.
+- Game-Fix: Hadiah login harian kini bisa diambil tanpa warung.
+- Game-Fix: Tombol Misi kini menyala saat ada hadiah yang siap diambil.
+
+Kartu Tujuan ada di bawah profil setelah prolog selesai. Ketuk untuk melihat ide **Santai** dan **Jelajah** kalau sedang bosan. Kartu ini sembunyi saat menyetir atau saat ada tugas aktif, dan bisa dimatikan di **Pengaturan → Tampilkan kartu tujuan**.
+
+Tanpa warung, hadiah login masuk ke tabungan modal. Kalau kamu menamatkan prolog sebagai tamu lalu mendaftar di perangkat yang sama, akun barumu langsung mulai dari memilih jalur.
+
+### Seru walau main sendiri
+
+- Game-New: Misi **Kenali Mampang** mengajak pemain baru menyapa warga, memancing, jalan-jalan, dan ikut acara.
+- Game-New: Balap Karung, Tangkap Ayam, dan Benar atau Salah kini bisa dimainkan sendirian.
+- Game-New: **Pak Darto** siap jadi lawan Duel Dermaga kapan saja.
+- Game-New: Drag kini punya mode **Lawan waktu**, dan Time Trial punya medali perunggu, perak, dan emas.
+- Game-New: **Ikan minggu ini** hadir dengan tiga medali ukuran, papan 10 terpanjang, dan tingkat pemancing.
+- Game-Fix: Satu lemparan pancing kini hanya memakai 4 energi, sebelumnya 8.
+- Game-Fix: Kartu minigame alun-alun kini lebih ringkas dan tidak menutupi karakter atau ikon.
+
+Lencana minigame bisa didapat sendirian dengan melompat 12 kali, menangkap 5 ayam, atau menjawab benar 5 soal. Menang lawan Pak Darto membuka hadiah mingguan, tetapi papan peringkat duel tetap khusus lawan pemain.
+
+Lihat target ikan minggu ini di tombol **Pengaturan memancing** saat berada di dermaga. Setiap jenis ikan baru dan setiap medali memberi 1 poin. Kumpulkan 12 poin untuk mendapat **Pancing Juara** dan stempel **Jagoan Dermaga**.
+
+Stempel Car Meet kini juga terbuka setelah mendaftarkan mobil di tiga pekan berbeda.
+
 ### Perjalanan Juragan
 
 - Game-New: Panel **Perjalanan Juragan** menampilkan puncak usaha, reputasi, mastery, penemuan, dan pencapaian jangka panjangmu.

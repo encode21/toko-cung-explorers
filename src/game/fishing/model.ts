@@ -14,6 +14,7 @@ const finishes: Record<string, [string, string]> = {
   sailfish: ["#2362ca", "#16d8ec"],
   aurora: ["#9c55ed", "#5df2d0"],
   sun: ["#ffad23", "#f15123"],
+  juara: ["#f4c542", "#1f8f6b"],
 };
 export function isRodId(id: unknown): id is string {
   return typeof id === "string" && Object.hasOwn(finishes, id);
@@ -61,6 +62,8 @@ export interface FishCatch {
   fishId: string;
   tier: FishTier;
   sizeCm: number;
+  /** Medal this catch just won for the fish of the week: 1 bronze, 2 silver, 3 gold. */
+  medal?: number;
 }
 export interface BagFish extends FishCatch {
   id: string;
@@ -86,7 +89,21 @@ export interface FishingCast extends TimingTarget {
   biteAt: number;
   step: number;
 }
+export const FISH_MEDALS = ["perunggu", "perak", "emas"];
+/** Fish of the week and angler rank (server WorldFishingMastery). */
+export interface WeeklyFish {
+  week: string;
+  fishId: string;
+  name: string;
+  goalsCm: number[];
+  bestCm: number | null;
+  medal: number;
+  rank: string;
+  points: number;
+  next: { points: number; title: string } | null;
+}
 export interface FishingSnapshot {
+  weekly?: WeeklyFish;
   storage: "account";
   serverNow: number;
   rods: FishingRod[];

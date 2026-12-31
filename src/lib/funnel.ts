@@ -2,7 +2,17 @@ import { worldRequest } from "@/services/world/client";
 import { createId } from "./id";
 
 export type FunnelStep =
-  "visit" | "guest" | "register" | "login" | "rotate" | "lobby" | "enter" | "play_1m";
+  | "visit"
+  | "guest"
+  | "register"
+  | "login"
+  | "rotate"
+  | "lobby"
+  | "enter"
+  | "play_1m"
+  | "path"
+  | "first_goal"
+  | "prolog_done";
 
 const KEY = "world-funnel";
 

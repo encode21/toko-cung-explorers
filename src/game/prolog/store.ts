@@ -1,5 +1,8 @@
 import { create } from "zustand";
-import { prologSignupSeen } from "@/ui/hud/announcements";
+import { trackFunnel } from "@/lib/funnel";
+import { forgetGuestProlog, rememberGuestProlog } from "./guest";
+import { markMapAnnouncementSeen, prologSignupSeen } from "@/ui/hud/announcements";
+import { useProfile } from "@/identity/profile-store";
 import { createId } from "@/lib/id";
 import { worldRequest, WorldApiError } from "@/services/world/client";
 import { useAccount } from "@/auth/useSession";
@@ -68,7 +71,18 @@ export async function prologCommand(
         !!data.completedAt &&
         !prologSignupSeen(account.id),
     }));
-    if (action !== "state" && data.enabled) void storyCommand("state");
+    if (action !== "state" && data.enabled) {
+      void storyCommand("state");
+      if (action === "choose-path") trackFunnel("path");
+      if (extra.step === "goal") trackFunnel("first_goal");
+      if (data.step === "done") {
+        trackFunnel("prolog_done");
+        // A newcomer just toured the map; do not stack its old announcement on the login gift.
+        markMapAnnouncementSeen(useProfile.getState().profile?.id);
+        if (account.guest) rememberGuestProlog();
+      }
+      if (action === "resume") forgetGuestProlog();
+    }
   } catch (e) {
     if (ticket !== generation || account.id !== useAccount.getState().user?.id) return;
     // Backend is released first; an older server hides the optional panel cleanly.

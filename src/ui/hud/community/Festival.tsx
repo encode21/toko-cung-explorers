@@ -130,12 +130,12 @@ export function Festival({ data, run }: { data: Calendar; run: Run }) {
           : "Dermaga Cung";
   const hint = mini
     ? schedule
-      ? "Ajak minimal satu teman ke panggung. Menang untuk dapat lencana."
+      ? "Datang ke panggung, sendiri atau bareng teman. Menang untuk dapat lencana."
       : "Ronde sedang dijeda. Cek lagi nanti."
     : today === "lap"
       ? "Naik yacht, buka Balap, lalu finis satu putaran Time Trial."
       : today === "duel"
-        ? "Selesaikan duel. Kalian berdua harus dapat ikan."
+        ? "Duel lawan teman atau Pak Darto. Tangkap satu ikan untuk menyelesaikannya."
         : today === "fish"
           ? "Tangkap satu ikan. Tarik saat tanda seru muncul."
           : town?.status === "resting"
@@ -256,7 +256,19 @@ export function Duel({ data, run }: { data: Board; run: Run }) {
         <p>Ikan pertama yang dihitung. Yang terpanjang menang!</p>
         <div className="bareng-actions">
           {(!match || match.result) && (
-            <GameButton onClick={() => openCommunity("people")}>Tantang teman</GameButton>
+            <>
+              <GameButton onClick={() => openCommunity("people")}>Tantang teman</GameButton>
+              <GameButton
+                onClick={() =>
+                  run(async () => {
+                    await community("duelNpc");
+                    guide("venue-fishing", pier);
+                  })
+                }
+              >
+                Lawan Pak Darto
+              </GameButton>
+            </>
           )}
           <GameButton
             className={match && !match.result ? undefined : "game-button-soft"}
@@ -276,8 +288,8 @@ export function Duel({ data, run }: { data: Board; run: Run }) {
           <strong>{count} menang</strong>
           <Prize reward={reward} run={run} weekly />
         </div>
-        {!reward.done && <p>Menang untuk klaim hadiah sekali sepekan.</p>}
-        {!leaders.length && <p>Belum ada pemenang minggu ini.</p>}
+        {!reward.done && <p>Menang lawan siapa pun untuk klaim hadiah sekali sepekan.</p>}
+        {!leaders.length && <p>Belum ada yang menang lawan pemain lain minggu ini.</p>}
         {leaders.map((p, i) => (
           <div key={i} className="adventure-row adventure-rank" data-rank={i + 1}>
             <span className="adventure-number">{i + 1}</span>

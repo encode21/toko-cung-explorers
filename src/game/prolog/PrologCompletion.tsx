@@ -67,9 +67,11 @@ export function PrologCompletion() {
         <BookOpenCheck className="prolog-complete-icon" aria-hidden />
         <p className="prolog-complete-message">
           <strong>Petualangan pertamamu selesai.</strong>
-          Buat akun untuk memulai ceritamu sendiri di Toko Cung World.
+          Buat akun untuk melanjutkan ceritamu sendiri di Toko Cung World.
         </p>
-        <p className="prolog-complete-note">Akun baru memulai progres dari awal.</p>
+        <p className="prolog-complete-note">
+          Akunmu langsung mulai dari memilih jalur. Kas dan barang tamu tidak ikut pindah.
+        </p>
       </GameModal>
       <QuestConfetti trigger={0} modalSelector=".prolog-complete-modal" />
     </>

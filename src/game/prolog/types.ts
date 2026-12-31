@@ -48,7 +48,7 @@ export interface PrologData {
 }
 export type PrologSnapshot = PrologData | { enabled: false };
 export interface PrologCommand {
-  action: "state" | "advance" | "choose-path";
+  action: "state" | "advance" | "choose-path" | "resume";
   requestId: string;
   step?: PrologStep;
   path?: "dagang" | "jalanan";

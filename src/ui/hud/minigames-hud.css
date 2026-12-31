@@ -1,70 +1,80 @@
+/* One glance only: the player and the arena stay visible behind it. */
 .minigames-hud {
   position: absolute;
   top: 78px;
   left: 50%;
   transform: translateX(-50%);
-  width: min(400px, 46vw);
-  max-height: calc(100dvh - 178px);
-  overflow: auto;
+  width: min(360px, 46vw);
   background: #fff8ee;
   border: 2px solid #fff;
-  border-radius: 16px;
+  border-radius: 14px;
   box-shadow: 0 3px 0 #79584d30;
   color: #79584d;
-  padding: 10px 12px;
+  padding: 5px 10px 7px;
   pointer-events: auto;
   font-size: 12px;
 }
-.minigames-hud header,
-.minigames-hud footer {
+.minigames-hud header {
   display: flex;
   align-items: center;
   gap: 7px;
+  white-space: nowrap;
 }
 .minigames-hud header strong {
   flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.minigames-hud header b {
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: #ffd65c;
 }
 .minigames-hud header button {
-  padding: 6px;
+  position: relative;
+  padding: 5px;
   border-radius: 8px;
 }
+/* 44px touch area without a taller card. */
+.minigames-hud header button::after {
+  content: "";
+  position: absolute;
+  inset: -9px;
+}
 .minigames-hud p {
-  margin: 7px 0;
-  line-height: 1.4;
+  margin: 2px 0 0;
+  line-height: 1.35;
 }
 .minigames-hud p svg {
   display: inline;
   vertical-align: middle;
 }
-.minigames-hud footer {
-  justify-content: space-between;
-  margin-top: 7px;
+.minigames-hud .minigames-rivals {
+  overflow: hidden;
+  color: #a16e57;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .minigames-hud .game-button {
-  min-height: 38px;
-  padding: 5px 12px;
+  width: 100%;
+  min-height: 44px;
+  margin-top: 6px;
 }
 .minigames-zones {
   display: flex;
   gap: 6px;
+  margin-top: 4px;
   font-size: 11px;
 }
 .minigames-zones span {
   flex: 1;
   text-align: center;
   border-radius: 6px;
-  padding: 4px;
+  padding: 2px 4px;
   background: #c7eee2;
 }
 .minigames-zones span + span {
   background: #f7d5c7;
-}
-.minigames-muted {
-  color: #a16e57;
-}
-.minigames-reward {
-  display: block;
-  color: #467f6c;
 }
 .minigames-scores {
   padding: 0;
@@ -83,4 +93,17 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+/* Phones: the free slot between the player card and the right-hand icons. */
+@media (max-height: 500px), (max-width: 1023px) {
+  .mmo-hud[data-modern] .minigames-hud {
+    top: var(--hud-top);
+    left: calc(var(--hud-left) + var(--hud-profile) + 8px);
+    right: calc(var(--hud-right) + 4 * var(--hud-slot) + 8px);
+    width: auto;
+    transform: none;
+  }
+  .mmo-hud:has(.minigames-hud) .journey-card {
+    display: none;
+  }
 }

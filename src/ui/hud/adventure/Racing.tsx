@@ -42,13 +42,13 @@ type Tab = (typeof tabs)[number][0];
 const instructions = {
   lap: [
     "Panggil kendaraan pribadi dari Garasi. Berhenti di kotak putih menghadap timur, sebelum garis kotak-kotak.",
-    "Ketuk Mulai Time Trial. Lewati garis start, lalu ikuti 16 gerbang berurutan. Coba lagi untuk mengejar bayangan rekor pribadimu.",
+    "Ketuk Mulai Time Trial. Lewati garis start, lalu ikuti 16 gerbang berurutan. Kejar medali perunggu, perak dan emas, lalu bayangan rekor pribadimu.",
     "Kalau keluar jalur, ikuti penanda kuning untuk kembali. Gerbang yang sudah dilewati tetap tercatat dan waktu terus berjalan.",
   ],
   drag: [
     "Ajak teman satu channel dengan kendaraan sekelas. Cari dua kotak kuning 200 m sebelum garis finis.",
-    "Berhenti di lajur berbeda menghadap timur. Satu pemain memilih Buka tantangan, lawannya memilih Terima.",
-    "Tahan rem selama hitung mundur 5 detik. Pacu kendaraan sejauh 400 m di lajurmu. Pemenang ditentukan setelah kalian berdua finis.",
+    "Berhenti di lajur berbeda menghadap timur. Satu pemain memilih Buka tantangan, lawannya memilih Terima. Sendirian? Pilih Lawan waktu dan kalahkan patokan kelasmu, lencananya sama.",
+    "Tahan rem selama hitung mundur 5 detik. Pacu kendaraan sejauh 400 m di lajurmu. Dalam duel, pemenang ditentukan setelah kalian berdua finis.",
   ],
   rank: [
     "Pilih kelas Jalan, Sport atau Motor, lalu pilih Putaran atau Drag.",
@@ -58,9 +58,10 @@ const instructions = {
   meet: [
     "Masuk dari ujung pembatas lintasan dekat Bengkel Jaya. Parkir di garis kuning depan paddock.",
     "Tetap di kursi pengemudi lalu ketuk Daftar mobil. Mobilmu akan dipajang di depan paddock. Satu mobil per pekan.",
-    "Ketuk mobil peserta untuk melihatnya dalam 3D. Di pit, kamu bisa memilih satu mobil pemain lain per pekan. Tiga suara membuka lencana Favorit Pit.",
+    "Ketuk mobil peserta untuk melihatnya dalam 3D. Di pit, kamu bisa memilih satu mobil pemain lain per pekan. Tiga suara, atau ikut di tiga pekan, membuka lencana Favorit Pit.",
   ],
 };
+const medalNames = ["Perunggu", "Perak", "Emas"];
 const classes: RaceClass[] = ["Jalan", "Sport", "Motor"];
 const exhibit = (model: RideModel) => SHOWROOM_EXHIBITS.find((e) => e.model === model);
 const vehicleName = (model: RideModel) => exhibit(model)?.name ?? model;
@@ -68,6 +69,7 @@ function result(r: Race) {
   if (r.status === "invalid") return r.error;
   if (r.status === "waiting") return "Menunggu lawan finis";
   if (r.mode === "lap") return r.elapsed === r.best ? "Rekor pribadi" : "Finis";
+  if (r.solo) return r.elapsed <= (r.other ?? 0) ? "Menang lawan patokan" : "Patokan belum tembus";
   return !r.other
     ? "Lawan tidak finis"
     : r.elapsed === r.other
@@ -332,7 +334,7 @@ export function Racing() {
         {race?.status === "finished" && race.mode === tab && (
           <p className="adventure-caption">
             {result(race)} · {formatTime(race.elapsed)}{" "}
-            {race.other ? ` · Lawan ${formatTime(race.other)}` : ""}
+            {race.other ? ` · ${race.solo ? "Patokan" : "Lawan"} ${formatTime(race.other)}` : ""}
           </p>
         )}
         {(tab === "lap" || drag) && (
@@ -362,7 +364,7 @@ export function Racing() {
                     : !driver
                       ? "Panggil kendaraan pribadi, lalu duduk di kursi pengemudi."
                       : drag
-                        ? "Hadap timur. Tunggu lawan sekelas di lajur sebelah."
+                        ? `Hadap timur. Tunggu lawan sekelas${board?.target ? `, atau kalahkan ${formatTime(board.target)} sendirian` : ""}.`
                         : "Hadap timur. Lewati garis start, lalu ikuti gerbang biru."}
                 </p>
                 {driver && here && (
@@ -383,6 +385,27 @@ export function Racing() {
                   >
                     {drag ? <Zap size={18} aria-hidden /> : <Flag size={18} aria-hidden />}
                     {drag ? "Buka tantangan" : "Mulai Time Trial"}
+                  </GameButton>
+                )}
+                {!drag && board?.medals && (
+                  <ul className="adventure-medals" aria-label="Waktu medali">
+                    {board.medals.map((time, i) => (
+                      <li key={time} data-earned={!!board.best && board.best <= time}>
+                        <Medal size={16} aria-hidden /> {medalNames[i]} {formatTime(time)}
+                        {!!board.best && board.best <= time && (
+                          <span className="sr-only">, sudah diraih</span>
+                        )}
+                      </li>
+                    ))}
+                  </ul>
+                )}
+                {here && driver && drag && board?.target && (
+                  <GameButton
+                    className="game-button-soft"
+                    disabled={startDisabled}
+                    onClick={() => void play("solo")}
+                  >
+                    <Timer size={18} aria-hidden /> Lawan waktu
                   </GameButton>
                 )}
               </div>
@@ -545,7 +568,7 @@ export function Racing() {
           <button className="adventure-reward" onClick={() => setSheet("passport")}>
             <Medal size={22} aria-hidden />
             {tab === "meet"
-              ? "3 suara · Favorit Pit"
+              ? "3 suara atau 3 pekan · Favorit Pit"
               : mode === "drag"
                 ? "Menang duel · Raja Sprint"
                 : "10 putaran · Legenda Sirkuit"}{" "}

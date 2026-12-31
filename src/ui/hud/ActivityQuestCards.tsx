@@ -17,6 +17,7 @@ import { truckInstruction } from "@/game/missions/truck-model";
 import { trackDaily } from "@/game/daily/store";
 import { playerId } from "@/net/useWorldChannel";
 import { useMissionFocus } from "@/state/mission-focus";
+import { JourneyCard } from "./JourneyCard";
 import { QuestTrackerButton, QuestTrackerCard } from "./QuestTrackerCard";
 import "./activity-quest-cards.css";
 
@@ -86,7 +87,8 @@ export function ActivityQuestCards({ seconds }: { seconds: number }) {
   const busy = eventBusy || jobBusy || deliveryBusy;
   const top = cards[0];
   const Icon = top?.id === "mission" ? Truck : top?.id === "kuli" ? Package : Star;
-  if (!top || overlay !== "none" || sheet || talking) return null;
+  if (overlay !== "none" || sheet || talking) return null;
+  if (!top) return <JourneyCard />;
   return (
     <>
       <aside className="activity-quest-cards" aria-label="Tugas aktif">

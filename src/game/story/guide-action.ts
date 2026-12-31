@@ -23,9 +23,16 @@ const APP_LABELS: Partial<Record<Exclude<HudSheet, null>, string>> = {
   usaha: "Buka Usaha",
   "warung-community": "Buka Komunitas",
   tokocung: "Buka Toko Cung",
+  cungchat: "Buka CungChat",
+  melaut: "Buka Melaut",
+  endgame: "Lihat Perjalanan Juragan",
+  "kulakan-book": "Buka Buku Mbah",
+  "daily-login": "Buka Login Harian",
+  map: "Buka Peta",
+  passport: "Buka Paspor",
 };
 
-function app(sheet: Exclude<HudSheet, null>, help: string): GuideAction {
+export function app(sheet: Exclude<HudSheet, null>, help: string): GuideAction {
   return { label: APP_LABELS[sheet] ?? "Buka aplikasi", help, sheet };
 }
 
@@ -43,7 +50,7 @@ function exitHelp(): string | null {
   return null;
 }
 
-function destination(
+export function destination(
   waypoint: WaypointId,
   sheet: Exclude<HudSheet, null>,
   help: string,
@@ -64,6 +71,13 @@ function currentOjekWaypoint(): "ojek-pickup" | "ojek-dropoff" | null {
   return target === active.dropoff ? "ojek-dropoff" : "ojek-pickup";
 }
 
+export function ojekGuide(): GuideAction {
+  const waypoint = currentOjekWaypoint();
+  return waypoint
+    ? destination(waypoint, "ojek", "Ikuti petunjuk menuju lokasi order ojek yang sedang berjalan.")
+    : app("ojek", "Aktifkan driver di aplikasi Ojek, lalu terima dan selesaikan order.");
+}
+
 /** Selecting a card only reads its action. Navigation starts after the NPC explanation. */
 export function resolveGuideAction(section: StorySection): GuideAction | null {
   const page = section.current;
@@ -78,16 +92,8 @@ export function resolveGuideAction(section: StorySection): GuideAction | null {
   const type = page.progress.type;
   if (section.id === "jalanan") {
     if (type === "owns") return app("ojek", "Pilih motor sendiri di aplikasi Ojek.");
-    if (["ojek_trips", "ojek_destinations", "ojek_streak", "ojek_rating"].includes(type)) {
-      const waypoint = currentOjekWaypoint();
-      return waypoint
-        ? destination(
-            waypoint,
-            "ojek",
-            "Ikuti petunjuk menuju lokasi order ojek yang sedang berjalan.",
-          )
-        : app("ojek", "Aktifkan driver di aplikasi Ojek, lalu terima dan selesaikan order.");
-    }
+    if (["ojek_trips", "ojek_destinations", "ojek_streak", "ojek_rating"].includes(type))
+      return ojekGuide();
   }
   if (section.id === "dagang") {
     if (type === "journal")
