@@ -10,6 +10,7 @@
 - Game-New: Kamu langsung masuk ke dunia yang paling ramai dan masih punya tempat. Tidak perlu memilih channel lagi.
 - Game-New: Pak Sultan datang dengan van mewah putih. Bang Ojol, Kang Palak, dan Pak RT Kosim punya motor dan pakaian masing-masing.
 - Game-New: Peta besar kini menunjukkan garis arah dan pin tujuanmu saat jalan kaki, di kota dan di kampung.
+- Game-Fix: Petunjuk jalan kini hilang sendiri begitu kamu sampai di tempat yang kamu pilih.
 - Game-Fix: Tamu kini bisa menekan **Daftar akun** di Buku Mbah untuk melanjutkan halamannya.
 - Game-Fix: Tombol **Keliling warung** kini bernama **Berhenti melayani** dan tidak lagi tampak terpilih.
 

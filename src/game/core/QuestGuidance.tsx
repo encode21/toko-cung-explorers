@@ -1,6 +1,8 @@
 /** @jsxImportSource @/game/jsx */
 import { deliveryWalkLeg, HANDOVER_RADIUS } from "@/game/delivery/dropoff";
+import { hasArrived } from "../navigation/arrival";
 import { driveGuide, clearGuide } from "../navigation/drive-guide";
+import { mapDestination } from "../navigation/map-destinations";
 import { routeSample } from "../navigation/roads";
 import { YACHT_DOCKS } from "@/game/mountain/model";
 import { gateApproach } from "@/game/gang/model";
@@ -185,6 +187,17 @@ export function QuestGuidance() {
   useFrame(({ clock, scene }, rawDelta) => {
     const canRoute =
       target?.realm === "WORLD" && !target.objective?.hidden && !target.objective?.secret;
+    const game = useGame.getState();
+    if (target && hasArrived(game.waypoint, target.position, game.playerPos)) {
+      const place = mapDestination(game.waypoint);
+      // From the kampung the arrows lead to its exit first; reaching that is not the end.
+      if (place?.position.every((n, i) => n === target.position[i])) {
+        game.setWaypoint(null);
+        game.setToast(`Sampai di ${place.label}`);
+        clearGuide();
+        return;
+      }
+    }
     if (!canRoute || muted) clearGuide();
     if (!target || muted || !feet.current || !arrow.current || !halo.current) {
       initialized.current = false;
