@@ -1,0 +1,66 @@
+.reward-notice.game-light-card {
+  position: relative;
+  z-index: 34;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+  max-width: min(
+    360px,
+    calc(100% - 2 * var(--side-menu-width, 72px) - var(--game-edge-left) - var(--game-edge-right))
+  );
+  padding: 5px 6px 5px 10px;
+  border: 2px solid #fff;
+  border-radius: 18px;
+  box-shadow: 0 3px 0 #79584d38;
+  font-size: 12px;
+  line-height: 1.3;
+  pointer-events: auto;
+  animation: reward-notice-in 0.25s ease-out;
+}
+/* Beside the customer's speech card, which takes the middle of a short screen. */
+@media (max-height: 500px) {
+  .reward-notice.game-light-card[data-serving] {
+    align-self: flex-start;
+    max-width: calc(50% - 8px);
+  }
+}
+.reward-notice > svg {
+  width: 26px;
+  height: 26px;
+  flex: none;
+}
+.reward-notice p {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+}
+.reward-notice strong,
+.reward-notice p > span {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.reward-notice strong {
+  color: #573e34;
+  font-size: 13px;
+}
+.reward-notice strong b {
+  color: #17766f;
+}
+.reward-notice .game-button {
+  min-height: 44px;
+  flex: none;
+}
+@keyframes reward-notice-in {
+  from {
+    opacity: 0;
+    transform: translateY(-10px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .reward-notice.game-light-card {
+    animation: none;
+  }
+}

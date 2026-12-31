@@ -4,6 +4,7 @@ import { readFileSync } from "node:fs";
 import vm from "node:vm";
 import ts from "typescript";
 import { busiestChannel } from "../src/net/busiest-channel.ts";
+import { markPhase, phaseRose } from "../src/game/journey/phase.ts";
 import { storyPageState } from "../src/game/story/page-state.ts";
 
 test("everyone enters the busiest channel that still has room", () => {
@@ -19,6 +20,7 @@ function setup(after) {
   const calls = [];
   const exports = {};
   let story = null;
+  let missions = null;
   const source = readFileSync(new URL("../src/game/journey/reward.ts", import.meta.url), "utf8");
   vm.runInNewContext(
     ts.transpileModule(source.replace(/^import [\s\S]*?from "[^"]+";$/gm, ""), {
@@ -37,9 +39,11 @@ function setup(after) {
       },
       claimMission: async (key) => void calls.push(["mission", key]),
       loadMissions: async () => void calls.push(["load"]),
+      useWorldMissions: { getState: () => ({ board: missions }) },
+      useWarung: { getState: () => ({ data: null }) },
     },
   );
-  return { ...exports, calls };
+  return { ...exports, calls, after: (next) => (missions = next) };
 }
 const book = (progress, extra = {}) => ({
   enabled: true,
@@ -58,37 +62,58 @@ const chapter = {
   label: "Layani 5",
   reward: 5000,
 };
-const board = (main) => ({
-  daily: [{ key: "d1", kas: 3000 }],
-  dailyBonus: { key: "bonus" },
-  weekly: [],
+const board = (...daily) => ({
+  daily,
+  dailyBonus: { key: "bonus", title: "Bonus", points: 5, ready: false },
+  weekly: [{ key: "w1", title: "Panen 5 kali", points: 5, ready: false }],
   lines: [],
   regulars: [],
-  journey: { main },
 });
-const claim = { kind: "claim", missionKey: "d1", label: "Sapa 3 warga" };
+const greet = { key: "d1", title: "Sapa 3 warga", kas: 3000, ready: true };
+const shown = (rewards) => [...rewards].map((r) => [r.key, r.amount]);
 
 test("one tap pays the warung chapter and closes its Buku Mbah page", async () => {
   const s = setup(book({ done: true }));
-  const reward = s.goalReward(board(claim), book({ done: false, claimInWarung: true }), chapter);
-  assert.equal(reward.kas, 5000);
+  const [reward] = s.readyRewards(board(greet), book({ done: false }), chapter);
+  assert.equal(reward.amount, "+Rp5.000");
   await s.collect(reward);
   assert.deepEqual(s.calls, [["story_claim"], ["claim-page", "dagang", 0], ["load"]]);
 });
 
 test("a guest gets the chapter money and the book page stays for after signing up", async () => {
   const s = setup(book({ done: true }, { guest: true }));
-  await s.collect(s.goalReward(null, null, chapter));
+  await s.collect(s.readyRewards(null, null, chapter)[0]);
   assert.deepEqual(s.calls, [["story_claim"], ["load"]]);
-  assert.equal(s.goalReward(null, book({ done: true }, { guest: true }), null), null);
+  assert.equal(s.readyRewards(null, book({ done: true }, { guest: true }), null).length, 0);
 });
 
-test("without a finished chapter the book page or the mission is offered", async () => {
+test("every ready goal is listed, book first, and a claim reports what is left", async () => {
   const s = setup();
-  assert.equal(s.goalReward(board(claim), book({ done: true }), null).xp, 50);
-  const mission = s.goalReward(board(claim), book({ done: false }), { ...chapter, done: false });
-  assert.equal(mission.kas, 3000);
-  await s.collect(mission);
+  const all = board(greet, { key: "d2", title: "Mancing", points: 5, ready: true });
+  const rewards = s.readyRewards(all, book({ done: true }), null);
+  assert.deepEqual(shown(rewards), [
+    ["page:dagang:0", "+50 XP"],
+    ["mission:d1", "+Rp3.000"],
+    ["mission:d2", "+5 poin"],
+  ]);
+  s.after(board({ ...greet, ready: false, claimed: true }));
+  assert.deepEqual(shown(await s.collect(rewards[1])), []);
   assert.deepEqual(s.calls, [["mission", "d1"], ["load"]]);
-  assert.equal(s.goalReward(board({ kind: "mission" }), null, { ...chapter, locked: true }), null);
+  assert.equal(s.readyRewards(board(), null, { ...chapter, locked: true }).length, 0);
+});
+
+test("a new phase is celebrated once per account, never on the first visit", () => {
+  const saved = new Map();
+  globalThis.localStorage = {
+    getItem: (k) => saved.get(k) ?? null,
+    setItem: (k, v) => void saved.set(k, v),
+  };
+  assert.equal(phaseRose("a", 3), false);
+  assert.equal(phaseRose("a", 3), false);
+  assert.equal(phaseRose("a", 4), true);
+  assert.equal(phaseRose("a", 4), true, "Still pending until its card was seen");
+  markPhase("a", 4);
+  assert.equal(phaseRose("a", 4), false);
+  assert.equal(phaseRose("b", 1), false);
+  delete globalThis.localStorage;
 });

@@ -5,6 +5,8 @@
 ### Hadiah misi di dalam warung dan langsung masuk dunia
 
 - Game-New: Pemain baru melihat popup **Misi tercapai!** begitu misinya selesai, juga saat sedang di warung. Ambil hadiahnya di situ, lalu lanjut ke misi berikutnya.
+- Game-New: Setelah melewati babak Pendatang, misi yang selesai cukup muncul sebagai pemberitahuan kecil. Tekan **Ambil** tanpa berhenti bermain.
+- Game-New: Saat naik babak, misalnya jadi **Pemilik Usaha**, kamu mendapat ucapan selamat dan misi berikutnya.
 - Game-New: Kamu langsung masuk ke dunia yang paling ramai dan masih punya tempat. Tidak perlu memilih channel lagi.
 - Game-New: Pak Sultan datang dengan van mewah putih. Bang Ojol, Kang Palak, dan Pak RT Kosim punya motor dan pakaian masing-masing.
 - Game-New: Peta besar kini menunjukkan garis arah dan pin tujuanmu saat jalan kaki, di kota dan di kampung.

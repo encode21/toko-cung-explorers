@@ -45,6 +45,7 @@ import { DisasterAlert } from "./DisasterAlert";
 import { DailyRecapCard } from "./DailyRecapCard";
 import { PrologRuntime } from "@/game/prolog/PrologRuntime";
 import { JourneyRuntime } from "@/game/journey/JourneyRuntime";
+import { RewardNotice } from "./RewardNotice";
 import { NewcomerReward } from "@/ui/quests/NewcomerReward";
 import { StoryRuntime } from "@/game/story/StoryRuntime";
 import { DailyRuntime } from "@/game/daily/DailyRuntime";
@@ -301,6 +302,7 @@ export function Hud() {
               <TollRoutePicker />
             )}
             <Toast />
+            <RewardNotice visible={playing && !dungeon && !servicing} />
             <GameUpdateNotice visible={playing && !sheet && !servicing} />
           </div>
         )}
