@@ -2,6 +2,12 @@
 
 ## 31 Desember 2026
 
+### Gerakan karakter
+
+- Game-Fix: Langkah karakter kini lebih halus saat berhenti sebentar, jalan lagi, atau berganti dari jalan ke lari.
+
+Kaki melanjutkan langkah dari posisi terakhirnya ketika kamu melepas analog sebentar lalu bergerak lagi. Perubahan ini berlaku untuk karakter bawaan, Aether, dan warga kota.
+
 ### Kabar kurir
 
 - Game-Fix: Tujuan dan kendaraan kini tampil di baris terpisah dengan tombol aksi berdampingan di bawah pesan.

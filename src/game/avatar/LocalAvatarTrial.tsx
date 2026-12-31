@@ -11,6 +11,7 @@ import { onLounger } from "../seribu/sunbeds";
 import { createDrinkCup, updateDrinkCup } from "./drink-cup";
 import { isFlightAnimation } from "./flight-clips";
 import { avatarGroundOffset } from "./grounding";
+import { createActionBlend } from "./action-blend";
 import { isHandFreeJump, isJumpAnimation, jumpBlendSeconds } from "./jump-clips";
 import { mealClip } from "./meal";
 import { isRideAnimation } from "./ride-clips";
@@ -136,6 +137,7 @@ function createTrial(
   const combat = arena && id === "aether" ? createAetherCombat(scene, clips) : null;
   const ride = !arena && id === "aether" ? createAetherRide(scene) : null;
   const saddle = arena ? null : createLocalSaddle(scene, id);
+  const blend = createActionBlend();
   let active: T.AnimationAction | undefined;
   let lastPhase: string | undefined;
   let velocity = 0,
@@ -191,14 +193,9 @@ function createTrial(
         offset = (active.time / previous.duration) * clip.duration;
       } else if (isJumpAnimation(lastPhase) && stride.test(phase)) offset = next.time;
       const once = isJumpAnimation(phase) || single.has(clip.name);
-      next
-        .reset()
-        .setLoop(once ? T.LoopOnce : T.LoopRepeat, once ? 1 : Infinity)
-        .setEffectiveWeight(1)
-        .play();
-      next.time = offset;
+      next.setLoop(once ? T.LoopOnce : T.LoopRepeat, once ? 1 : Infinity);
       next.clampWhenFinished = once;
-      if (active) next.crossFadeFrom(active, jumpBlendSeconds(phase, lastPhase), false);
+      blend.to(next, jumpBlendSeconds(phase, lastPhase), offset, once);
       active = next;
     }
     lastPhase = phase;
@@ -215,6 +212,7 @@ function createTrial(
     combat?.restore();
     saddle?.restore();
     ride?.restore();
+    blend.update(dt);
     mixer.update(dt);
     if (combat && props.sportPose) {
       combat.apply(
@@ -278,6 +276,7 @@ function createTrial(
   }
   function dispose() {
     active = undefined;
+    blend.clear();
     lastPhase = undefined;
     mixer.stopAllAction();
     mixer.uncacheRoot(scene);

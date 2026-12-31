@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { createActionBlend } from "../src/game/avatar/action-blend.ts";
 import { readFile } from "node:fs/promises";
 import ts from "typescript";
 import * as T from "three";
@@ -94,6 +95,7 @@ function harness(remoteGroup, props = {}) {
     "@/state/hud-store": { useHud: { getState: () => ({}) } },
     "./grounding": { avatarSurfaceY: () => 0 },
     "../club/store": { clubNow: () => 0, danceFor: () => null },
+    "./action-blend": { createActionBlend },
     "./jump-clips": { isJumpAnimation, jumpBlendSeconds, jumpWithCarryPose },
   };
   const exports = {};
@@ -234,4 +236,30 @@ test("only the wardrobe adds a relaxed pose, and reduced motion freezes its idle
   wardrobe.animation.current = "Wave";
   wardrobe.tick();
   assert(wardrobe.rig.actions.get("Wave").isRunning());
+});
+
+test("walking again before the stop has faded out does not snap the legs", (t) => {
+  for (const stopFrames of [4, 8, 12]) {
+    const h = harness();
+    h.mount();
+    t.after(() => h.cleanup());
+    const joints = ["LeftLeg", "RightLeg", "LeftKnee", "RightKnee"].map((name) =>
+      h.rig.scene.getObjectByName(name),
+    );
+    let before,
+      largest = 0;
+    const play = (speed, frames) => {
+      h.speed.current = speed;
+      for (let i = 0; i < frames; i++) {
+        h.tick();
+        if (before)
+          joints.forEach((j, k) => (largest = Math.max(largest, j.quaternion.angleTo(before[k]))));
+        before = joints.map((j) => j.quaternion.clone());
+      }
+    };
+    play(4.2, 100);
+    play(0, 8 + stopFrames);
+    play(4.2, 60);
+    assert(T.MathUtils.radToDeg(largest) < 9, `${stopFrames} frames: ${largest}`);
+  }
 });
