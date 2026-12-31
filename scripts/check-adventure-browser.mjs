@@ -106,6 +106,12 @@ try {
         ["gbk", "GBK", "Masuk kawasan Gelora Bung Karno di Senayan.", 1, 1, "Anak Senayan"],
         ["ragunan", "Ragunan", "Datangi gerbang Ragunan.", 0, 1, "Sahabat Satwa"],
         ["pasar", "Pasar Cung", "Jalan-jalan ke Pasar Cung.", 1, 1, "Langganan Pasar"],
+        ["tour-mas", "Gunung Mas", "Singgah di Gunung Mas, Puncak.", 0, 1, "Anak Puncak"],
+        ["tour-tea", "Ciwidey", "Singgah di kebun teh Ciwidey.", 0, 1, "Juragan Teh"],
+        ["tour-lake", "Situ Patenggang", "Singgah di Situ Patenggang.", 0, 1, "Sahabat Situ"],
+        ["tour-pass", "Gardu Pandang Batu", "Lewat jalur Batu.", 0, 1, "Pemandang Batu"],
+        ["tour-bay", "Teluk Selatan", "Lewat jalur pantai selatan.", 0, 1, "Anak Selatan"],
+        ["tour-malang", "Alun-Alun Malang", "Sampai di Alun-Alun Malang.", 0, 1, "Arek Malang"],
         // The server can offer a stamp before this client knows its icon.
         ["baru", "Stempel baru", "Belum dikenal versi ini.", 0, 1, "Pelopor"],
       ].map(([code, name, hint, count, target, badge]) => ({
@@ -239,7 +245,7 @@ try {
       await recapTab.locator(".profile-claimable").filter({ hasText: "1" }).waitFor();
       await shot("profile-home");
       await recapTab.click();
-      await page.getByText("9 / 18 stempel terkumpul", { exact: true }).waitFor();
+      await page.getByText("9 / 24 stempel terkumpul", { exact: true }).waitFor();
       assert.equal(await page.locator(".profile-achievements article").count(), 9);
       await shot("profile-recap");
       await page.locator(".profile-achievements .profile-channel").nth(1).click();
@@ -264,7 +270,7 @@ try {
       await page.getByText("Pamerkan", { exact: true }).click();
       await page.getByText("Lepas", { exact: true }).waitFor();
       await shot("passport");
-      await page.locator(".adventure-stamps button").nth(15).click();
+      await page.locator(".adventure-stamps button").nth(21).click();
       await page.getByText("Pedang Emas", { exact: true }).waitFor();
       await page.getByText("Lepas pedang", { exact: true }).click();
       await page.getByText("Pasang pedang", { exact: true }).click();

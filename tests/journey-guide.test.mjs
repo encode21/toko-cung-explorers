@@ -13,7 +13,7 @@ const compile = (path) =>
     { compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS } },
   ).outputText;
 
-function setup({ warung = null, story = null } = {}) {
+function setup({ warung = null, story = null, places = {} } = {}) {
   const exports = {};
   vm.runInNewContext(compile("../src/game/journey/guide.ts"), {
     exports,
@@ -23,9 +23,9 @@ function setup({ warung = null, story = null } = {}) {
     resolveGuideAction: (s) => (s.current ? { sheet: `story-${s.id}` } : null),
     useStory: { getState: () => ({ data: story }) },
     useWarung: { getState: () => ({ data: { warung } }) },
-    mapDestination: () => undefined,
-    PLACE_STAMPS: {},
-    usePlaceStamps: { getState: () => ({ earned: [], offered: [] }) },
+    mapDestination: (id) => places[id] && { id, position: [1, 0, 1] },
+    PLACE_STAMPS: places,
+    usePlaceStamps: { getState: () => ({ earned: [], offered: Object.keys(places) }) },
     useGame: { getState: () => ({ playerPos: [0, 0, 0] }) },
   });
   return exports;
@@ -61,6 +61,10 @@ test("every metric the server can send opens a place or an app", () => {
     "endgame",
     "motor",
     "stamp",
+    "lap",
+    "summit",
+    "pet_walk",
+    "touring",
   ])
     assert.ok(metricGuide(metric)?.sheet, metric);
   assert.equal(metricGuide(null), null);
@@ -79,4 +83,11 @@ test("a story goal uses its own page and a finished one opens the book", () => {
   assert.equal(goalGuide(goal).sheet, "story-jalanan");
   assert.equal(goalGuide({ ...goal, progress: 3 }).sheet, "kulakan-book");
   assert.equal(setup().goalGuide(goal).sheet, "kulakan-book");
+});
+
+test("the stamp idea never sends a player on the long touring road", () => {
+  const touring = { "venue-touring": { name: "Gunung Mas", destination: "venue-touring" } };
+  const gbk = { "venue-gbk": { name: "GBK", destination: "venue-gbk" } };
+  assert.equal(setup({ places: touring }).nearestStamp(), null);
+  assert.equal(setup({ places: { ...touring, ...gbk } }).nearestStamp().name, "GBK");
 });

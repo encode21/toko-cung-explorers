@@ -2,6 +2,19 @@
 
 ## 31 Desember 2026
 
+### Misi santai dan stempel touring
+
+- Game-New: Mancing, panen kebun, Time Trial, dan jalan-jalan dengan pet kini bisa muncul sebagai misi harian.
+- Game-New: Ada tiga misi mingguan baru: melaut 3 kali, capai puncak Gunung Cung, dan singgah di 3 perhentian touring.
+- Game-New: Paspor punya enam stempel baru di jalur touring, dari Gunung Mas sampai Alun-Alun Malang.
+- Game-Fix: Langkah "Datangi 1 tempat baru di Paspor" kini selesai setelah kamu punya stempel tempat.
+
+Misi harian hanya memilih kegiatan yang bisa kamu lakukan. Misi balap muncul kalau kamu punya motor atau mobil, misi panen kalau punya rumah di kampung, dan misi pet kalau petmu belum diajak jalan hari ini.
+
+Untuk stempel touring, bawa kendaraan pribadi ke jalur Puncak, berhenti di tempat istirahat, lalu turun. Kunjungan pertama di tiap tempat memberi Rp5.000 Kas. Penumpang juga bisa dapat. Buka **Peta → Touring** untuk melihat perhentian yang belum distempel.
+
+Memancing, balapan, mendaki, touring, dan jalan dengan pet kini menambah Reputasi Usaha. Target medali Penjelajah menjadi 3, 10, dan 18 stempel karena jumlah stempelnya bertambah.
+
 ### Aether Pendek dan rambut Oguri Cap
 
 - Game-New: Aether Pendek hadir di Toko dengan poni pirang dan ujung berlapis di tengkuk.

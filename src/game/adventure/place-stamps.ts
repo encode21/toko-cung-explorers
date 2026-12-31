@@ -10,6 +10,12 @@ export const PLACE_STAMPS: Record<string, { name: string; destination: string }>
   beach: { name: "Pantai Cung", destination: "venue-beach" },
   penanjakan: { name: "Penanjakan 1", destination: "venue-bromo" },
   airport: { name: "Bandara", destination: "venue-airport" },
+  "tour-mas": { name: "Gunung Mas", destination: "venue-touring" },
+  "tour-tea": { name: "Ciwidey", destination: "venue-touring" },
+  "tour-lake": { name: "Situ Patenggang", destination: "venue-touring" },
+  "tour-pass": { name: "Gardu Pandang Batu", destination: "venue-touring" },
+  "tour-bay": { name: "Teluk Selatan", destination: "venue-touring" },
+  "tour-malang": { name: "Alun-Alun Malang", destination: "venue-touring" },
 };
 
 /** Earned stamp codes; null until the passport has been read once.

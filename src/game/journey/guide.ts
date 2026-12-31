@@ -14,14 +14,17 @@ function warungGuide(): GuideAction {
   return destination(waypoint, "warung", "Pergi ke warungmu.");
 }
 
-/** Nearest place whose Passport stamp is still missing. */
+/** Nearest place whose Passport stamp is still missing. Touring stops are a long drive, so they are never suggested. */
 export function nearestStamp() {
   const { earned, offered } = usePlaceStamps.getState();
   if (!earned) return null;
   const [x, , z] = useGame.getState().playerPos;
   return (
     Object.entries(PLACE_STAMPS)
-      .filter(([code]) => offered.includes(code) && !earned.includes(code))
+      .filter(
+        ([code, place]) =>
+          offered.includes(code) && !earned.includes(code) && place.destination !== "venue-touring",
+      )
       .flatMap(([, place]) => {
         const target = mapDestination(place.destination);
         if (!target) return [];
@@ -74,6 +77,14 @@ export function metricGuide(metric: string | null | undefined): GuideAction | nu
       return destination("gang-gate", "map", "Kebunmu ada di belakang rumah.");
     case "melaut":
       return destination("venue-nelayan", "melaut", "Naik kapal dari Dermaga Nelayan.");
+    case "summit":
+      return destination("venue-helicopter", "map", "Terbang gratis dari Helipad ke Gunung Cung.");
+    case "lap":
+      return app("racing", "Balapan di Mandalika dengan motor atau mobil sendiri.");
+    case "touring":
+      return destination("venue-touring", "map", "Bawa motor atau mobil sendiri ke jalur Puncak.");
+    case "pet_walk":
+      return app("phone", "Buka Petku, lalu ajak pet jalan-jalan.");
     case "login_day":
       return app("daily-login", "Ambil hadiah login hari ini.");
     case "sources":

@@ -29,6 +29,8 @@ const APP_LABELS: Partial<Record<Exclude<HudSheet, null>, string>> = {
   "kulakan-book": "Buka Buku Mbah",
   "daily-login": "Buka Login Harian",
   map: "Buka Peta",
+  phone: "Buka HP",
+  racing: "Buka Mandalika Racing",
   passport: "Buka Paspor",
 };
 

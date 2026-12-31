@@ -7,6 +7,7 @@ import { useHud } from "@/state/hud-store";
 import { useGame } from "@/state/game-store";
 import { useDungeon } from "@/game/dungeon/store";
 import { useCommunity } from "@/game/social/community";
+import { usePlaceStamps } from "@/game/adventure/place-stamps";
 import {
   paths,
   restAreas,
@@ -33,6 +34,7 @@ export function TouringMap({ current }: { current: string }) {
   const group = useCommunity((s) => s.inbox.touring);
   const actual = useGame((s) => nearest(s.playerPos[0], s.playerPos[2])?.segment.route);
   const branch = activeBranch(actual, group?.branch ?? "high");
+  const { earned, offered } = usePlaceStamps();
   const dungeon = useDungeon((s) => !!s.data?.instance);
   const [selected, select] = useState("");
   function guide(id: "venue-gbk" | "venue-touring") {
@@ -57,7 +59,12 @@ export function TouringMap({ current }: { current: string }) {
             icon: <Icon size={17} />,
             active: s.id === selected,
             select: () => select(s.id),
-            detail: group?.meeting === s.id ? "Titik kumpul rombongan" : "Tempat istirahat",
+            detail:
+              group?.meeting === s.id
+                ? "Titik kumpul rombongan"
+                : earned && offered.includes(`tour-${s.id}`) && !earned.includes(`tour-${s.id}`)
+                  ? "Turun di sini untuk stempel Paspor"
+                  : "Tempat istirahat",
             keywords: {
               gbk: "Senayan Cilandak KKO Jakarta",
               mas: "Puncak Cisarua",
