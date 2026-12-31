@@ -25,6 +25,14 @@ Pijar lampu dan warna baru tampil pada kualitas grafis Sedang dan Tinggi. Pantul
 
 Kaki melanjutkan langkah dari posisi terakhirnya ketika kamu melepas analog sebentar lalu bergerak lagi. Perubahan ini berlaku untuk karakter bawaan, Aether, dan warga kota.
 
+### Genggaman senjata di Gun
+
+- Game-Fix: Posisi tangan saat memegang pisau, SMG, Assault Rifle, dan Sniper kini mengikuti bentuk tiap senjata.
+
+Tangan kiri merapat ke magazen SMG, menggenggam bagian depan Assault Rifle, dan menjangkau lebih jauh untuk menopang Sniper. Pemain lain juga bisa melihat perbedaan pose ini.
+
+Saat bertanding, ketuk ikon pisau atau tekan **3**. Tangan kanan memegang pisau dengan bilah menyerong ke kiri, sementara tangan kiri terbuka untuk berjaga.
+
 ### Kabar kurir
 
 - Game-Fix: Tujuan dan kendaraan kini tampil di baris terpisah dengan tombol aksi berdampingan di bawah pesan.

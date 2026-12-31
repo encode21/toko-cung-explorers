@@ -1,6 +1,6 @@
 # Standar Desain Game — Toko Cung Explore
 
-Diperbarui **30 Desember 2026**.
+Diperbarui **31 Desember 2026**.
 
 Dokumen ini adalah acuan perubahan HUD, UI pemain, dan visual dunia. HUD dan UI mengikuti referensi Play Together yang dipilih: warna cerah, permukaan putih/krem, bentuk membulat, ikon ekspresif, dan dunia game tetap terlihat. Karakter, kendaraan, lingkungan, dan item build mengikuti **Arah visual 3D: stylized-realistic**; bagian Visual dunia 3D di bawahnya berlaku selama tidak bertentangan. Gunakan data, karakter, aset, dan komponen Toko Cung yang sudah tersedia.
 
@@ -141,7 +141,7 @@ Periksa komponen berikut sebelum membuat varian baru.
 | Plang dunia | [Plang](src/game/world/Plang.tsx) — papan fisik (wall/post/hanging) untuk semua label di dunia; jangan pakai teks melayang | Papan berbingkai, teks tebal kontras; neon hanya untuk BUKA/club |
 | Loader perjalanan | [TravelLoader](src/ui/hud/TravelLoader.tsx) | [travel-loader.css](src/ui/hud/travel-loader.css) — layar turquoise berpola, foto Koko Cung di depan toko dalam bingkai putih miring dengan selotip kuning, tips singkat, indikator memuat |
 
-**Gun** memakai tangan kanan untuk pelatuk dan genggaman pisau. Tangan kiri menyangga senjata atau bersiaga saat memegang pisau. Indikator kekuatan lemparan berada di atas bidikan dan tetap penuh sampai tombol dilepas.
+**Gun** memakai tangan kanan untuk pelatuk dan gagang pisau. Tangan kiri merapat ke rumah magazen SMG, menggenggam pelindung laras Assault Rifle, dan menopang Sniper lebih jauh ke depan dengan telapak lebih datar. Saat memegang pisau, bilah menyerong ke kiri dan tangan kiri terbuka untuk berjaga. Pertahankan perbedaan pose ini pada tampilan orang pertama dan avatar pemain lain. Indikator kekuatan lemparan berada di atas bidikan dan tetap penuh sampai tombol dilepas.
 
 **Lobi Gua Kaldera** (`DungeonLobby`, `dungeon-lobby.css`) memakai menu dan susunan lobi Gun dengan batu gelap, emas, dan panggung lava Kaldera. Menu utama di kiri, lobby terbuka di kanan, dan Main solo di kanan bawah. Buat Lobby memakai layar penuh dengan ilustrasi mode di kanan dan tombol buat selalu tersedia. Untuk Dungeon, tampilkan satu kategori di kiri lewat tab Tim, Kesulitan, atau Tahap yang bebas dipilih tanpa urutan wajib. Duel menampilkan aturan. Pilihan peran atau pedang, kostum, dan buku jurus hanya tersedia di dalam lobby. Main solo membuka lobby pribadi. Pakai ikon dengan label aksesibel, centang pilihan aktif, angka tahap dan gembok. Di bawah tanda pangkat, tulis nama kesulitan dan pengali poin. Detail jurus dibuka lewat buku. Sisakan ruang antaranggota tim saat panel dibuka. Periksa lima ukuran landscape di `scripts/check-arena-browser.mjs`.
 

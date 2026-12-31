@@ -1,7 +1,7 @@
 /** @jsxImportSource @/game/jsx */
 import { useFrame } from "@react-three/fiber";
 import { Suspense, useEffect, useMemo, useRef, type MutableRefObject } from "react";
-import { Group, MathUtils, Object3D, Quaternion, Vector3 } from "three";
+import { Euler, Group, MathUtils, Object3D, Quaternion, Vector3 } from "three";
 import { type AvatarConfig } from "@/identity/avatar";
 import { DEFAULT_EXPLORER } from "@/identity/explorer";
 import { BaseAvatarV2 } from "../avatar/BaseAvatarV2";
@@ -53,6 +53,7 @@ function fieldAvatar(avatar: AvatarConfig, outfit: number) {
 const zero = new Vector3(),
   palm = new Vector3(),
   target = new Vector3(),
+  handle = new Vector3(),
   supportOffset = new Vector3(),
   shoulder = new Vector3();
 type Stance = {
@@ -80,6 +81,30 @@ const stances = {
   },
 } as const;
 
+// Model-space metres in relay kit order. The SMG stays on the magazine well.
+// Rifle hands slide towards the receiver as the stock comes up to the shoulder.
+const carries = [
+  { across: 1, lower: 0.15, roll: -0.1, y: -0.02, rest: 0.37, aimed: 0.17, aether: 0.245 },
+  { across: 0.92, lower: 0.24, roll: -0.2, y: -0.063, rest: 0.125, aimed: 0.125, aether: 0.125 },
+  null,
+  { across: 1.07, lower: 0.045, roll: -0.025, y: -0.02, rest: 0.42, aimed: 0.2, aether: 0.28 },
+] as const;
+
+// Aether closes its fingers along local X, thumb towards Z. Orient that fist
+// in handle space before reading the palm, independent of the running clip.
+const gunFist = new Quaternion(0, Math.SQRT1_2, Math.SQRT1_2, 0),
+  knifeFist = new Quaternion().setFromEuler(new Euler(-1.3, 0.144, -0.553)),
+  weaponRotation = new Quaternion();
+function fitFist(arm: Object3D, held: Group, pose: Quaternion) {
+  const wrist = arm.getObjectByName(triggerHand + "Wrist");
+  if (!wrist?.parent) return;
+  wrist.parent
+    .getWorldQuaternion(wrist.quaternion)
+    .invert()
+    .multiply(held.getWorldQuaternion(weaponRotation))
+    .multiply(pose);
+}
+
 function gunPose(
   scene: Object3D,
   body: Group,
@@ -106,6 +131,7 @@ function gunPose(
   if (!right || !left) return;
   // Ease the targets before solving the arms so the fingers travel with the weapon.
   if (p?.hold) {
+    held.scale.setScalar(1);
     const knife = p?.hold === 3;
     const lob = overhand(swing, p.charge / toss.full);
     const wind = MathUtils.smoothstep(swing, 0, 0.25),
@@ -114,12 +140,13 @@ function gunPose(
     body.worldToLocal(right.getWorldPosition(target));
     if (knife) {
       target.x += (-0.18 * wind + 0.42 * cast) * recover - 0.035;
-      target.y += -0.2 + (0.17 * wind - 0.09 * cast) * recover;
-      target.z += 0.23 + 0.1 * cast * recover;
+      target.y += -0.17 + (0.17 * wind - 0.09 * cast) * recover;
+      target.z += 0.26 + 0.1 * cast * recover;
+      // The blade crosses the chest from the right fist toward the free hand.
       held.rotation.set(
-        -0.16 + 0.63 * cast * recover,
+        0.34 + 0.56 * cast * recover,
         0,
-        -0.32 + (0.93 * wind - 1.8 * cast) * recover,
+        -1.08 + (1.16 * wind - 1.85 * cast) * recover,
       );
     } else {
       target.x += -0.075 - 0.06 * lob.wind + 0.11 * lob.reach + 0.18 * lob.down;
@@ -129,31 +156,67 @@ function gunPose(
     }
     held.quaternion.copy(angle.slerp(held.quaternion, follow));
     braceArm(scene, triggerHand, body, gripAt.lerp(target, follow));
-    if (readParachuteGrip(scene, triggerHand, body, palm)) held.position.copy(palm);
+    if (knife && aether) fitFist(right, held, knifeFist);
+    if (readParachuteGrip(scene, triggerHand, body, palm)) {
+      held.position.copy(palm);
+      if (knife && aether)
+        held.position.sub(zero.set(-0.008, 0.016, -0.017).applyQuaternion(held.quaternion));
+    }
     body.worldToLocal(left.getWorldPosition(target));
-    target.y += MathUtils.lerp(-0.12, 0.08, knife ? wind * (1 - cast) : lob.wind);
-    target.z += knife ? 0.25 : 0.22 + 0.11 * lob.wind - 0.16 * lob.reach;
+    if (knife) {
+      target.x += 0.05 * wind * recover;
+      target.y -= 0.108 + 0.06 * wind * recover;
+      target.z += 0.265 - 0.11 * wind * recover;
+    } else {
+      target.y += MathUtils.lerp(-0.12, 0.08, lob.wind);
+      target.z += 0.22 + 0.11 * lob.wind - 0.16 * lob.reach;
+    }
     braceArm(scene, supportHand, body, supportAt.lerp(target, follow));
     return;
   }
   const jog = Math.min(1, (p?.speed ?? 0) / 8) * (1 - aim) * (1 - slide);
   const pistol = kit === 4;
+  const carry = carries[kit];
   const { grip, drop } = reloadPose(kit, p?.reload ?? 0);
-  const tilt = pitch - (0.12 + 0.18 * jog) * (1 - ready) + 0.24 * load + 0.085 * kick;
-  const across = p ? (0.6 + 0.45 * jog) * (1 - ready) : 1.12;
-  held.rotation.set(tilt, Math.PI + across, -0.08 - 0.55 * load, "YXZ");
+  const tilt =
+    pitch - ((carry?.lower ?? 0.12) + 0.18 * jog) * (1 - ready) + 0.24 * load + 0.085 * kick;
+  const across = p ? ((carry?.across ?? 0.6) + 0.45 * jog) * (1 - ready) : 1.12;
+  const roll = MathUtils.lerp(carry?.roll ?? -0.08, -0.08, ready);
+  held.rotation.set(tilt, Math.PI + across, roll - 0.55 * load, "YXZ");
   held.quaternion.copy(angle.slerp(held.quaternion, follow));
   const weight = pistol ? 0.25 : 0.21 - 0.052 * ready;
   body.worldToLocal(right.getWorldPosition(target));
+  body.worldToLocal(left.getWorldPosition(shoulder));
+  // Explorer arm length follows the visual age and is about one shoulder span.
+  // Size the carried model and its two grip offsets together, never the actor.
+  // Leave room for the Aether wrist to turn as the gun comes up.
+  const reach = carry
+    ? aether
+      ? 0.375
+      : shoulder.distanceTo(target) * 0.94
+    : aether
+      ? 0.45
+      : 0.32;
+  const scale = carry && !aether ? reach / 0.45 : 1;
+  held.scale.setScalar(scale);
   target.x = pistol ? -0.022 : -0.115 + 0.07 * ready;
   target.y += -0.16 + 0.05 * aim + 0.01 * load - 0.067 * Math.sin(pitch);
   target.z += weight + (aether ? 0.083 : 0) - 0.04 * kick;
-  // Slide the support hand back as the barrel turns away from the chest.
-  const front = pistol
-    ? -0.03
-    : MathUtils.lerp(-0.124, kit === 1 ? -0.245 : -0.265, MathUtils.smoothstep(across, 0.16, 1.1));
+  if (carry) {
+    if (!aether) target.z += 0.03 + 0.17 * ready;
+    const front = MathUtils.lerp(carry.rest, aether ? carry.aether : carry.aimed, ready);
+    if (aether && kit === 1) supportOffset.set(-0.046, -0.086, -0.18);
+    else supportOffset.set(-0.032, carry.y, -front);
+  } else if (pistol) {
+    supportOffset.set(-0.053, -0.072, -0.03);
+  } else {
+    const front = MathUtils.lerp(-0.124, -0.265, MathUtils.smoothstep(across, 0.16, 1.1));
+    supportOffset.set(-0.02, -0.014 - 0.045 * ready, front);
+  }
+  // Aether's socket is in the palm. The Explorer glove wraps a central socket.
+  if (carry && aether) handle.set(0.042, -0.073, 0.02);
+  else handle.set(0, -0.068, 0.016);
   supportOffset
-    .set(pistol ? -0.053 : -0.02, pistol ? -0.072 : -0.014 - 0.045 * ready, front)
     .lerp(
       zero.set(
         -0.025,
@@ -162,22 +225,32 @@ function gunPose(
       ),
       grip,
     )
-    .sub(zero.set(0, -0.068, 0.016))
+    .sub(handle)
+    .multiplyScalar(scale)
     .applyQuaternion(held.quaternion);
-  // Limit the reach of the supporting arm while keeping both palms on the weapon.
-  body.worldToLocal(left.getWorldPosition(shoulder));
-  target
+  // Clamp after smoothing the trigger position so turning towards the sight
+  // or switching from the knife cannot leave the fore-end out of reach.
+  const handleAt = carry ? gripAt.lerp(target, follow) : target;
+  // Aether's longer forearm cannot fold all the way back onto the shoulder.
+  handleAt
     .add(supportOffset)
     .sub(shoulder)
-    .clampLength(0, aether ? 0.45 : 0.32)
+    .clampLength(carry && aether ? 0.16 : 0, reach)
     .add(shoulder)
     .sub(supportOffset);
-  braceArm(scene, triggerHand, body, gripAt.lerp(target, follow));
+  braceArm(scene, triggerHand, body, carry ? handleAt : gripAt.lerp(target, follow));
+  if (carry && aether) fitFist(right, held, gunFist);
   if (!readParachuteGrip(scene, triggerHand, body, palm)) return;
-  const handle = zero.set(0, -0.068, 0.016).applyQuaternion(held.quaternion);
-  held.position.copy(palm).sub(handle);
+  held.position.copy(palm).sub(handle.multiplyScalar(scale).applyQuaternion(held.quaternion));
   target.copy(palm).add(supportOffset);
-  braceArm(scene, supportHand, body, supportAt.lerp(target, follow));
+  // The stock and the trigger palm are already smoothed. A second lag here
+  // would pull the fingers off the handguard as the gun turns to aim.
+  braceArm(scene, supportHand, body, supportAt.lerp(target, carry ? 1 : follow));
+  // Aether's palm socket lies on local Y. Turn it up under the rifle, then
+  // upright for the magazine, keeping the contact point fixed.
+  if (aether && (kit === 0 || kit === 3)) {
+    left.getObjectByName(supportHand + "Wrist")?.rotateY(1.3 * (1 - grip));
+  }
 }
 
 type Props = {

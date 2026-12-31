@@ -35,10 +35,11 @@ export const Gun = memo(function Gun(props: { kit: number; player?: Fighter | un
     </Suspense>
   );
 });
-/** A grenade or a smoke canister, in a hand or in the air. */
+export const useHands = () => useSceneryModel("/assets/arena/hands.glb?v=4").nodes;
+
 /** What a fighter holds instead of the gun, numbered like `hold`. */
 export function Shell({ hold }: { hold: number }) {
-  const nodes = useSceneryModel("/assets/arena/hands.glb?v=3").nodes;
+  const nodes = useHands();
   const node = nodes[["", "Frag", "Smoke", "Knife"][hold]!]!;
   const model = useMemo(() => node.clone(), [node]);
   const blade = hold === 3;

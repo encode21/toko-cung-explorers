@@ -1,6 +1,53 @@
 import { MathUtils, type Object3D, Quaternion, Vector3 } from "three";
 import { DT, toss, weapons } from "../../../relay/arena-world.mjs";
 
+const standardHip = {
+  x: 0.26,
+  y: -0.247,
+  z: -0.535,
+  yaw: 0.132,
+  pitch: 0.071,
+  roll: 0,
+  elbowX: -0.34,
+};
+
+// Camera-space pose at the hip, in relay kit order. Each glove has its wrist
+// baked in gun space, so it follows the same transform as the handguard.
+export const gunPoses = [
+  {
+    support: "LeftRifle",
+    x: 0.255,
+    y: -0.256,
+    z: -0.505,
+    yaw: 0.16,
+    pitch: 0.09,
+    roll: 0.085,
+    elbowX: -0.52,
+  },
+  {
+    support: "LeftSMG",
+    x: 0.185,
+    y: -0.216,
+    z: -0.46,
+    yaw: 0.265,
+    pitch: 0.084,
+    roll: -0.12,
+    elbowX: -0.26,
+  },
+  { support: "LeftSupport", ...standardHip },
+  {
+    support: "LeftSniper",
+    x: 0.189,
+    y: -0.228,
+    z: -0.433,
+    yaw: 0.16,
+    pitch: 0.049,
+    roll: 0.035,
+    elbowX: -0.48,
+  },
+  { support: "LeftCup", ...standardHip },
+] as const;
+
 /** A late snapshot can speed up the arm slightly, but must not skip the wind-up. */
 export function handSwing(elapsed: number, remaining: number, dt: number) {
   if (!remaining) return 0;
@@ -31,6 +78,59 @@ export function freeHand(
   hand.rotateZ(roll);
   sleeve.quaternion.premultiply(inverse.copy(hand.quaternion).invert());
   hand.position.copy(wrist).sub(way.copy(glove.position).applyQuaternion(hand.quaternion));
+}
+
+export const loweredWrist = new Vector3(0.24, -0.62, -0.36);
+const knifeWrist = new Vector3(),
+  knifeElbow = new Vector3(),
+  guardAt = new Vector3(0.2, -0.11, -0.236),
+  windAt = new Vector3(0.33, -0.055, -0.36),
+  cutAt = new Vector3(-0.13, -0.155, -0.61);
+
+/** Draw from below the camera, wind up on the right and sweep past the open glove. */
+export function knifePose(
+  right: Object3D,
+  left: Object3D,
+  parts: { fist: Object3D; sleeve: Object3D; guard: Object3D; other: Object3D },
+  up: number,
+  progress: number,
+  stride: number,
+  bob: number,
+) {
+  const hit = 1 - toss.release / toss.swing;
+  const wind = MathUtils.smoothstep(progress, 0, hit * 0.5),
+    cut = MathUtils.smoothstep(progress, hit * 0.5, hit + 0.08),
+    home = MathUtils.smoothstep(progress, hit + 0.14, 1);
+  knifeWrist.lerpVectors(loweredWrist, guardAt, MathUtils.smoothstep(up, 0, 1));
+  knifeWrist.y += bob + stride * 0.01;
+  knifeWrist.lerp(windAt, wind).lerp(cutAt, cut).lerp(guardAt, home);
+  const pull = wind * (1 - home);
+  const sweep = cut * (1 - home);
+  freeHand(
+    right,
+    parts.fist,
+    parts.sleeve,
+    knifeWrist,
+    knifeElbow.set(0.33 + 0.12 * pull - 0.2 * sweep, -0.35 - 0.11 * sweep, 0.075),
+    1.08 - 0.55 * pull + 1.38 * sweep,
+    -0.18 - 0.08 * sweep,
+  );
+  // Keep the guard back until the returning blade has cleared the fingers.
+  const guardPull = wind * (1 - home * home);
+  knifeWrist.set(
+    -0.266 - guardPull * 0.11,
+    -0.133 - (1 - up) * 0.34 - guardPull * 0.17 - stride * 0.013,
+    -0.298 + guardPull * 0.03,
+  );
+  freeHand(
+    left,
+    parts.guard,
+    parts.other,
+    knifeWrist,
+    knifeElbow.set(-0.425, -0.326, -0.012),
+    -0.88 - guardPull * 0.12,
+    -0.19,
+  );
 }
 
 /** The elbow leads. The loaded wrist passes above the eye before the fingers open. */

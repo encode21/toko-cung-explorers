@@ -147,6 +147,8 @@ def hand(name, curls, thumb, spread=0, mirror=False):
     if mirror:
         o.data.transform(Matrix.Scale(-1, 4, (1, 0, 0)))
         o.data.flip_normals()
+    # Remove any degenerate faces left where curled fingers meet after decimation.
+    o.data.validate()
     return o
 
 
@@ -167,13 +169,26 @@ place(hand('RightGrip', [(12, 26, 14)] + fist, [(-.5, .62, -.55), (.1, .75, -.7)
 place(hand('RightKnife', [(78, 94, 53), (80, 96, 51), (78, 94, 52), (76, 89, 52)],
            [(-.14, .45, -.88), (.48, .74, -.43)]),
       (0, 1, 0), (-1, 0, 0), (.036, -.112, -.057))
-place(hand('LeftGuard', [(14, 21, 9), (18, 28, 12), (24, 32, 16), (30, 39, 18)],
-           [(-.84, .46, -.30), (-.58, .82, -.24)], spread=5, mirror=True),
+place(hand('LeftGuard', [(14, 31, 14), (20, 37, 17), (28, 46, 21), (35, 51, 24)],
+           [(-.76, .40, -.55), (.23, .89, -.38)], spread=6, mirror=True),
       (.26, 1, .13), (.8, 0, -.6), (0, 0, 0))
-# Cradles the handguard, whose middle is at y 0.
+# Rest wrists in gun space, matching the handguards and magazine in arsenal.py.
+# Rifle: reach along the rail with the thumb forward and fingers curled up the far side.
+place(hand('LeftRifle', [(5, 54, 35), (14, 62, 30), (29, 52, 22), (41, 47, 15)],
+           [(-.42, .19, -.91), (-.85, .53, -.12)], mirror=True),
+      (.85, .53, 0), (0, 0, 1), (-.074, .323, -.021))
+# The SMG has a short rail. Wrap the front of the magazine well, thumb high on the receiver.
+place(hand('LeftSMG', [(66, 32, 36), (73, 32, 43), (68, 38, 51), (51, 48, 40)],
+           [(-.82, .52, .34), (-.34, 1, -.08)], mirror=True),
+      (0, 1, -.17), (1, 0, 0), (-.052, .053, -.052))
+# Sniper: flatter palm under the long fore-end, thumb upright, fingers slightly spread.
+place(hand('LeftSniper', [(9, 56, 18), (16, 58, 20), (20, 56, 20), (22, 51, 22)],
+           [(-.25, -.04, -.97), (-.35, .22, -.90)], spread=3, mirror=True),
+      (.93, .37, 0), (0, 0, 1), (-.084, .386, -.021))
+# Original shotgun pump grip.
 place(hand('LeftSupport', [(52, 48, 26), (56, 50, 28), (56, 50, 28), (52, 48, 26)],
            [(-.75, .45, -.55), (-.2, .55, -.8)], mirror=True),
-      (.86, .5, 0), (0, 0, 1), (-.064, -.052, -.026))
+      (.86, .5, 0), (0, 0, 1), (-.064, .308, -.026))
 # Around the front of the right hand on the pistol.
 place(hand('LeftCup', [(58, 62, 36), (60, 64, 38), (62, 66, 38), (62, 66, 38)],
            [(-.42, .85, -.25), (0, 1, -.2)], mirror=True),
@@ -328,11 +343,10 @@ else:
             else:
                 o.location -= shift
 
-    guard = ('LeftSupport', (0, .36, 0))
     eye, look = (-.26, -.535, .25), (-.26, 1, .14)
-    shoot('fps', ['RightGrip', 'LeftSupport'], 0, eye, look, 24, [guard])
-    shoot('left', ['RightGrip', 'LeftSupport'], 0, (-.9, -.15, .25), (0, .15, 0), 45, [guard])
-    shoot('right', ['RightGrip', 'LeftSupport'], 0, (.9, .3, .1), (0, .15, 0), 45, [guard])
+    shoot('fps', ['RightGrip', 'LeftRifle'], 0, eye, look, 24)
+    shoot('left', ['RightGrip', 'LeftRifle'], 0, (-.9, -.15, .25), (0, .15, 0), 45)
+    shoot('right', ['RightGrip', 'LeftRifle'], 0, (.9, .3, .1), (0, .15, 0), 45)
     shoot('mag', ['RightGrip', 'LeftMag'], 0, (-.9, -.15, .15), (0, .1, -.05), 45, [('LeftMag', (0, .13, -.12))])
     shoot('pistol', ['RightGrip', 'LeftCup'], 4, (-.5, -.5, .3), (0, .05, -.05), 45)
     shoot('nade', ['RightNade', 'Frag'], 9, (-.4, -.42, .22), (0, 0, 0), 50)
