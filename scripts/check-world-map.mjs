@@ -10,7 +10,10 @@ import * as jsx from "react/jsx-runtime";
 const require = createRequire(import.meta.url);
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const store = (get) =>
-  Object.assign((select) => select(get()), { getState: get, subscribe: () => () => {} });
+  Object.assign((select) => (select ? select(get()) : get()), {
+    getState: get,
+    subscribe: () => () => {},
+  });
 let club, game, dungeon, questTarget, values, updates, hookIndex, calls;
 let gang = { data: null, inside: null };
 const remoteStates = new Map();
@@ -21,7 +24,7 @@ const roster = [
 ];
 const GameModal = () => null;
 const GameButton = () => null;
-let parcel, parkedCargo;
+let parcel, parkedCargo, guided;
 const customerShops = [];
 const mocks = {
   "./MapSpawnButton": { MapSpawnButton: () => null },
@@ -95,7 +98,11 @@ const mocks = {
   },
   "@/net/net-store": { useNet: store(() => ({ roster })) },
   "@/net/useWorldChannel": { playerId: "self", remoteStates },
-  "@/game/core/use-world-guidance": { useWorldGuidanceTarget: () => questTarget },
+  "@/game/core/use-world-guidance": {
+    useWorldGuidanceTarget: () => questTarget,
+    useGuidanceActive: () => ({ active: !!guided, target: guided }),
+  },
+  "@/game/navigation/drive-guide": { useDriveGuide: store(() => ({ points: [] })) },
   "@/game/editor/resolve": { resolveObjective: (v) => v },
   "@/game/core/store": { useGameCore: store(() => ({ snapshot: null })) },
   "@/game/daily/store": { useDaily: store(() => ({ data: null, tracked: null })) },
@@ -416,9 +423,9 @@ for (const [name, pos] of [
   parcel = { ...parcel, npcName: name, pos };
   assert.deepEqual(guidance.useWorldGuidanceTarget().position, pos);
   assert.deepEqual(cityMapSpawn(mapDestination("delivery-target")), [pos[0], 0.83, pos[2]]);
-  const pin = render().find(
-    (n) => n.props?.["data-active"] && n.props["aria-label"]?.includes(name),
-  );
+  guided = guidance.useWorldGuidanceTarget();
+  const drawn = render();
+  const pin = drawn.find((n) => n.props?.["data-active"] && n.props["aria-label"]?.includes(name));
   assert(pin, "The tracked delivery stays pinned when the customer changes");
   const point = projectMapPoint(pos[0], pos[2], {
     width: 844,
@@ -428,7 +435,11 @@ for (const [name, pos] of [
     range: 240,
   });
   assert.deepEqual(pin.props.style, { left: point.x, top: point.y });
+  const line = drawn.find((n) => n.type === "line");
+  assert.deepEqual([line.props.x2, line.props.y2], [point.x, point.y], "The way ends at the pin");
 }
+guided = null;
+assert(!render().some((n) => n.type === "line"), "No way is drawn once guidance stops");
 parcel = null;
 reset();
 club.inside = true;

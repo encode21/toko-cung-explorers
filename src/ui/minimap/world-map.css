@@ -107,6 +107,26 @@
   width: 20px;
   height: 20px;
 }
+/* Same colours as the small map: the way to the guided destination. */
+.world-map-way {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  pointer-events: none;
+}
+.world-map-way > * {
+  fill: none;
+  stroke: #174844;
+  stroke-width: 9px;
+  stroke-linecap: round;
+  vector-effect: non-scaling-stroke;
+}
+.world-map-way > :last-child {
+  stroke: #43ead8;
+  stroke-width: 5px;
+}
 .world-map-pin,
 .world-map-lot {
   position: absolute;

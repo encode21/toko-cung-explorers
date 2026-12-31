@@ -5,6 +5,7 @@ import { House, BusFront, Sprout, Store } from "lucide-react";
 import { STALL } from "@/game/kebun/model";
 import { useDriveGuide } from "../navigation/drive-guide";
 import { MapPlayers } from "@/ui/minimap/MapPlayers";
+import { useMapGuide } from "@/ui/minimap/map-guide";
 import { gangPlan } from "@/ui/minimap/gang-plan";
 import { GameButton } from "@/ui/game-ui/GamePanel";
 import { useGang, leaveGang } from "./store";
@@ -30,10 +31,17 @@ export function GangMap({
   const route = useDriveGuide((s) => (s.gang ? s.points : null));
   const tracking = useGame((s) => s.waypoint === "delivery-target" && !s.guidanceMuted);
   useDeliveryWaypoint(tracking);
+  const guide = useMapGuide();
+  const [x, , z] = useGame((s) => s.playerPos);
   if (!data) return null;
   const { px, py, project } = gangPlan(data);
   const stop = tracking && inside === data.gang ? deliveryGuide() : null;
   const pin = stop && project(stop.position[0], stop.position[2]);
+  // On foot the arrows point straight at the goal; the small map draws that line itself.
+  const way =
+    !compact && inside === data.gang && guide && !route?.length
+      ? [project(x, z), project(guide[0], guide[2])]
+      : null;
   const [halteX, , halteZ] = GANG_HALTE_LOCAL;
   return (
     <div
@@ -117,6 +125,17 @@ export function GangMap({
                 )
                 .join(" ")}
             />
+          </svg>
+        )}
+        {way && (
+          <svg
+            className="world-map-way"
+            viewBox="0 0 100 100"
+            preserveAspectRatio="none"
+            aria-hidden
+          >
+            <polyline points={way.join(" ")} />
+            <polyline points={way.join(" ")} />
           </svg>
         )}
         {data.houses.map((house) => {

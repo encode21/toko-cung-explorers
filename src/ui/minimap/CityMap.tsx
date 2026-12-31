@@ -31,13 +31,13 @@ import {
   type MapDestination,
 } from "@/game/navigation/map-destinations";
 import { useWorldGuidanceTarget } from "@/game/core/use-world-guidance";
-import { resolveObjective } from "@/game/editor/resolve";
-import { worldLandmarkFor } from "@/game/world/landmarks";
+import { useDriveGuide } from "@/game/navigation/drive-guide";
 import { useCustomerShops } from "@/game/world/customer-shops";
 import { GameButton, GameModal } from "@/ui/game-ui/GamePanel";
 import { Minimap } from "./Minimap";
 import { MapPoiIcon } from "./MapPoiIcon";
 import { groupMapPins, projectMapPoint } from "./map-layout";
+import { mapTargetPosition, useMapGuide } from "./map-guide";
 import { useMapFocus } from "./map-focus";
 import { MapSpawnButton } from "./MapSpawnButton";
 import { lotFront, WARUNG_LOTS } from "@/game/warung/lots";
@@ -119,8 +119,24 @@ function CityMapContents({ forceCity = false }: { forceCity?: boolean }) {
   const stage = useRef<HTMLDivElement>(null);
   const size = useMapSize(stage);
 
+  const guide = useMapGuide();
   const [center, setCenter] = useState<{ x: number; z: number; range?: number } | null>(() => {
-    const [x, , z] = useGame.getState().playerPos;
+    const [x, y, z] = useGame.getState().playerPos;
+    const from = { x, y, z, gangId: useGang.getState().inside };
+    // Open on the whole way: the player and the destination together.
+    if (
+      guide &&
+      !useMapFocus.getState().lots &&
+      inMapArea("city", from) &&
+      inMapArea("city", { ...from, x: guide[0], z: guide[2] })
+    ) {
+      const span = Math.max(Math.abs(guide[0] - x), Math.abs(guide[2] - z)) * 1.4;
+      return {
+        x: (x + guide[0]) / 2,
+        z: (z + guide[2]) / 2,
+        range: Math.min(MAX_RANGE, Math.max(240, span)),
+      };
+    }
     return !isMountainPosition(x, z) &&
       Math.abs(x) < 1500 &&
       Math.abs(z) < 2200 &&
@@ -158,34 +174,26 @@ function CityMapContents({ forceCity = false }: { forceCity?: boolean }) {
   const spots: MapSpot[] = underground ? [] : [...MAP_DESTINATIONS, ...shops];
   const gate = gang && !underground ? mapDestination("gang-gate") : null;
   if (gate) spots.push(gate);
-  if (!underground && insideGang === null && waypoint === "delivery-target") {
-    const delivery = mapDestination(waypoint);
-    if (delivery) spots.push(delivery);
+  // A guided place without a pin of its own, such as a delivery, an order or a prolog step.
+  if (area === "city" && guide && waypoint && !spots.some((s) => s.id === waypoint)) {
+    const guided = mapDestination(waypoint);
+    if (guided) spots.push(guided);
   }
   const objective = questTarget?.objective;
-  // Hidden/secret clues stay discoverable in the world, not exposed by the map.
-  if (questTarget?.realm === "WORLD" && !objective?.hidden && !objective?.secret) {
-    const resolved = objective ? resolveObjective(objective) : null;
-    const position = resolved
-      ? resolved.targetId
-        ? resolved.position
-        : worldLandmarkFor(resolved.target, resolved.position)
-      : questTarget.position;
-    if (position.every(Number.isFinite))
-      spots.push({
-        id: "active-quest",
-        label: objective?.label || "Tujuan quest",
-        detail:
-          objective?.hint || "Lanjutkan perjalanan menuju tujuan quest yang sedang kamu ikuti.",
-        icon: "quest",
-        position,
-      });
-  }
+  const questPosition = mapTargetPosition(questTarget);
+  if (questPosition)
+    spots.push({
+      id: "active-quest",
+      label: objective?.label || "Tujuan quest",
+      detail: objective?.hint || "Lanjutkan perjalanan menuju tujuan quest yang sedang kamu ikuti.",
+      icon: "quest",
+      position: questPosition,
+    });
   const selected = spots.find((s) => s.id === selectedId);
   // Project the original location directly: no collision offsets or edge clamping.
   // Interior destinations remain available in the location drawer.
   const pins = spots
-    .filter((s) => !s.interior)
+    .filter((s) => !s.interior || (guide && s.id === waypoint))
     .filter(
       (s) =>
         !compact ||
@@ -234,6 +242,14 @@ function CityMapContents({ forceCity = false }: { forceCity?: boolean }) {
     groups.map((g) => g.anchor),
     area ? project(x, z) : null,
   );
+  // On foot the arrows point straight at the goal. Drivers already get their road route on the canvas.
+  const onRoad = useDriveGuide((s) => s.points.length > 0);
+  let way = null;
+  if (area === "city" && guide && !onRoad) {
+    const from = project(x, z);
+    const to = project(guide[0], guide[2]);
+    way = { x1: from.x, y1: from.y, x2: to.x, y2: to.y };
+  }
   const [groupId, setGroupId] = useState<string | null>(null);
   const choices = groups.find((g) => g.anchor.id === groupId)?.members;
   const selectPin = (p: (typeof groups)[number]["anchor"]) => {
@@ -325,6 +341,12 @@ function CityMapContents({ forceCity = false }: { forceCity?: boolean }) {
           terrainOnly
           forceCity={forceCity}
         />
+        {way && (
+          <svg className="world-map-way" aria-hidden>
+            <line {...way} />
+            <line {...way} />
+          </svg>
+        )}
         {groups.map(({ anchor: p, members }) => {
           const lot = "lot" in p;
           const grouped = members.length > 1;
