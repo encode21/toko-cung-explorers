@@ -183,7 +183,7 @@ async function checkSharedBodies() {
   await shot("valeriy");
   await button("Lihat seluruh tubuh").click();
   await button("Tubuh").click();
-  const oguri = page.waitForResponse("**/assets/characters/oguri-v1.glb");
+  const oguri = page.waitForResponse("**/assets/characters/oguri-v2.glb");
   await button("Perempuan").click();
   assert.ok((await oguri).ok());
   await page.waitForTimeout(950);
@@ -233,7 +233,8 @@ async function checkSalon(width, height, id = "salon-sun", model = null) {
       (value) => localStorage.setItem("toko-cung-local-avatar", value),
       model,
     );
-  const prefix = id === "salon-illuga" ? "illuga-" + (model ?? "explorer") : "salon";
+  const fitted = id === "salon-illuga" || id === "salon-aether-short";
+  const prefix = fitted ? id.slice(6) + "-" + (model ?? "explorer") : "salon";
   await page.goto(server.resolvedUrls.local[0]);
   const button = (name) => page.getByRole("button", { name, exact: true });
   const draft = () => page.evaluate(() => window.profile.getState().appearanceDraft);
@@ -283,9 +284,19 @@ async function checkSalon(width, height, id = "salon-sun", model = null) {
     assert.equal(await page.locator(".appearance-stage header p").innerText(), item.description);
   };
   // The full HUD often exceeds the browser's resource timing buffer.
-  const asset = model ? model + "-illuga-v1.glb" : "illuga-hair-v1.webp";
-  const loaded =
-    id === "salon-illuga" ? page.waitForResponse("**/assets/characters/" + asset) : null;
+  const asset =
+    id === "salon-aether-short"
+      ? model === "aether"
+        ? "aether-short-v1.glb"
+        : model === "oguri"
+          ? "oguri-aether-short-v1.glb"
+          : "aether-short-hair-v1.webp"
+      : model === "aether"
+        ? "aether-illuga-v1.glb"
+        : model === "oguri"
+          ? "oguri-illuga-v2.glb"
+          : "illuga-hair-v1.webp";
+  const loaded = fitted ? page.waitForResponse("**/assets/characters/" + asset) : null;
   await select(style.id);
   const tile = grid.locator("[aria-pressed=true] img");
   await tile.evaluate((img) => img.decode());
@@ -300,9 +311,9 @@ async function checkSalon(width, height, id = "salon-sun", model = null) {
     await response.finished();
     await page.waitForTimeout(900);
   }
-  await shot(id === "salon-illuga" ? "full" : "sun");
+  await shot(fitted ? "full" : "sun");
   await button("Perbesar gaya rambut").click();
-  if (id === "salon-illuga") await shot("close");
+  if (fitted) await shot("close");
   await select("salon-scarlet");
   await shot("scarlet");
   await filter.selectOption("");
@@ -363,10 +374,10 @@ async function checkSalon(width, height, id = "salon-sun", model = null) {
   await button("Kuncir").click();
   await button(style.label).click();
   assert.equal((await draft()).hair, style.id);
-  if (id === "salon-illuga") await button("Perbesar gaya rambut").click();
+  if (fitted) await button("Perbesar gaya rambut").click();
   await shot("owned");
   await button("Warna").click();
-  if (id === "salon-illuga") {
+  if (fitted) {
     await button("Warna rambut Biru malam").click();
     await shot("dye");
     await button("Warna rambut " + style.colors.hair).click();
@@ -397,6 +408,8 @@ try {
   await checkOutfitOffers(667, 375);
   await checkOutfitOffers(844, 390);
   await checkOutfitOffers(1024, 768);
+  for (const model of ["aether", "oguri", null])
+    await checkSalon(844, 390, "salon-aether-short", model);
   await checkSalon(844, 390, "salon-illuga", "aether");
   await checkSalon(844, 390, "salon-illuga", "oguri");
   await checkSalon(844, 390, "salon-illuga");

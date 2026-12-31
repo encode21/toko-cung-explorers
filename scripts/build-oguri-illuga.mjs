@@ -2,6 +2,12 @@
 import assert from "node:assert/strict";
 import { readFileSync, writeFileSync } from "node:fs";
 import { Box3, Matrix4, Vector3 } from "three";
+import { stripOguriEars } from "./build-oguri-clean.mjs";
+
+// Default: rebuild the original Illuga donor for build-oguri-clean.
+// With --aether-short: emit the current ear-free salon cut directly.
+const short = process.argv.includes("--aether-short");
+const hairName = short ? "AetherShort_Hair" : "Illuga_Hair";
 const characters = "public/assets/characters/";
 function read(file) {
   const bytes = readFileSync(characters + file);
@@ -26,7 +32,7 @@ function read(file) {
   return { doc, binary, data, view };
 }
 const base = read("oguri-v1.glb"),
-  source = read("aether-illuga-v1.glb");
+  source = read(short ? "aether-short-v1.glb" : "aether-illuga-v1.glb");
 const g = base.doc,
   ref = source.doc;
 const parts = [base.binary];
@@ -129,14 +135,14 @@ keepEars();
 
 // Align the irises in bind space, with separate width, fringe and nape
 // scales. Both published rigs have their head axes aligned with world XYZ.
-const shape = new Vector3(0.845, 0.85, 0.87);
+const shape = short ? new Vector3(0.845, 0.833, 0.87) : new Vector3(0.845, 0.85, 0.87);
 const scale = new Vector3().copy(shape).multiplyScalar(ref.nodes[1].matrix[0]);
 const fit = (v) =>
   v
     .multiply(scale)
     .sub(new Vector3(0, 1.6, 0.122).multiply(shape))
     .add(new Vector3(0, 1.489, 0.035));
-const donor = ref.meshes.find((m) => m.name === "Illuga_Hair").primitives[0];
+const donor = ref.meshes.find((m) => m.name === hairName).primitives[0];
 const srcSkin = ref.skins[0],
   body = g.skins[0];
 const mapped = new Map();
@@ -149,8 +155,8 @@ const head = node(g, "Head_0108");
 const neck = node(g, "Neck_0107");
 mapped.set(node(ref, "mixamorig:Head_06"), head);
 mapped.set(node(ref, "mixamorig:Neck_05"), neck);
-const locks = srcSkin.joints.filter((n) => ref.nodes[n].name.startsWith("Illuga_Hair"));
-assert.equal(locks.length, 15);
+const locks = srcSkin.joints.filter((n) => ref.nodes[n].name.startsWith(hairName));
+assert.equal(locks.length, short ? 11 : 15);
 const bind = new Map();
 function rest(asset, idx) {
   const skin = asset.doc.skins[0];
@@ -217,14 +223,14 @@ const painted = structuredClone(ref.materials[donor.material]);
 const texture = painted.pbrMetallicRoughness.baseColorTexture;
 const map = ref.textures[texture.index],
   image = ref.images[map.source];
-assert.deepEqual(g.samplers[0], ref.samplers[map.sampler]);
+const sampler = short ? g.samplers.push(ref.samplers[map.sampler]) - 1 : 0;
+if (!short) assert.deepEqual(g.samplers[0], ref.samplers[map.sampler]);
 const textureImage =
   g.images.push({ ...image, bufferView: append(source.view(image.bufferView)) }) - 1;
-texture.index = g.textures.push({ sampler: 0, source: textureImage }) - 1;
+texture.index = g.textures.push({ sampler, source: textureImage }) - 1;
 const material = g.materials.push(painted) - 1;
-const mesh =
-  g.meshes.push({ name: "Illuga_Hair", primitives: [{ indices, attributes, material }] }) - 1;
-g.scenes[0].nodes.push(g.nodes.push({ name: "Illuga_Hair", mesh, skin }) - 1);
+const mesh = g.meshes.push({ name: hairName, primitives: [{ indices, attributes, material }] }) - 1;
+g.scenes[0].nodes.push(g.nodes.push({ name: hairName, mesh, skin }) - 1);
 
 // Use only animated local rotations, never body transforms from the donor.
 const added = new Map();
@@ -250,9 +256,13 @@ for (const clip of g.animations) {
   }
   assert.equal(count, locks.length);
 }
-g.asset.extras.hairSource = ref.asset.extras.hairSource;
-g.asset.extras.adaptation +=
-  " Replaced the ponytail and fringe with Illuga hair fitted to Oguri and its own 15-joint animation. Preserved both ears and gold cuff.";
+const { author, license, source: url, title } = ref.asset.extras;
+g.asset.extras.hairSource = short
+  ? { author, license, source: url, title }
+  : ref.asset.extras.hairSource;
+g.asset.extras.adaptation += short
+  ? " Adapted the cropped Aether fringe and nape to the Oguri head, with 11 animated hair joints."
+  : " Replaced the ponytail and fringe with Illuga hair fitted to Oguri and its own 15-joint animation. Preserved both ears and gold cuff.";
 g.buffers[0].byteLength = size;
 const json = Buffer.from(JSON.stringify(g)),
   padding = Buffer.alloc(-json.length & 3, 32);
@@ -265,7 +275,8 @@ header.writeUInt32LE(json.length + padding.length, 12);
 header.write("JSON", 16);
 binary.writeUInt32LE(size);
 binary.write("BIN", 4);
+const bytes = Buffer.concat([header, json, padding, binary, ...parts]);
 writeFileSync(
-  characters + "oguri-illuga-v1.glb",
-  Buffer.concat([header, json, padding, binary, ...parts]),
+  characters + (short ? "oguri-aether-short-v1.glb" : "oguri-illuga-v1.glb"),
+  short ? stripOguriEars(bytes) : bytes,
 );

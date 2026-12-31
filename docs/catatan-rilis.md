@@ -2,6 +2,15 @@
 
 ## 31 Desember 2026
 
+### Aether Pendek dan rambut Oguri Cap
+
+- Game-New: Aether Pendek hadir di Toko dengan poni pirang dan ujung berlapis di tengkuk.
+- Game-Fix: Rambut bawaan Oguri Cap kini berwarna perak merata tanpa telinga hewan, jambul abu-abu gelap, dan bando di dahi.
+
+Buka **Toko → Gaya rambut** dan pilih **Epik** untuk mencoba Aether Pendek. Harganya Rp320.000 dari Kas usaha atau Tabungan modal. Setelah membeli, pilih **Pakai → Sesuaikan → Simpan**. Satu pembelian bisa dipakai di Aether, Oguri Cap, dan karakter Bawaan.
+
+Valeriy tetap gratis untuk Aether. Oguri Cap tetap memakai kuncir dan pita emas di belakang saat kamu memilih rambut bawaannya.
+
 ### Rambut bawaan Aether
 
 - Game-New: Aether kini memakai rambut Valeriy secara gratis.

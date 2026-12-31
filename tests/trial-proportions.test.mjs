@@ -59,27 +59,29 @@ function measure(actor) {
 for (const id of ["aether", "oguri"]) {
   const normal = await load(id);
   const styled = await load(id, "salon-illuga");
+  const cropped = await load(id, "salon-aether-short");
   test(
     id + " fits the same adult and child heights, with stable feet and four distinct builds",
     () => {
       const regular = actor(normal, id);
-      const illuga = actor(styled, id);
+      const alternatives = [actor(styled, id), actor(cropped, id)];
       for (const { id: age } of EXPLORER_AGES) {
         const sizes = {};
         for (const { id: build } of EXPLORER_BUILDS) {
           const look = { age, build };
           regular.fit(look);
-          illuga.fit(look);
-          const a = measure(regular),
-            b = measure(illuga);
+          const a = measure(regular);
           const target = age === "child" ? 1.6225 : 1.8471;
           assert.ok(Math.abs(a.height - target) < 0.001, id + " " + age + " " + a.height);
-          assert.ok(Math.abs(a.sole) < 0.001 && Math.abs(b.sole) < 0.001);
-          // Ears and tufts can protrude differently. Changing the style must
-          // never resize the underlying body to compensate for a shorter tuft.
-          for (const key of ["head", "shoulder", "waist"])
-            assert.ok(Math.abs(a[key] - b[key]) < 0.0001, key);
-          assert.ok(Math.abs(b.height - a.height) < 0.009);
+          for (const style of alternatives) {
+            style.fit(look);
+            const b = measure(style);
+            assert.ok(Math.abs(a.sole) < 0.001 && Math.abs(b.sole) < 0.001);
+            // A cut can have a slightly different silhouette. Never move the body.
+            for (const key of ["head", "shoulder", "waist"])
+              assert.ok(Math.abs(a[key] - b[key]) < 0.0001, key);
+            assert.ok(Math.abs(b.height - a.height) < 0.009);
+          }
           sizes[build] = a;
         }
         assert.ok(sizes.slim.waist < 0.92 * sizes.regular.waist);

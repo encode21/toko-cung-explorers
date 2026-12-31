@@ -3,7 +3,7 @@ import { CATALOG_TIERS } from "@/ui/game-ui/catalog-tiers";
 import "@/ui/game-ui/catalog-tiers.css";
 import { AppearanceStudio } from "./AppearanceStudio";
 import { AppearanceSectionIcon } from "./AppearanceSectionIcon";
-import { usesValeriyStarter } from "@/game/avatar/aether-hair";
+import { isFittedCut, usesValeriyStarter } from "@/game/avatar/aether-hair";
 import { modelForGender, selectLocalAvatar, useLocalAvatar } from "@/state/local-avatar";
 import { sharedAvatarModel } from "@/net/avatar-model";
 import { ExplorerLookControls, type LookTab } from "./ExplorerLookControls";
@@ -351,7 +351,7 @@ export function ExplorerWardrobe({
     hairCatalog ||
     hairSelected ||
     (editingHair &&
-      (draft.hair === "salon-illuga" ||
+      (isFittedCut(draft.hair) ||
         (lookTab === "hair" && usesValeriyStarter(fittingModel, draft.hair))));
   const ownedHair = catalog.filter((item) => item.slot === "hair" && owned(item));
   const originalHairColor = ownedHair.find((item) => item.id === draft.hair)?.colors?.["hair"];

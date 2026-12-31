@@ -5,7 +5,7 @@ import { Canvas, useThree } from "@react-three/fiber";
 import { OrbitControls } from "@react-three/drei";
 import { modelForGender, useLocalAvatar } from "@/state/local-avatar";
 import { sharedAvatarModel } from "@/net/avatar-model";
-import { usesIlluga, usesValeriyStarter } from "./aether-hair";
+import { usesFittedHair, usesValeriyStarter } from "./aether-hair";
 import { BaseAvatarV2 } from "./BaseAvatarV2";
 import type { AvatarConfig } from "@/identity/avatar";
 import { isChatEmoteAnimation } from "@/game/social/chat-emotes";
@@ -69,7 +69,8 @@ export default function AvatarPreview({
   const trial =
     !character &&
     (bodyPreview ||
-      (hairPreview && (usesIlluga(model, avatar.hair) || usesValeriyStarter(model, avatar.hair))))
+      (hairPreview &&
+        (usesFittedHair(model, avatar.hair) || usesValeriyStarter(model, avatar.hair))))
       ? sharedAvatarModel(model)
       : undefined;
   const child = avatar.explorer?.age === "child";

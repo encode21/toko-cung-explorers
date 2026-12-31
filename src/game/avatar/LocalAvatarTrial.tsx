@@ -17,7 +17,7 @@ import { isHandFreeJump, isJumpAnimation, jumpBlendSeconds } from "./jump-clips"
 import { mealClip } from "./meal";
 import { isRideAnimation } from "./ride-clips";
 import { carBoardingPose, riderSeat } from "../vehicles/runtime";
-import { sharedAssetUrl, dyeIlluga, usesIlluga } from "./aether-hair";
+import { sharedAssetUrl, dyeFittedHair, usesFittedHair } from "./aether-hair";
 import { createTrialProportions, trialScale } from "./trial-proportions";
 import { createAetherCombat } from "./aether-combat";
 import { createAetherRide } from "./aether-ride";
@@ -301,7 +301,8 @@ export default function LocalAvatarTrial(props: AvatarV2Props & { localTrial: Lo
   useLayoutEffect(() => trial.dispose, [trial]);
   const shade = props.avatar?.explorer?.colors.hair ?? props.avatar?.hairColor;
   useLayoutEffect(() => {
-    if (usesIlluga(id, props.avatar?.hair)) return dyeIlluga(trial.scene, shade);
+    if (usesFittedHair(id, props.avatar?.hair))
+      return dyeFittedHair(trial.scene, props.avatar?.hair, shade);
     return undefined;
   }, [trial, id, props.avatar?.hair, shade]);
   useFrame((_, delta) => {

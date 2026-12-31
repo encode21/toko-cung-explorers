@@ -918,6 +918,17 @@
     "description": "Poni perak belah samping dengan ujung cokelat kastanye di tengkuk."
   },
   {
+    "id": "salon-aether-short",
+    "slot": "hair",
+    "label": "Aether Pendek",
+    "price": 320000,
+    "tier": "epic",
+    "colors": {
+      "hair": "#f6dca4"
+    },
+    "description": "Poni pirang belah samping dengan ujung berlapis di tengkuk."
+  },
+  {
     "id": "salon-ivy",
     "slot": "hair",
     "label": "Ivy League",

@@ -278,7 +278,9 @@ Satu panggilan gambar untuk rambut pada tiap tingkat. [Enam sudut dan pewarnaan]
 
 Untuk merilisnya, sinkronkan katalog backend dan sertakan aset, ikon dan kode game dalam versi yang sama. Pemeriksaan lokal dari akar game memakai `WARDROBE_BACKEND_ROOT=../microservices/toko-cung node scripts/sync-wardrobe-catalog.mjs`.
 
-### 31 Desember 2026 · Illuga pada Oguri Cap
+### 31 Desember 2026 · Illuga pada Oguri Cap versi pertama
+
+Bagian ini mencatat aset sumber versi pertama. Untuk pemasangan di game, ikuti bagian **Aether Pendek dan Oguri Cap tanpa aksesori kepala** di bawah.
 
 Gunakan ID dan kepemilikan `salon-illuga` yang sama saat berganti model. [Oguri asli](../public/assets/characters/oguri-v1.txt) mempertahankan gaya bawaannya untuk pilihan rambut lain. [Oguri dengan Illuga](../public/assets/characters/oguri-illuga-v1.txt) mempertahankan telinga, hiasan emas, wajah, kostum, ekor dan 52 animasi. Kedua pangkal telinga masuk ke rambut perak. Warna pilihan pemain hanya diterapkan ke rambut Illuga pada modelnya sendiri.
 
@@ -294,14 +296,44 @@ Jalankan `node scripts/build-oguri-illuga.mjs` untuk membangun ulang adaptasi da
 
 ### 31 Desember 2026 · Valeriy sebagai rambut bawaan Aether
 
-**Aturan pemakaian.** Saat memilih Aether, gunakan [Aether dengan Valeriy](../public/assets/characters/aether-valeriy-v1.glb) kecuali pemain sedang memakai `salon-illuga`. Di **Penampilan → Rambut**, opsi gratis `short` bernama Valeriy khusus untuk Aether. Memilihnya mengembalikan warna dan potongan asli tanpa menghapus kepemilikan Illuga. Model Oguri dan Explorer tetap memakai gaya semula. Gunakan `sharedAssetUrl` untuk World, FPS, Dungeon dan pemain lain. Aether pirang tetap menjadi sumber pembuatan aset dan perbandingan, termasuk untuk Embun 2.6.
+**Aturan pemakaian.** Saat memilih Aether, gunakan [Aether dengan Valeriy](../public/assets/characters/aether-valeriy-v1.glb) kecuali pemain sedang memakai `salon-illuga` atau `salon-aether-short`. Di **Penampilan → Rambut**, opsi gratis `short` bernama Valeriy khusus untuk Aether. Memilihnya mengembalikan warna dan potongan asli tanpa menghapus gaya yang sudah dibeli. Model Oguri dan Explorer memiliki gaya bawaan masing-masing. Gunakan `sharedAssetUrl` untuk World, FPS, Dungeon dan pemain lain. Aether pirang tetap menjadi sumber pembuatan aset dan perbandingan, termasuk untuk Embun 2.6.
 
 **Pembuatan ulang.** Dari akar proyek, jalankan `node scripts/build-aether-valeriy.mjs "/lokasi/genshin_impact_valeriy_default.glb"` dengan GLB sumber. Tanpa argumen, skrip membaca salinan lokal `art/oguri-local/Valeriy.glb` bila tersedia. [Generator](../scripts/build-aether-valeriy.mjs) mengambil bagian rambut yang berbagi material dengan pakaian, mempertahankan UV dan tekstur, lalu menyesuaikan poni dengan mata dan pelipis Aether. Simpan bentuk puncak rambut asli. Satu mesh rambut memiliki 5.650 segitiga, 14 sendi yang bergerak pada 52 animasi dan pangkal yang mengikuti kepala serta leher. [Kredit dan perubahan](../public/assets/characters/aether-valeriy-v1.txt)
 
-**Tinggi dan proporsi.** Pada pose diam di 0,20 detik, tinggi dewasa Aether dengan Valeriy dan Oguri sekitar 1,847 m. Tinggi anak sekitar 1,623 m. Pertahankan skala Aether saat rambut diganti agar badan, jangkar tangan dan posisi duduk tetap konsisten. Dengan Illuga, selisih antara pucuk Aether dan ujung telinga Oguri kurang dari 9 mm. Bandingkan empat bentuk tubuh dalam dua baris, dewasa di atas dan anak di bawah.
+**Tinggi dan proporsi.** Pada pose diam di 0,20 detik, tinggi dewasa Aether dengan Valeriy dan Oguri sekitar 1,847 m. Tinggi anak sekitar 1,623 m. Pertahankan skala Aether saat rambut diganti agar badan, jangkar tangan dan posisi duduk tetap konsisten. Pengukuran awal memakai ujung telinga Oguri versi pertama. Untuk model aktif gunakan pucuk rambut. Bandingkan empat bentuk tubuh dalam dua baris, dewasa di atas dan anak di bawah.
 
 **Uji lokal.** Pada 7.988 sampel gerak di 30 dan 60 Hz, 111 titik pangkal tetap terikat dan 116 titik ujung memiliki posisi yang sama pada waktu yang berimpit. Di Chrome 159 pada Apple M1 Pro, untuk satu karakter berlari selama 90 bingkai pada 844 × 390, median kedua model Aether sebesar 1,3 ms. Jumlah panggilan gambar naik dari tiga ke empat. Ini pengukuran model terpisah di komputer.
 
 [Editor](qa/rambut/2026-12-31/valeriy-pilihan.png) · [Tiga gaya di Aether](qa/rambut/2026-12-31/aether-perbandingan.webp) · [Acuan dan adaptasi](qa/rambut/2026-12-31/aether-valeriy-banding.webp) · [Geometri dan tekstur](qa/rambut/2026-12-31/aether-valeriy.webp) · [Delapan pose](qa/rambut/2026-12-31/aether-valeriy-gerak.webp) · [Badan dengan gaya bawaan](qa/rambut/2026-12-31/badan-valeriy.webp) · [Badan dengan Illuga](qa/rambut/2026-12-31/badan-koleksi.webp)
+
+### 31 Desember 2026 · Aether Pendek dan Oguri Cap tanpa aksesori kepala
+
+**Pilihan pemain.** Gunakan `salon-aether-short` untuk Aether Pendek, Epik, Rp320.000, warna asli `#f6dca4`. Satu ID berlaku untuk Aether, Oguri Cap dan Explorer. Pertahankan ID `short` untuk Valeriy gratis di Aether dan `salon-illuga` untuk pemilik Illuga. Pratinjau, World, FPS, Dungeon dan pemain lain mengikuti pilihan yang sama melalui [pemilih aset](../src/game/avatar/aether-hair.ts).
+
+**Potongan Aether.** Pertahankan belahan, poni, UV dan gradasi emas [Aether](../public/assets/characters/aether-short-v1.txt). Gunakan panjang Valeriy sebagai patokan tengkuk. Lepaskan kepang serta pengikatnya, lanjutkan tepi pangkal ke tiga ujung melengkung yang panjangnya berbeda. Salin bobot pada sambungan dan gerakkan hanya bagian bebas. Adaptasi memakai penulis GLB Embun 2.6, 11 sendi rambut dan 52 animasi. Rambut terdiri dari 2.225 segitiga. Pada uji lokal 90 bingkai berlari di Chrome pada Apple M1 Pro dengan tampilan 844 × 390, median model lengkap 0,9 ms untuk kedua versi. Jumlah segitiga turun dari 17.706 ke 17.164, panggilan gambar naik dari tiga ke empat.
+
+[Perbandingan dengan kepang](qa/rambut/2026-12-31/aether-tengkuk.webp) · [Tengkuk dari bawah](qa/rambut/2026-12-31/aether-short-nape.webp) · [Gerak](qa/rambut/2026-12-31/aether-short-gerak.webp) · [Potongan di kedua karakter](qa/rambut/2026-12-31/pendek-oguri.webp)
+
+**Oguri Cap.** [Rambut bawaan v2](../public/assets/characters/oguri-v2.txt) mempertahankan kuncir, pita, wajah, kostum dan ekor. Hilangkan telinga hewan, cincin, jambul gelap dan bando dari mesh. Teruskan gradasi perak di bekas bayangan pada atlas dan pindahkan sisa bobot telinga pada rambut ke kepala. Untuk [Illuga v2](../public/assets/characters/oguri-illuga-v2.txt) dan [Aether Pendek](../public/assets/characters/oguri-aether-short-v1.txt), pakai rambut pengganti saja. Pertahankan skala tubuh saat mengganti gaya. Pada Idle 0,20 detik, dari telapak ke pucuk rambut, gaya bawaan dan potongan baru berukuran sekitar 1,847 m untuk dewasa dan 1,623 m untuk anak. Selisih tinggi Aether dan Oguri di bawah 1 mm pada kedua gaya tersebut, dan di bawah 5 mm saat memakai Illuga.
+
+[Oguri sebelum dan sesudah](qa/rambut/2026-12-31/oguri-bersih.webp) · [Oguri memakai Illuga](qa/rambut/2026-12-31/oguri-illuga-bersih.webp)
+
+**Explorer.** Aether Pendek memakai satu panggilan gambar untuk rambut di setiap LOD. Tanpa topi, tingkat tinggi, sedang dan rendah memakai 2.225, 1.479 dan 497 segitiga. Dengan topi, periksa lipatan puncak dan lebar sisi. LOD rendah membaca warna titik dari atlas.
+
+[Sudut dan material](qa/rambut/2026-12-31/aether-pendek-model.webp) · [Tingkat detail](qa/rambut/2026-12-31/aether-pendek-lod.webp) · [Topi](qa/rambut/2026-12-31/aether-pendek-hat.webp)
+
+**Pembuatan ulang.** Pertahankan GLB v1 sumber. Jalankan dari akar proyek. Untuk membuat ulang sumber Illuga pada Oguri v1, gunakan `node scripts/build-oguri-illuga.mjs` sebelum langkah pembersihan.
+
+```sh
+node scripts/build-aether-short.mjs
+node scripts/build-aether-short-salon.mjs
+node scripts/build-oguri-clean.mjs
+node scripts/build-oguri-illuga.mjs --aether-short
+SALON_IDS=aether-short node scripts/check-salon-browser.mjs --thumbs
+```
+
+**Validasi lokal.** Empat GLB lolos validator tanpa kesalahan atau peringatan dan dapat dibuat ulang identik. Pada Aether, 43.740 sinar per pose mengenai rambut di enam pose termasuk mobil, motor dan tunggangan. Render 82 gaya lama identik, 83 gaya diperiksa dari delapan sudut. Cek pemilihan, pembelian, pemakaian, warna, simpan dan muat ulang dengan `node scripts/check-wardrobe-browser.mjs`.
+
+[Toko Aether](qa/rambut/2026-12-31/aether-pendek-aether-close.png) · [Toko Oguri](qa/rambut/2026-12-31/aether-pendek-oguri-close.png) · [Toko Explorer](qa/rambut/2026-12-31/aether-pendek-explorer-close.png) · [Konfirmasi](qa/rambut/2026-12-31/aether-pendek-aether-confirm.png) · [Warna](qa/rambut/2026-12-31/aether-pendek-aether-dye.png)
 
 [Arsip rambut 30 Desember 2026](arsip-rambut-2026-12-30.md) hanya untuk memeriksa apakah ID lama di luar lingkup ikut berubah. Semua desain dan revisi rambut mengikuti standar aktif di halaman ini.

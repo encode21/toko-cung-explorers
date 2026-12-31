@@ -3,7 +3,7 @@ import { readFile } from "node:fs/promises";
 import test from "node:test";
 import { AnimationMixer, Group, MeshBasicMaterial, Vector3 } from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
-import { sharedAssetUrl, dyeIlluga } from "../src/game/avatar/aether-hair.ts";
+import { sharedAssetUrl, dyeFittedHair } from "../src/game/avatar/aether-hair.ts";
 import { createTrialProportions, trialScale } from "../src/game/avatar/trial-proportions.ts";
 import { createAetherCombat } from "../src/game/avatar/aether-combat.ts";
 import { readParachuteGrip } from "../src/game/avatar/hand-grip.ts";
@@ -68,10 +68,14 @@ function testCombat(title, check) {
   for (const [model, age, build, hair] of [
     ["aether", "adult", "regular", "short"],
     ["aether", "child", "slim", "short"],
+    ["aether", "adult", "regular", "salon-aether-short"],
+    ["aether", "child", "slim", "salon-aether-short"],
     ["aether", "adult", "regular", "salon-illuga"],
     ["aether", "child", "heavy", "salon-illuga"],
     ["oguri", "adult", "muscular", "short"],
     ["oguri", "child", "slim", "short"],
+    ["oguri", "adult", "regular", "salon-aether-short"],
+    ["oguri", "child", "slim", "salon-aether-short"],
     ["oguri", "adult", "regular", "salon-illuga"],
     ["oguri", "child", "heavy", "salon-illuga"],
   ])
@@ -163,32 +167,36 @@ testCombat("all five Kaldera roles keep weapons attached during melee", (actor) 
 });
 
 for (const id of ["aether", "oguri"])
-  test(`Illuga dyes stay local to the wearer and restore the shared unlit material · ${id}`, async () => {
-    const { scene } = await character("salon-illuga", id);
-    const hair = scene.getObjectByName("Illuga_Hair");
-    const original = hair.material;
-    const other = hair.clone();
-    for (const color of [undefined, "#a6a3a4", "#A6A3A4", "invalid"]) {
-      assert.equal(dyeIlluga(scene, color), undefined);
+  for (const [style, mesh, base] of [
+    ["salon-illuga", "Illuga_Hair", "#a6a3a4"],
+    ["salon-aether-short", "AetherShort_Hair", "#f6dca4"],
+  ])
+    test(`${style} dyes stay local to the wearer and restore the shared unlit material · ${id}`, async () => {
+      const { scene } = await character(style, id);
+      const hair = scene.getObjectByName(mesh);
+      const original = hair.material;
+      const other = hair.clone();
+      for (const color of [undefined, base, base.toUpperCase(), "invalid"]) {
+        assert.equal(dyeFittedHair(scene, style, color), undefined);
+        assert.equal(hair.material, original);
+      }
+      const undo = dyeFittedHair(scene, style, "#4a2f22");
+      assert.notEqual(hair.material, original);
+      assert.ok(!hair.material.color.equals(original.color));
+      assert.equal(other.material, original);
+      undo();
       assert.equal(hair.material, original);
-    }
-    const undo = dyeIlluga(scene, "#4a2f22");
-    assert.notEqual(hair.material, original);
-    assert.ok(!hair.material.color.equals(original.color));
-    assert.equal(other.material, original);
-    undo();
-    assert.equal(hair.material, original);
 
-    const reset = dyeIlluga(scene, "#21233F");
-    const shader = {
-      uniforms: {},
-      vertexShader: "#include <begin_vertex>",
-      fragmentShader: "#include <map_fragment>",
-    };
-    hair.material.onBeforeCompile(shader);
-    assert.match(shader.vertexShader, /vHairDepth/);
-    assert.match(shader.fragmentShader, /mix\(hairRoot, hairTip/);
-    assert.ok(shader.uniforms.hairTip.value.b > shader.uniforms.hairRoot.value.b);
-    reset();
-    assert.equal(hair.material, original);
-  });
+      const reset = dyeFittedHair(scene, style, "#21233F");
+      const shader = {
+        uniforms: {},
+        vertexShader: "#include <begin_vertex>",
+        fragmentShader: "#include <map_fragment>",
+      };
+      hair.material.onBeforeCompile(shader);
+      assert.match(shader.vertexShader, /vHairDepth/);
+      assert.match(shader.fragmentShader, /mix\(hairRoot, hairTip/);
+      assert.ok(shader.uniforms.hairTip.value.b > shader.uniforms.hairRoot.value.b);
+      reset();
+      assert.equal(hair.material, original);
+    });

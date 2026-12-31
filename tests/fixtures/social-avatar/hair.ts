@@ -7,7 +7,7 @@ import {
   EXPLORER_SCALE,
   EXPLORER_URL,
 } from "../../../src/game/avatar/explorer-rig";
-import { preloadIllugaHair } from "../../../src/game/avatar/salon/illuga";
+import { preloadPaintedHair } from "../../../src/game/avatar/salon/painted";
 import { explorerClips } from "../../../src/game/avatar/explorer-clips";
 import { DEFAULT_EXPLORER, normalizeExplorer } from "../../../src/identity/explorer";
 
@@ -33,7 +33,7 @@ const [asset, base] = await Promise.all([
   loader.loadAsync(EXPLORER_URL),
   loader.loadAsync("/assets/characters/base-avatar-v2.glb"),
   // Single-frame captures must use the same finished atlas as the shop.
-  preloadIllugaHair(),
+  preloadPaintedHair(),
 ]);
 const rig = createExplorerRig(asset.scene, explorerClips(asset.animations, base.animations));
 scene.add(rig.scene);

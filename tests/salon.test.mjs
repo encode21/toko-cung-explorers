@@ -78,6 +78,36 @@ test("Illuga keeps the silver fringe, chestnut nape and its own atlas across rig
   }
 });
 
+test("Aether Pendek keeps the blonde fringe, short nape and its own map over repeated Illuga swaps", (t) => {
+  const rig = createExplorerRig(source.scene, source.animations);
+  t.after(() => rig.dispose());
+  for (const tier of ["HIGH", "MEDIUM", "LOW"])
+    for (const hair of ["salon-aether-short", "salon-illuga", "salon-aether-short"]) {
+      const style = SALON_STYLES.find((c) => c.id === hair);
+      assert.equal(style.price, 320000);
+      assert.equal(style.tier, "epic");
+      rig.apply({ ...look, colors: { ...look.colors, hair: style.colors.hair } }, false, { hair });
+      rig.updateHair(1 / 60, 0, tier);
+      const mesh = rig.scene.getObjectByName("HairLocks_" + hair);
+      assert.equal(mesh.material.map?.name, tier === "LOW" ? undefined : "Salon · " + style.label);
+      assert.equal(mesh.material.color.getHexString(), style.colors.hair.slice(1));
+      if (hair === "salon-illuga") continue;
+      const { position: p, uv, color } = mesh.geometry.attributes;
+      assert.ok(uv.array.every((v) => v >= 0 && v <= 1));
+      const points = Array.from({ length: p.count }, (_, i) => i);
+      assert.ok(
+        points.some((i) => p.getZ(i) > 0.26 && p.getY(i) < 0.2 && color.getX(i) > color.getZ(i)),
+      );
+      assert.ok(points.some((i) => p.getZ(i) < -0.05 && p.getY(i) < -0.2));
+      assert.ok(points.every((i) => p.getY(i) > -0.44));
+      const normal = mesh.geometry.attributes.normal;
+      for (const i of points) {
+        const length = Math.hypot(normal.getX(i), normal.getY(i), normal.getZ(i));
+        assert.ok(Math.abs(length - 1) < 0.01, "invalid normal on Aether Pendek");
+      }
+    }
+});
+
 test("each salon cut covers the scalp, follows Head and tucks beneath a hat at both ages", () => {
   const rig = createExplorerRig(source.scene, source.animations);
   const head = rig.scene.getObjectByName("Head");
@@ -196,6 +226,7 @@ test("starter and salon styles cover the lower scalp while Oasis keeps two separ
   ];
   const salon = [
     "illuga",
+    "aether-short",
     "forest",
     "oasis",
     "plum",
@@ -598,6 +629,15 @@ test("each cut has one connected crown and no separate forehead or scalp layer",
         points = g.attributes.position,
         edges = g.index.array;
       const parent = Int32Array.from({ length: points.count }, (_, i) => i);
+      if (cut === "aether-short") {
+        // Adjacent locks share positions but need independent UV coordinates.
+        const seams = new Map();
+        for (let i = 0; i < points.count; i++) {
+          const key = [points.getX(i), points.getY(i), points.getZ(i)].join(",");
+          if (seams.has(key)) parent[i] = seams.get(key);
+          else seams.set(key, i);
+        }
+      }
       function root(i) {
         while (i !== parent[i]) {
           parent[i] = parent[parent[i]];
@@ -621,6 +661,7 @@ test("each cut has one connected crown and no separate forehead or scalp layer",
       );
       const context = hair + " / " + tier;
       assert.equal(crowns.length, cut === "recede" ? 0 : 1, context);
+      if (cut === "aether-short") assert.equal(pieces.size, 2, context + " crown and lifted wisp");
       if (singlePiece.has(cut)) assert.equal(pieces.size, 1, context);
       if (cut === "clip")
         assert.equal(pieces.size, 2, context + " includes just the bob and its red barrette");

@@ -95,7 +95,20 @@ export function simplifiedHair(style: HairStyle): HairStyle {
     ].includes(cut)
   )
     return "ponytail";
-  if (["sun", "bat", "scarlet", "quiff", "hedgehog", "ivy", "crest", "snow", "peak"].includes(cut))
+  if (
+    [
+      "aether-short",
+      "sun",
+      "bat",
+      "scarlet",
+      "quiff",
+      "hedgehog",
+      "ivy",
+      "crest",
+      "snow",
+      "peak",
+    ].includes(cut)
+  )
     return "spiky";
   if (["silver", "recede", "crop"].includes(cut)) return "buzz";
   if (["afro", "puff", "swirl"].includes(cut)) return "curls";

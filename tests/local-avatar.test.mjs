@@ -4,7 +4,7 @@ import { test } from "node:test";
 import {
   aetherAssetUrl,
   sharedAssetUrl,
-  usesIlluga,
+  usesFittedHair,
   usesValeriyStarter,
 } from "../src/game/avatar/aether-hair.ts";
 
@@ -51,20 +51,37 @@ test("the shared game offers Aether and Oguri, keeps the choice on this device a
   }
 });
 
-test("only Illuga on Aether or Oguri selects the alternate built-in rig", () => {
-  assert.equal(usesIlluga("aether", "salon-illuga"), true);
-  assert.equal(usesIlluga("oguri", "salon-illuga"), true);
-  assert.equal(sharedAssetUrl("oguri", "salon-illuga"), "/assets/characters/oguri-illuga-v1.glb");
-  for (const model of [null, "valeriy"]) assert.equal(usesIlluga(model, "salon-illuga"), false);
+test("only the two fitted cuts select alternate rigs on Aether and Oguri", () => {
+  assert.equal(usesFittedHair("aether", "salon-illuga"), true);
+  assert.equal(usesFittedHair("oguri", "salon-illuga"), true);
+  assert.equal(sharedAssetUrl("oguri", "salon-illuga"), "/assets/characters/oguri-illuga-v2.glb");
+  for (const model of [null, "valeriy"]) assert.equal(usesFittedHair(model, "salon-illuga"), false);
+  for (const model of ["aether", "oguri", null, "valeriy"]) {
+    assert.equal(
+      usesFittedHair(model, "salon-aether-short"),
+      model === "oguri" || model === "aether",
+    );
+  }
+  assert.equal(
+    sharedAssetUrl("aether", "salon-aether-short"),
+    "/assets/characters/aether-short-v1.glb",
+  );
+  assert.equal(
+    sharedAssetUrl("oguri", "salon-aether-short"),
+    "/assets/characters/oguri-aether-short-v1.glb",
+  );
   for (const hair of [
+    "salon-aether-short.glb",
+    "__proto__",
+    "constructor",
     undefined,
     "short",
     "salon-ivy",
     "salon-illuga.glb",
     "https://example.invalid",
   ]) {
-    assert.equal(usesIlluga("aether", hair), false);
-    assert.equal(sharedAssetUrl("oguri", hair), "/assets/characters/oguri-v1.glb");
+    assert.equal(usesFittedHair("aether", hair), false);
+    assert.equal(sharedAssetUrl("oguri", hair), "/assets/characters/oguri-v2.glb");
     assert.equal(aetherAssetUrl(hair), "/assets/characters/aether-valeriy-v1.glb");
   }
   for (const model of [null, "oguri", "valeriy", "aether"]) {
@@ -103,9 +120,18 @@ async function readAether(hair) {
   return doc;
 }
 
-test("both Aether variants keep embedded textures, all actions and ride sockets", async () => {
+test("all Aether variants keep embedded textures, all actions and ride sockets", async () => {
   const base = await readAether();
   const variant = await readAether("salon-illuga");
+  const cropped = await readAether("salon-aether-short");
+  assert.deepEqual(
+    cropped.animations.map((c) => c.name),
+    base.animations.map((c) => c.name),
+  );
+  assert.equal(
+    cropped.nodes.some((n) => n.name === "Illuga_Hair" || n.name === "Valeriy_Hair"),
+    false,
+  );
   assert.deepEqual(
     variant.animations.map((a) => a.name),
     base.animations.map((a) => a.name),
@@ -116,6 +142,7 @@ test("both Aether variants keep embedded textures, all actions and ride sockets"
   for (const [doc, name, jointCount] of [
     [base, "Valeriy_Hair", 14],
     [variant, "Illuga_Hair", 15],
+    [cropped, "AetherShort_Hair", 11],
   ]) {
     const hair = doc.nodes.find((node) => node.name === name);
     assert.ok(!doc.meshes.some((mesh) => mesh.name.startsWith("Aether_Hair")));

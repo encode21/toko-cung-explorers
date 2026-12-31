@@ -3,12 +3,27 @@ import { HAIR_GRADIENTS, SALON_STYLES } from "../../identity/avatar.ts";
 import { sharedAvatarModel } from "../../net/avatar-model.ts";
 import type { LocalAvatar } from "../../state/local-avatar.ts";
 
-const illuga = "salon-illuga";
-const natural = SALON_STYLES.find((style) => style.id === illuga)?.colors?.["hair"] ?? "#a6a3a4";
-const silver = new Color(natural);
+// Only these salon styles have a separate fit for each character. Never accept
+// arbitrary paths from a profile or from presence.
+const fitted = {
+  "salon-illuga": {
+    mesh: "Illuga_Hair",
+    aether: "/assets/characters/aether-illuga-v1.glb",
+    oguri: "/assets/characters/oguri-illuga-v2.glb",
+  },
+  "salon-aether-short": {
+    mesh: "AetherShort_Hair",
+    aether: "/assets/characters/aether-short-v1.glb",
+    oguri: "/assets/characters/oguri-aether-short-v1.glb",
+  },
+} as const;
 
-export function usesIlluga(model: LocalAvatar | null, hair?: string) {
-  return !!sharedAvatarModel(model) && hair === illuga;
+export function isFittedCut(hair?: string): hair is keyof typeof fitted {
+  return !!hair && Object.hasOwn(fitted, hair);
+}
+
+export function usesFittedHair(model: LocalAvatar | null, hair?: string) {
+  return !!sharedAvatarModel(model) && isFittedCut(hair);
 }
 
 // On Aether the free short slot restores Valeriy without a paid item or a new profile ID.
@@ -17,34 +32,30 @@ export function usesValeriyStarter(model: LocalAvatar | null, hair: string) {
   return model === "aether" && (hair === "short" || hair === "cap");
 }
 
-// World, FPS and dungeon share the same trusted URLs, including remote profiles.
-// Never construct a model URL from a player's style or accept one from presence.
 export function aetherAssetUrl(hair?: string) {
-  return hair === illuga
-    ? "/assets/characters/aether-illuga-v1.glb"
-    : "/assets/characters/aether-valeriy-v1.glb";
+  return isFittedCut(hair) ? fitted[hair].aether : "/assets/characters/aether-valeriy-v1.glb";
 }
 
 export function sharedAssetUrl(model: LocalAvatar, hair?: string) {
   if (model === "oguri")
-    return hair === illuga
-      ? "/assets/characters/oguri-illuga-v1.glb"
-      : "/assets/characters/oguri-v1.glb";
+    return isFittedCut(hair) ? fitted[hair].oguri : "/assets/characters/oguri-v2.glb";
   return aetherAssetUrl(hair);
 }
 
-function tint(hex: string) {
-  const color = new Color(hex);
-  return color.setRGB(color.r / silver.r, color.g / silver.g, color.b / silver.b);
-}
-
-// Only the dyed instance owns a material. Keep the original map, UVs, unlit
-// shading and skinned geometry shared, including the chestnut at the nape.
-export function dyeIlluga(scene: Object3D, color?: string) {
+// Only the dyed instance owns a material. Keep the original atlas, UVs,
+// geometry and unlit shading shared between players.
+export function dyeFittedHair(scene: Object3D, style?: string, color?: string) {
+  if (!isFittedCut(style)) return;
   const root = color?.toLowerCase();
-  if (!root || root === natural || !/^#[0-9a-f]{6}$/.test(root)) return;
-  const hair = scene.getObjectByName("Illuga_Hair");
+  const natural = SALON_STYLES.find((cut) => cut.id === style)?.colors?.["hair"];
+  if (!root || !natural || root === natural || !/^#[0-9a-f]{6}$/.test(root)) return;
+  const hair = scene.getObjectByName(fitted[style].mesh);
   if (!(hair instanceof Mesh) || !(hair.material instanceof MeshBasicMaterial)) return;
+  const base = new Color(natural);
+  const tint = (hex: string) => {
+    const dye = new Color(hex);
+    return dye.setRGB(dye.r / base.r, dye.g / base.g, dye.b / base.b);
+  };
   const original = hair.material;
   const material = original.clone();
   const tip = HAIR_GRADIENTS[root]?.tip;
@@ -52,7 +63,7 @@ export function dyeIlluga(scene: Object3D, color?: string) {
   if (tip && bounds && bounds.max.y > bounds.min.y) {
     const size = new Vector2(bounds.max.y, 1 / (bounds.max.y - bounds.min.y));
     // Evaluate along the bind-pose axis so the dye follows each lock in motion.
-    material.customProgramCacheKey = () => "aether-illuga-ombre";
+    material.customProgramCacheKey = () => "salon-fitted-ombre";
     material.onBeforeCompile = (shader) => {
       shader.uniforms["hairExtent"] = { value: size };
       shader.uniforms["hairRoot"] = { value: tint(root) };

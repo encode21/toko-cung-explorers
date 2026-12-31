@@ -1,54 +1,100 @@
 import * as T from "three";
 import type { Detail } from "./groom.ts";
-import { levels, packed } from "./illuga-data.ts";
+import * as illuga from "./illuga-data.ts";
+import * as aetherShort from "./aether-short-data.ts";
 
-// Separate hair-only atlas. The first frame, offline previews and LOW use
-// the same baked colors sampled at the vertices instead of blocking the rig.
-let map: T.Texture | undefined;
-let loaded: Promise<void> | undefined;
-export const atlasReady = { value: false };
-export function illugaMap() {
-  if (!map) {
-    if (typeof document === "undefined") map = new T.Texture();
-    else {
-      let ready: () => void;
-      loaded = new Promise<void>((resolve) => {
-        ready = resolve;
-      });
-      map = new T.TextureLoader().load(
-        "/assets/characters/illuga-hair-v1.webp",
-        () => {
-          atlasReady.value = true;
-          ready();
-        },
-        undefined,
-        () => ready(),
-      );
+// One immutable atlas and packed vertex table per GLB cut. No texture request
+// before first wear. LOW and offline previews use baked colors at the vertices.
+function haircut(
+  title: string,
+  url: string,
+  data: typeof illuga | typeof aetherShort,
+  base: T.Color,
+) {
+  let map: T.Texture | undefined;
+  let loaded: Promise<void> | undefined;
+  let table: DataView | undefined;
+  function texture() {
+    if (!map) {
+      if (typeof document === "undefined") map = new T.Texture();
+      else {
+        let ready: () => void;
+        loaded = new Promise<void>((resolve) => {
+          ready = resolve;
+        });
+        map = new T.TextureLoader().load(
+          url,
+          () => ready(),
+          undefined,
+          () => ready(),
+        );
+      }
+      map.name = "Salon · " + title;
+      map.flipY = false;
+      map.colorSpace = T.SRGBColorSpace;
     }
-    map.name = "Salon · Illuga";
-    map.flipY = false;
-    map.colorSpace = T.SRGBColorSpace;
+    return map;
   }
-  return map;
+  return {
+    base,
+    texture,
+    preload() {
+      texture();
+      return loaded;
+    },
+    geometry(hat: boolean, lod: Detail) {
+      return decode(
+        (table ??= unpack(data.packed)),
+        data.levels[lod],
+        hat,
+        lod,
+        data === aetherShort,
+      );
+    },
+  };
+}
+const cuts = {
+  "salon-illuga": haircut(
+    "Illuga",
+    "/assets/characters/illuga-hair-v1.webp",
+    illuga,
+    // Preserve the original linear dye reference used by Illuga.
+    new T.Color(0.381326, 0.366253, 0.371238),
+  ),
+  "salon-aether-short": haircut(
+    "Aether Pendek",
+    "/assets/characters/aether-short-hair-v1.webp",
+    aetherShort,
+    new T.Color("#f6dca4"),
+  ),
+};
+export function paintedCut(style: string) {
+  return Object.hasOwn(cuts, style) ? cuts[style as keyof typeof cuts] : undefined;
 }
 
-export async function preloadIllugaHair() {
-  illugaMap();
-  await loaded;
+export function paintedGeometry(style: keyof typeof cuts, hat: boolean, lod: Detail) {
+  return cuts[style].geometry(hat, lod);
+}
+
+export async function preloadPaintedHair() {
+  await Promise.all(Object.values(cuts).map((cut) => cut.preload()));
 }
 
 // Decode only on first wear. Avoid the temporary array of 98k one-character
 // strings produced by passing the decoded string to Uint8Array.from.
-function unpack() {
+function unpack(packed: string) {
   const raw = atob(packed),
     bytes = new Uint8Array(raw.length);
   for (let i = 0; i < raw.length; i++) bytes[i] = raw.charCodeAt(i);
   return new DataView(bytes.buffer);
 }
-let table: DataView | undefined;
-export function illugaGeometry(hat: boolean, lod: Detail) {
-  const data = (table ??= unpack());
-  const [start, count] = levels[lod];
+function decode(
+  data: DataView,
+  [start, count]: readonly [number, number],
+  hat: boolean,
+  lod: Detail,
+  cropped: boolean,
+) {
   const indices: number[] = [],
     points: number[] = [],
     uv: number[] = [],
@@ -68,7 +114,8 @@ export function illugaGeometry(hat: boolean, lod: Detail) {
       z = data.getInt16(i + 4, true) / 32767;
     const tuck = hat ? T.MathUtils.smoothstep(y, 0.12, 0.23) : 0;
     const fit = 1 - 0.085 * tuck;
-    points.push(x * fit, hat ? Math.min(0.225, y) : y, z * fit);
+    const width = cropped && hat ? 1 - 0.2 * T.MathUtils.smoothstep(Math.abs(x), 0.325, 0.47) : 1;
+    points.push(x * fit * width, hat ? Math.min(0.225, y) : y, z * fit);
     uv.push(data.getUint16(i + 6, true) / 65535, data.getUint16(i + 8, true) / 65535);
     colorspace.setRGB(
       data.getUint8(i + 10) / 255,

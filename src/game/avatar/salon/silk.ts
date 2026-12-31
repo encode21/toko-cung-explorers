@@ -1,7 +1,7 @@
 import * as T from "three";
 import { HAIR_GRADIENTS } from "../../../identity/avatar.ts";
 
-import { atlasReady, illugaMap } from "./illuga.ts";
+import { paintedCut } from "./painted.ts";
 import type { Detail } from "./groom.ts";
 
 let atlas: T.DataTexture | undefined;
@@ -69,6 +69,14 @@ export function createSilk(lod: Detail) {
       ? new T.MeshLambertMaterial({ ...common, map: distant ? null : fibers() })
       : new T.MeshStandardMaterial({ ...common, map: fibers(), metalness: 0, roughness: 0.78 });
   const painted = { value: false };
+  const reference = { value: new T.Color() };
+  // Read the current texture at draw time. One avatar can switch styles
+  // while another atlas is still loading in the background.
+  const atlasReady = {
+    get value() {
+      return material.map?.image != null;
+    },
+  };
   const skin = { value: new T.Color() };
   const tip = { value: new T.Color() },
     settings = { value: new T.Vector3() };
@@ -79,6 +87,7 @@ export function createSilk(lod: Detail) {
   material.onBeforeCompile = (shader) => {
     shader.uniforms["paintedHair"] = painted;
     shader.uniforms["paintedReady"] = atlasReady;
+    shader.uniforms["paintedBase"] = reference;
     shader.uniforms["skinTint"] = skin;
     shader.uniforms["hairTip"] = tip;
     shader.uniforms["hairSettings"] = settings;
@@ -92,7 +101,7 @@ export function createSilk(lod: Detail) {
        vFiber=vec4(normalMatrix*hairAxis.xyz,hairAxis.w);`,
       );
     shader.fragmentShader =
-      "varying vec4 vFiber; varying vec3 vStroke; uniform bool paintedHair; uniform bool paintedReady; uniform vec3 skinTint; uniform vec3 hairTip; uniform vec3 hairSettings;\n" +
+      "varying vec4 vFiber; varying vec3 vStroke; uniform bool paintedHair; uniform bool paintedReady; uniform vec3 paintedBase; uniform vec3 skinTint; uniform vec3 hairTip; uniform vec3 hairSettings;\n" +
       shader.fragmentShader
         .replace(
           "#include <map_fragment>",
@@ -138,7 +147,7 @@ export function createSilk(lod: Detail) {
         totalEmissiveRadiance=mix(.28,.105,coverage)*diffuseColor.rgb*(1.-hairSettings.y);
       `,
         );
-    // Preserve the authored unlit silver and chestnut at the default dye.
+    // Preserve the authored unlit colors at the default dye.
     // Height is independent of the source UV islands. Both LOW and the
     // loading fallback use vertex samples from that exact same map.
     shader.fragmentShader = shader.fragmentShader.replace(
@@ -149,7 +158,7 @@ export function createSilk(lod: Detail) {
           if(paintedReady)base=detail.rgb;
         #endif
         vec3 tint=mix(diffuse,hairTip,smoothstep(.39,.96,vStroke.z));
-        outgoingLight=mix(base*tint/vec3(.381326,.366253,.371238),diffuse,hairSettings.y);
+        outgoingLight=mix(base*tint/paintedBase,diffuse,hairSettings.y);
       }
       #include <opaque_fragment>`,
     );
@@ -195,8 +204,10 @@ export function createSilk(lod: Detail) {
   return {
     material,
     dye(style: string, shade: string, silhouette: boolean, complexion: string) {
-      painted.value = style === "salon-illuga";
-      if (!distant) material.map = painted.value ? illugaMap() : fibers();
+      const cut = paintedCut(style);
+      painted.value = !!cut;
+      if (cut) reference.value.copy(cut.base);
+      if (!distant) material.map = cut ? cut.texture() : fibers();
       skin.value.set(silhouette ? "#131b24" : complexion);
       const root = silhouette ? "#131b24" : shade;
       material.color.set(root);
