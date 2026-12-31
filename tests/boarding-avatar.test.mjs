@@ -34,6 +34,33 @@ async function load(explorer) {
 }
 
 for (const explorer of [true, false]) {
+  test((explorer ? "Explorer" : "V2") + " lowers only the supporting leg at a stop", async () => {
+    const rig = await load(explorer);
+    const { scene, mixer, actions } = rig;
+    const layer = createRidePose(scene, explorer ? EXPLORER_SCALE : 1);
+    actions.get("RideBike").reset().play();
+    mixer.update(0.25);
+    const feet = ["LeftFoot", "RightFoot"].map((n) => scene.getObjectByName(n));
+    const sample = (model, footDown) => {
+      layer.apply({
+        ...VEHICLE_DEFINITIONS[model].seats[0],
+        bank: -0.095,
+        bike: { model, footDown, steer: 0, lift: 0 },
+      });
+      const boots = feet.map((f) => f.getWorldPosition(new Vector3())).sort((a, b) => a.x - b.x);
+      layer.restore();
+      return boots;
+    };
+    for (const model of ["motorcycle", "scooter", "sport-bike", "cung-eclipse"]) {
+      const up = sample(model, 0);
+      const down = sample(model, 1);
+      assert(down[1].y < up[1].y - 0.075, model);
+      assert(down[0].distanceTo(up[0]) < 1e-5);
+      assert(sample(model, 0)[1].distanceTo(up[1]) < 1e-5);
+    }
+    rig.dispose?.();
+  });
+
   test((explorer ? "Explorer" : "V2") + " keeps both shoes inside every car", async () => {
     const rig = await load(explorer);
     const { scene, mixer, actions } = rig;

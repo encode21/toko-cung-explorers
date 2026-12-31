@@ -21,6 +21,7 @@ import { carBoardingPose, riderSeat } from "../vehicles/runtime";
 import { sharedAssetUrl, dyeFittedHair, usesFittedHair } from "./aether-hair";
 import { createTrialProportions, trialScale } from "./trial-proportions";
 import { createAetherCombat } from "./aether-combat";
+import { createMotorcyclePose } from "./motorcycle-pose";
 import { createAetherRide } from "./aether-ride";
 import { createLocalSaddle } from "./local-saddle";
 import { usePetRide } from "../pets/ride";
@@ -136,6 +137,7 @@ function createTrial(
   const mixer = new T.AnimationMixer(scene);
   const combat = arena && id !== "valeriy" ? createAetherCombat(scene, clips) : null;
   const ride = !arena && id === "aether" ? createAetherRide(scene) : null;
+  const bike = !arena && id !== "valeriy" ? createMotorcyclePose(scene, id) : null;
   const saddle = arena ? null : createLocalSaddle(scene, id);
   const proportions = createTrialProportions(scene, id);
   const blend = createActionBlend();
@@ -213,6 +215,7 @@ function createTrial(
       next.time = Math.max(0, (clubNow() - dance.startedAt) / 1000) % clip.duration;
     combat?.restore();
     saddle?.restore();
+    bike?.restore(placement);
     ride?.restore();
     proportions.restore();
     blend.update(dt);
@@ -258,14 +261,22 @@ function createTrial(
     else placement.position.set(0, grounded ? avatarGroundOffset(world) : seated ? -0.125 : 0, 0);
     const seatOffset = proportions.seatOffset(phase);
     placement.position.y += seatOffset;
-    if (ride && !onPet && props.dancePlayerId) {
+    if ((ride || bike) && !onPet && props.dancePlayerId) {
       const pose = carBoardingPose(props.dancePlayerId);
-      if (pose) ride.apply(pose.seat, pose, undefined, undefined, seatOffset);
-      else if (phase === "RideDrive" || phase === "RideBike" || phase === "RidePassenger") {
+      if (pose) ride?.apply(pose.seat, pose, undefined, undefined, seatOffset);
+      if (
+        pose?.bikeGrips ||
+        (!pose && (phase === "RideDrive" || phase === "RideBike" || phase === "RidePassenger"))
+      ) {
         const seat = riderSeat(props.dancePlayerId);
-        if (seat) {
-          const passenger = phase === "RidePassenger" || seat.hold !== undefined;
-          ride.apply(seat, undefined, !passenger, phase === "RideBike", seatOffset);
+        if (seat?.bike) {
+          bike?.apply(
+            placement,
+            seat,
+            pose ? T.MathUtils.smoothstep(pose.progress, 0.63, 0.96) : 1,
+          );
+        } else if (seat && !pose) {
+          ride?.apply(seat, undefined, phase !== "RidePassenger", false, seatOffset);
         }
       }
     }

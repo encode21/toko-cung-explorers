@@ -46,6 +46,8 @@ export interface VehicleSeatDefinition {
   sway?: number;
   /** Live bank of the motorcycle in radians, filled in while riding. */
   bank?: number;
+  /** Live driver/pillion contact in the moving chassis frame. */
+  bike?: import("./motorcycle-fit").RidingContact;
   /** Bike passengers only, filled in while riding: how firmly they hold on to the rider (0-1).
    *  Their `grips` are the rider's sides. */
   hold?: number | undefined;

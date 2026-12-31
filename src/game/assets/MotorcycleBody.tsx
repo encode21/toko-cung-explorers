@@ -1,8 +1,10 @@
 /** @jsxImportSource @/game/jsx */
-import { useEffect, useMemo } from "react";
+import { useEffect, useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import { useGLTF } from "@react-three/drei";
 import { Group, Mesh, type MeshStandardMaterial, type Object3D } from "three";
+import { motorcycleFit } from "../vehicles/motorcycle-fit";
+import { splitHandlebar } from "./motorcycle-bars";
 import { LOW_QUALITY } from "../engine/quality";
 import type { AnimateCar } from "./cars/GlbCar";
 import type { VehiclePart } from "./vehicles";
@@ -97,6 +99,16 @@ export function MotorcycleBody({
   const { scene } = useGLTF(url, false);
   useVehicleAsset(url, scene, useGLTF.clear);
 
+  const steering = useRef<Group>(null);
+  const pivot = motorcycleFit[model].pivot;
+  const joint = useMemo<VehiclePart>(
+    () => ({ handlebar: true, p: [0, 0, pivot], s: [1, 1, 1], color: "" }),
+    [pivot],
+  );
+  useFrame(() => {
+    if (steering.current) animate?.(joint, steering.current);
+  });
+  const controls: React.ReactNode[] = [];
   return (
     <group name={`body-${model}`} dispose={null}>
       {setup?.source &&
@@ -124,10 +136,10 @@ export function MotorcycleBody({
             : lights && source.name === "TailLight"
               ? lights.rear
               : source;
-        return (
+        const draw = (geometry: Mesh["geometry"]) => (
           <mesh
             key={part.uuid}
-            geometry={part.geometry}
+            geometry={geometry}
             material={material}
             position={part.position}
             quaternion={part.quaternion}
@@ -145,7 +157,16 @@ export function MotorcycleBody({
             )}
           </mesh>
         );
+        if (!animate) return draw(part.geometry);
+        const { body, bars } = splitHandlebar(part, model, LOW_QUALITY);
+        if (bars) controls.push(draw(bars));
+        return body ? draw(body) : null;
       })}
+      {controls.length > 0 && (
+        <group name="Handlebar" position-z={pivot} ref={steering}>
+          <group position-z={-pivot}>{controls}</group>
+        </group>
+      )}
     </group>
   );
 }

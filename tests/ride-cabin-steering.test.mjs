@@ -11,6 +11,7 @@ import { attachSteeringWheel, COLUMNS } from "../src/game/assets/cars/steering-w
 import { CabinCamera } from "../src/game/player/cabin-camera.ts";
 import { LOCK_DEGREES } from "../src/game/vehicles/car-controls.ts";
 import { RIDE_MODELS, VEHICLE_DEFINITIONS } from "../src/game/vehicles/definitions.ts";
+import { steeringGrips } from "../src/game/vehicles/motorcycle-fit.ts";
 import { bikeModel, rideSteering } from "../src/game/vehicles/model.ts";
 
 test("motorcycle hands hold the authored grips and only the throttle wrist rotates", () => {
@@ -29,6 +30,14 @@ test("motorcycle hands hold the authored grips and only the throttle wrist rotat
     assert(left.quaternion.equals(fixed));
     hands.holdBars(grips, 0);
     assert(right.quaternion.equals(relaxed));
+    for (const steer of [-0.4, 0.4]) {
+      const turned = steeringGrips(model, steer);
+      hands.holdBars(turned, 0, steer);
+      assert.deepEqual(right.position.toArray(), turned[0]);
+      assert.deepEqual(left.position.toArray(), turned[1]);
+      assert(Math.abs(left.quaternion.angleTo(fixed) - Math.abs(steer)) < 1e-6);
+      assert(Math.abs(right.quaternion.angleTo(relaxed) - Math.abs(steer)) < 1e-6);
+    }
   }
   hands.dispose();
 });

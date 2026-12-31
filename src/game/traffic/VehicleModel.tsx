@@ -9,7 +9,7 @@ import { isGlbCar } from "../assets/cars/car";
 import { PATROL_WAGON } from "./patrol-car";
 import { trafficVehicles } from "./traffic-runtime";
 import { RoadBeams, VehicleLights } from "./VehicleLights";
-import { hasIntegratedBikeWheels, isMotorcycle } from "../vehicles/motorcycles";
+import { hasMotorcycleBody, isMotorcycle } from "../vehicles/motorcycles";
 import { useCallback, useEffect, useLayoutEffect, useId, useMemo, useRef, useState } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
 import { Group, Object3D, Quaternion, Vector3 } from "three";
@@ -358,6 +358,10 @@ export function VehicleModel({
   const animate = useCallback(
     (raw: unknown, o: Object3D) => {
       const p = raw as VehiclePart;
+      if (p.handlebar) {
+        o.rotation.y = -state.steer;
+        return true;
+      }
       if (p.wheel === undefined && p.door === undefined) return false;
       o.position.set(...p.p);
       o.scale.set(...p.s);
@@ -423,6 +427,7 @@ export function VehicleModel({
         !glbCar &&
         (isMotorcycle(type) ? (
           <RiderCockpit
+            steering={state}
             model={type}
             jacket={vehicle?.occupants.find((o) => o.seat === 0)?.style?.jacket?.color}
           />
@@ -454,9 +459,7 @@ export function VehicleModel({
               cabin={cabin}
               cargoOpen={cargoOpen}
               occupants={type === "angkot" && rider && near}
-              carMotion={
-                glbCar || setup?.source || hasIntegratedBikeWheels(type) ? animate : undefined
-              }
+              carMotion={glbCar || setup?.source || hasMotorcycleBody(type) ? animate : undefined}
               kind={type}
               color={trafficCar?.color ?? color}
               stockColor={vehicle?.stockColor}

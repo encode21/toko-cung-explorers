@@ -2,6 +2,14 @@
 
 ## 31 Desember 2026
 
+### Posisi berkendara di motor
+
+- Game-New: Pengendara menurunkan kaki kiri saat motor roda dua berhenti dan mengangkatnya saat mulai jalan.
+- Game-Fix: Posisi duduk Aether dan Oguri Cap mengikuti bentuk jok dan letak pijakan tiap motor.
+- Game-Fix: Setang dan kedua tangan pengendara ikut berbelok bersama roda depan.
+
+Coba berhenti di lampu merah, lalu maju atau mundur perlahan. Kaki kanan tetap di pijakan dan kaki kiri kembali naik saat motor bergerak. Penumpang tetap duduk dengan kedua kaki di pijakan. Di Viar yang beroda tiga, pengendara tetap menaruh kedua kaki di pijakan.
+
 ### Hadiah misi di dalam warung dan langsung masuk dunia
 
 - Game-New: Pemain baru melihat popup **Misi tercapai!** begitu misinya selesai, juga saat sedang di warung. Ambil hadiahnya di situ, lalu lanjut ke misi berikutnya.

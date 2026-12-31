@@ -206,13 +206,13 @@ export function createDriverHands(radius: number, skin: string, sleeve: string) 
       }
       return lock;
     },
-    holdBars(grips: VehicleSeatDefinition["grips"], throttle: number) {
+    holdBars(grips: VehicleSeatDefinition["grips"], throttle: number, steer = 0) {
       for (const { side, hand, arm } of arms) {
         // The bike faces +Z. Only the rider's right wrist twists about its grip.
         hand.position.fromArray(grips[side < 0 ? 0 : 1]);
         hand.rotation.set(
           side < 0 ? -0.32 * throttle : 0,
-          side * 0.16,
+          side * 0.16 - steer,
           (side * Math.PI) / 2,
           "YXZ",
         );

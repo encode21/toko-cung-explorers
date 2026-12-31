@@ -8,6 +8,7 @@ import { boundaryDepth, bromoWarning } from "../src/game/vehicles/boundary.ts";
 import * as toll from "../src/game/bromo/toll.ts";
 import * as track from "../src/game/bromo/track.ts";
 import { rideSpeedLimit, vehiclePerformance } from "../src/game/vehicles/performance.ts";
+import { supportFoot } from "../src/game/vehicles/motorcycle-fit.ts";
 import { motorcycleVisual } from "../src/game/vehicles/visual.ts";
 import { wetness } from "../src/game/time/atmosphere.ts";
 import {
@@ -215,7 +216,7 @@ function setup(inside, world = { castShape: () => null, intersectionWithShape: (
     ROADS: [],
     waterAt: () => null,
     boundaryDepth: (p, half, allowed) =>
-      bromo.inBromo(p.x, p.z) || tour.tourRegion(p.x,p.z) ? boundaryDepth(p, half, allowed) : 0,
+      bromo.inBromo(p.x, p.z) || tour.tourRegion(p.x, p.z) ? boundaryDepth(p, half, allowed) : 0,
     approachingBoundary: () => false,
     isGangPosition: () => false,
     ojekTripTarget: () => null,
@@ -233,6 +234,7 @@ function setup(inside, world = { castShape: () => null, intersectionWithShape: (
     remoteEngineRpm: () => undefined,
     remoteVehiclePose: (v) => driverPoses.get(v.id) ?? v.pose,
     rideVisual: () => ({ lift: 0, roll: 0 }),
+    supportFoot,
     motorcycleVisual,
     reducedMotion: () => false,
   });
@@ -466,6 +468,27 @@ test("the simulator rejects stale gas and NOS while off but still coasts and bra
   for (let i = 0; i < 90; i++) scene.frame();
   assert.equal(speed(), 0);
   scene.unmount();
+});
+
+test("remote two-wheelers settle on the left foot at rest and lift it on departure", () => {
+  for (const kind of ["motorcycle", "scooter", "sport-bike", "cung-eclipse", "viar"]) {
+    const s = setup(null);
+    const v = driver({ ...city, speed: 0 }, kind);
+    v.occupants[0].connectionId = "remote";
+    const scene = s.mount(v);
+    const motion = () => s.renderedVehicleMotion.get(v.id);
+    for (let i = 0; i < 30; i++) scene.frame();
+    if (kind === "viar") assert.equal(motion().footDown, undefined);
+    else {
+      assert.equal(motion().footDown, 1);
+      assert(motion().roll < 0);
+      s.driverPoses.set(v.id, { ...city, speed: 4 });
+      for (let i = 0; i < 35; i++) scene.frame();
+      assert.equal(motion().footDown, 0);
+      assert(Math.abs(motion().roll) < 0.001);
+    }
+    scene.unmount();
+  }
 });
 
 test("a remote Ducati and both riders lean into a bend and straighten on exit", () => {
@@ -1618,21 +1641,33 @@ test("Bromo: recovery ignores air time, clears a brief skid, and selects a free 
   assert.notEqual(safe, occupied);
 });
 
-test("the same personal bike and car keep driving both ways across Cilandak and Pakis",()=>{
- for(const model of ["sport-bike","family-mpv"]){
-  for(const [x,z,yaw] of [[-158,870,0],[-158,920,Math.PI],[-7380,2180,-Math.PI/2],[-7420,2180,Math.PI/2]]){
-   const s=setup(null);
-   const car={id:"tour",model,personal:true,pose:{x,z,y:tour.roadLevel(x,z),yaw,speed:14},revision:1,occupants:[{seat:0,connectionId:"me",status:"active"}]};
-   const scene=s.mount(car);
-   s.useVehicleInput.setState({throttle:.78});
-   for(let i=0;i<90;i++)scene.frame(1/30);
-   const p=s.renderedVehicles.get(car.id);
-   assert.ok(Math.hypot(p.x-x,p.z-z)>30,`${model} stopped near ${x}, ${z}`);
-   assert.ok(p.speed>10);
-   assert.ok(Math.abs(p.y-(tour.roadLevel(p.x,p.z)??0))<.25);
-   scene.unmount();
+test("the same personal bike and car keep driving both ways across Cilandak and Pakis", () => {
+  for (const model of ["sport-bike", "family-mpv"]) {
+    for (const [x, z, yaw] of [
+      [-158, 870, 0],
+      [-158, 920, Math.PI],
+      [-7380, 2180, -Math.PI / 2],
+      [-7420, 2180, Math.PI / 2],
+    ]) {
+      const s = setup(null);
+      const car = {
+        id: "tour",
+        model,
+        personal: true,
+        pose: { x, z, y: tour.roadLevel(x, z), yaw, speed: 14 },
+        revision: 1,
+        occupants: [{ seat: 0, connectionId: "me", status: "active" }],
+      };
+      const scene = s.mount(car);
+      s.useVehicleInput.setState({ throttle: 0.78 });
+      for (let i = 0; i < 90; i++) scene.frame(1 / 30);
+      const p = s.renderedVehicles.get(car.id);
+      assert.ok(Math.hypot(p.x - x, p.z - z) > 30, `${model} stopped near ${x}, ${z}`);
+      assert.ok(p.speed > 10);
+      assert.ok(Math.abs(p.y - (tour.roadLevel(p.x, p.z) ?? 0)) < 0.25);
+      scene.unmount();
+    }
   }
- }
 });
 
 test("only the filming driver gets assisted input and brake or steer restores control", () => {

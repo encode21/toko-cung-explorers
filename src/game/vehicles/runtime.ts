@@ -1,3 +1,5 @@
+import { hasMotorcycleBody } from "./motorcycles";
+import { steeringGrips } from "./motorcycle-fit";
 import type { BoundaryWarning } from "./boundary";
 import { tourRegion } from "../touring/model";
 import { inBromo } from "@/game/bromo/model";
@@ -45,6 +47,7 @@ import {
 } from "./boarding-path";
 import {
   bikeModel,
+  rideLift,
   hasDriverCamera,
   boardingPose,
   seatedDriver,
@@ -419,6 +422,8 @@ export const renderedVehicleMotion = new Map<
     steer: number;
     /** Smoothed lock before the speed-dependent front wheel limit. */
     steeringInput?: number;
+    footDown?: number;
+    roadRoll?: number;
     wheelOffsets?: readonly number[] | undefined;
     slip?: number;
     braking?: boolean;
@@ -926,13 +931,24 @@ export function riderSeat(id?: string) {
   const v = vehicleFor(useMobility.getState().vehicles ?? [], id);
   const rider = v?.occupants.find((s) => s.connectionId === id);
   const seat = v && rider ? VEHICLE_DEFINITIONS[v.model].seats[rider.seat] : undefined;
-  return seat && bikeModel(v!.model)
-    ? {
-        ...seat,
-        bank: renderedVehicleMotion.get(v!.id)?.roll ?? 0,
-        hold: pillionHold(v!, rider!, mobilityNow()),
-      }
-    : seat;
+  if (!v || !rider || !seat || !hasMotorcycleBody(v.model)) return seat;
+  const motion = renderedVehicleMotion.get(v.id);
+  const steer = motion?.steer ?? 0;
+  const down =
+    motion?.footDown ?? (Math.abs((renderedVehicles.get(v.id) ?? v.pose).speed) < 0.32 ? 1 : 0);
+  return {
+    ...seat,
+    grips: rider.seat === 0 ? steeringGrips(v.model, steer) : seat.grips,
+    bank: motion?.roll ?? 0,
+    hold: pillionHold(v, rider, mobilityNow()),
+    bike: {
+      model: v.model,
+      steer,
+      lift: (motion?.lift ?? 0) + rideLift(v),
+      roadRoll: motion?.roadRoll ?? 0,
+      footDown: rider.seat === 0 && v.model !== "viar" ? down : 0,
+    },
+  };
 }
 
 export function cancelVehicle() {

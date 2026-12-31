@@ -47,6 +47,11 @@ export function createRidePose(scene: Object3D, scale = 1) {
     rest: new Quaternion(),
   }));
   const uprightPosition = new Vector3();
+  // The original Explorer has mirrored leg names. Choose the leg on +X
+  // in the vehicle frame, matching the balance side of both new riders.
+  const support = legs.find(({ bone }) => bone && bone.position.x > 0);
+  const supportRest = [new Quaternion(), new Quaternion(), new Quaternion()] as const;
+  let supporting = false;
   let swaying = false;
   const reachFrom = new Vector3();
   let reaching = false;
@@ -80,6 +85,12 @@ export function createRidePose(scene: Object3D, scale = 1) {
       }
       if (reaching) back!.position.copy(reachFrom);
       reaching = false;
+      if (supporting && support) {
+        support.bone.quaternion.copy(supportRest[0]);
+        support.knee.quaternion.copy(supportRest[1]);
+        support.foot.quaternion.copy(supportRest[2]);
+        supporting = false;
+      }
       if (swaying) {
         for (const { bone, rest } of upright) bone?.quaternion.copy(rest);
         back!.position.copy(uprightPosition);
@@ -182,6 +193,21 @@ export function createRidePose(scene: Object3D, scale = 1) {
         // The eyes look for the horizon.
         head?.quaternion.premultiply(q.setFromAxisAngle(FORWARD, -roll - seat.bank * 0.45));
         swaying = true;
+      }
+      const down = seat.bike?.footDown ?? 0;
+      if (support && hasLegs && down && driver && !pose) {
+        const { bone, knee, foot } = support;
+        supportRest[0].copy(bone.quaternion);
+        supportRest[1].copy(knee.quaternion);
+        supportRest[2].copy(foot.quaternion);
+        // Extend the shorter legacy rigs within their original limb lengths.
+        bone.parent!.getWorldQuaternion(parent).invert();
+        parent.multiply(scene.getWorldQuaternion(q));
+        parent.multiply(q.setFromAxisAngle(FORWARD, explorer ? 0.47 : 0.36));
+        bone.quaternion.slerp(parent, down);
+        knee.quaternion.slerp(q.identity(), down);
+        foot.quaternion.slerp(q.setFromAxisAngle(FORWARD, -0.32), down);
+        supporting = true;
       }
       // Explorer's palm closes on the bars or the rider, not the wrist. If the arms still fall short, slide up
       // the saddle until the elbows can bend.

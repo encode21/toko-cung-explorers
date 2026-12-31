@@ -1,7 +1,8 @@
 /** @jsxImportSource @/game/jsx */
 import { useFrame } from "@react-three/fiber";
 import { useEffect, useMemo, useRef } from "react";
-import { CanvasTexture, LinearFilter, SRGBColorSpace } from "three";
+import { motorcycleFit, steeringGrips } from "../vehicles/motorcycle-fit";
+import { CanvasTexture, LinearFilter, SRGBColorSpace, type Group } from "three";
 import { RIDE_REDLINE } from "../audio/ride-engine-params";
 import { VEHICLE_DEFINITIONS } from "../vehicles/definitions";
 import type { MotorcycleModel } from "../vehicles/motorcycles";
@@ -54,20 +55,27 @@ function bikeDisplay() {
 
 export function RiderCockpit({
   model,
+  steering,
   jacket,
 }: {
   model: MotorcycleModel;
+  steering: { steer: number };
   jacket: string | undefined;
 }) {
   const seat = VEHICLE_DEFINITIONS[model].seats[0]!;
   const hands = useDriverHands(0, jacket);
   const twist = useRef(0);
+  const cluster = useRef<Group>(null);
+  const pivot = motorcycleFit[model].pivot;
   const display = useMemo(bikeDisplay, []);
   useEffect(() => () => display.texture.dispose(), [display]);
   useFrame((_, dt) => {
     const gas = Math.max(0, useVehicleInput.getState().throttle);
     twist.current += (gas - twist.current) * (1 - Math.exp(-14 * dt));
-    hands.holdBars(seat.grips, twist.current);
+    hands.holdBars(steeringGrips(model, steering.steer), twist.current, steering.steer);
+    if (cluster.current)
+      cluster.current.rotation.y =
+        model === "motorcycle" || model === "sport-bike" ? -steering.steer : 0;
     display.update();
   });
 
@@ -83,15 +91,17 @@ export function RiderCockpit({
   return (
     <>
       <primitive object={hands.root} dispose={null} />
-      <mesh position={[0, y, z]} rotation={[pitch, Math.PI, 0, "YXZ"]}>
-        <planeGeometry args={[width, height]} />
-        <meshBasicMaterial
-          map={display.texture}
-          toneMapped={false}
-          transparent
-          depthWrite={false}
-        />
-      </mesh>
+      <group position-z={pivot} ref={cluster}>
+        <mesh position={[0, y, z - pivot]} rotation={[pitch, Math.PI, 0, "YXZ"]}>
+          <planeGeometry args={[width, height]} />
+          <meshBasicMaterial
+            map={display.texture}
+            toneMapped={false}
+            transparent
+            depthWrite={false}
+          />
+        </mesh>
+      </group>
     </>
   );
 }

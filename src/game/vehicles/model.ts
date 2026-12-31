@@ -157,7 +157,7 @@ export function rideAnimation(v: RideVehicle, id: string, now: number) {
     return "RideBoard" as const;
   return s.seat === 0 ? ("RideDrive" as const) : passenger;
 }
-function rideLift(v: RideVehicle) {
+export function rideLift(v: RideVehicle) {
   if (!v.tuning) return 0;
   return chassisLift(v.model, v.tuning.height, v.tuning.wheelSizes && getWheelSizes(v.tuning));
 }
