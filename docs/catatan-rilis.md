@@ -2,6 +2,13 @@
 
 ## 31 Desember 2026
 
+### Alun-Alun Malang
+
+- Game-New: Air mancur bertingkat kini menghiasi tengah taman, dengan pancuran air dan lampu yang menyala saat senja.
+- Game-Fix: Pepohonan, petak bunga, jalur batu, kedai, SPBU, dan deretan ruko kini lebih detail.
+
+Masuk lewat tulisan **Alun-Alun Malang** dan ikuti jalur batu menuju kolam. Pada kualitas grafis Sedang dan Tinggi, kamu bisa melihat pijar dan berkas cahaya lampu taman. Dekati kolam dengan kualitas Tinggi untuk melihat pantulan pepohonan dan bangunan di air.
+
 ### Berkendara motor
 
 - Game-New: Jalan basah kini licin untuk semua motor, di jalur touring maupun area lain.

@@ -8,6 +8,7 @@ import { BoulevardTrees, Shrubs } from "../world/BoulevardTrees";
 import { lots } from "./estate";
 import { atStop, nearJunction, nearest, plaza, pointAt, segments, type Point } from "./model";
 import { coverAt, farmland, islands, mosque } from "./regions";
+import { malangNorth } from "./malang-architecture";
 import { LAKE_Y, lakeMirror } from "./mirror";
 
 export function Water({ lake = false }: { lake?: boolean }) {
@@ -86,6 +87,15 @@ for (let i = 0; i < 8; i++)
     1,
     ["#ffead9", "#fffefa", "#dbf1e9"][i % 3]!,
   );
+malangNorth.forEach(({ x, z, tower }, i) =>
+  place(
+    tower ? "TokoMenara" : "Toko",
+    [x, 370, z],
+    0,
+    1,
+    ["#f7f0d9", "#e6f3ed", "#fed2b3"][i % 3]!,
+  ),
+);
 place("Jami", [-6680 + mosque[0]!, 370, 2180 + mosque[1]! - 20], Math.PI / 2);
 for (const s of segments) {
   const { route, i, dx, dz } = s;

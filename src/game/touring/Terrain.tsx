@@ -167,7 +167,13 @@ function tile(cx: number, cz: number) {
       cover[i]! *= smooth((r - 8) / 8);
       if (r < 10) shadeChance = 0;
     }
-    const stop = atStop(x, z) || nearJunction(x, z, 23);
+    // Keep the hillside behind the northern arcade and the Jami steps. Include
+    // one 4 m terrain cell beyond each footprint before blending back to the DEM.
+    const square = Math.max(Math.abs(x + 6680) - 96, Math.abs(z - 2172) - 72);
+    const forecourt = Math.max(Math.abs(x + 6790) - 28, Math.abs(z - 2147) - 24);
+    const margin = Math.min(square, forecourt);
+    if (margin < 24) y = mix(369.7, y, smooth(margin / 24));
+    const stop = margin < 4 || atStop(x, z) || nearJunction(x, z, 23);
     const random = Math.abs(Math.sin(x * 78.233 + z * 12.989) * 43758.5453) % 1;
     if (i % 25 && i >= 25 && !wet && gap > 3) {
       if (d > 25 && d < 222 && random < shadeChance) {
@@ -272,9 +278,7 @@ function tile(cx: number, cz: number) {
         });
       }
     }
-    if (plaza(x, z)) y = 369.7;
     if (nearJunction(x, z, 23)) y = h - 0.24;
-    if (Math.abs(x + 6680) < 96 && Math.abs(z - 2180) < 66) y = 369.7;
     if (z < 920) y = Math.min(y, -0.24);
     if (s.route === "pakis" && x < -7400) y -= Math.min(32, Math.max(0, d - 8));
     p.setY(i, y);
