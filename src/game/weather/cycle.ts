@@ -37,6 +37,15 @@ export function weatherAt(now: number): Weather {
               : "clear";
   return { rain, flood, rainbow, phase };
 }
+/** Standing water fills with the shower and shrinks away over the following slot. Pure. */
+export function puddlesAt(now: number) {
+  const p = (now % WEATHER_SLOT_MS) / WEATHER_SLOT_MS;
+  const start = now - p * WEATHER_SLOT_MS;
+  // Halfway through its slot, any shower is raining.
+  const wet = (slot: number) => weatherAt(slot + WEATHER_SLOT_MS / 2).rain > 0;
+  if (wet(start)) return ramp(p, 0.05, 0.35);
+  return wet(start - WEATHER_SLOT_MS) ? 1 - p : 0;
+}
 /** Walking in a flooded gang: up to 45% slower. */
 export function floodSpeedFactor(flood: number) {
   return 1 - 0.45 * Math.min(1, Math.max(0, flood));

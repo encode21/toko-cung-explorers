@@ -443,6 +443,18 @@ export const ASSET_CREDITS: readonly { group: string; items: readonly Credit[] }
     group: "Karakter dan hewan",
     items: [
       [
+        "Aether- Genshin impact",
+        "darknessvoid403",
+        "BY",
+        "https://sketchfab.com/3d-models/aether-genshin-impact-ec9e6296f4e74cac9698d7a201b15314",
+      ],
+      [
+        "Genderuwo",
+        "alterego.visual",
+        "BY",
+        "https://sketchfab.com/3d-models/genderuwo-c5c82cc4787e4e039230b9c5488f6e72",
+      ],
+      [
         "Cute Cartoon Cat Low Poly Game Ready",
         "3Dima",
         "BY",

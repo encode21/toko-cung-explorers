@@ -41,6 +41,11 @@ export interface VehicleSeatDefinition {
   cushion: Vec3;
   /** Forward riding angle for low clip-on handlebars, in radians. */
   lean?: number;
+  /** Rider's body roll per radian of motorcycle bank: positive hangs into the corner, negative
+   *  stays upright while the bike tips underneath. */
+  sway?: number;
+  /** Live bank of the motorcycle in radians, filled in while riding. */
+  bank?: number;
   door: Vec3;
   hinge?: Vec3;
   /** Override the vertical axis for dihedral or rear-hinged doors. */

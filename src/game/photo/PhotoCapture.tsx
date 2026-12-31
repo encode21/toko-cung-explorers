@@ -4,6 +4,26 @@ import { useHud } from "@/state/hud-store";
 import { usePhoto } from "./photo-store";
 import { cancelVideo, recordVideoFrame } from "./video";
 import { photoCrop } from "./photo-camera";
+import { createPhotoLens, drawScene, photoLens } from "./photo-lens";
+
+function PhotoLens() {
+  const gl = useThree((s) => s.gl);
+  useEffect(() => {
+    const lens = createPhotoLens(gl);
+    photoLens.draw = lens.draw;
+    return () => {
+      photoLens.draw = null;
+      lens.dispose();
+    };
+  }, [gl]);
+  useFrame(({ scene, camera }) => {
+    if (!photoLens.hosted) drawScene(gl, scene, camera);
+  }, 1);
+  return null;
+}
+function OpenLens() {
+  return useHud((s) => s.sheet === "camera") ? <PhotoLens /> : null;
+}
 
 /** Copy immediately after rendering, without retaining every WebGL drawing buffer. */
 export function PhotoCapture() {
@@ -75,5 +95,5 @@ export function PhotoCapture() {
       }
     };
   }, [gl, camera]);
-  return null;
+  return <OpenLens />;
 }

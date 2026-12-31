@@ -272,6 +272,7 @@ import {
   mountainRespawn,
 } from "@/game/mountain/model";
 import { photoCameraPose } from "@/game/photo/photo-camera";
+import { photoLens } from "@/game/photo/photo-lens";
 import { DEFAULT_AVATAR } from "@/identity/avatar";
 import { useProfile } from "@/identity/profile-store";
 import { trafficActors, vehicleBlocks } from "@/game/traffic/traffic-runtime";
@@ -712,6 +713,7 @@ export function Player() {
     inCabin = false,
   ) {
     const photo = usePhoto.getState();
+    photoLens.focus = 0;
     if (useHud.getState().parkingPhoto) {
       if (!parkingCamera(camera, p.x, p.z, photo.yaw, photo.pitch, photo.zoom)) {
         useHud.getState().setSheet(null);
@@ -767,6 +769,7 @@ export function Player() {
     }
     camera.position.copy(v.ideal);
     camera.lookAt(v.focus);
+    if (photo.mode === "selfie") photoLens.focus = v.ideal.distanceTo(v.focus);
     if (!photo.ready) usePhoto.setState({ ready: true });
   }
 

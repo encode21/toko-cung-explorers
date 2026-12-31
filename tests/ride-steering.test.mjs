@@ -1,8 +1,10 @@
 import { test } from "node:test";
+import { lowSide } from "../src/game/vehicles/bike-fall.ts";
 import { rideEngineParams } from "../src/game/audio/ride-engine-params.ts";
 import assert from "node:assert/strict";
 import {
   advanceRide,
+  bikeGrip,
   motorcycleTurn,
   rideCurvature,
   rideSteering,
@@ -38,7 +40,7 @@ test("Trail MX reaches the grip limit in a mountain bend with throttle and steer
     assert.equal(ride(50, 0.5, hz).slip, 0);
     const lock = ride(50, 1, hz);
     const analog = ride(50, 0.9, hz);
-    assert(lock.degrees > 28 && lock.degrees < 38);
+    assert(lock.degrees > 24 && lock.degrees < 35);
     assert(analog.slip > 0 && analog.slip < lock.slip && lock.slip < 1);
     assert(analog.yaw < -0.48);
     assert.equal(ride(50, -1, hz).degrees, -lock.degrees);
@@ -49,7 +51,7 @@ test("deep lean progressively widens a motorcycle turn without adding speed", ()
   for (const model of Object.keys(MOTORCYCLES)) {
     const turn = (speed, steer) => motorcycleTurn(model, speed, steer, 0, 1);
     assert.equal(turn(5, 1).slip, 0);
-    assert.equal(turn(25, 0.5).slip, 0);
+    assert.equal(turn(25, 0.35).slip, 0);
     const { lean, slip } = turn(25, 1);
     assert(slip > turn(18, 1).slip && slip <= 1);
     assert.equal(turn(25, -1).slip, -slip);
@@ -64,6 +66,49 @@ test("deep lean progressively widens a motorcycle turn without adding speed", ()
     assert(sliding.x > planted.x);
     assert(Math.abs(Math.hypot(sliding.x, sliding.z) - planted.speed / 30) < 1e-9);
   }
+});
+
+test("a wet road costs motorcycles grip in corners and under braking, but never a car", () => {
+  assert.equal(bikeGrip(0), 1);
+  const wet = bikeGrip(1);
+  assert(wet < bikeGrip(0.4) && wet > 0.5);
+  for (const model of Object.keys(MOTORCYCLES)) {
+    const turn = (speed, steer, grip, braking) =>
+      motorcycleTurn(model, speed, steer, 0, 1, grip, braking);
+    const dry = turn(14, 0.9, 1),
+      soaked = turn(14, 0.9, wet);
+    assert.equal(soaked.lean, dry.lean);
+    assert(soaked.slip > dry.slip + 0.2, model);
+    assert(turn(14, 0.4, wet, true).slip > turn(14, 0.4, wet).slip, model);
+    assert.equal(turn(14, 0.1, wet).slip, 0, "gentle riding stays planted");
+    assert.equal(turn(20, 0, wet, true).slip, 0, "upright braking stays straight");
+  }
+  const start = { x: 0, y: 0, z: 0, yaw: 0, speed: 20 };
+  const stop = (grip, bike) =>
+    advanceRide(start, { throttle: 0, steer: 0, brake: true, grip }, 1 / 30, false, bike).speed;
+  assert(stop(wet, true) > stop(1, true));
+  assert.equal(stop(wet, false), stop(1, false));
+});
+
+test("tyres let go from cornering plus gas or brake, never upright or in gentle bends", () => {
+  for (const model of Object.keys(MOTORCYCLES)) {
+    const load = (speed, steer, braking, throttle, grip = 1) =>
+      motorcycleTurn(model, speed, steer, 0, 1, grip, braking, throttle).load;
+    const coasting = load(24, 1, false, 0);
+    assert(load(24, 1, false, 1) > coasting && load(24, 1, true, 0) > load(24, 1, false, 1));
+    for (const grip of [1, bikeGrip(1)]) {
+      assert(load(28, 0, true, 0, grip) < 1, "upright braking");
+      assert(load(28, 0, false, 1, grip) < 1, "upright gas");
+      assert(load(22, 0.3, false, 1, grip) < 1, "gentle bend");
+    }
+    assert(load(24, 1, false, 1) > 1 && load(24, 1, true, 0) > 1, model);
+  }
+  // A larger overload falls sooner, every fall leaves time to react, and easing off recovers.
+  assert.equal(lowSide(0, 0.99, 20, 0.1), 0);
+  assert(lowSide(0, 1.3, 20, 0.1) > lowSide(0, 1.1, 20, 0.1));
+  assert(lowSide(0, 9, 20, 0.39) < 1);
+  assert.equal(lowSide(0.9, 0.5, 20, 0.5), 0);
+  assert.equal(lowSide(0, 9, 3, 1), 0, "walking pace");
 });
 
 test("bike steering keeps parking lock but cushions corrections and short taps at speed", () => {

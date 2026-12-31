@@ -1,22 +1,27 @@
 /** @jsxImportSource @/game/jsx */
 import { useMemo, useRef } from "react";
-import { useFrame } from "@react-three/fiber";
-import { Vector4, type ShaderMaterial } from "three";
+import { useFrame, useThree } from "@react-three/fiber";
+import { Vector4, type Mesh, type Scene, type ShaderMaterial } from "three";
 import { sceneLighting } from "../time/lighting";
 import { windTime } from "../time/atmosphere";
 import { renderedVehicles } from "../vehicles/runtime";
+import { drawGroundMirror, groundMirror } from "../weather/ground-mirror";
+import { puddleLevel } from "../weather/store";
 import { HI, hiDistance } from "./bundaran-hi";
 
 // Ripple the reflected skyline, fountain jets and monument in the pool's own
-// coordinates. No second camera, scene capture or depth buffer on mobile.
+// coordinates. The High tier mixes in the real reflection.
 export function FountainWater() {
   const material = useRef<ShaderMaterial>(null);
+  const mesh = useRef<Mesh>(null);
+  const main = useThree((s) => s.camera);
   const uniforms = useMemo(
     () => ({
       t: windTime,
       night: { value: 0 },
       sun: { value: sceneLighting.direction },
       car: { value: new Vector4(100, 100, 0, 1) },
+      mirrored: { value: 0 },
     }),
     [],
   );
@@ -35,26 +40,51 @@ export function FountainWater() {
     }
   });
   return (
-    <mesh rotation-x={-Math.PI / 2} position-y={HI.surface}>
+    <mesh
+      ref={mesh}
+      rotation-x={-Math.PI / 2}
+      position-y={HI.surface}
+      onBeforeRender={(gl, scene, camera) => {
+        if (!material.current) return;
+        // React Three Fiber copies the uniforms, so share the live reflection again.
+        Object.assign(material.current.uniforms, {
+          mirrorMap: groundMirror.map,
+          mirrorAt: groundMirror.at,
+        });
+        if (camera !== main) return;
+        // After rain the puddles on the road around the pool take the reflection.
+        const near = 65 - hiDistance(camera.position.x, camera.position.z);
+        const mirrored = material.current.uniforms["mirrored"]!;
+        const reflects =
+          near > 0 &&
+          puddleLevel() < 0.01 &&
+          drawGroundMirror(gl, scene as Scene, camera, mesh.current!, HI.surface);
+        mirrored.value = reflects ? Math.min(1, near / 10, mirrored.value + 0.03) : 0;
+      }}
+    >
       <ringGeometry args={[2.84, HI.pool, 80]} />
       <shaderMaterial
         ref={material}
         uniforms={uniforms}
         vertexShader={`
         varying vec2 point;
-        varying vec3 eye;
+        varying vec3 eye,spot;
         void main(){
           point=vec2(position.x,-position.y);
           vec4 world=modelMatrix*vec4(position,1.);
           eye=cameraPosition-world.xyz;
+          spot=world.xyz;
           gl_Position=projectionMatrix*viewMatrix*world;
         }`}
         fragmentShader={`
         uniform float t,night;
         uniform vec3 sun;
         uniform vec4 car;
+        uniform sampler2D mirrorMap;
+        uniform mat4 mirrorAt;
+        uniform float mirrored;
         varying vec2 point;
-        varying vec3 eye;
+        varying vec3 eye,spot;
         void main(){
           float radius=length(point);
           vec2 delta=point-car.xy;
@@ -95,6 +125,10 @@ export function FountainWater() {
           gl_FragColor=vec4(water,1.);
           #include <tonemapping_fragment>
           #include <colorspace_fragment>
+          // The reflection is already in display colours.
+          vec4 mirror=mirrorAt*vec4(spot,1.);
+          vec3 seen=texture2D(mirrorMap,mirror.xy/mirror.w+vec2(.006,.009)*wave).rgb;
+          gl_FragColor.rgb=mix(gl_FragColor.rgb,seen,mirrored*mix(.3,.85,pow(1.-view.y,2.)));
         }`}
       />
     </mesh>

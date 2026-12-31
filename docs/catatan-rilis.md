@@ -8,6 +8,77 @@
 
 Buka **Toko → Gaya rambut** dan pilih **Epik**. Coba Illuga untuk melihat poni perak dan ujung kastanye sebelum membeli seharga Rp320.000 dari Kas atau tabungan modal. Setelah membeli, pilih **Pakai**, lalu buka **Sesuaikan → Simpan**. Kamu bisa memakainya lagi dari **Lemari → Gaya rambut**.
 
+### Perjalanan Juragan
+
+- Game-New: Panel **Perjalanan Juragan** menampilkan puncak usaha, reputasi, mastery, penemuan, dan pencapaian jangka panjangmu.
+- Game-New: Gelar Juragan Mampang kini terbuka setelah 3 puncak dari lima bidang usaha dan level 5.
+- Game-Fix: Halaman Tetangga sebelah di Buku Mbah kini bisa diselesaikan sendirian di warung yang selalu buka.
+
+Buka **Handphone → Usaha → Perjalanan Juragan**. Pilih bidang yang kamu suka: Retail, Transportasi, Logistik, Maritim, atau Pertanian. Medali Emas di setiap mastery membuka lencana yang bisa kamu pamerkan di atas avatar. Panen mulai dihitung sejak pembaruan ini.
+
+Untuk Tetangga sebelah, buka **Komunitas** di Warungku dan pilih warung paling atas yang bertanda Online.
+
+### Genangan hujan
+
+- Game-New: Genangan hujan di gang Kampung, Bundaran HI, dan Bromo kini memantulkan pemandangan di sekitarnya.
+- Game-New: Kolam Bundaran HI memantulkan patung, pohon, dan gedung saat cuaca kering.
+
+Pilih kualitas grafis **Tinggi** untuk melihat pantulannya. Pada kualitas lain, genangan memantulkan warna langit. Genangan terisi saat hujan turun dan mengering sekitar 15 menit setelahnya. Di Bromo, cari genangan di dekat Savana, Kemah Savana, Pasir Berbisik, dan Lautan Pasir.
+
+### Kamera foto
+
+- Game-New: Foto dan video selfie kini punya latar blur seperti mode potret.
+
+Buka **Handphone → Kamera**. Pada **Selfie**, karaktermu tetap tajam dan latar di belakangnya melembut. Pada **Kamera Belakang**, arahkan objek yang dekat ke tengah bingkai untuk melembutkan latarnya. Pemandangan jauh tetap tajam.
+
+### Alun-Alun Malang
+
+- Game-New: Air mancur bertingkat kini menghiasi tengah taman, dengan pancuran air dan lampu yang menyala saat senja.
+- Game-Fix: Pepohonan, petak bunga, jalur batu, kedai, SPBU, dan deretan ruko kini lebih detail.
+
+Masuk lewat tulisan **Alun-Alun Malang** dan ikuti jalur batu menuju kolam. Pada kualitas grafis Sedang dan Tinggi, kamu bisa melihat pijar dan berkas cahaya lampu taman. Dekati kolam dengan kualitas Tinggi untuk melihat pantulan pepohonan dan bangunan di air.
+
+### Berkendara motor
+
+- Game-New: Jalan basah kini licin untuk semua motor, di jalur touring maupun area lain.
+- Game-Fix: Tiap motor kini rebah bertahap dengan gayanya sendiri, dan setang bergetar saat ban kehilangan cengkeraman.
+- Game-New: Motor bisa jatuh di jalan kering maupun basah kalau menikung terlalu kencang, atau mengerem dan menarik gas penuh saat rebah.
+- Game-Fix: Motor yang rebah di dekat pagar atau tanah miring kini bisa dinaiki dari sisi yang lapang.
+- Game-Fix: Tangan pengendara kini menggenggam setang, dan penumpang Ducati serta Trail MX ikut bergerak saat motor rebah.
+
+Ducati rebah paling dalam dengan badan pengendara turun ke sisi dalam. Trail MX lincah dengan pengendara tetap tegak, sedangkan Vespa dan PCX lebih santai. Saat pelan, motor berbelok dengan setang dan hampir tidak miring.
+
+Kurangi kecepatan sebelum tikungan, terutama saat hujan. Hindari mengerem kuat atau menarik gas penuh sambil rebah. Setang yang bergetar adalah tanda ban hampir lepas. Motor melebar ke luar tikungan saat ban selip. Luruskan setang untuk mendapatkan cengkeraman lagi. Jalan tetap licin sampai mengering setelah hujan.
+
+### Pemandangan touring
+
+- Game-Fix: Jalur touring kini punya aspal dan tanah bertekstur, pijar lampu malam, serta warna yang lebih hidup.
+- Game-New: Situ Patenggang memantulkan perahu, pohon, dan langit.
+
+Pijar lampu dan warna baru tampil pada kualitas grafis Sedang dan Tinggi. Pantulan danau hanya tampil pada kualitas Tinggi.
+
+### Gerakan karakter
+
+- Game-Fix: Langkah karakter kini lebih halus saat berhenti sebentar, jalan lagi, atau berganti dari jalan ke lari.
+- Game-New: Badan karakter kini miring ke arah belokan saat jalan atau lari.
+
+Kaki melanjutkan langkah dari posisi terakhirnya ketika kamu melepas analog sebentar lalu bergerak lagi. Perubahan ini berlaku untuk karakter bawaan, Aether, dan warga kota.
+
+### Genggaman senjata di Gun
+
+- Game-Fix: Posisi tangan saat memegang pisau, SMG, Assault Rifle, dan Sniper kini mengikuti bentuk tiap senjata.
+
+Tangan kiri merapat ke magazen SMG, menggenggam bagian depan Assault Rifle, dan menjangkau lebih jauh untuk menopang Sniper. Pemain lain juga bisa melihat perbedaan pose ini.
+
+Saat bertanding, ketuk ikon pisau atau tekan **3**. Tangan kanan memegang pisau dengan bilah menyerong ke kiri, sementara tangan kiri terbuka untuk berjaga.
+
+### Kabar kurir
+
+- Game-Fix: Tujuan dan kendaraan kini tampil di baris terpisah dengan tombol aksi berdampingan di bawah pesan.
+- Game-Fix: Kabar kurir kini menunggu pemberitahuan lokasi selesai agar keduanya tidak bertumpuk.
+
+Cek penerima, kurir dan biaya di popup. Ketuk **Izinkan berangkat** untuk mengirim pesanan atau **Nanti** untuk memutuskan lewat **Warungku → Pesan antar**.
+
 ### Aether di World dan Arena
 
 - Game-New: Pemain lain sekarang bisa melihatmu sebagai Aether di World, FPS, dan Dungeon Gua Kaldera.

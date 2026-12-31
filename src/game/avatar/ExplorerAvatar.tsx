@@ -29,6 +29,8 @@ import type { AvatarV2Props } from "./BaseAvatarV2";
 import { KalderaBlade } from "../arena/KalderaBlade";
 import { avatarGroundOffset } from "./grounding";
 import { clubNow, danceFor } from "../club/store";
+import { createActionBlend } from "./action-blend";
+import { createTurnLean } from "./turn-lean";
 import { isJumpAnimation, jumpBlendSeconds, jumpWithCarryPose } from "./jump-clips";
 import { SoftShadow } from "./SoftShadow";
 
@@ -119,8 +121,11 @@ export function ExplorerAvatar({
       silhouette,
     ],
   );
+  const blend = useMemo(() => createActionBlend(), []);
+  const lean = useMemo(() => createTurnLean(), []);
   useEffect(() => {
     active.current = null;
+    blend.clear();
     // Effect replay reuses the rig after cleanup uncached its mixer bindings.
     // Request fresh actions instead of playing references from the disposed cache.
     for (const clip of clips) rig.actions.set(clip.name, rig.mixer.clipAction(clip));
@@ -130,7 +135,7 @@ export function ExplorerAvatar({
       rig.actions.clear();
       rig.mixer.uncacheRoot(rig.scene);
     };
-  }, [rig, clips]);
+  }, [rig, clips, blend]);
   useFrame(({ camera, gl }, delta) => {
     if (remoteGroup && !remoteGroup.current?.visible) {
       hidden.current = true;
@@ -183,8 +188,6 @@ export function ExplorerAvatar({
       )
         strideTime =
           (active.current.time / active.current.getClip().duration) * next.getClip().duration;
-      next.reset().setEffectiveWeight(1).play();
-      next.time = strideTime;
       const once =
         isJumpAnimation(name) ||
         ["Hit", "GetUp", "Wave", "Drink", "SitDrink", "Eat", "SitEat", "Angry", "Laugh"].includes(
@@ -192,8 +195,7 @@ export function ExplorerAvatar({
         );
       next.setLoop(once ? T.LoopOnce : T.LoopRepeat, once ? 1 : Infinity);
       next.clampWhenFinished = true;
-      if (active.current)
-        next.crossFadeFrom(active.current, jumpBlendSeconds(name, previousName), false);
+      blend.to(next, jumpBlendSeconds(name, previousName), strideTime, once);
       active.current = next;
     }
     const cadence = name.endsWith("Walk")
@@ -206,7 +208,15 @@ export function ExplorerAvatar({
       next.time = Math.max(0, (clubNow() - dance.startedAt) / 1000) % next.getClip().duration;
     // Reduced motion uses the exact idle phase of the thumbnail renderer.
     if (freeze) next.time = 0.2 - dt;
+    blend.update(dt);
     rig.mixer.update(dt);
+    lean(
+      rig.scene,
+      root.current,
+      velocity.current,
+      dt,
+      !!groundToWorld && /^(Carry)?(Walk|Run)$/.test(name),
+    );
     rig.updateProportions(name);
     updateDrinkCup(rig.cup, rig.scene, name, next.time, true);
     const boarding = carBoardingPose(dancePlayerId);

@@ -1,5 +1,5 @@
 import { MathUtils, Vector3 } from "three";
-import { boardingAccess, ease, transitionProgress } from "../vehicles/boarding.ts";
+import { boardingAccess, boardingSide, ease, transitionProgress } from "../vehicles/boarding.ts";
 import { isMotorcycle } from "../vehicles/motorcycles.ts";
 import type { RidePose, RideSeat, RideVehicle } from "../vehicles/model.ts";
 
@@ -41,7 +41,7 @@ export class BoardingCamera {
       return false;
     }
     const t = seat.transition;
-    const side = Math.sign(door.door[0]);
+    const side = boardingSide(pose, t, door);
     const bike = isMotorcycle(vehicle.model);
     const rearHinge = (door.hingeAxis?.[1] ?? 1) < 0;
     const baseYaw = pose.yaw + Math.PI - side * (bike ? 1.14 : rearHinge ? 1.95 : 0.61);

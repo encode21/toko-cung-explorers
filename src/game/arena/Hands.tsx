@@ -12,13 +12,19 @@ import {
   Vector3,
 } from "three";
 import { knife, toss } from "../../../relay/arena-world.mjs";
-import { useSceneryModel } from "../engine/model-memory";
 import { fieldColors, useGear } from "./Gunner";
-import { freeHand, handSwing, overhand, reloadPose } from "./gun-motion";
+import {
+  freeHand,
+  gunPoses,
+  handSwing,
+  knifePose,
+  loweredWrist,
+  overhand,
+  reloadPose,
+} from "./gun-motion";
+import { useHands } from "./Weapons";
 import type { ArenaModel } from "./use-arena-avatar";
 import type { Fighter } from "./store";
-
-export const useHands = () => useSceneryModel("/assets/arena/hands.glb?v=3").nodes;
 
 const { smoothstep } = MathUtils;
 const FORWARD = new Vector3(0, 0, -1);
@@ -63,7 +69,7 @@ function useKit(outfit = 0, avatarModel?: ArenaModel) {
       sleeve.add(cuff);
       return sleeve;
     };
-    return { get, arm, mine };
+    return { get, arm, mine, nodes };
   }, [nodes, gear, outfit, avatarModel]);
   useEffect(
     () => () => {
@@ -74,16 +80,19 @@ function useKit(outfit = 0, avatarModel?: ArenaModel) {
   return kit;
 }
 /** Lay a forearm between a wrist and the elbow that stays with the camera. */
-function bend(arm: Object3D, wrist: Vector3, side: keyof typeof elbows, camera: Camera) {
-  way.copy(elbows[side]).applyQuaternion(camera.quaternion).add(camera.position);
+function bend(
+  arm: Object3D,
+  wrist: Vector3,
+  side: keyof typeof elbows,
+  camera: Camera,
+  elbowX = elbows[side].x,
+) {
+  way.copy(elbows[side]).setX(elbowX).applyQuaternion(camera.quaternion).add(camera.position);
   arm.parent!.updateWorldMatrix(true, false);
   arm.parent!.worldToLocal(way);
   arm.position.copy(wrist);
   arm.quaternion.setFromUnitVectors(FORWARD, way.sub(wrist).negate().normalize());
 }
-
-/** Where the middle of each handguard is. */
-const guard = [0.33, 0.27, 0.36, 0.36, 0];
 
 export function FieldHands({
   player: p,
@@ -94,30 +103,23 @@ export function FieldHands({
 }) {
   const kit = p.slot ? 4 : p.kit,
     pistol = kit === 4;
-  const { get, arm } = useKit(p.outfit, avatarModel);
+  const { get, arm, nodes } = useKit(p.outfit, avatarModel);
+  const pose = gunPoses[kit]!;
   const parts = useMemo(
-    () => ({
-      grip: get("RightGrip"),
-      support: get("LeftSupport"),
-      cup: get("LeftCup"),
-      mag: get("LeftMag"),
-      right: arm(),
-      left: arm(),
-    }),
+    () => ({ grip: get("RightGrip"), mag: get("LeftMag"), right: arm(), left: arm() }),
     [get, arm],
   );
-  const wrist = useMemo(() => new Vector3(), []);
-  const nodes = useHands();
+  // Only the supporting glove changes on a weapon switch. The new clone
+  // starts on its own wrist socket, without dragging the previous grip across.
+  const support = useMemo(() => get(pose.support), [get, pose]);
   useFrame(({ camera }, dt) => {
     const { grip, drop } = reloadPose(kit, p.reload);
-    const hold = pistol ? parts.cup : parts.support;
+    const wrist = support.position;
     const busy = grip > 0.45;
-    parts.support.visible = !pistol && !busy && !p.hook;
-    parts.cup.visible = pistol && !busy && !p.hook;
+    support.visible = !busy && !p.hook;
     parts.mag.visible = busy && !p.hook;
     parts.left.visible = !p.hook;
-    goal.copy(nodes[hold.name]!.position);
-    goal.z -= guard[kit]!;
+    goal.copy(nodes[pose.support]!.position);
     // Round the outside of the gun on the way to the magazine.
     const out = Math.sin(Math.PI * grip);
     way.copy(nodes["LeftMag"]!.position);
@@ -126,13 +128,14 @@ export function FieldHands({
     goal.lerp(way, grip);
     goal.x -= out * 0.05;
     goal.y -= out * 0.03;
-    wrist.lerp(goal, wrist.lengthSq() ? 1 - Math.exp(-34 * dt) : 1);
-    for (const hand of [parts.support, parts.cup, parts.mag]) hand.position.copy(wrist);
-    bend(parts.left, wrist, "left", camera);
+    wrist.lerp(goal, 1 - Math.exp(-34 * dt));
+    parts.mag.position.copy(wrist);
+    bend(parts.left, wrist, "left", camera, pose.elbowX);
     bend(parts.right, parts.grip.position, "right", camera);
   });
   return (
     <>
+      <primitive object={support} dispose={null} />
       {Object.entries(parts).map(([name, part]) => (
         <primitive key={name} object={part} dispose={null} />
       ))}
@@ -140,10 +143,6 @@ export function FieldHands({
   );
 }
 
-const below = new Vector3(0.24, -0.62, -0.36),
-  guardAt = new Vector3(0.315, -0.198, -0.46),
-  windAt = new Vector3(0.415, -0.055, -0.39),
-  cutAt = new Vector3(-0.13, -0.155, -0.61);
 /** The knife is ready in the right fist, and every trigger cuts across the view. */
 export function KnifeHands({
   player: p,
@@ -179,40 +178,9 @@ export function KnifeHands({
     c.swing = handSwing(c.swing, p.throw, dt);
     root.current!.position.copy(camera.position);
     root.current!.quaternion.copy(camera.quaternion);
-    const s = c.swing / toss.swing,
-      hit = 1 - toss.release / toss.swing;
-    const wind = smoothstep(s, 0, hit * 0.5),
-      cut = smoothstep(s, hit * 0.5, hit + 0.08),
-      home = smoothstep(s, hit + 0.14, 1);
-    swing.lerpVectors(below, guardAt, smoothstep(c.up, 0, 1));
     const stride = still ? 0 : Math.min(1, p.speed / 8) * Math.sin(c.time * 11);
-    if (!still) swing.y += Math.sin(c.time * 2.1) * 0.004 + stride * 0.014;
-    swing.lerp(windAt, wind).lerp(cutAt, cut).lerp(guardAt, home);
-    const pull = wind * (1 - home);
-    const sweep = cut * (1 - home);
-    freeHand(
-      right.current!,
-      parts.fist,
-      parts.sleeve,
-      swing,
-      goal.set(0.495 - 0.2 * sweep, -0.37 + 0.09 * pull, -0.12),
-      0.79 - 0.32 * pull + 1.27 * sweep,
-      -0.17 - 0.09 * sweep,
-    );
-    swing.set(
-      -0.326 - pull * 0.065,
-      -0.223 - (1 - c.up) * 0.34 - pull * 0.12 - stride * 0.013,
-      -0.47 + pull * 0.08,
-    );
-    freeHand(
-      left.current!,
-      parts.guard,
-      parts.other,
-      swing,
-      goal.set(-0.49, -0.37, -0.11),
-      -0.18 - pull * 0.26,
-      -0.19,
-    );
+    const bob = still ? 0 : Math.sin(c.time * 2.1) * 0.004;
+    knifePose(right.current!, left.current!, parts, c.up, c.swing / toss.swing, stride, bob);
   });
   return (
     <group ref={root}>
@@ -273,7 +241,7 @@ export function GrenadeHands({
       c.swing / toss.swing,
       c.wind * smoothstep(t, 0.6, 1),
     );
-    swing.lerpVectors(below, rest, smoothstep(t, 0, 0.5));
+    swing.lerpVectors(loweredWrist, rest, smoothstep(t, 0, 0.5));
     if (!still) swing.y += Math.sin(c.time * 2.1) * 0.004;
     swing.x += 0.105 * wind - 0.14 * reach - 0.35 * down;
     swing.y += 0.21 * wind + 0.21 * crest + 0.32 * reach - 0.28 * down;

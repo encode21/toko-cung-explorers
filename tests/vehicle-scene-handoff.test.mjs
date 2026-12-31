@@ -9,6 +9,7 @@ import * as toll from "../src/game/bromo/toll.ts";
 import * as track from "../src/game/bromo/track.ts";
 import { rideSpeedLimit, vehiclePerformance } from "../src/game/vehicles/performance.ts";
 import { motorcycleVisual } from "../src/game/vehicles/visual.ts";
+import { wetness } from "../src/game/time/atmosphere.ts";
 import {
   createGearbox,
   rideEngineKind,
@@ -136,6 +137,7 @@ function setup(inside, world = { castShape: () => null, intersectionWithShape: (
     emitSurfaceSplash: () => effects.push("splash"),
     rockContact,
     bromoWarning,
+    wetness,
     inMandalika,
     onCircuitLand,
     ...toll,
@@ -492,7 +494,7 @@ test("a remote Ducati and both riders lean into a bend and straighten on exit", 
     assert.equal(anchor.rz, motion().roll);
     assert.equal(anchor.rx, motion().pitch);
   }
-  for (let i = 0; i < 60; i++) scene.frame();
+  for (let i = 0; i < 120; i++) scene.frame();
   assert(Math.abs(motion().roll) < 0.01);
   scene.unmount();
 });
@@ -832,7 +834,11 @@ test("Semanggi: ride through all ramps and both roads with real Rapier railings 
           const [tx, tz] = points[Math.min(index + lookAhead, points.length - 1)];
           const turn = Math.atan2(tx - p.x, tz - p.z) - p.yaw;
           s.useVehicleInput.setState({
-            throttle: Math.min(1, speed / top),
+            // Full gas at full lock throws a motorcycle, so its rider rolls off in the bends.
+            throttle:
+              kind === "motorcycle" && Math.abs(Math.sin(turn)) > 0.06
+                ? 0.3
+                : Math.min(1, speed / top),
             steer: -Math.atan2(Math.sin(turn), Math.cos(turn)) / 0.12,
           });
           scene.frame(0.05);
@@ -1647,4 +1653,56 @@ test("only the filming driver gets assisted input and brake or steer restores co
     assert.equal(panorama.usePanorama.getState().shot, null);
     scene.unmount();
   }
+});
+
+test("a bike against a guardrail on sloping ground can be boarded from its free side", async (t) => {
+  await rapier.init();
+  const world = new rapier.World({ x: 0, y: -9.81, z: 0 });
+  t.after(() => world.free());
+  const add = (desc, userData) =>
+    world.createCollider(
+      desc,
+      world.createRigidBody(rapier.RigidBodyDesc.fixed().setUserData(userData)),
+    );
+  // The shoulder rises above the road height used for the boarding point.
+  add(rapier.ColliderDesc.cuboid(6, 0.3, 6).setTranslation(0, 0.1, 0), { rampDeck: true });
+  add(rapier.ColliderDesc.cuboid(0.1, 0.6, 6).setTranslation(0.85, 0.6, 0));
+  world.step();
+  const s = setup(null, world);
+  const pose = { x: 0, y: 0, z: 0, yaw: 0, speed: 0 };
+  const v = { ...driver(pose, "cung-eclipse"), occupants: [] };
+  const scene = s.mount(v);
+  scene.frame(0.05);
+  const access = s.vehicleAccess.get(v.id);
+  assert.equal(access(0), null, "the rail covers the usual side");
+  const free = access(0, -1);
+  assert(free[0] < -0.5);
+  assert.equal(s.vehicleWalkClear.get(v.id)([-1.6, 0.93, free[2]], free), true);
+  scene.unmount();
+});
+
+test("a motorcycle falls when its tyres stay overloaded, sooner in the rain", (t) => {
+  t.after(() => (wetness.value = 0));
+  const ride = (wet, steer, seconds, speed = 14, input = { throttle: 0.5 }) => {
+    wetness.value = wet;
+    const s = setup(null);
+    const v = driver({ ...city, speed }, "motorcycle");
+    const scene = s.mount(v);
+    s.useVehicleInput.setState({ ...input, steer });
+    let fell = false;
+    for (let i = 0; i < seconds * 30 && !fell; i++) {
+      scene.frame(1 / 30);
+      fell = s.effects.some((e) => e.ejected && e.exits[0]);
+    }
+    scene.unmount();
+    return fell;
+  };
+  assert.equal(ride(1, 1, 0.4), false, "a short slide can be saved");
+  assert.equal(ride(1, 1, 2), true);
+  assert.equal(ride(0, 1, 2), false, "the same corner holds on a dry road");
+  assert.equal(ride(0, 1, 2, 24, { throttle: 1 }), true, "too fast on full gas, dry");
+  assert.equal(ride(0, 1, 2, 24, { throttle: 0, brake: true }), true, "hard braking at full lean");
+  assert.equal(ride(0, 0, 2, 24, { throttle: 0, brake: true }), false, "upright braking");
+  assert.equal(ride(0, 0.5, 2, 24, { throttle: 1 }), false, "a normal bend at speed");
+  assert.equal(ride(1, 0.3, 2), false, "gentle riding stays up in the rain");
 });

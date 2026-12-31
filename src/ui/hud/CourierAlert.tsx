@@ -53,18 +53,22 @@ export function CourierAlert({ visible }: { visible: boolean }) {
         ) : (
           <PhoneAppArtwork kind="warung" />
         )}
-        <h2>{alert.title}</h2>
-        {trip?.ride && <span className="courier-alert-ride">{trip.ride.label}</span>}
+        <div className="courier-alert-body">
+          <h2>{alert.title}</h2>
+          <p>{alert.text}</p>
+          {trip?.ride && (
+            <p>
+              {trip.courier?.name} · {trip.ride.label}
+            </p>
+          )}
+          {alert.hint && <p>{alert.hint}</p>}
+          {trip && failed && error && (
+            <p className="courier-alert-error" role="status">
+              {error}
+            </p>
+          )}
+        </div>
       </header>
-      <div className="courier-alert-body">
-        <p>{alert.text}</p>
-        {alert.hint && <p>{alert.hint}</p>}
-        {trip && failed && error && (
-          <p className="courier-alert-error" role="status">
-            {error}
-          </p>
-        )}
-      </div>
       {trip?.ride && (
         <dl className="daily-recap-ledger">
           <div>

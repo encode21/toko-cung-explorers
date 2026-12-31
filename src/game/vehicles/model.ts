@@ -5,6 +5,7 @@ import {
   motorcycleGrips,
   boardingDoor,
   boardingProgress,
+  boardingSide,
   doorGrip,
   transitionProgress,
   ease,
@@ -176,7 +177,7 @@ export function boardingPose(
   const common = {
     progress,
     exiting: s.transition!.phase === "exiting",
-    side: Math.sign(door.door[0]),
+    side: boardingSide(pose, s.transition!, door),
     seat: VEHICLE_DEFINITIONS[v.model].seats[s.seat]!,
     driver: s.seat === 0,
   };
@@ -275,6 +276,9 @@ export function rideCurvature(steer: number, speed: number, bike: boolean, sport
   return Math.max(-1, Math.min(1, steer)) / radius;
 }
 
+/** Share of dry tyre grip left on a wet road (0 dry, 1 soaked). Motorcycles only. */
+export const bikeGrip = (wet: number) => 1 - 0.3 * Math.max(0, Math.min(1, wet));
+
 /** Signed lean and tyre slip relative to the road, independent of camera and motion settings. */
 export function motorcycleTurn(
   model: MotorcycleModel,
@@ -282,18 +286,34 @@ export function motorcycleTurn(
   steer: number,
   previous: number,
   dt: number,
+  grip = 1,
+  braking = false,
+  throttle = 0,
 ) {
-  if (speed <= 0) return { lean: 0, slip: 0 };
+  if (speed <= 0) return { lean: 0, slip: 0, load: 0 };
   const racing = model === "cung-eclipse";
-  const limit = ((racing ? 50 : model === "sport-bike" ? 38 : 32) * Math.PI) / 180;
-  // Speed in m/s at half lean. The Trail reaches deep lean on slower mountain bends.
-  const halfSpeed = racing ? 12 : model === "sport-bike" ? 6 : 9;
-  const full = limit * (speed ** 2 / (speed ** 2 + halfSpeed ** 2));
-  const target = Math.atan(steer * Math.tan(full));
-  const lean = previous + (target - previous) * (1 - Math.exp(-13 * dt));
-  // Only the last part of the lean range breaks traction. Unwinding restores it smoothly.
-  const slip = Math.sign(lean) * ease(0.74, 0.92, Math.abs(lean) / limit);
-  return { lean, slip };
+  // Each bike has its own depth and pace: the scooters stay upright, the Trail is nimble, and the
+  // superbike goes deepest but gets heavier to tip in with speed.
+  const [degrees, pace] = racing
+    ? [56, 6.5 / (1 + speed / 90)]
+    : model === "sport-bike"
+      ? [35, 7.5]
+      : [28, 6.5];
+  const cornering = (speed * speed * rideCurvature(steer, speed, true, racing)) / 9.81;
+  // Below 25 km/h the bars do the turning, so the frame barely leans.
+  const target = ((degrees * Math.PI) / 180) * Math.tanh(cornering / 1.6) * ease(2, 11, speed);
+  // Drive stands the bike up out of a corner.
+  const rising = Math.abs(target) < Math.abs(previous) ? 1 + 0.5 * Math.max(0, throttle) : 1;
+  const lean = previous + (target - previous) * (1 - Math.exp(-pace * rising * dt));
+  // One tyre contact carries cornering plus braking or drive: the traction circle, in g. Bikes here
+  // corner about twice as hard as real ones, so grip, braking and drive share that scale.
+  // Above 1 the tyres are asked for more than they hold. Upright braking and drive never reach it.
+  const hold = racing ? 3.1 : model === "sport-bike" ? 2.3 : 2.25;
+  const load = Math.hypot(cornering / grip, braking ? 2 : Math.max(0, throttle)) / hold;
+  const slip = lean
+    ? Math.sign(lean) * ease(0.75, 1.35, load) * ease(0.1, 0.25, Math.abs(lean))
+    : 0;
+  return { lean, slip, load };
 }
 
 /** A shared 0..1 tire load for sound, rubber marks and smoke. */
@@ -305,7 +325,7 @@ export function rideTireSlip(speed: number, braking: boolean, curvature: number)
 
 export function advanceRide(
   p: RidePose,
-  input: { throttle: number; steer: number; brake: boolean; bikeSlip?: number },
+  input: { throttle: number; steer: number; brake: boolean; bikeSlip?: number; grip?: number },
   dt: number,
   nos = false,
   bike = false,
@@ -322,8 +342,9 @@ export function advanceRide(
   // Pull fades toward top speed (drag, taller gears) instead of a constant shove up to the cap.
   const fade = target > p.speed && p.speed > 0 ? 1 - 0.7 * (p.speed / topSpeed) ** 2 : 1;
   // High-speed braking also applies to the superbike. Keep the ojek controls unchanged.
+  const grip = bike ? (input.grip ?? 1) : 1;
   const brakeRate =
-    BASE_BRAKE_RATE + (bike && !spec.sportHandling ? 0 : Math.max(0, p.speed - 25) * 0.5);
+    (BASE_BRAKE_RATE + (bike && !spec.sportHandling ? 0 : Math.max(0, p.speed - 25) * 0.5)) * grip;
   const coastRate = p.speed < 0 ? 7 : 4;
   const step = (input.brake ? brakeRate : target === 0 ? coastRate : acceleration * fade) * dt;
   let speed = p.speed + Math.max(-step, Math.min(step, target - p.speed));
@@ -334,8 +355,9 @@ export function advanceRide(
   // A sliding bike turns less and travels outward relative to the frame.
   // Rotate the displacement instead of adding sideways speed to it.
   const slip = bike && speed > 0 ? (input.bikeSlip ?? 0) : 0;
-  const turn = speed * curvature * dt * (1 - 0.2 * Math.abs(slip));
-  const travel = p.yaw - turn / 2 + slip * (Math.PI / 60);
+  const turn = speed * curvature * dt * (1 - (0.28 + 0.5 * (1 - grip)) * Math.abs(slip));
+  // Full slip drifts 5 degrees wide on a dry road and 9 on a soaked one.
+  const travel = p.yaw - turn / 2 + slip * (Math.PI / 36) * (1 + 2.7 * (1 - grip));
   const angle = p.yaw - turn;
   const yaw = Math.atan2(Math.sin(angle), Math.cos(angle));
   return {

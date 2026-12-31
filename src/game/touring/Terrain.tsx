@@ -9,6 +9,8 @@ import { conifer } from "../world/conifer";
 import type { OutdoorPart } from "../world/OutdoorBatch";
 import { ridgeFog } from "../time/atmosphere";
 import { fadeShadow } from "./atmosphere";
+import { hollows } from "../bromo/sand-material";
+import { bumpGlsl } from "./surface";
 import { landUse, hamlets } from "./estate";
 import { coverAt, farmland, riseAt, seaDistance, shoreX, shoreZ } from "./regions";
 import { teaMaterial, terraceTea } from "./tea";
@@ -165,7 +167,13 @@ function tile(cx: number, cz: number) {
       cover[i]! *= smooth((r - 8) / 8);
       if (r < 10) shadeChance = 0;
     }
-    const stop = atStop(x, z) || nearJunction(x, z, 23);
+    // Keep the hillside behind the northern arcade and the Jami steps. Include
+    // one 4 m terrain cell beyond each footprint before blending back to the DEM.
+    const square = Math.max(Math.abs(x + 6680) - 96, Math.abs(z - 2172) - 72);
+    const forecourt = Math.max(Math.abs(x + 6790) - 28, Math.abs(z - 2147) - 24);
+    const margin = Math.min(square, forecourt);
+    if (margin < 24) y = mix(369.7, y, smooth(margin / 24));
+    const stop = margin < 4 || atStop(x, z) || nearJunction(x, z, 23);
     const random = Math.abs(Math.sin(x * 78.233 + z * 12.989) * 43758.5453) % 1;
     if (i % 25 && i >= 25 && !wet && gap > 3) {
       if (d > 25 && d < 222 && random < shadeChance) {
@@ -270,9 +278,7 @@ function tile(cx: number, cz: number) {
         });
       }
     }
-    if (plaza(x, z)) y = 369.7;
     if (nearJunction(x, z, 23)) y = h - 0.24;
-    if (Math.abs(x + 6680) < 96 && Math.abs(z - 2180) < 66) y = 369.7;
     if (z < 920) y = Math.min(y, -0.24);
     if (s.route === "pakis" && x < -7400) y -= Math.min(32, Math.max(0, d - 8));
     p.setY(i, y);
@@ -310,16 +316,46 @@ const material = new T.MeshStandardMaterial({ vertexColors: true, roughness: 1 }
 material.onBeforeCompile = (shader) => {
   fadeShadow(shader);
   ridgeFog(shader);
-  shader.fragmentShader = shader.fragmentShader.replace(
-    "#include <opaque_fragment>",
-    `
+  shader.uniforms["hollows"] = { value: hollows };
+  shader.vertexShader =
+    "varying vec2 soilAt;\n" +
+    shader.vertexShader.replace(
+      "#include <begin_vertex>",
+      "#include <begin_vertex>\nsoilAt=position.xz;",
+    );
+  shader.fragmentShader =
+    `varying vec2 soilAt; uniform sampler2D hollows;
+    ` +
+    shader.fragmentShader
+      .replace(
+        "void main() {",
+        `    ${bumpGlsl}
+    float clods(vec2 p){ return texture2D(hollows,p*.09).r*.03+texture2D(hollows,p.yx*.31).r*.012; }
+    void main() {`,
+      )
+      .replace(
+        "#include <normal_fragment_maps>",
+        `#include <normal_fragment_maps>
+    // Loose soil and short growth up close. The tea atlas has its own detail.
+    #ifndef USE_MAP
+      float close=1.-smoothstep(10.,55.,length(vViewPosition));
+      if(close>0.) {
+        float at=clods(soilAt);
+        normal=bumped(normal,close*(clods(soilAt+dFdx(soilAt))-at),close*(clods(soilAt+dFdy(soilAt))-at));
+        diffuseColor.rgb*=1.+close*(at-.021)*14.;
+      }
+    #endif`,
+      )
+      .replace(
+        "#include <opaque_fragment>",
+        `
     // Keep picking aisles dark and catch light only on upward facing tea crowns.
     #ifdef USE_MAP
       float crown=smoothstep(.12,.38,diffuseColor.g)*smoothstep(.2,.95,(normal*mat3(viewMatrix)).y);
       outgoingLight*=mix(vec3(1.),vec3(1.08,.92,.88)*(.84+.51*crown),morning);
     #endif
     #include <opaque_fragment>`,
-  );
+      );
 };
 const fields = material.clone();
 fields.onBeforeCompile = (shader, renderer) => {

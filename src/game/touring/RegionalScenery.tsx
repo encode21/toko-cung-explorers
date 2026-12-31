@@ -8,6 +8,8 @@ import { BoulevardTrees, Shrubs } from "../world/BoulevardTrees";
 import { lots } from "./estate";
 import { atStop, nearJunction, nearest, plaza, pointAt, segments, type Point } from "./model";
 import { coverAt, farmland, islands, mosque } from "./regions";
+import { malangNorth } from "./malang-architecture";
+import { LAKE_Y, lakeMirror } from "./mirror";
 
 export function Water({ lake = false }: { lake?: boolean }) {
   const clock = useRef({ value: 0 });
@@ -20,6 +22,9 @@ export function Water({ lake = false }: { lake?: boolean }) {
       roughness={0.37}
       onBeforeCompile={(shader) => {
         shader.uniforms["waveTime"] = clock.current;
+        shader.uniforms["mirrorMap"] = lakeMirror.map;
+        shader.uniforms["mirrorAt"] = lakeMirror.matrix;
+        shader.uniforms["mirrored"] = lake ? lakeMirror.amount : { value: 0 };
         shader.vertexShader =
           "varying vec2 waterPos;\n" +
           shader.vertexShader.replace(
@@ -27,10 +32,11 @@ export function Water({ lake = false }: { lake?: boolean }) {
             "#include <begin_vertex>\nwaterPos=(modelMatrix*vec4(position,1.)).xz;",
           );
         shader.fragmentShader =
-          "uniform float waveTime; varying vec2 waterPos;\n" +
-          shader.fragmentShader.replace(
-            "#include <color_fragment>",
-            `#include <color_fragment>
+          "uniform float waveTime,mirrored; uniform sampler2D mirrorMap; uniform mat4 mirrorAt; varying vec2 waterPos;\n" +
+          shader.fragmentShader
+            .replace(
+              "#include <color_fragment>",
+              `#include <color_fragment>
     vec2 p=waterPos*.63;
     p.x+=sin(p.y*.16+sin(p.x*.21))*.77;
     p.y+=sin(p.x*.41-waveTime*.3)*.65;
@@ -39,7 +45,19 @@ export function Water({ lake = false }: { lake?: boolean }) {
     float fresnel=pow(1.-abs(dot(normalize(vViewPosition),normalize(vNormal))),4.);
     diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.62,.8,.89),.52*fresnel);
     diffuseColor.rgb*=1.+(wave*.33+smoothstep(.51,.71,wave)*.94)*(1.-smoothstep(.16,1.8,fwidth(p.x)+fwidth(p.y)));`,
-          );
+            )
+            .replace(
+              "#include <fog_fragment>",
+              `// The mirror image already holds display colours, like the fragment at this point.
+    if(mirrored>0.) {
+      vec4 seen=mirrorAt*vec4(waterPos.x,${LAKE_Y.toFixed(1)},waterPos.y,1.);
+      float calm=1.-smoothstep(20.,220.,length(vViewPosition));
+      vec2 ripple=vec2(wave*.35,wave)*mix(.004,.02,calm);
+      float glance=pow(1.-abs(dot(normalize(vViewPosition),normalize(vNormal))),2.5);
+      gl_FragColor.rgb=mix(gl_FragColor.rgb,texture2D(mirrorMap,seen.xy/seen.w+ripple).rgb,.2+.62*glance);
+    }
+    #include <fog_fragment>`,
+            );
       }}
     />
   );
@@ -69,6 +87,15 @@ for (let i = 0; i < 8; i++)
     1,
     ["#ffead9", "#fffefa", "#dbf1e9"][i % 3]!,
   );
+malangNorth.forEach(({ x, z, tower }, i) =>
+  place(
+    tower ? "TokoMenara" : "Toko",
+    [x, 370, z],
+    0,
+    1,
+    ["#f7f0d9", "#e6f3ed", "#fed2b3"][i % 3]!,
+  ),
+);
 place("Jami", [-6680 + mosque[0]!, 370, 2180 + mosque[1]! - 20], Math.PI / 2);
 for (const s of segments) {
   const { route, i, dx, dz } = s;

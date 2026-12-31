@@ -31,8 +31,9 @@ import { controls, gunView, movement } from "./input";
 import { Battleground } from "./Battleground";
 import { Field } from "./Field";
 import { Guardian, Hero } from "./Actors";
-import { Gun, useGunModel } from "./Weapons";
+import { Gun, useGunModel, useHands } from "./Weapons";
 import {
+  gunPoses,
   newTrigger,
   pullTrigger,
   punch,
@@ -45,7 +46,7 @@ import { createPrediction } from "./prediction";
 import { ArenaLineup } from "./ArenaLineup";
 import { useArenaModel } from "./use-arena-avatar";
 import { useGear } from "./Gunner";
-import { FieldHands, GrenadeHands, KnifeHands, useHands } from "./Hands";
+import { FieldHands, GrenadeHands, KnifeHands } from "./Hands";
 import { useSceneryModel } from "../engine/model-memory";
 import { modelOf } from "./surface";
 import { sound, warmBlade } from "./sounds";
@@ -672,34 +673,37 @@ function Battle({ m, id, view }: { m: Match; id: string; view?: string | undefin
       rig.step += (walking - rig.step) * (1 - Math.exp(-dt * 11));
       if (walking) rig.bob += Math.min(10, body.speed) * dt * 1.8;
       const bob = still ? 0 : Math.sin(rig.bob) * rig.step * 0.016 * hip;
+      const pose = gunPoses[kit]!;
       hand.current.position
         .copy(cam.position)
         .add(
           offset
             .set(
-              hip * (0.26 - rig.swayX.x) - rig.reload * 0.101 - rig.sprint * 0.055 + bob * 0.45,
-              -0.187 -
-                hip * (0.06 + rig.swayY.x + rig.dip.x * 0.4 + Math.max(-0.05, body.vy * 0.004)) +
+              hip * (pose.x - rig.swayX.x) - rig.reload * 0.101 - rig.sprint * 0.055 + bob * 0.45,
+              -0.187 * rig.aim +
+                hip * (pose.y - rig.swayY.x - rig.dip.x * 0.4 - Math.max(-0.05, body.vy * 0.004)) +
                 bob -
                 rig.sprint * 0.067 +
                 rig.reload * 0.075 -
                 holster * 0.36 -
                 rig.away * 0.5,
-              -0.535 + recoil * 1.3 - rig.reload * 0.062,
+              pose.z * hip - 0.535 * rig.aim + recoil * 1.3 - rig.reload * 0.062,
             )
             .applyQuaternion(cam.quaternion),
         );
       hand.current.quaternion.copy(cam.quaternion);
-      hand.current.rotateY(hip * 0.132 + rig.sprint * 0.31 + rig.reload * 0.32);
+      hand.current.rotateY(hip * pose.yaw + rig.sprint * 0.31 + rig.reload * 0.32);
       hand.current.rotateX(
-        hip * 0.071 +
+        hip * pose.pitch +
           recoil * 0.8 -
           rig.sprint * 0.25 +
           rig.reload * 0.25 -
           holster * 0.35 -
           rig.away * 0.7,
       );
-      hand.current.rotateZ(hip * rig.roll * 0.8 - rig.reload * 0.72 + rig.sprint * 0.18);
+      hand.current.rotateZ(
+        hip * (pose.roll + rig.roll * 0.8) - rig.reload * 0.72 + rig.sprint * 0.18,
+      );
     }
     if (useArena.getState().scope !== (scoped ? kit : -1))
       useArena.setState({ scope: scoped ? kit : -1 });

@@ -91,6 +91,13 @@ export function slideDoor(
 export type ApproachOrigin = { x: number; y: number; z: number; ry: number };
 type SeatAnchor = ApproachOrigin & { rx: number; rz: number };
 
+/** A motorcycle may be boarded from either side. Its access point tells which one was free. */
+export function boardingSide(pose: RidePose, t: SeatTransition, seat: VehicleSeatDefinition) {
+  if (seat.hinge) return Math.sign(seat.door[0]);
+  const across = (t.to[0] - pose.x) * Math.cos(pose.yaw) - (t.to[2] - pose.z) * Math.sin(pose.yaw);
+  return Math.sign(across) || Math.sign(seat.door[0]);
+}
+
 /** Walk up to the near peg, rise over the saddle and settle. Reverse on dismount. */
 export function motorcycleAnchor(
   pose: RidePose,
@@ -105,7 +112,7 @@ export function motorcycleAnchor(
   const [x, y, z] = entering ? t.from : t.to;
   const start = entering && origin ? origin : { x, y, z, ry: pose.yaw };
   const turn = start.ry - pose.yaw;
-  const side = Math.sign(seat.door[0]);
+  const side = boardingSide(pose, t, seat);
   const approach = ease(0, 0.34, p);
   const transfer = ease(0.34, 0.73, p);
   const rise = ease(0.24, 0.65, p);

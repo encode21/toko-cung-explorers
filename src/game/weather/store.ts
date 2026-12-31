@@ -1,4 +1,4 @@
-import { CLEAR_WEATHER, WEATHER_SLOT_MS, weatherAt, type Weather } from "./cycle";
+import { CLEAR_WEATHER, WEATHER_SLOT_MS, puddlesAt, weatherAt, type Weather } from "./cycle";
 
 // Dev-only previews; real clients always derive the same phase from the shared clock.
 const forced: Weather | null = (() => {
@@ -34,3 +34,6 @@ export function currentWeather(): Weather {
   if (now - cache.at > 500) cache = { at: now, w: weatherAt(now) };
   return cache.w;
 }
+/** 0 dry, 1 full. Puddles outlast the rain by up to 15 minutes. */
+export const puddleLevel = () =>
+  forced ? (forced.phase === "clear" ? 0 : 1) : puddlesAt(Date.now());

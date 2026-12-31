@@ -11,6 +11,8 @@ import { conifer } from "../world/conifer";
 import { MountainNatureBatch } from "../mountain/MountainNatureBatch";
 import { Model } from "../world/Model";
 import { bromoSigns } from "./road-signs";
+import { bromoPuddles } from "./puddles";
+import { Puddles } from "../weather/Puddles";
 import { DirectionSigns } from "../world/DirectionSigns";
 import { RangeCull } from "../world/RangeCull";
 import { LampGlow } from "../world/RoadsideProps";
@@ -562,9 +564,12 @@ export default function BromoScene() {
     )
       game.requestTeleport([-8500, 850.83, -1800]);
   });
+  const puddles = useMemo(bromoPuddles, []);
+  useEffect(() => () => puddles[0]!.geometry.dispose(), [puddles]);
   return (
     <group name="Bromo">
       <Terrain />
+      <Puddles puddles={puddles} />
       <SandTracks />
       {cemoro && <CemoroRoadside />}
       <TollRails />

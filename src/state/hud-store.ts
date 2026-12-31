@@ -35,6 +35,7 @@ export type HudSheet =
   | "inventory"
   | "phone"
   | "passport"
+  | "endgame"
   | "album"
   | "levels"
   | "community"

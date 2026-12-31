@@ -85,6 +85,7 @@ try {
     ["pantai", "coast", 450, 0.51],
     ["batu", "high", 620],
     ["malang", "town", 108, 1.45],
+    ["alun-malang", "town", 108, -1.27],
     ["pakis", "pakis", 146],
   ]) {
     if (name === "lalu-lintas") await page.evaluate(() => window.schedule());
@@ -127,6 +128,13 @@ try {
       );
     }
     await page.screenshot({ path: output + "/" + name + ".jpg", quality: 92 });
+    if (name === "alun-malang") {
+      await page.waitForFunction(() => window.ready("MalangPool") && window.ready("MalangGarden"));
+      await page.evaluate(() => window.sceneTime.setWorldTime("18:21"));
+      await page.waitForTimeout(550);
+      await page.screenshot({ path: output + "/alun-malang-senja.jpg", quality: 92 });
+      await page.evaluate(() => window.sceneTime.setWorldTime("08:00"));
+    }
     console.log(name);
   }
   for (const [name, i, time] of [

@@ -81,6 +81,94 @@ for (const explorer of [true, false]) {
   });
 
   test(
+    (explorer ? "Explorer" : "V2") + " moves with a leaning bike, hands on the bars",
+    async () => {
+      const { scene, mixer, actions } = await load(explorer);
+      const layer = createRidePose(scene, explorer ? EXPLORER_SCALE : 1);
+      const at = (name) =>
+        scene
+          .getObjectByName(name)
+          .getWorldPosition(new Vector3())
+          .multiplyScalar(explorer ? EXPLORER_SCALE : 1);
+      const bones = [];
+      scene.traverse((o) => bones.push(o));
+      const state = () =>
+        bones.flatMap((o) => [...o.quaternion.toArray(), ...o.position.toArray()]);
+      for (const [model, inward] of [
+        ["cung-eclipse", 1],
+        ["sport-bike", -1],
+      ]) {
+        const seat = VEHICLE_DEFINITIONS[model].seats[0];
+        mixer.stopAllAction();
+        actions.get("RideBike").reset().play();
+        mixer.update(0.25);
+        const rest = state();
+        const pose = (bank) => {
+          layer.apply({ ...seat, bank });
+          scene.updateMatrixWorld(true);
+          const hands = ["Left", "Right"].map((side) => at(side + (explorer ? "Wrist" : "Hand")));
+          const result = { head: at("Head"), feet: [at("LeftFoot"), at("RightFoot")], hands };
+          layer.restore();
+          state().forEach((value, i) => assert(Math.abs(value - rest[i]) < 1e-9));
+          return result;
+        };
+        const pillion = [-0.6, 0.6].map((bank) => {
+          layer.apply({ ...VEHICLE_DEFINITIONS[model].seats[1], bank });
+          scene.updateMatrixWorld(true);
+          const head = at("Head").x;
+          layer.restore();
+          return head;
+        });
+        assert((pillion[0] - pillion[1]) * inward > 0.02, model + " pillion");
+        const straight = pose(0);
+        for (const bank of [-0.6, 0.6]) {
+          const leaning = pose(bank);
+          // Positive bank tips towards the rider's -X side.
+          assert((leaning.head.x - straight.head.x) * -Math.sign(bank) * inward > 0.02, model);
+          for (const i of [0, 1]) {
+            const slip = leaning.feet[i].distanceTo(straight.feet[i]);
+            // Explorer's hips tilt with the torso, so each boot may follow by a few centimetres.
+            assert(slip < (explorer ? 0.05 : 0.01), `${model} boots ${slip}`);
+            assert(leaning.hands[i].distanceTo(straight.hands[i]) < 0.04, model + " hands");
+          }
+        }
+      }
+    },
+  );
+
+  if (explorer)
+    test("Explorer's palms close on every motorcycle's bars", async () => {
+      const { scene, mixer, actions } = await load(true);
+      const layer = createRidePose(scene, EXPLORER_SCALE);
+      for (const model of ["motorcycle", "scooter", "sport-bike", "cung-eclipse"]) {
+        const seat = VEHICLE_DEFINITIONS[model].seats[0];
+        mixer.stopAllAction();
+        actions.get("RideBike").reset().play();
+        mixer.update(0.25);
+        for (const bank of [-0.6, 0, 0.6]) {
+          layer.apply({ ...seat, bank });
+          scene.updateMatrixWorld(true);
+          for (const side of ["Left", "Right"]) {
+            const palm = scene
+              .getObjectByName(side + "Wrist")
+              .localToWorld(new Vector3(0, -0.075, 0))
+              .multiplyScalar(EXPLORER_SCALE);
+            const grip = seat.grips[palm.x < 0 ? 0 : 1];
+            const gap = palm.distanceTo(
+              new Vector3(
+                grip[0] - seat.cushion[0],
+                grip[1] - seat.cushion[1] + 0.36,
+                grip[2] - seat.cushion[2],
+              ),
+            );
+            assert(gap < 0.025, `${model} ${bank} ${side} ${gap}`);
+          }
+          layer.restore();
+        }
+      }
+    });
+
+  test(
     (explorer ? "Explorer" : "V2") +
       " boards cars and swings a leg over the saddle without a pose cut",
     async () => {

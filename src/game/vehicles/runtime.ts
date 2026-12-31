@@ -426,7 +426,20 @@ export const renderedVehicleMotion = new Map<
     gearbox?: RideGearbox | undefined;
   }
 >();
-export const vehicleAccess = new Map<string, (seat: number) => ApproachPoint | null>();
+/** Motorcycles can also be boarded from the far side with `side` -1. */
+export const vehicleAccess = new Map<
+  string,
+  (seat: number, side?: 1 | -1) => ApproachPoint | null
+>();
+const boardingSides = (model: RideVehicle["model"]) =>
+  bikeModel(model) ? ([1, -1] as const) : ([1] as const);
+function openAccess(v: RideVehicle, seat: number) {
+  for (const side of boardingSides(v.model)) {
+    const point = vehicleAccess.get(v.id)?.(seat, side);
+    if (point) return point;
+  }
+  return null;
+}
 export const vehicleWalkClear = new Map<string, ClearVehiclePath>();
 // Share the captured local pose with the wrist solver during the first step.
 export const boardingOrigin = { current: undefined as ApproachOrigin | undefined };
@@ -543,7 +556,7 @@ export function handleVehiclePose(raw: unknown) {
     Math.abs(pose.x) > 10000 ||
     Math.abs(pose.z) > 10000 ||
     pose.y < -4 ||
-    pose.y > (inBromo(pose.x, pose.z) || tourRegion(pose.x,pose.z) ? 1300 : 20) ||
+    pose.y > (inBromo(pose.x, pose.z) || tourRegion(pose.x, pose.z) ? 1300 : 20) ||
     Math.abs(pose.yaw) > Math.PI ||
     pose.speed < -REVERSE_SPEED ||
     pose.speed > rideSpeedLimit(v.model) ||
@@ -647,7 +660,7 @@ export async function leaveVehicle() {
     return;
   }
   const seat = v.occupants.find((s) => s.connectionId === connectionId)!;
-  const access = vehicleAccess.get(v.id)?.(seat.seat);
+  const access = openAccess(v, seat.seat);
   if (!access) {
     useGame.getState().setToast("Pintu terhalang. Geser kendaraan ke tempat yang lapang.");
     return;
@@ -665,7 +678,7 @@ export async function leaveVehicle() {
       s.status === "active" &&
       ((seat.seat === 0 && v.model !== "bromo-jeep") || s.seat === seat.seat),
   )) {
-    const point = vehicleAccess.get(v.id)?.(other.seat);
+    const point = openAccess(v, other.seat);
     if (!point) {
       useGame.getState().setToast("Pintu penumpang terhalang. Cari tempat yang lapang.");
       return;
@@ -687,6 +700,7 @@ let boarding: {
   id: string;
   action: BoardingAction;
   seat: number;
+  side: 1 | -1;
   path: ApproachPoint[];
   remaining: number;
 } | null = null;
@@ -753,16 +767,20 @@ export async function boardVehicle(vehicle: RideVehicle, action: BoardingAction,
     game.setToast(DOOR_TOO_FAR);
     return;
   }
-  const door = vehicleAccess.get(vehicle.id)?.(seat);
   const clear = vehicleWalkClear.get(vehicle.id);
-  const path =
-    door && clear
-      ? vehicleDoorPath(from, door, pose, VEHICLE_DEFINITIONS[vehicle.model].collision.half, clear)
-      : null;
-  if (!door || !path) {
+  const half = VEHICLE_DEFINITIONS[vehicle.model].collision.half;
+  const [way] = boardingSides(vehicle.model)
+    .flatMap((side) => {
+      const door = vehicleAccess.get(vehicle.id)?.(seat, side);
+      const path = door && clear ? vehicleDoorPath(from, door, pose, half, clear) : null;
+      return door && path ? [{ side, door, path }] : [];
+    })
+    .sort((a, b) => a.path.length - b.path.length);
+  if (!way) {
     game.setToast(DOOR_BLOCKED);
     return;
   }
+  const { side, door, path } = way;
   preloadRideAudio(vehicle.model);
   // Walk up to the handle or the side of the saddle before starting the timed gesture.
   const seats = VEHICLE_DEFINITIONS[vehicle.model].seats;
@@ -771,7 +789,7 @@ export async function boardVehicle(vehicle: RideVehicle, action: BoardingAction,
     await mobilityCommand(action, { vehicleId: vehicle.id, vehicleAccess: door, seat });
     return;
   }
-  boarding = { id: vehicle.id, action, seat, path, remaining: BOARDING_TIMEOUT };
+  boarding = { id: vehicle.id, action, seat, side, path, remaining: BOARDING_TIMEOUT };
   useVehicleBoarding.setState({ vehicleId: vehicle.id });
 }
 
@@ -788,7 +806,7 @@ export function vehicleBoardingWalkSpeed(
     cancelVehicleBoarding();
     return 0;
   }
-  const { id, action, seat, path } = boarding;
+  const { id, action, seat, side, path } = boarding;
   const vehicle = useMobility.getState().vehicles?.find((v) => v.id === id);
   const pose = vehicle && (renderedVehicles.get(id) ?? vehicle.pose);
   if (
@@ -804,7 +822,7 @@ export function vehicleBoardingWalkSpeed(
   }
 
   boarding.remaining -= delta;
-  const door = vehicleAccess.get(id)?.(seat);
+  const door = vehicleAccess.get(id)?.(seat, side);
   const clear = vehicleWalkClear.get(id);
   if (!door || !clear || boarding.remaining <= 0) {
     cancelVehicleBoarding();
@@ -907,7 +925,10 @@ export function riderSeat(id?: string) {
     return VEHICLE_DEFINITIONS.truck.seats[0];
   const v = vehicleFor(useMobility.getState().vehicles ?? [], id);
   const rider = v?.occupants.find((s) => s.connectionId === id);
-  return v && rider ? VEHICLE_DEFINITIONS[v.model].seats[rider.seat] : undefined;
+  const seat = v && rider ? VEHICLE_DEFINITIONS[v.model].seats[rider.seat] : undefined;
+  return seat && bikeModel(v!.model)
+    ? { ...seat, bank: renderedVehicleMotion.get(v!.id)?.roll ?? 0 }
+    : seat;
 }
 
 export function cancelVehicle() {

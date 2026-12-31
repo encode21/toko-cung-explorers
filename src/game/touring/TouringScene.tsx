@@ -4,7 +4,7 @@ import { fadeShadow, highland, lowSun } from "./atmosphere";
 import { morning } from "../time/atmosphere";
 import { sceneLighting, streetLevel } from "../time/lighting";
 import { PanoramaCapture } from "./PanoramaCapture";
-import { memo, Suspense, useEffect, useMemo } from "react";
+import { memo, Suspense, useEffect, useMemo, useRef } from "react";
 import { RigidBody, TrimeshCollider } from "@react-three/rapier";
 import * as T from "three";
 import { useGame } from "@/state/game-store";
@@ -18,6 +18,9 @@ import { grassGeometry } from "../world/natural-grass-geometry";
 import { conifer } from "../world/conifer";
 import { loadBromo } from "../bromo/model";
 import { shadeRoad } from "../bromo/sand-material";
+import { bumpGlsl } from "./surface";
+import { LAKE_Y, lakeMirror } from "./mirror";
+import { Lens } from "./Lens";
 import { fronds } from "../bromo/fronds";
 import { biome, nearest, paths, restAreas, segments, type Segment } from "./model";
 import { Terrain } from "./Terrain";
@@ -91,9 +94,26 @@ roadMaterial.onBeforeCompile = (shader) => {
   shader.fragmentShader =
     `uniform vec3 lightDir,sunTint; uniform float lowSun,highland,night,morning;
 ` +
-    shader.fragmentShader.replace(
-      "#include <opaque_fragment>",
-      `
+    shader.fragmentShader
+      .replace(
+        "void main() {",
+        `${bumpGlsl}
+float stones(vec2 p){ return texture2D(hollows,p*.31).r*.0035+texture2D(hollows,p.yx*.47).r*.0025; }
+void main() {`,
+      )
+      .replace(
+        "#include <normal_fragment_maps>",
+        `#include <normal_fragment_maps>
+      // Aggregate stands proud of the binder. Paint and standing water fill it in.
+      float relief=near*grey*(1.-.7*max(paint,white))*(1.-.75*film);
+      if(relief>0.) {
+        float at=stones(roadAt);
+        normal=bumped(normal,relief*(stones(roadAt+dFdx(roadAt))-at),relief*(stones(roadAt+dFdy(roadAt))-at));
+      }`,
+      )
+      .replace(
+        "#include <opaque_fragment>",
+        `
       vec3 eye=normalize(vViewPosition);
       vec3 ray=reflect(-eye,normal)*mat3(viewMatrix);
       float grazing=pow(1.-clamp(dot(eye,normal),0.,1.),3.);
@@ -109,7 +129,7 @@ roadMaterial.onBeforeCompile = (shader) => {
       outgoingLight+=morning*asphalt*reflection*grain*vec3(.21,.157,.099)*(.23+.77*sunlit);
       if(roadAt.x>9000.) outgoingLight*=vec3(.65,.85,.53)*(.9+fine*.62+broad*.55);
       #include <opaque_fragment>`,
-    );
+      );
 };
 
 const railPosts = new T.MeshStandardMaterial({ roughness: 0.72 });
@@ -268,6 +288,13 @@ const Lake = memo(function Lake() {
     new T.Shape(line.map(([x, z]) => new T.Vector2(x! + shoreX, -z! - shoreZ)));
   const lake = useMemo(() => outline(paths.shore), []);
   const land = useMemo(() => outline(paths.island), []);
+  const surface = useRef<T.Mesh>(null);
+  useEffect(() => {
+    lakeMirror.mesh = surface.current;
+    return () => {
+      lakeMirror.mesh = null;
+    };
+  }, []);
   const copses = useMemo(
     () =>
       paths.island
@@ -284,7 +311,7 @@ const Lake = memo(function Lake() {
   );
   return (
     <>
-      <mesh rotation-x={-Math.PI / 2} position-y={274.4}>
+      <mesh ref={surface} rotation-x={-Math.PI / 2} position-y={LAKE_Y}>
         <shapeGeometry args={[lake]} />
         <Water lake />
       </mesh>
@@ -333,6 +360,7 @@ function Corridor({ x, z }: { x: number; z: number }) {
           <RegionalScenery x={x} z={z} />
         </Suspense>
       )}
+      {!!chunks.length && <Lens />}
       {!!chunks.length && <TouringCars />}
       {!!chunks.length && <Haze x={x} z={z} />}
       {chunks.map((group) => (

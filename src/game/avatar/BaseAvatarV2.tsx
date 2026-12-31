@@ -58,6 +58,8 @@ import { attachMountainOutfit } from "@/game/mountain/outfit-meshes";
 import { attachRiderGear, useRiderGear, type RiderStyle } from "@/game/garasi/rider-gear";
 import type { MountainOutfitId } from "@/game/mountain/outfits";
 import { WaterSplash } from "./WaterSplash";
+import { createActionBlend } from "./action-blend";
+import { createTurnLean } from "./turn-lean";
 import { JumpPuffs } from "./JumpPuffs";
 import { KalderaBlade } from "../arena/KalderaBlade";
 
@@ -312,8 +314,11 @@ function Rig({
         }
       });
   }, [avatar, character, mountainOutfit, silhouette, rig, asset]);
+  const blend = useMemo(() => createActionBlend(), []);
+  const lean = useMemo(() => createTurnLean(), []);
   useEffect(() => {
     active.current = null;
+    blend.clear();
     for (const clip of rig.clips) rig.actions.set(clip.name, rig.mixer.clipAction(clip));
     return () => {
       rig.mixer.stopAllAction();
@@ -322,7 +327,7 @@ function Rig({
       rig.materials.forEach((m) => m.dispose());
       rig.skeleton?.dispose();
     };
-  }, [rig, asset]);
+  }, [rig, asset, blend]);
   const selfiePose = useMemo(() => createSelfiePose(rig.scene), [rig]);
   const ridePose = useMemo(() => createRidePose(rig.scene), [rig]);
   useFrame(({ camera }, raw) => {
@@ -367,26 +372,33 @@ function Rig({
     // Hit/Sit/Jump/etc. always switch immediately.
     if (next !== active.current && (!locoClip || age.current >= blendUntil.current)) {
       const previousName = active.current?.getClip().name;
-      // Keep the running stride phase across a jump; the mixer owns every joint.
+      // Keep the stride phase when changing pace or landing a jump; the mixer owns every joint.
+      const stride = /^(Carry)?(Walk|Run)$/;
+      // This rig's Run clip leads with the opposite foot from its Walk clip.
+      const swap =
+        stride.test(target) &&
+        stride.test(previousName ?? "") &&
+        target.endsWith("Run") !== previousName!.endsWith("Run")
+          ? 0.5
+          : 0;
       const strideTime =
-        active.current && isSwimAnimation(previousName) && isSwimAnimation(target)
-          ? (active.current.time / active.current.getClip().duration) * next.getClip().duration
+        active.current &&
+        previousName &&
+        ((isSwimAnimation(previousName) && isSwimAnimation(target)) ||
+          (stride.test(previousName) && stride.test(target)))
+          ? ((active.current.time / active.current.getClip().duration + swap) % 1) *
+            next.getClip().duration
           : locoClip && isJumpAnimation(previousName)
             ? next.time
             : 0;
-      next.reset().setEffectiveWeight(1).play();
-      next.time = strideTime;
-      if (
+      const once =
         isJumpAnimation(target) ||
         ["Hit", "GetUp", "Wave", "Drink", "SitDrink", "Eat", "SitEat", "Angry", "Laugh"].includes(
           mealClip(target),
-        )
-      ) {
-        next.setLoop(T.LoopOnce, 1);
-        next.clampWhenFinished = true;
-      } else next.setLoop(T.LoopRepeat, Infinity);
-      if (active.current)
-        next.crossFadeFrom(active.current, jumpBlendSeconds(target, previousName), false);
+        );
+      next.setLoop(once ? T.LoopOnce : T.LoopRepeat, once ? 1 : Infinity);
+      if (once) next.clampWhenFinished = true;
+      blend.to(next, jumpBlendSeconds(target, previousName), strideTime, once);
       active.current = next;
       if (locoClip) blendUntil.current = age.current + LOCO_BLEND_LOCK;
     }
@@ -422,8 +434,18 @@ function Rig({
     const distance = camera.position.distanceTo(world),
       near = distance < 12;
     // Medium/far tiers omit facial and accessory draw calls; far animation ticks at 15 Hz.
-    if (distance < 24 || Math.floor(age.current * 15) !== Math.floor((age.current - dt) * 15))
-      rig.mixer.update(distance < 24 ? dt : 1 / 15);
+    if (distance < 24 || Math.floor(age.current * 15) !== Math.floor((age.current - dt) * 15)) {
+      const step = distance < 24 ? dt : 1 / 15;
+      blend.update(step);
+      rig.mixer.update(step);
+    }
+    lean(
+      rig.scene,
+      root.current,
+      velocity,
+      dt,
+      !!groundToWorld && /^(Carry)?(Walk|Run)$/.test(target),
+    );
     updateDrinkCup(rig.cup, rig.scene, target, playing.time, false);
     const boarding = carBoardingPose(dancePlayerId);
     if (boarding) ridePose.apply(boarding.seat, boarding);

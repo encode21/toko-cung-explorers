@@ -142,10 +142,13 @@ const wave = (scene: Object3D) => {
   scene.getObjectByName("LeftLowerArm")?.rotation.set(0, 0, 0.35);
 };
 function Shot() {
-  useFrame(({ camera, gl }) => {
+  useFrame(({ camera, gl, scene }) => {
     camera.position.set(eye[0], eye[1] + level(eye), eye[2]);
     camera.lookAt(at[0], at[1] + level(at), at[2]);
-    Object.assign(window, { photoDraw: { triangles: gl.info.render.triangles } });
+    Object.assign(window, {
+      photoDraw: { triangles: gl.info.render.triangles },
+      three: { gl, scene, camera },
+    });
   });
   // Close to the lens, waving, like the original Toko Cung postcard.
   const x = eye[0] + distance * Math.sin(yaw) - side * Math.cos(yaw),
