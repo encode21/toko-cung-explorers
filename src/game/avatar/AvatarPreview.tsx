@@ -5,7 +5,6 @@ import { Canvas, useThree } from "@react-three/fiber";
 import { OrbitControls } from "@react-three/drei";
 import { modelForGender, useLocalAvatar } from "@/state/local-avatar";
 import { sharedAvatarModel } from "@/net/avatar-model";
-import { usesFittedHair, usesValeriyStarter } from "./aether-hair";
 import { BaseAvatarV2 } from "./BaseAvatarV2";
 import type { AvatarConfig } from "@/identity/avatar";
 import { isChatEmoteAnimation } from "@/game/social/chat-emotes";
@@ -15,33 +14,49 @@ function PreviewFraming({
   shared,
   wings,
   salon,
-  lift,
+  lift: hairLift,
+  headwear,
 }: {
   hair: boolean;
   shared: boolean;
   wings: boolean;
   salon: boolean;
   lift: number;
+  headwear: boolean;
 }) {
   const { camera, size } = useThree();
+  // The starting orbit shows 1.88 m. Raise the target when zooming out
+  // for a hat or wings so the shoes stay level with the dressing platform.
+  const width = (1.88 * size.width) / Math.max(size.height, 1);
+  const zoom = hair
+    ? shared
+      ? Math.min(3.95, width / 0.56)
+      : Math.min(1.48, width / 1.45)
+    : Math.min(
+        salon ? 0.91 : 1,
+        wings ? width / 3 : 1,
+        shared && wings ? 0.73 : shared && headwear ? 0.82 : 1,
+      );
+  const lift = shared && !hair ? 0.9 * (0.91 / Math.max(0.55, zoom) - 1) : hairLift;
   useLayoutEffect(() => {
-    // The starting orbit shows 1.88 m vertically. Leave room for the highest
-    // tufts and widest pigtails, preserving the player's chosen orbit angle.
-    const width = (1.88 * size.width) / size.height;
     camera.position.y += lift;
-    camera.zoom = hair
-      ? shared
-        ? Math.min(3.95, width / 0.56)
-        : Math.min(1.48, width / 1.45)
-      : Math.min(salon ? 0.91 : 1, wings ? width / 3 : 1);
+    camera.zoom = zoom;
     camera.updateProjectionMatrix();
     return () => {
       camera.position.y -= lift;
       camera.zoom = 1;
       camera.updateProjectionMatrix();
     };
-  }, [camera, size.width, size.height, hair, shared, wings, salon, lift]);
-  return null;
+  }, [camera, zoom, lift]);
+  return (
+    <OrbitControls
+      target={[0, 0.9 + lift, 0]}
+      enablePan={false}
+      minDistance={hair ? 3.06 : 2.5}
+      maxDistance={5}
+      maxPolarAngle={Math.PI * 0.55}
+    />
+  );
 }
 
 /** Uses the caller's single appearance draft; never owns or saves profile state. */
@@ -49,7 +64,7 @@ export default function AvatarPreview({
   avatar,
   character,
   animation,
-  hairPreview = false,
+  explorerDetail = false,
   bodyPreview = false,
   focusHair = false,
   wardrobePreview = false,
@@ -57,20 +72,16 @@ export default function AvatarPreview({
   avatar: AvatarConfig;
   character?: string | null | undefined;
   animation?: string | undefined;
-  hairPreview?: boolean;
+  explorerDetail?: boolean;
   bodyPreview?: boolean;
   focusHair?: boolean;
   wardrobePreview?: boolean;
 }) {
   const selection = useLocalAvatar();
   const model = wardrobePreview ? modelForGender(selection, avatar.explorer?.gender) : selection;
-  // Clothing and faces still use the Explorer rig. Share the live draft for
-  // compatible hair and body choices, and the saved choice on the profile.
+  // Only explicitly inspected legacy hairstyles and expressions need Explorer.
   const trial =
-    !character &&
-    (bodyPreview ||
-      (hairPreview &&
-        (usesFittedHair(model, avatar.hair) || usesValeriyStarter(model, avatar.hair))))
+    !character && (bodyPreview || (wardrobePreview && !explorerDetail))
       ? sharedAvatarModel(model)
       : undefined;
   const child = avatar.explorer?.age === "child";
@@ -85,6 +96,7 @@ export default function AvatarPreview({
   return (
     <div
       className="game-avatar-preview"
+      data-model={trial ?? "explorer"}
       style={{ height: "100%", minHeight: 100, touchAction: "none" }}
       aria-label="Live 3D avatar preview"
     >
@@ -92,6 +104,7 @@ export default function AvatarPreview({
         <PreviewFraming
           hair={focusHair}
           shared={!!trial}
+          headwear={!!avatar.explorer && avatar.explorer.headwear !== "none"}
           wings={WARDROBE.some((item) => item.wing && item.id === avatar.explorer?.back)}
           salon={salon}
           lift={lift}
@@ -107,13 +120,6 @@ export default function AvatarPreview({
           avatar={avatar}
           character={character}
           animation={isChatEmoteAnimation(animation) ? animation : "Idle"}
-        />
-        <OrbitControls
-          target={[0, 0.9 + lift, 0]}
-          enablePan={false}
-          minDistance={focusHair ? 3.06 : 2.5}
-          maxDistance={5}
-          maxPolarAngle={Math.PI * 0.55}
         />
       </Canvas>
     </div>

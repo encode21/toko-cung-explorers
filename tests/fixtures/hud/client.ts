@@ -164,12 +164,30 @@ export async function worldRequest(operation: string, data: any) {
     }));
   if (operation === "public-profile" && w.publicProfileTransport)
     return w.publicProfileTransport(data.id);
-  if (operation === "connection-profile")
-    return { ...w.profile.getState().profile, id: "bob", displayName: "Budi" };
+  if (operation === "connection-profile") {
+    const profile = { ...w.profile.getState().profile, id: "bob", displayName: "Budi" };
+    delete profile.wardrobePresets;
+    return profile;
+  }
   if (operation === "me")
     return { profile: w.profile.getState().profile, owned: w.profile.getState().owned };
   if (operation === "profile") {
-    const profile = { ...w.profile.getState().profile, ...data };
+    const { wardrobePreset, ...patch } = data;
+    const current = w.profile.getState().profile;
+    if ("wardrobePresets" in patch) throw Error("Slot preset ditentukan server.");
+    const profile = { ...current, ...patch, revision: (current.revision ?? 0) + 1 };
+    if (wardrobePreset !== undefined) {
+      if (![1, 2, 3].includes(wardrobePreset) || !patch.avatar?.explorer)
+        throw Error("Preset tidak valid.");
+      const { explorer, hair, expression } = patch.avatar;
+      profile.wardrobePresets = {
+        active: wardrobePreset,
+        slots: {
+          ...current.wardrobePresets.slots,
+          [wardrobePreset]: { explorer, hair, expression },
+        },
+      };
+    }
     sessionStorage.setItem("qa-profile", JSON.stringify(profile));
     return profile;
   }

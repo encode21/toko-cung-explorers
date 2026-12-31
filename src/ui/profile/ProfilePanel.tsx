@@ -205,7 +205,7 @@ export function ProfilePanel() {
   if (mode === "designer")
     return (
       <div className="profile-designer profile-appearance-page">
-        <CharacterDesigner onBack={() => setMode("profile")} />
+        <CharacterDesigner key={profile.id} onBack={() => setMode("profile")} />
       </div>
     );
   const role = roleById(profile.role);

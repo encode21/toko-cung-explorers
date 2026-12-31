@@ -455,40 +455,6 @@
   flex-direction: column;
   min-height: 100%;
 }
-.appearance-categories {
-  display: flex;
-  gap: 5px;
-  overflow-x: auto;
-  padding: 12px 14px 8px;
-  scrollbar-width: thin;
-  flex-shrink: 0;
-  border-bottom: solid 1px #e7dfc9;
-}
-.appearance-categories button {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 5px;
-  width: 66px;
-  flex-shrink: 0;
-  padding: 8px 4px;
-  border: 0;
-  border-radius: 16px;
-  color: #a18b69;
-  background: transparent;
-  font-size: 10px;
-  line-height: 1.1;
-  cursor: pointer;
-}
-.appearance-categories svg {
-  width: 26px;
-  height: 26px;
-}
-.appearance-categories button[aria-pressed="true"] {
-  color: #816940;
-  background: #e8dbb3;
-}
 .appearance-hair-filter {
   display: flex;
   align-items: center;
@@ -526,19 +492,22 @@
   font-size: 12px;
   font-weight: 900;
 }
-.appearance-wardrobe-options[data-hair-catalog="true"] {
+.appearance-wardrobe-options:has(.wardrobe-grid) {
   height: 100%;
   container-type: inline-size;
 }
 .appearance-studio .appearance-wardrobe-options .wardrobe-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(82px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(78px, 1fr));
   grid-auto-rows: min-content;
   max-height: none;
   align-items: start;
-  gap: 16px 12px;
-  padding: 10px 18px 20px;
-  overflow: visible;
+  gap: 13px 8px;
+  padding: 14px 12px 20px;
+  min-height: 0;
+  overflow: auto;
+  scrollbar-width: thin;
+  scrollbar-color: #d7c9aa transparent;
   flex: 1;
 }
 .appearance-studio [data-hair-catalog="true"] .wardrobe-grid {
@@ -576,16 +545,16 @@
   height: 72px;
   object-fit: contain;
   border-radius: 50%;
-  background: #e8e4cd;
-  padding: 3px;
+  background: #efe8d2;
+  padding: 5px;
 }
 .appearance-wardrobe-options .appearance-item[aria-pressed="true"] {
   background: transparent;
   color: #644b2e;
 }
 .appearance-wardrobe-options .appearance-item[aria-pressed="true"]:not([data-tier]) img {
-  background: #b5e27b;
-  outline: 3px solid #8fc94b;
+  background: #e4f1d5;
+  outline: 3px solid #65a648;
   outline-offset: 2px;
 }
 .appearance-wardrobe-options .appearance-item[data-tier] img,
@@ -959,18 +928,6 @@
   margin: 8px 8px 0 0;
 }
 @media (max-height: 540px) {
-  [data-hair-catalog="true"] .appearance-categories {
-    padding: 4px 10px;
-  }
-  [data-hair-catalog="true"] .appearance-categories button {
-    padding-block: 3px;
-    min-height: 44px;
-    gap: 2px;
-  }
-  [data-hair-catalog="true"] .appearance-categories svg {
-    width: 21px;
-    height: 21px;
-  }
   .appearance-side-navigation {
     left: -52px;
   }
@@ -1244,4 +1201,174 @@
 .explorer-look-chips > button[aria-pressed="true"] {
   background: #fff0ce;
   border-color: #b59a65;
+}
+
+/* Keep preset slots within thumb reach, separate from the camera and reset. */
+.wardrobe-presets {
+  position: absolute;
+  top: 50%;
+  left: clamp(8px, 1.5vw, 26px);
+  transform: translateY(-50%);
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  padding: 12px 8px 9px;
+  border: 1px solid #fff8e850;
+  border-radius: 31px;
+  background: #62463c88;
+  box-shadow: inset 0 1px #fff4d936, 0 4px 16px #70453318;
+  color: #fffaf0;
+  font-size: 12px;
+  font-weight: 800;
+}
+.wardrobe-presets button {
+  display: grid;
+  place-items: center;
+  position: relative;
+  width: 46px;
+  height: 46px;
+  border-radius: 50%;
+  border: 1px dashed #fff7e4b3;
+  background: #61403452;
+  color: inherit;
+  font-size: 18px;
+  font-weight: 850;
+  cursor: pointer;
+}
+.wardrobe-presets button[data-filled="true"] {
+  color: #704630;
+  background: #fff5dc;
+  border-style: solid;
+}
+.wardrobe-presets button[aria-pressed="true"] {
+  background: var(--game-button-blue, #087da8);
+  border: 2px solid #fff9e6;
+  box-shadow: 0 2px 0 #62483d77;
+  color: white;
+}
+.wardrobe-presets button:disabled {
+  opacity: 0.6;
+}
+.appearance-stage:has(.wardrobe-presets) > header {
+  padding: clamp(12px, 2.4vh, 26px) 132px 0 clamp(14px, 2vw, 32px);
+  text-wrap: balance;
+}
+.appearance-stage:has(.wardrobe-presets) > header:has(.appearance-hair-title),
+.appearance-stage:has(.wardrobe-presets):has(.appearance-tools button[aria-pressed]) > header {
+  padding-right: 176px;
+}
+.appearance-stage:has(.wardrobe-presets) header p,
+.appearance-stage:has(.wardrobe-presets) .appearance-rotate-hint {
+  text-shadow: 0 1px 3px #634331;
+  font-weight: 650;
+}
+.appearance-stage:has(.wardrobe-presets) .appearance-rotate-hint {
+  font-size: clamp(11px, 1.7vh, 15px);
+}
+.wardrobe-presets + .appearance-tools {
+  left: auto;
+  top: clamp(8px, 2.4vh, 26px);
+  right: clamp(8px, 1.5vw, 26px);
+  transform: none;
+  display: flex;
+  gap: 6px;
+}
+.wardrobe-presets + .appearance-tools button {
+  background: #63483cb0;
+  color: #fff8e8;
+  border: 1px solid #fff8e855;
+}
+.wardrobe-presets + .appearance-tools button[aria-pressed="true"] {
+  background: var(--game-button-blue);
+}
+.wardrobe-presets + .appearance-tools svg {
+  width: 21px;
+  height: 21px;
+}
+.wardrobe-save-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.wardrobe-save-actions button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 44px;
+  border-radius: 24px;
+  font-size: 14px;
+  font-weight: 800;
+  cursor: pointer;
+}
+.wardrobe-save-actions .appearance-stage-save {
+  background: var(--game-button-blue);
+}
+.wardrobe-save-actions .wardrobe-remove {
+  border: 1px solid #fff8de;
+  color: #6d4934;
+  padding: 7px 20px;
+  background: #fff4df;
+  box-shadow: 0 3px #7753437a;
+}
+.wardrobe-mark {
+  position: absolute;
+  right: 0;
+  top: 0;
+  display: grid;
+  place-items: center;
+  width: 21px;
+  height: 21px;
+  border: 2px solid #fff9e4;
+  border-radius: 50%;
+  background: #428141;
+  color: white;
+}
+.wardrobe-mark svg {
+  width: 14px;
+  height: 14px;
+  stroke-width: 3.2;
+}
+@media (max-height: 540px) {
+  .wardrobe-presets {
+    gap: 4px;
+    padding: 8px 5px 5px;
+    font-size: 11px;
+  }
+  .wardrobe-presets button {
+    width: 44px;
+    height: 44px;
+  }
+  .appearance-stage:has(.wardrobe-presets) > header {
+    padding-right: 112px;
+  }
+  .appearance-stage:has(.wardrobe-presets):has(.appearance-tools button[aria-pressed]) > header {
+    padding-right: 156px;
+  }
+  .appearance-stage:has(.wardrobe-presets) .appearance-model {
+    margin-inline: 56px;
+  }
+  .wardrobe-presets + .appearance-tools {
+    gap: 3px;
+  }
+}
+.appearance-wardrobe-options .appearance-item[data-worn="true"] .appearance-item-status {
+  color: #416d38;
+  font-weight: 750;
+}
+.appearance-item[data-tier] .wardrobe-mark {
+  left: 0;
+  right: auto;
+}
+.appearance-stage:has(.wardrobe-presets) > header h3 {
+  font-size: clamp(18px, 3.4vh, 32px);
+  line-height: 1.15;
+  margin: 0;
+}
+.appearance-stage:has(.wardrobe-presets) > header p {
+  font-size: clamp(12px, 2.05vh, 16px);
+  margin: 4px 0 0;
+}
+.appearance-stage:has(.wardrobe-presets) > header .appearance-hair-title {
+  font-size: inherit;
 }

@@ -2,6 +2,19 @@
 
 ## 31 Desember 2026
 
+### Toko dan preset penampilan
+
+- Game-New: Simpan hingga tiga preset penampilan di akunmu dan buka lagi di perangkat lain.
+- Game-Fix: Pilih item yang kamu miliki lalu tekan Simpan langsung di Toko atau Lemari.
+- Game-Fix: Pakaian dan aksesori kini tampil pada Aether dan Oguri Cap saat kamu berganti busana.
+- Game-Fix: Ikon kategori dan gambar barang kini lebih mudah dibedakan.
+
+Pilih angka **1, 2, atau 3** di kiri karakter. Slot kosong menyalin tampilan yang sedang kamu susun dari barang milikmu. Tekan **Simpan** untuk memakai tampilan itu dan memperbarui slot yang dipilih. Masuk dengan akun yang sama di perangkat lain untuk membuka ketiga preset. Jika muncul pesan bahwa preset hanya tersimpan di perangkat ini, buka lagi setelah sinkronisasi akun tersedia. Pilih preset lama dan tekan **Simpan** untuk menyalinnya ke slot akun yang masih kosong. Menutup halaman membatalkan perubahan yang belum disimpan. Barang yang sudah dibeli tetap ada di Lemari.
+
+Cari topi, bando, dan hiasan rambut di **Topi & hiasan**. Kacamata, headphone, anting, dan aksesori leher masuk **Aksesori**. Ketuk barang berbayar untuk melihatnya. Saldo baru berkurang setelah kamu mengonfirmasi pembelian.
+
+Di perangkat baru, pilihan Pria menggunakan Aether dan Perempuan menggunakan Oguri Cap. Kamu masih bisa memilih **Explorer** di Pengaturan untuk memakai model lama beserta gaya rambut dan ekspresinya.
+
 ### Misi santai dan stempel touring
 
 - Game-New: Mancing, panen kebun, Time Trial, dan jalan-jalan dengan pet kini bisa muncul sebagai misi harian.

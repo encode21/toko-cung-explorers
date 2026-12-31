@@ -1,8 +1,10 @@
+import { syncDefaultAvatar } from "../state/local-avatar";
 import { worldRequest } from "@/services/world/client";
 import type { WorldSession } from "@/services/world/contracts";
 import { useNet } from "@/net/net-store";
 import { create } from "zustand";
 import { normalizeAvatar, type AvatarConfig } from "@/identity/avatar";
+import type { PresetSlot, Presets } from "./wardrobe-presets";
 import type { RoleId } from "@/identity/roles";
 
 export type WorldStatus = "online" | "exploring" | "shopping" | "idle";
@@ -15,6 +17,8 @@ export interface PlayerProfile {
   bio: string;
   photo?: string | null;
   avatar: AvatarConfig;
+  /** Only included in the signed-in player’s profile. */
+  wardrobePresets?: Presets;
   equippedCharacter: string | null;
   joinedAt: string;
   updatedAt: string;
@@ -43,7 +47,7 @@ interface ProfileState {
         PlayerProfile,
         "displayName" | "username" | "role" | "bio" | "photo" | "avatar" | "equippedCharacter"
       >
-    >,
+    > & { wardrobePreset?: PresetSlot },
   ) => Promise<string | null>;
 }
 
@@ -155,3 +159,7 @@ export const useProfile = create<ProfileState>((set, get) => ({
     return result;
   },
 }));
+
+useProfile.subscribe((state, previous) => {
+  if (state.profile !== previous.profile) syncDefaultAvatar(state.profile?.avatar.explorer?.gender);
+});

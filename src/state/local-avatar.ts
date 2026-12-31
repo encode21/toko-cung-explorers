@@ -3,7 +3,7 @@ import type { ExplorerAppearance } from "../identity/explorer.ts";
 import { sharedAvatarModel } from "../net/avatar-model.ts";
 
 const options = [
-  [null, "Bawaan"],
+  [null, "Explorer"],
   ["aether", "Aether"],
   ["oguri", "Oguri Cap"],
   ["valeriy", "Valeriy"],
@@ -28,6 +28,8 @@ function isLocalAvatar(id: string | null): id is LocalAvatar {
 
 const key = "toko-cung-local-avatar";
 
+let followProfile = false;
+
 function initialAvatar(): LocalAvatar | null {
   // Deep links preview one rig. Only a choice in Settings changes the saved preference.
   const query = new URLSearchParams(window.location.search);
@@ -38,22 +40,30 @@ function initialAvatar(): LocalAvatar | null {
   try {
     const saved = window.localStorage.getItem(key);
     if (isLocalAvatar(saved)) return saved;
+    if (saved === "bawaan") return null;
   } catch {
     // Storage may be disabled. Live switching still works.
   }
-  return null;
+  followProfile = true;
+  return "aether";
 }
 
 export const useLocalAvatar = create<LocalAvatar | null>(() =>
   typeof window === "undefined" ? null : initialAvatar(),
 );
 
+// A fresh device follows the saved profile. An explicit device choice or
+// preview URL has priority, including an explicit switch back to Explorer.
+export function syncDefaultAvatar(gender?: ExplorerAppearance["gender"]) {
+  if (followProfile) useLocalAvatar.setState(gender === "female" ? "oguri" : "aether", true);
+}
+
 export function selectLocalAvatar(value: LocalAvatar | null) {
   if (typeof window === "undefined" || (value !== null && !isLocalAvatar(value))) return;
+  followProfile = false;
   useLocalAvatar.setState(value, true);
   try {
-    if (value) window.localStorage.setItem(key, value);
-    else window.localStorage.removeItem(key);
+    window.localStorage.setItem(key, value ?? "bawaan");
   } catch {
     // This tab keeps the choice in memory.
   }

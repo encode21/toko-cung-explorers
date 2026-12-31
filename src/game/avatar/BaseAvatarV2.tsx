@@ -149,7 +149,7 @@ export function BaseAvatarV2(props: AvatarV2Props) {
           <Suspense fallback={<LoadingAsset />}>
             {props.playerAvatar && props.localTrial ? (
               <AssetBoundary key={trialKey} fallback={regular}>
-                <Suspense fallback={regular}>
+                <Suspense fallback={props.wardrobePreview ? <LoadingAsset /> : regular}>
                   <LocalAvatarTrial {...props} localTrial={props.localTrial} />
                 </Suspense>
               </AssetBoundary>

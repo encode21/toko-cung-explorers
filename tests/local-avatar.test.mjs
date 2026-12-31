@@ -8,7 +8,7 @@ import {
   usesValeriyStarter,
 } from "../src/game/avatar/aether-hair.ts";
 
-test("the shared game offers Aether and Oguri, keeps the choice on this device and restores Bawaan", async () => {
+test("the shared game offers Aether and Oguri, keeps the choice on this device and restores Explorer", async () => {
   const key = "toko-cung-local-avatar";
   const saved = new Map([[key, "oguri"]]);
   const location = new URL("https://example.invalid/world?karakter=valeriy&oguri=1&world=1");
@@ -27,7 +27,7 @@ test("the shared game offers Aether and Oguri, keeps the choice on this device a
     const { localAvatarOptions, useLocalAvatar, selectLocalAvatar, modelForGender } =
       await import("../src/state/local-avatar.ts");
     assert.deepEqual(localAvatarOptions, [
-      [null, "Bawaan"],
+      [null, "Explorer"],
       ["aether", "Aether"],
       ["oguri", "Oguri Cap"],
     ]);
@@ -45,7 +45,7 @@ test("the shared game offers Aether and Oguri, keeps the choice on this device a
     assert.equal(saved.get(key), "oguri");
     selectLocalAvatar(null);
     assert.equal(useLocalAvatar.getState(), null);
-    assert.equal(saved.has(key), false);
+    assert.equal(saved.get(key), "bawaan");
   } finally {
     delete globalThis.window;
   }
@@ -159,5 +159,32 @@ test("all Aether variants keep embedded textures, all actions and ride sockets",
         name + " " + clip.name,
       );
     }
+  }
+});
+
+test("a new device follows the profile until the player chooses a model explicitly", async () => {
+  const saved = new Map();
+  globalThis.window = {
+    location: new URL("https://example.invalid/world"),
+    localStorage: {
+      getItem: (key) => saved.get(key) ?? null,
+      setItem: (key, value) => saved.set(key, value),
+    },
+  };
+  try {
+    const { useLocalAvatar, syncDefaultAvatar, selectLocalAvatar } =
+      await import("../src/state/local-avatar.ts?default-device");
+    assert.equal(useLocalAvatar.getState(), "aether");
+    syncDefaultAvatar("female");
+    assert.equal(useLocalAvatar.getState(), "oguri");
+    assert.equal(saved.size, 0);
+    selectLocalAvatar(null);
+    syncDefaultAvatar("male");
+    assert.equal(useLocalAvatar.getState(), null);
+    const reloaded = await import("../src/state/local-avatar.ts?restore-explorer");
+    reloaded.syncDefaultAvatar("female");
+    assert.equal(reloaded.useLocalAvatar.getState(), null);
+  } finally {
+    delete globalThis.window;
   }
 });

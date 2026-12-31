@@ -186,6 +186,7 @@ useProfile.setState({
     bio: "Penjelajah dunia",
     role: "pengunjung",
     avatar: avatarFromSeed("test"),
+    wardrobePresets: { active: 1, slots: {} },
     equippedCharacter: null,
     joinedAt: "2026-01-01",
     updatedAt: "2026-01-01",

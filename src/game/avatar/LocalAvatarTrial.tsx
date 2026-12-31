@@ -1,7 +1,8 @@
 /** @jsxImportSource @/game/jsx */
 import { useGLTF } from "@react-three/drei";
 import { useFrame } from "@react-three/fiber";
-import { useLayoutEffect, useMemo, useRef } from "react";
+import { useRenderBudget } from "../engine/AdaptiveQuality";
+import { Suspense, useLayoutEffect, useMemo, useRef } from "react";
 import * as T from "three";
 import { clone } from "three/addons/utils/SkeletonUtils.js";
 import type { LocalAvatar } from "@/state/local-avatar";
@@ -26,6 +27,12 @@ import { usePetRide } from "../pets/ride";
 import { sitOnHorse } from "./saddle-pose";
 import { SoftShadow } from "./SoftShadow";
 import { isSwimAnimation } from "./swim-clips";
+
+import { sharedLook, hasTrialOutfit } from "../../identity/shared-look";
+import type { ExplorerAppearance } from "../../identity/explorer";
+import { EXPLORER_URL } from "./explorer-rig";
+import { createTrialOutfit } from "./trial-outfit";
+import { createTrialAccessories } from "./trial-accessories";
 
 const stride = /^(Carry)?(Walk|Run)$/;
 const single = new Set([
@@ -284,6 +291,50 @@ function createTrial(
   return { scene, update, dispose };
 }
 
+// Load the existing wardrobe only on characters wearing a custom item.
+function TrialWardrobe({
+  scene,
+  bindScene,
+  id,
+  look,
+  avatar,
+  speed,
+  previewTrail,
+  remoteGroup,
+}: AvatarV2Props & {
+  scene: T.Object3D;
+  bindScene: T.Object3D;
+  id: "aether" | "oguri";
+  look: ExplorerAppearance;
+}) {
+  const { scene: source } = useGLTF(EXPLORER_URL);
+  const accessories = useRef<ReturnType<typeof createTrialAccessories> | null>(null);
+  useLayoutEffect(
+    () => createTrialOutfit(scene, id, source, look, bindScene),
+    [scene, id, source, look, bindScene],
+  );
+  const hair = avatar?.hair;
+  useLayoutEffect(() => {
+    const equipped = createTrialAccessories(scene, id, source, look, hair);
+    accessories.current = equipped;
+    return () => {
+      accessories.current = null;
+      equipped();
+    };
+  }, [scene, id, source, look, hair]);
+  useFrame((_, dt) => {
+    if (remoteGroup && !remoteGroup.current?.visible) return;
+    const velocity = typeof speed === "object" ? speed.current : (speed ?? 0);
+    accessories.current?.update(
+      Math.min(dt, 0.1),
+      useRenderBudget.getState().tier,
+      velocity > 0.35,
+      previewTrail,
+    );
+  });
+  return null;
+}
+
 // Aether and Oguri load on demand. Valeriy remains development-only.
 export default function LocalAvatarTrial(props: AvatarV2Props & { localTrial: LocalAvatar }) {
   const id = props.localTrial;
@@ -299,6 +350,18 @@ export default function LocalAvatarTrial(props: AvatarV2Props & { localTrial: Lo
     placement = useRef<T.Group>(null),
     shadow = useRef<T.Mesh>(null);
   useLayoutEffect(() => trial.dispose, [trial]);
+  const look = useMemo(() => sharedLook(props.avatar?.explorer), [props.avatar?.explorer]);
+  const customized =
+    hasTrialOutfit(look) ||
+    [
+      look.headwear,
+      look.hairDecoration,
+      look.eyewear,
+      look.audio,
+      look.neck,
+      look.back,
+      look.aura,
+    ].some((item) => item !== "none");
   const shade = props.avatar?.explorer?.colors.hair ?? props.avatar?.hairColor;
   useLayoutEffect(() => {
     if (usesFittedHair(id, props.avatar?.hair))
@@ -317,6 +380,17 @@ export default function LocalAvatarTrial(props: AvatarV2Props & { localTrial: Lo
           scale={trialScale(id, props.avatar?.explorer)}
           dispose={null}
         />
+        {id !== "valeriy" && customized && (
+          <Suspense fallback={null}>
+            <TrialWardrobe
+              {...props}
+              scene={trial.scene}
+              id={id}
+              bindScene={asset.scene}
+              look={look}
+            />
+          </Suspense>
+        )}
         {props.groundToWorld && <SoftShadow ref={shadow} />}
       </group>
     </group>

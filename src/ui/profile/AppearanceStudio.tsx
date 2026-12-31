@@ -13,6 +13,7 @@ export function AppearanceStudio({
   children,
   footer,
   stageAction,
+  presets,
   stageTool,
   stageHint,
   onBack,
@@ -30,6 +31,7 @@ export function AppearanceStudio({
   footer?: ReactNode;
   /** Primary action beneath the preview, e.g. Simpan on Sesuaikan. */
   stageAction?: ReactNode;
+  presets?: ReactNode;
   stageTool?: ReactNode;
   stageHint?: string | undefined;
   onBack: () => void;
@@ -51,6 +53,7 @@ export function AppearanceStudio({
         <div className="appearance-model" key={camera}>
           {preview}
         </div>
+        {presets}
         <div className="appearance-tools">
           {stageTool}
           <button
@@ -73,7 +76,7 @@ export function AppearanceStudio({
           </button>
         </div>
         <div className="appearance-stage-bottom">
-          <p className="appearance-rotate-hint" id="appearance-stage-hint">
+          <p className="appearance-rotate-hint" role="status" id="appearance-stage-hint">
             {stageHint ?? "Geser karakter untuk memutar"}
           </p>
           {stageAction}
