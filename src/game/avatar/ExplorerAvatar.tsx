@@ -30,6 +30,7 @@ import { KalderaBlade } from "../arena/KalderaBlade";
 import { avatarGroundOffset } from "./grounding";
 import { clubNow, danceFor } from "../club/store";
 import { createActionBlend } from "./action-blend";
+import { createTurnLean } from "./turn-lean";
 import { isJumpAnimation, jumpBlendSeconds, jumpWithCarryPose } from "./jump-clips";
 import { SoftShadow } from "./SoftShadow";
 
@@ -121,6 +122,7 @@ export function ExplorerAvatar({
     ],
   );
   const blend = useMemo(() => createActionBlend(), []);
+  const lean = useMemo(() => createTurnLean(), []);
   useEffect(() => {
     active.current = null;
     blend.clear();
@@ -208,6 +210,13 @@ export function ExplorerAvatar({
     if (freeze) next.time = 0.2 - dt;
     blend.update(dt);
     rig.mixer.update(dt);
+    lean(
+      rig.scene,
+      root.current,
+      velocity.current,
+      dt,
+      !!groundToWorld && /^(Carry)?(Walk|Run)$/.test(name),
+    );
     rig.updateProportions(name);
     updateDrinkCup(rig.cup, rig.scene, name, next.time, true);
     const boarding = carBoardingPose(dancePlayerId);

@@ -21,6 +21,7 @@ Pijar lampu dan warna baru tampil pada kualitas grafis Sedang dan Tinggi. Pantul
 ### Gerakan karakter
 
 - Game-Fix: Langkah karakter kini lebih halus saat berhenti sebentar, jalan lagi, atau berganti dari jalan ke lari.
+- Game-New: Badan karakter kini miring ke arah belokan saat jalan atau lari.
 
 Kaki melanjutkan langkah dari posisi terakhirnya ketika kamu melepas analog sebentar lalu bergerak lagi. Perubahan ini berlaku untuk karakter bawaan, Aether, dan warga kota.
 

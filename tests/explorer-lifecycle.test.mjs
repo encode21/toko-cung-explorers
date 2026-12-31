@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createActionBlend } from "../src/game/avatar/action-blend.ts";
+import { createTurnLean } from "../src/game/avatar/turn-lean.ts";
 import { readFile } from "node:fs/promises";
 import ts from "typescript";
 import * as T from "three";
@@ -96,6 +97,7 @@ function harness(remoteGroup, props = {}) {
     "./grounding": { avatarSurfaceY: () => 0 },
     "../club/store": { clubNow: () => 0, danceFor: () => null },
     "./action-blend": { createActionBlend },
+    "./turn-lean": { createTurnLean },
     "./jump-clips": { isJumpAnimation, jumpBlendSeconds, jumpWithCarryPose },
   };
   const exports = {};
@@ -105,9 +107,10 @@ function harness(remoteGroup, props = {}) {
     return modules[name];
   }, exports);
   const camera = new T.PerspectiveCamera();
-  exports.ExplorerAvatar({ animation, speed, remoteGroup, ...props });
+  const view = exports.ExplorerAvatar({ animation, speed, remoteGroup, ...props });
   return {
     rig,
+    root: view.props.ref,
     animation,
     speed,
     mount: () => {
@@ -262,4 +265,33 @@ test("walking again before the stop has faded out does not snap the legs", (t) =
     play(4.2, 60);
     assert(T.MathUtils.radToDeg(largest) < 9, `${stopFrames} frames: ${largest}`);
   }
+});
+
+test("running through a turn leans the body inward and straightens afterwards", (t) => {
+  const degrees = (groundToWorld, direction) => {
+    const h = harness(undefined, { groundToWorld });
+    h.mount();
+    t.after(() => h.cleanup());
+    const root = (h.root.current = new T.Group());
+    h.speed.current = 7.4;
+    // Start near the angle seam: crossing it must not flip the lean.
+    root.rotation.y = direction * 3;
+    for (let i = 0; i < 60; i++) h.tick();
+    let least = Infinity,
+      most = -Infinity;
+    for (let i = 0; i < 60; i++) {
+      root.rotation.y += (direction * 1.5) / 60;
+      h.tick();
+      least = Math.min(least, h.rig.scene.rotation.z);
+      most = Math.max(most, h.rig.scene.rotation.z);
+    }
+    for (let i = 0; i < 90; i++) h.tick();
+    assert(Math.abs(h.rig.scene.rotation.z) < 0.002, "upright on a straight path");
+    return [least, most].map(T.MathUtils.radToDeg);
+  };
+  const [left, wrongWay] = degrees(true, 1);
+  assert(left < -5 && left > -9 && wrongWay <= 0, `${left} ${wrongWay}`);
+  const [, right] = degrees(true, -1);
+  assert(Math.abs(right + left) < 0.01);
+  assert.deepEqual(degrees(false, 1).map(Math.abs), [0, 0], "the arena keeps its own stance");
 });

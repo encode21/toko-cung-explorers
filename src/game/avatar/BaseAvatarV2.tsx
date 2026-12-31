@@ -58,6 +58,7 @@ import { attachRiderGear, useRiderGear, type RiderStyle } from "@/game/garasi/ri
 import type { MountainOutfitId } from "@/game/mountain/outfits";
 import { WaterSplash } from "./WaterSplash";
 import { createActionBlend } from "./action-blend";
+import { createTurnLean } from "./turn-lean";
 import { JumpPuffs } from "./JumpPuffs";
 import { KalderaBlade } from "../arena/KalderaBlade";
 
@@ -311,6 +312,7 @@ function Rig({
       });
   }, [avatar, character, mountainOutfit, silhouette, rig, asset]);
   const blend = useMemo(() => createActionBlend(), []);
+  const lean = useMemo(() => createTurnLean(), []);
   useEffect(() => {
     active.current = null;
     blend.clear();
@@ -434,6 +436,13 @@ function Rig({
       blend.update(step);
       rig.mixer.update(step);
     }
+    lean(
+      rig.scene,
+      root.current,
+      velocity,
+      dt,
+      !!groundToWorld && /^(Carry)?(Walk|Run)$/.test(target),
+    );
     updateDrinkCup(rig.cup, rig.scene, target, playing.time, false);
     const boarding = carBoardingPose(dancePlayerId);
     if (boarding) ridePose.apply(boarding.seat, boarding);

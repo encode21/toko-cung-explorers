@@ -12,6 +12,7 @@ import { createDrinkCup, updateDrinkCup } from "./drink-cup";
 import { isFlightAnimation } from "./flight-clips";
 import { avatarGroundOffset } from "./grounding";
 import { createActionBlend } from "./action-blend";
+import { createTurnLean } from "./turn-lean";
 import { isHandFreeJump, isJumpAnimation, jumpBlendSeconds } from "./jump-clips";
 import { mealClip } from "./meal";
 import { isRideAnimation } from "./ride-clips";
@@ -138,6 +139,7 @@ function createTrial(
   const ride = !arena && id === "aether" ? createAetherRide(scene) : null;
   const saddle = arena ? null : createLocalSaddle(scene, id);
   const blend = createActionBlend();
+  const lean = createTurnLean();
   let active: T.AnimationAction | undefined;
   let lastPhase: string | undefined;
   let velocity = 0,
@@ -214,6 +216,7 @@ function createTrial(
     ride?.restore();
     blend.update(dt);
     mixer.update(dt);
+    lean(scene, root, velocity, dt, !!props.groundToWorld && stride.test(phase));
     if (combat && props.sportPose) {
       combat.apply(
         props.sportPose,
