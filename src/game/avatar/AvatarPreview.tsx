@@ -3,17 +3,21 @@ import { useLayoutEffect } from "react";
 import { WARDROBE } from "@/identity/wardrobe";
 import { Canvas, useThree } from "@react-three/fiber";
 import { OrbitControls } from "@react-three/drei";
+import { useLocalAvatar } from "@/state/local-avatar";
+import { previewAetherHair } from "./aether-hair";
 import { BaseAvatarV2 } from "./BaseAvatarV2";
 import type { AvatarConfig } from "@/identity/avatar";
 import { isChatEmoteAnimation } from "@/game/social/chat-emotes";
 
 function PreviewFraming({
   hair,
+  aether,
   wings,
   salon,
   lift,
 }: {
   hair: boolean;
+  aether: boolean;
   wings: boolean;
   salon: boolean;
   lift: number;
@@ -25,7 +29,9 @@ function PreviewFraming({
     const width = (1.88 * size.width) / size.height;
     camera.position.y += lift;
     camera.zoom = hair
-      ? Math.min(1.48, width / 1.45)
+      ? aether
+        ? Math.min(3.95, width / 0.56)
+        : Math.min(1.48, width / 1.45)
       : Math.min(salon ? 0.91 : 1, wings ? width / 3 : 1);
     camera.updateProjectionMatrix();
     return () => {
@@ -33,7 +39,7 @@ function PreviewFraming({
       camera.zoom = 1;
       camera.updateProjectionMatrix();
     };
-  }, [camera, size.width, size.height, hair, wings, salon, lift]);
+  }, [camera, size.width, size.height, hair, aether, wings, salon, lift]);
   return null;
 }
 
@@ -42,16 +48,22 @@ export default function AvatarPreview({
   avatar,
   character,
   animation,
+  hairPreview = false,
   focusHair = false,
   wardrobePreview = false,
 }: {
   avatar: AvatarConfig;
   character?: string | null | undefined;
   animation?: string | undefined;
+  hairPreview?: boolean;
   focusHair?: boolean;
   wardrobePreview?: boolean;
 }) {
-  const lift = focusHair ? (avatar.explorer?.age === "child" ? 0.21 : 0.39) : 0;
+  const model = useLocalAvatar();
+  // Only a compatible salon preview uses the character rig. Other wardrobe
+  // sections must still show the Explorer body, clothes and accessories.
+  const aether = hairPreview && !character && previewAetherHair(model, avatar.hair);
+  const lift = focusHair ? (aether ? 0.74 : avatar.explorer?.age === "child" ? 0.21 : 0.39) : 0;
   const salon = avatar.hair.startsWith("salon-");
   return (
     <div
@@ -62,6 +74,7 @@ export default function AvatarPreview({
       <Canvas dpr={[1, 1.25]} camera={{ position: [1.0, 1.1, 2.9], fov: 34 }}>
         <PreviewFraming
           hair={focusHair}
+          aether={aether}
           wings={WARDROBE.some((item) => item.wing && item.id === avatar.explorer?.back)}
           salon={salon}
           lift={lift}
@@ -71,6 +84,7 @@ export default function AvatarPreview({
         <directionalLight position={[-3, 2, -2]} intensity={0.6} />
         <BaseAvatarV2
           playerAvatar
+          localTrial={aether ? "aether" : undefined}
           previewTrail
           wardrobePreview={wardrobePreview}
           avatar={avatar}

@@ -222,6 +222,7 @@ import { companionPose } from "@/game/club/performers";
 import { clubSeatById } from "@/game/club/venue-layout";
 import { connectionId } from "@/net/channel-store";
 import { HeldCarton } from "@/game/avatar/HeldCarton";
+import { previewAetherHair } from "@/game/avatar/aether-hair";
 import { BaseAvatarV2 } from "@/game/avatar/BaseAvatarV2";
 import type { AvatarAnimation } from "@/game/avatar/avatar-source";
 import { INTERACTABLES } from "@/game/interactions/interactables";
@@ -527,7 +528,8 @@ export function Player() {
   const fitting = useHud((s) => s.mallFitting);
   const appearanceDraft = useProfile((s) => s.appearanceDraft);
   const selection = useLocalAvatar();
-  const localTrial = fitting || appearanceDraft ? null : selection;
+  const previewNative = appearanceDraft && !previewAetherHair(selection, appearanceDraft.hair);
+  const localTrial = fitting || previewNative ? null : selection;
   const outfit = useMountain((s) => s.outfit);
   const watchingConcert = useGame((s) => s.sittingBenchId?.startsWith("concert-seat-") ?? false);
   const mountainRegion = useGame((s) => isMountainPosition(s.playerPos[0], s.playerPos[2]));

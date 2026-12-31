@@ -45,6 +45,39 @@ test("paid styles survive normalization and stay separate from starter choices a
   }
 });
 
+test("Illuga keeps the silver fringe, chestnut nape and its own atlas across rig changes", (t) => {
+  const rig = createExplorerRig(source.scene, source.animations);
+  t.after(() => rig.dispose());
+  const hair = "salon-illuga";
+  const style = SALON_STYLES.find((item) => item.id === hair);
+  assert.equal(style.tier, "epic");
+  assert.equal(style.price, 320000);
+  const config = { ...look, colors: { ...look.colors, hair: style.colors.hair } };
+  for (const tier of ["HIGH", "MEDIUM", "LOW"]) {
+    rig.apply(config, false, { hair });
+    rig.updateHair(1 / 60, 0, tier);
+    const mesh = rig.scene.getObjectByName("HairLocks_" + hair);
+    const { position: p, color: c, uv } = mesh.geometry.attributes;
+    assert.equal(mesh.material.color.getHexString(), style.colors.hair.slice(1));
+    assert.equal(mesh.material.map?.name, tier === "LOW" ? undefined : "Salon · Illuga");
+    assert(uv.array.every((v) => v >= 0 && v <= 1));
+    // Vertex samples provide the same two-tone fallback before the texture loads.
+    const vertices = Array.from({ length: p.count }, (_, i) => i);
+    assert(
+      vertices.some((i) => p.getZ(i) > 0.3 && p.getY(i) < 0.19 && c.getZ(i) > 0.15),
+      tier,
+    );
+    assert(
+      vertices.some((i) => p.getZ(i) < -0.05 && p.getY(i) < -0.24 && c.getX(i) > 1.6 * c.getZ(i)),
+      tier,
+    );
+    rig.apply(look, false, { hair: "salon-ivy" });
+    rig.updateHair(1 / 60, 0, tier);
+    const next = rig.scene.getObjectByName("HairLocks_salon-ivy");
+    assert.notEqual(next.material.map?.name, "Salon · Illuga");
+  }
+});
+
 test("each salon cut covers the scalp, follows Head and tucks beneath a hat at both ages", () => {
   const rig = createExplorerRig(source.scene, source.animations);
   const head = rig.scene.getObjectByName("Head");
@@ -162,6 +195,7 @@ test("starter and salon styles cover the lower scalp while Oasis keeps two separ
     "waves",
   ];
   const salon = [
+    "illuga",
     "forest",
     "oasis",
     "plum",

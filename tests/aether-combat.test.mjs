@@ -3,16 +3,15 @@ import { readFile } from "node:fs/promises";
 import test from "node:test";
 import { AnimationMixer, Group, MeshBasicMaterial, Vector3 } from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+import { aetherAssetUrl, dyeIlluga } from "../src/game/avatar/aether-hair.ts";
 import { createAetherCombat } from "../src/game/avatar/aether-combat.ts";
 import { readParachuteGrip } from "../src/game/avatar/hand-grip.ts";
 import { braceArm, swordHand, shieldHand } from "../src/game/arena/two-hands.ts";
 import { dungeonStride } from "../src/game/arena/dungeon-motion.ts";
 import { roleMotion } from "../src/game/arena/role-motion.ts";
 
-async function character() {
-  const file = await readFile(
-    new URL("../public/assets/characters/aether-v1.glb", import.meta.url),
-  );
+async function character(hair) {
+  const file = await readFile(new URL("../public" + aetherAssetUrl(hair), import.meta.url));
   const { scene, animations } = await new GLTFLoader()
     .register(() => ({ name: "SkipImages", loadMaterial: async () => new MeshBasicMaterial() }))
     .parseAsync(file.buffer.slice(file.byteOffset, file.byteOffset + file.byteLength), "");
@@ -39,8 +38,13 @@ async function character() {
 
 const close = (a, b) => assert.ok(a.distanceTo(b) < 1e-5, `${a.toArray()} != ${b.toArray()}`);
 
-test("FPS trigger and support stay at the actual Aether palms through crouch and reload", async () => {
-  const { combat, mixer, body, scene, point } = await character();
+function testAether(title, check) {
+  for (const style of ["short", "salon-illuga"])
+    test(title + " (" + style + ")", async () => check(await character(style)));
+}
+
+testAether("FPS grips stay at both Aether palms through crouch and reload", (actor) => {
+  const { combat, mixer, body, scene, point } = actor;
   for (const amount of [0, 0.25, 0.75, 1, 0.45, 0]) {
     mixer.update(0.04);
     const original = [];
@@ -75,8 +79,8 @@ test("FPS trigger and support stay at the actual Aether palms through crouch and
   }
 });
 
-test("the five Kaldera roles keep their weapons attached while stepping and attacking", async () => {
-  const { combat, mixer, body, point } = await character();
+testAether("all five Kaldera roles keep weapons attached during melee", (actor) => {
+  const { combat, mixer, body, point } = actor;
   const blade = new Group(),
     other = new Group();
   body.add(blade, other);
@@ -119,4 +123,34 @@ test("the five Kaldera roles keep their weapons attached while stepping and atta
     }
     combat.restore();
   }
+});
+
+test("Illuga dyes stay local to the wearer and restore the shared unlit material", async () => {
+  const { scene } = await character("salon-illuga");
+  const hair = scene.getObjectByName("Illuga_Hair");
+  const original = hair.material;
+  const other = hair.clone();
+  for (const color of [undefined, "#a6a3a4", "#A6A3A4", "invalid"]) {
+    assert.equal(dyeIlluga(scene, color), undefined);
+    assert.equal(hair.material, original);
+  }
+  const undo = dyeIlluga(scene, "#4a2f22");
+  assert.notEqual(hair.material, original);
+  assert.ok(!hair.material.color.equals(original.color));
+  assert.equal(other.material, original);
+  undo();
+  assert.equal(hair.material, original);
+
+  const reset = dyeIlluga(scene, "#21233F");
+  const shader = {
+    uniforms: {},
+    vertexShader: "#include <begin_vertex>",
+    fragmentShader: "#include <map_fragment>",
+  };
+  hair.material.onBeforeCompile(shader);
+  assert.match(shader.vertexShader, /vHairDepth/);
+  assert.match(shader.fragmentShader, /mix\(hairRoot, hairTip/);
+  assert.ok(shader.uniforms.hairTip.value.b > shader.uniforms.hairRoot.value.b);
+  reset();
+  assert.equal(hair.material, original);
 });

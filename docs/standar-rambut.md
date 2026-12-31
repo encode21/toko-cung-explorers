@@ -1,168 +1,126 @@
 # Standar rambut Toko Cung World
 
-**Beri setiap model baru ID tersendiri.** Pertahankan bentuk, warna, gerak, harga, dan kepemilikan setiap ID lama. Untuk perbaikan, catat ID dan bagian yang memang diminta berubah. Contohnya, saat memperbaiki tengkuk Oasis, pertahankan poni, panjang kedua kuncir, dan posisi ikatan. Aturan ini juga berlaku saat menambah set outfit, aksesori, topi, atau mengubah kepala avatar.
+**Berlaku sejak 31 Desember 2026. Acuan rambut adalah Aether, Valeriy dan Oguri Cap. Konsep rambut chibi sebelumnya sudah dicabut.** Gunakan alur di bawah dari dasar sampai hasil akhir untuk rambut baru dan revisi, termasuk gaya bawaan, salon, karakter GLB, set outfit dan penyesuaian topi. Nama `chibi-v4` hanya menunjukkan rig dan jalur ekspor yang masih dipakai. Pertahankan kepala, wajah, mata, ekspresi dan proporsi karakter sasaran.
 
-Sebelum menyunting, simpan [pembanding per ID](#bandingkan-sebelum-dan-sesudah). Gunakan [layar mendatar](tampilan-landscape.md) untuk seluruh pratinjau dan tangkapan layar.
+**Bentuk besar dibuat dengan geometri. Kedalaman di dalam bentuk dibuat dengan gradasi warna, bayangan dan kilau terarah.** Sebelum menambah satu lapisan, periksa apakah bagian itu mengubah siluet, menutup celah nyata, melintas di depan bagian lain atau bergerak sendiri. Jika tidak, kerjakan pada tekstur atau warna permukaan yang sudah ada.
 
-## Rambut natural dan alis 30 Desember 2026
+**Untuk membuat gaya baru, ikuti [metode Embun 2.6](metode-rambut-embun-26.md).** Tentukan belahan sesuai potongan sasaran. Dari sana, bentuk setiap kelompok sampai ujung dan pakai lengkungan yang sama untuk UV, bayangan lembut serta bobot gerak. [Sumber Blender dan generator](../art/characters/hair/embun-26/build.mjs) menyimpan contoh lengkap yang dapat dibuat ulang. Salin alur kerjanya untuk ID baru dan pertahankan contoh asli sebagai pembanding.
 
-Gunakan lembar ini sebagai acuan terbaru untuk 81 ID Toko dan 18 pilihan bawaan. Nama ID tercetak di setiap panel. Urutan sudut pada tiap panel adalah depan, belakang dan profil. Kepala polos di akhir lembar kelima menjadi kontrol.
+## Pilih acuan sebelum membuat bentuk
 
-- [01 · Ivy League sampai Poni Bayi](qa/rambut/2026-12-30/natural-01.webp)
-- [02 · Bob Serong sampai Cepol Kakao](qa/rambut/2026-12-30/natural-02.webp)
-- [03 · Cepol Jeruk sampai Nyala Surya](qa/rambut/2026-12-30/natural-03.webp)
-- [04 · Mohawk Tanah sampai Gelombang Ganda Highlight](qa/rambut/2026-12-30/natural-04.webp)
-- [05 · Kuncup Anak Hutan, bawaan dan kontrol](qa/rambut/2026-12-30/natural-05.webp)
+Buka ketiga lembar dan [perbandingan warna](#gradasi-warna). Pilih acuan utama yang paling dekat dengan potongan yang diminta. Untuk gaya gabungan, catat bagian mana yang mengikuti tiap acuan. Gunakan urutan kerja yang sama untuk semua panjang rambut dan semua karakter. Pertahankan ciri potongan yang diminta, termasuk jenis ikal, arah poni, mata yang terbuka, warna dan jumlah ikatan.
 
-Pertahankan bentuk kepala, wajah, rig dan ekspresi. Buka enam sudut pada kamera yang sama untuk warna dan matte. Bandingkan R022 `salon-peak` yang menipis hampir ke kulit dengan R068 `salon-hedgehog` yang menyisakan cepak keemasan. Cek arah gelombang R044 `salon-part`, dua sulur R038 `salon-peach` dan jambul gelap R004 `salon-visor`. Periksa ulang ketiga LOD, terutama sambungan poni dan tengkuk, pada kulit terang serta gelap.
+| Acuan | Bentuk yang perlu dibaca dalam mode polos | Detail yang muncul lewat warna |
+| --- | --- | --- |
+| [Aether](qa/rambut/2026-12-31/aether.webp) | Poni menyilang, pucuk melengkung, ujung samping bertingkat, belakang merapat ke pangkal kepang. | Bidang emas luas. Bayangan madu memisahkan bagian yang bertindih. Kilau pendek terputus dan garis serong memperjelas anyaman. |
+| [Valeriy](qa/rambut/2026-12-31/valeriy.webp) | Belahan mengarahkan poni asimetris. Sisi memeluk pelipis, membuka telinga dan berakhir dengan ujung pendek di tengkuk. | Perubahan gelap ke abu kebiruan memisahkan kelompok rambut yang rapat. Sapuan panjang mengikuti belahan hingga belakang. |
+| [Oguri Cap](qa/rambut/2026-12-31/oguri.webp) | Poni meruncing, dua sisi membingkai pipi, belakang tersisir ke satu ikatan tinggi lalu kuncir melebar dan terurai. | Pada rambut perak, bayangan abu keunguan mengarahkan sisiran ke ikatan. Semburat terang dan bidang gelap membedakan lekukan kuncir. |
 
-- Tipiskan geometri di pelipis, atas telinga dan tengkuk sesuai kontur lokal. Pertahankan volume di akar tebal dan puncak, lalu perkecil lebar serta ketebalan ujung. Cek batas secara matte sebelum menilai pewarnaan.
-- Pada rambut salon, `density` bernilai 0 untuk kulit dan 1 untuk rambut. Shader mencampur warna kulit pemain dan pewarna dalam ruang linear. Pakai `pigment` dan `streaks` untuk aksen. Gunakan kode negatif pada panel aksen, nol untuk ornamen tetap dan positif untuk cakupan kulit di `hairAxis.w`. Hindari pencampuran dua jenis panel dalam satu segitiga.
-- Bawaan berasal dari `art/characters/chibi-v4/head.py` dan ekspor `chibi-v4.glb`. Topi memakai potongan Pendek. Jaga hijab sebagai kain dan pertahankan bukaan kepala pada `salon-recede`. Rambut terurai atau diikat tetap menutup belakang kepala.
-- Pertahankan pilihan `browColor` eksplisit. Jika tidak ada, gunakan `#51352F` sRGB. Periksa warna alis sebelum dan sesudah pewarnaan, ganti gaya, muat ulang dan respawn. Pertahankan material independen tiap avatar.
-- Jalankan juga `node --import tsx --test tests/salon-fade.test.mjs tests/brow-color.test.mjs tests/starter-hair-color.test.mjs` dan `node --import tsx scripts/check-brow-color.mjs "$qa/alis"`.
+Setiap lembar memuat depan, kedua sisi, belakang, puncak, bawah poni dan panjang keseluruhan. Baris atas memakai tekstur GLB. Baris bawah memakai material polos berlampu pada pose dan kamera yang sama. Perhatikan garis luar rambut secara terpisah dari telinga, hiasan, pakaian dan kerah.
 
-## Kepala dan rambut 30 Desember 2026
+## Gradasi warna
 
-Acuan bentuk kepala sebelum revisi rambut meliputi seluruh 81 gaya Toko dan 18 pilihan bawaan. Gunakan [proporsi wajah](qa/rambut/2026-12-30/redesain-wajah.png) untuk pengecekan tanpa rambut. Setiap kelompok di bawah menampilkan depan, belakang dan profil 90° di ruang lokal kepala. ID tertulis tepat di atas tiap gaya. Lembar terdahulu tetap tersedia sebagai riwayat.
+[![Perbandingan warna rata dan tekstur asli dari depan dan belakang, dengan lima sampel warna tiap karakter](qa/rambut/2026-12-31/gradasi.webp)](qa/rambut/2026-12-31/gradasi.webp)
 
-- [Ivy League sampai Poni Bayi](qa/rambut/2026-12-30/redesain-01.webp)
-- [Bob Serong sampai Cepol Kakao](qa/rambut/2026-12-30/redesain-02.webp)
-- [Cepol Jeruk sampai Nyala Surya](qa/rambut/2026-12-30/redesain-03.webp)
-- [Mohawk Tanah sampai Gelombang Ganda Highlight](qa/rambut/2026-12-30/redesain-04.webp)
-- [Kuncup Anak Hutan, semua pilihan bawaan dan kepala tanpa rambut](qa/rambut/2026-12-30/redesain-05.webp)
+Pada setiap pasangan, posisi verteks, kamera dan pose sama. Kolom warna rata memakai warna tengah sampel pada bagian rambut yang dipilih. Kolom berikutnya memakai tekstur asli tanpa lampu tambahan. **Lihat belakang kepala Aether dan sisi kuncir Oguri Cap.** Arah beberapa helai dan bayangan di bawahnya sudah terbaca dari tekstur meski garis luar tetap sama.
 
-Gunakan satu bentuk kepala pada semua gaya. Ukur pada jarak antariris 85 piksel dengan skala seragam. Pada ekspor ini jarak vertikal dari pusat iris ke hidung 22,83 piksel, ke senyum 44,00 dan ke dagu 82,87. Pertahankan kelopak, ekspresi dan arah tatapan saat berganti gaya. Kedipan mengikuti bentuk kelopak. Periksa juga profil dan kedua sisi dengan kacamata.
+| Sampel sRGB dari render GLB | Gelap | Menengah | Terang |
+| --- | --- | --- | --- |
+| Aether | `#E8BC86` | `#F6DCA4` | `#F8E5BA` |
+| Valeriy | `#434351` | `#626470` | `#868A93` |
+| Oguri Cap | `#94918F` | `#DBDBDE` | `#FAFAFA` |
 
-Setiap ID menyimpan warna dan gerak sendiri. `salon-hawk` dan `salon-samurai` memakai geometri yang sama. `cap` menggunakan rambut `short` dan topi. Untuk potongan sederhana upayakan maksimal 2.500 segitiga dari dekat. Pertahankan satu panggilan gambar per gaya Toko. Pada bawaan, detail halus boleh memakai satu panggilan tambahan dari dekat. Jaga pangkal dan ikatan tetap menempel. Periksa gerak ekor kiri dan kanan secara terpisah.
+Angka ini contoh warna yang terlihat, diurutkan menurut terang gelap. Sesuaikan dengan warna pilihan pemain. Posisi gelap dan terang mengikuti bentuk setiap kelompok, sehingga ujung tidak selalu paling terang.
 
-Di dunia, ukuran kepala di layar membantu memilih tingkat detail. Uji sambil memperbesar dan memperkecil tampilan di sekitar 70 dan 180 piksel. Saat naik tingkat ada jeda sampai 78 dan 201 piksel. Pengaturan grafis dan jarak masih membatasi detail. Ketika penyederhanaan bawaan belum siap, pertahankan bentuk asli agar rambut tetap terlihat.
+1. **Tentukan bidang warna utama.** Sisakan bidang yang cukup lebar dan tenang. Pada warna gelap, jaga agar akar dan sisi dalam masih bisa dibedakan. Pada warna terang, simpan putih paling terang untuk aksen.
+2. **Beri bayangan kontak.** Gelapkan garis belahan, bagian di bawah poni, sisi dalam lengkung, pertemuan dengan ikatan dan sela kepang. Buat tepi lebih tegas di titik kontak lalu lunakkan menjauh dari sana. Hindari garis hitam mengelilingi setiap helai.
+3. **Ikuti arah sisiran.** Rentangkan gradasi sepanjang akar ke ujung. Tambahkan perubahan terang melintang pada punggung lengkung. Di belakang kepala, arahkan sapuan ke tengkuk atau ke titik ikat yang sebenarnya. Pada kepang, balik arah bayangan sesuai ruas yang lewat di bawah.
+4. **Pecah kilau sesuai kelompok.** Letakkan kilau tipis di bagian yang menonjol. Geser letak dan lebarnya antarbagian, putuskan saat masuk lipatan. Hindari cincin putih mengelilingi kepala, serat seragam, kilau plastik dan efek logam.
+5. **Periksa pewarnaan ulang.** Pertahankan peta terang gelap saat warna dasar diganti. Ombré pilihan pemain mengatur perubahan warna menuju ujung secara terpisah. Warna tunggal pun harus tetap memperlihatkan kedalaman. Jaga alis, kulit, pita, ornamen dan aksen tetap independen.
 
-## Acuan bentuk
+## Dari dasar sampai rambut lengkap
 
-**Oasis Fantasi · Gelombang Ganda Highlight · `salon-oasis`**
+GLB menunjukkan hasil akhir, sambungan dan bobot yang bisa diperiksa. Urutan berikut adalah cara kerja proyek untuk menghasilkan karakteristik yang sama. Urutan pembuatan asli di aplikasi masing-masing pembuat tidak tersimpan di GLB.
 
-![Oasis dari belakang, serong, samping dan depan. Bagian tengah berhenti di atas leher dan punggung terlihat di antara kedua kuncir.](qa/rambut/2026-12-30/oasis.webp)
+[![Detail mesh dari serong, bawah dan belakang serta bobot gerak rambut pada ketiga karakter](qa/rambut/2026-12-31/konstruksi.webp)](qa/rambut/2026-12-31/konstruksi.webp)
 
-Dari belakang, belahan tengah mengikuti lengkung kepala. Serat mengarah ke kedua ikatan. Rambut menutup bagian bawah kepala sampai tengkuk lalu berbelok ke dalam tepat di atas leher. Kedua kuncir bergelombang tetap panjang dengan aksen ungu. **Punggung terlihat di antara kuncir.** Tolak hasil yang memperlihatkan celah kulit di belakang kepala atau tambahan rambut panjang di tengah.
+Pada tiga kolom kiri, bagian rambut dipisahkan untuk membaca susunan segitiga. Pada dua kolom kanan, biru hingga jingga menunjukkan jumlah bobot sendi khusus rambut dari 0 hingga 100%. Biru dapat tetap bergerak bersama kepala atau leher. Besar ayunan bergantung pada animasi sendi. Periksa sambungan akhir dengan kepala terpasang.
 
-### Kuncup Anak Hutan · `salon-forest`
+### 1. Ukur kepala dan rencanakan alur
 
-[Pembanding enam sudut dan lima tampilan warna](qa/rambut/2026-12-30/forest.webp) · [Pemasangan dengan mahkota dan gaun](qa/rambut/2026-12-30/forest-set.webp)
+Simpan [tampilan awal per ID](#bandingkan-sebelum-dan-sesudah). Pada kepala sasaran dalam pose netral, tandai puncak, belahan, batas dahi, alis, pelipis, depan dan belakang telinga, tengkuk serta titik ikat. Tentukan di mana rambut keluar dari kontur kepala dan di mana ujungnya berhenti. Cocokkan depan, profil, belakang dan tampak atas sebelum memberi detail. Gunakan ruang lokal kepala agar pergantian karakter atau skala badan tidak menggeser akar.
 
-Pertahankan poni pendek terbelah dengan kedua mata terbuka, dua cepol gulung di atas telinga, kuntum putih berpita hijau, satu helai di depan bahu dan ujung asimetris yang melengkung keluar di pinggang. Bagian belakang terurai menyatu dari kepala. Gerak menyusul di bagian bawah rambut, sementara pangkal kedua ikatan mengikuti kepala.
+### 2. Bentuk dasar tipis dan sambungkan akar
 
-Warna awal `#ffc3cf`. Pewarna rambut mempertahankan warna pita, kuntum dan aksesori. `forest-crown` adalah mahkota terpisah yang bertumpu pada rambut penuh. Jangan mengganti rambut dengan versi untuk topi saat memakai mahkota ini. Uji juga pemakaian mahkota pada rambut lain dan pemulihan ukuran semula.
+- Bangun volume utama mengikuti tengkorak. Tipiskan di dahi, pelipis, atas telinga dan tengkuk. Angkat hanya area yang membutuhkan volume. Biarkan arah belahan menentukan bentuk puncak.
+- Lanjutkan permukaan ke pangkal poni dan sisi. Jika kelompok dibuat terpisah, selipkan pangkalnya ke volume yang sama, samakan arah lengkung dan pertahankan kontak saat ditekuk. Sembunyikan tepi dasar di balik akar. Hindari kubah tebal, pita datar di dahi dan potongan pendek tambahan sebagai penutup.
+- Usahakan akar yang menyatu berbagi tepi dengan volume utama. Di batas UV, pertahankan posisi dan bobot yang sama pada titik yang seharusnya rapat. Koordinat UV dan normal boleh berbeda. Periksa juga kontak sepanjang tepi saat kepala berputar. Lihat [peta sambungan Illuga dan Embun](qa/rambut/2026-12-31/illuga-embun-uv.webp).
+- Periksa dari bawah dan serong dalam mode polos dengan kepala terpasang. Jika tampak rongga, perbaiki lengkung sisi dalam, jangkauan pangkal atau lebar bagian yang berbatasan. Hindari menebalkan seluruh dasar atau mengecat lubang. Ujung bebas boleh memiliki tepi terbuka selama sambungan yang terlihat tetap rapat.
 
-### Galeri tiga sudut
+### 3. Bentuk kelompok besar dan garis luar
 
-Revisi 30 Desember 2026. Untuk 36 ID di bawah, gunakan enam lembar berikut sebagai acuan bentuk dan warna awal terkini. Setiap lembar dibaca dari kiri ke kanan, lalu ke baris berikutnya. Tiap potongan ditampilkan dari depan, belakang, lalu samping. Lembar seri sebelumnya tetap dapat digunakan untuk gaya lain, termasuk Oasis. Gunakan lembar Kuncup Anak Hutan di atas untuk `salon-forest`.
+- Tarik kelompok utama dari belahan menurut arah tumbuh. Gunakan penampang pipih melengkung. Variasikan lebar, ketebalan dan putaran sepanjang jalur. Pertahankan isi di tengah, kecilkan lebar dan ketebalan menuju ujung. Hindari deretan silinder, duri seragam atau kelopak yang ditempel berulang.
+- Bentuk poni sebagai beberapa sapuan yang saling menutupi sebagian. Jaga bukaan mata sesuai desain. Lengkungkan jambang mengitari pelipis dan telinga. Gunakan detail halus pada batas dahi untuk rambut bayi. Buat ujung geometri kecil hanya bila tampak pada siluet. Pada potongan cepak, tipiskan geometri dan kepadatan setempat sesuai arah cukuran.
+- Lanjutkan dari kedua sisi ke tengah belakang. Buat batas tengkuk mengikuti kepala dengan ujung berselang. Gaya terikat menutup bagian belakang kepala sampai tengkuk lalu mengarah ke ikatan. Tentukan panjang kuncir atau kepang secara terpisah. Hindari bidang panjang tambahan di antara dua kuncir.
+- Bangun kepang, cepol, kuncir dan aksesori dari titik ikatnya. Perjelas silang utama dengan bentuk dan ruas kecil dengan bayangan. Untuk ikal, jaga lengkung dan ruang antarikal yang memang bagian dari desain. Periksa dari belakang, bawah dan kedua sisi sebelum memberi warna.
 
-| Nomor contoh | ID Toko sesuai urutan contoh |
+### 4. Pasang UV, warna dan material
+
+Arahkan UV mengikuti sisiran. Cek dengan garis uji dari pangkal ke ujung, termasuk sesudah belokan, sambungan ikatan dan lipatan kepang. Perbaiki UV terbalik, regangan serta normal yang membuat bidang patah. Terapkan [gradasi warna](#gradasi-warna) pada permukaan tersebut. Bandingkan versi polos, warna rata dan tekstur final tanpa mengubah bentuk atau kamera di antara ketiganya.
+
+- **Normal permukaan.** Pertahankan normal sumber saat memindahkan rambut. Transformasikan dengan invers transpos lalu normalkan kembali bila skala sumbu berbeda. Untuk mesh baru, periksa kesinambungan cahaya dari belahan ke sisi. [Uji normal, warna rata dan tekstur](qa/rambut/2026-12-31/illuga-embun-normal.webp) memperlihatkan perubahan yang terjadi saat normal dihitung ulang pada batas UV. Periksa gradasi secara terpisah dalam mode tanpa lampu.
+- **GLB karakter.** Ketiga adaptasi lokal memakai tekstur PNG tertanam, `KHR_materials_unlit`, `OPAQUE` dan `doubleSided` pada bagian rambut yang diperiksa. Pertahankan nuansa terang gelap dalam tekstur untuk jalur ini. Hindari bayangan atau kilau ganda jika memindahkan tampilannya ke material berlampu.
+- **Salon.** Gunakan `UV.y` sepanjang helai, `tint` untuk nilai terang gelap lokal dan atlas bersama pada [Groom](../src/game/avatar/salon/groom.ts) dan [silk.ts](../src/game/avatar/salon/silk.ts). Manfaatkan gradasi pangkal dan ujung yang sudah ada. Pakai `pigment` dan `streaks` untuk aksen. Pada `hairAxis.w`, panel aksen memakai rentang negatif, ornamen atau garis tetap bernilai nol dan cakupan rambut biasa memakai rentang positif. Hindari percampuran rentang negatif dan positif dalam satu segitiga. `density` mengatur peralihan kulit (0) ke rambut (1) dalam ruang linear.
+- **Avatar yang bisa diwarnai.** Pertahankan [HAIR_GRADIENTS](../src/identity/avatar.ts), `browColor` eksplisit dan nilai bawaan alis `#51352F` sRGB. Pisahkan material atau uniform yang menyimpan pilihan tiap avatar. Cek ganti gaya, warna, muat ulang dan respawn.
+
+### 5. Pasang bobot dan gerak
+
+Kunci pangkal terhadap kepala. Naikkan pengaruh sendi rambut secara bertahap menuju bagian bebas. Periksa normalisasi bobot dan tekuk tiap rantai pada pose ekstrem. Ikatan, jepit, pita dan manik harus mengikuti titik tempatnya terpasang. Sesuaikan gerak dengan panjang dan massa tiap kelompok.
+
+| GLB adaptasi | Bagian yang diperiksa | Penerapan |
+| --- | --- | --- |
+| Aether | `Object_8`, rantai `Braid0` sampai `Braid3` pada versi game | Poni dan puncak ikut kepala. Biarkan pangkal kepang stabil, lalu gerakkan ruas berikutnya secara berurutan. |
+| Valeriy | `Object_274` dan sebagian `Object_276`, sendi `Bone_Hair*` | Gerak terpusat pada ujung poni dan sisi. Pisahkan area rambut berdasarkan geometri, UV dan bobot. Material juga dipakai bagian tubuh dan kerah. |
+| Oguri Cap | `Object_715`, sendi `Sp_He_Hair*` | Pisahkan pengaruh poni, sisi dan kuncir panjang. Periksa telinga dan pita yang ikut berada dalam mesh ini. |
+
+Nama simpul tersebut hanya penunjuk pada berkas yang diperiksa. Jangan menyalin jumlah sendi, indeks atau bobot antar-rig. Untuk salon dan bawaan, gunakan [hair-motion.ts](../src/game/avatar/hair-motion.ts) serta kontrol gerak rig yang tersedia. Daftarkan respons per ID dalam ruang `Head`. Bagi pengaruh antara tengah dan ujung agar jangkauan tidak berlipat. Saat tubuh benar-benar diam, biarkan ujung kembali tenang. Matikan simulasi tambahan di LOW.
+
+### 6. Selesaikan topi dan tingkat detail
+
+Tampilkan satu gaya aktif. Pilih versi penuh atau versi yang muat di bawah topi lewat [explorer-look.ts](../src/game/avatar/explorer-look.ts). Kurangi detail internal lebih dulu saat membuat LOD. Pertahankan garis dahi, bukaan mata, volume utama, batas tengkuk, ujung khas, gradasi besar dan sambungan ikatan. Periksa versi bertopi dan tanpa topi secara terpisah.
+
+| Jalur | Persyaratan integrasi |
 | --- | --- |
-| [01–06](qa/rambut/2026-12-30/galeri-1.webp) | `salon-honey`, `salon-aqua`, `salon-samurai`, `salon-visor`, `salon-bubble`, `salon-punk` |
-| [07–12](qa/rambut/2026-12-30/galeri-2.webp) | `salon-rose`, `salon-mint`, `salon-scarlet`, `salon-snow`, `salon-ocean`, `salon-lilac` |
-| [13–18](qa/rambut/2026-12-30/galeri-3.webp) | `salon-brush`, `salon-fairy`, `salon-sun`, `salon-hawk`, `salon-recede`, `salon-quiff` |
-| [19–24](qa/rambut/2026-12-30/galeri-4.webp) | `salon-berry`, `salon-gold`, `salon-veil`, `salon-puff`, `salon-violet`, `salon-peak` |
-| [25–30](qa/rambut/2026-12-30/galeri-5.webp) | `salon-plum`, `salon-cobalt`, `salon-bat`, `salon-clip`, `salon-ruby`, `salon-plait` |
-| [31–36](qa/rambut/2026-12-30/galeri-6.webp) | `salon-flat`, `salon-center`, `salon-crest`, `salon-afro`, `salon-maple`, `salon-layer` |
+| Salon | Satu permukaan puncak tersambung kecuali `salon-recede`, tanpa lapisan dahi atau kulit kepala tambahan. Satukan kelompok dalam satu mesh berindeks opak dan satu panggilan gambar. Target gaya sederhana dari dekat ≤2.500 segitiga. Batas penuh maupun bertopi **HIGH 4.500, MEDIUM 1.500, LOW 500**. |
+| Bawaan | Ubah sumber [head.py](../art/characters/chibi-v4/head.py) atau [body.py](../art/characters/chibi-v4/body.py) untuk kain. Ikuti [langkah ekspor rig](../art/characters/chibi-v4/README.md). Detail halus dekat boleh memakai satu panggilan tambahan. Pertahankan bentuk asli selama proses penyederhanaan. |
+| Karakter GLB | Periksa mesh dan animasi pada karakter lengkap. Catat segitiga, material, ukuran tekstur, panggilan gambar dan waktu bingkai sebelum dan sesudah. Periksa ulang pakaian, telinga, pita dan kulit yang berbagi mesh. |
 
-- Ikuti [arah ikatan](../src/game/avatar/salon/gathered.ts) dan [bentuk ujung](../src/game/avatar/salon/ties.ts). Kuncir Madu dan Kepang Mint memakai tiga untaian yang saling menyilang. Kepang Kembar memakai dua ruas dengan pengikat biru tua. Simpul Pendek dan Mohawk Tanah memiliki kuncir pendek dengan sapuan dan detail cukur masing-masing. Pada Kuncir Punk dan Kuncir Beri satu mata tertutup.
-- Untuk [bob dan rambut terurai](../src/game/avatar/salon/draped.ts), bandingkan lengkungan tepi dan [poni](../src/game/avatar/salon/sweeps.ts). Bob Fuksia melenting keluar, Bob Serong membingkai satu mata dengan tepian merah muda, dan Bob Jepit Merah memiliki jepit yang mengikuti kemiringan pelipis. Cepol Mawar memiliki dua cepol dan gelombang di bahu. Pertahankan panjang Kuncup Anak Hutan secara terpisah.
-- Untuk [jambul](../src/game/avatar/salon/raised.ts), pertahankan lengkungan berlapis [dari pangkal ke ujung](../src/game/avatar/salon/crest.ts). Jambul Kanopi lebih menjorok ke depan daripada Jambul Rapi. Ujung Bintang Merah dan Nyala Surya melengkung dengan ukuran yang lebih dekat ke kepala dibanding acuan awal.
-- Periksa [belahan dan ikal](../src/game/avatar/salon/waved.ts) serta [dua pola keriting](../src/game/avatar/salon/curls.ts). Awan Cokelat membentuk pusaran rapat, sedangkan Kribo memakai ikal lebih besar yang saling bertumpuk. Peri Ungu mempertahankan garis hijau limau dan bunga. Layer Malam membuka kedua mata.
-- Daftar [36 ID](../src/game/avatar/salon/brushed.ts) membatasi kilau dan anggaran detail untuk revisi ini. Periksa gerak ikatan dan ujung pada ketiga tingkat detail serta siluet saat bertopi. Pilihan warna pemain, ID, tier dan harga tetap tersimpan.
-
-### Koleksi lengkap dengan gerak per potongan
-
-Gunakan lembar berikut untuk 98 pilihan sebelum penambahan Kuncup Anak Hutan. Tiap kolom menunjukkan satu ID dari depan, serong, kedua sisi, belakang, dan atas. Dalam revisi ini 75 gaya Toko dan 18 pilihan bawaan diperbarui. Lima gaya yang lebih dulu disetujui ikut ditampilkan sebagai pembanding.
-
-| Lembar | ID sesuai urutan kolom |
-| --- | --- |
-| [01 · Kuncir panjang](qa/rambut/2026-12-30/seri-01.webp) | `salon-waterfall`, `salon-sport`, `salon-kitsch`, `salon-iris`, `salon-aqua`, `salon-vixen`, `salon-punk` |
-| [02 · Kuncir dan kepang](qa/rambut/2026-12-30/seri-02.webp) | `salon-blush`, `salon-honey`, `salon-spiral`, `salon-plait`, `salon-mint`, `salon-onyx`, `salon-cornrows` |
-| [03 · Cepol dan sanggul](qa/rambut/2026-12-30/seri-03.webp) | `salon-peach`, `salon-dumpling`, `salon-ocean`, `salon-citrus`, `salon-plum`, `salon-cocoa`, `salon-bow` |
-| [04 · Pucuk dan simpul](qa/rambut/2026-12-30/seri-04.webp) | `salon-antenna`, `salon-samurai`, `salon-sprout`, `salon-brush`, `salon-rose`, `salon-swirl`, `salon-baby` |
-| [05 · Panjang dan berlapis](qa/rambut/2026-12-30/seri-05.webp) | `salon-vanilla`, `salon-violet`, `salon-ruby`, `salon-lilac`, `salon-fairy`, `salon-oasis`, `salon-gloomy` |
-| [06 · Bob dan poni rata](qa/rambut/2026-12-30/seri-06.webp) | `salon-ink`, `salon-veil`, `salon-bubble`, `salon-maple`, `salon-bowl`, `salon-chestnut`, `salon-curtain-bowl` |
-| [07 · Belahan dan poni](qa/rambut/2026-12-30/seri-07.webp) | `salon-part`, `salon-neat`, `salon-chic`, `salon-wet`, `salon-dandy`, `salon-curtain`, `salon-ivory` |
-| [08 · Poni bergelombang](qa/rambut/2026-12-30/seri-08.webp) | `salon-elite`, `salon-perm`, `salon-cherry`, `salon-gold`, `salon-layer`, `salon-asym`, `salon-coral` |
-| [09 · Pendek dan bertekstur](qa/rambut/2026-12-30/seri-09.webp) | `salon-ivy`, `salon-smart`, `salon-crop`, `salon-silver`, `salon-breeze`, `salon-flat`, `salon-recede` |
-| [10 · Jambul dan ikal](qa/rambut/2026-12-30/seri-10.webp) | `salon-quiff`, `salon-visor`, `salon-peak`, `salon-cobalt`, `salon-puff`, `salon-hedgehog`, `salon-comet` |
-| [11 · Bentuk khas](qa/rambut/2026-12-30/seri-11.webp) | `salon-scarlet`, `salon-hawk`, `salon-sun`, `salon-bat`, `salon-snow`, `salon-center`, `salon-crest` |
-| [12 · Pilihan Toko dan bawaan](qa/rambut/2026-12-30/seri-12.webp) | `salon-berry`, `salon-afro`, `salon-clip`, `twintails`, `sidetail`, `ponytail`, `braids` |
-| [13 · Bawaan panjang dan ikal](qa/rambut/2026-12-30/seri-13.webp) | `buns`, `topknot`, `hime`, `waves`, `bob`, `curls`, `curtains` |
-| [14 · Bawaan pendek dan penutup](qa/rambut/2026-12-30/seri-14.webp) | `short`, `spiky`, `cap`, `buzz`, `sidepart`, `pixie`, `hijab` |
-
-#### Pemasangan dan gerak
-
-- Untuk model baru, pilih arah belahan, lintasan poni dan pertemuan dengan ikatan atau tengkuk. Periksa [alur per gaya](../src/game/avatar/salon/contours.ts), [poni khusus](../src/game/avatar/salon/sweeps.ts) dan [ikatan](../src/game/avatar/salon/ties.ts). Pertahankan sambungan tiap ujung pada semua tingkat detail.
-- Daftarkan ID di [pengaturan respons](../src/game/avatar/hair-motion.ts). Tentukan arah relatif terhadap kepala, kelenturan saat akselerasi dan letak awal serta akhir bagian yang menyusul. Gunakan koordinat lokal `Head`. Jangan menambah gerak berkala saat karakter benar-benar berhenti. Pemutaran kamera, pergantian penutup kepala, jeda dan perpindahan mendadak tidak boleh menyentak rambut.
-- Jepit, pita, lilitan cepol dan ikatan tetap menempel pada bagiannya. Manik Oniks mengikuti titik pada kepang yang sama. Poni pendek bergerak sedikit di atas mata. Untuk rambut panjang, bagi bobot ayunan yang tersedia antara tengah dan ujung agar jangkauan total tetap sama. Perlakukan rambut cepak dan kain hijab sesuai bentuknya. `cap` tetap menggunakan geometri `short`.
-- Uji kembali seluruh ID dengan `tests/hair-response.test.mjs`, termasuk langkah pada 30 dan 60 fps, kembali tenang, ganti model, topi, dan LOW. Untuk versi bawaan gunakan sumber Blender [kepala](../art/characters/chibi-v4/head.py) dan [kain](../art/characters/chibi-v4/body.py). Periksa bahwa mesh wajah, badan, pakaian dan animasi lain tetap sama sesudah ekspor.
-
-### Lembar acuan 30 Desember 2026
-
-Acuan awal memuat **80 gaya Toko dan 18 pilihan bawaan** pada Chibi V4. Tiap baris memperlihatkan ID, depan, kedua sisi, serong belakang, dan belakang. Cocokkan berdasarkan ID meski urutan Toko berubah. Jumlah ini mencatat versi awal dan dapat bertambah.
-
-| Lembar | Ciri yang harus bertahan |
-| --- | --- |
-| [01 · Oasis, kuncir dan kepang](qa/rambut/2026-12-30/01.webp) | Jumlah, sisi, titik ikat, panjang, gelombang dan aksen. Bedakan kuncir tunggal, ganda, spiral dan kepang. |
-| [02 · Cepol, sanggul dan ikatan](qa/rambut/2026-12-30/02.webp) | Pangkal menyatu, letak cepol dan hiasan tetap, tengkuk tertutup mengikuti kepala. |
-| [03 · Bob dan rambut terurai](qa/rambut/2026-12-30/03.webp) | Belahan Bob Tinta, jepit Bob Jepit Merah, lengkung ujung dan panjang setiap potongan. Pertahankan rambut yang memang terurai di punggung. |
-| [04 · Poni dan layer](qa/rambut/2026-12-30/04.webp) | Arah poni, helai di pipi dan mata yang tetap terlihat. Gloomy mempertahankan dua helai di puncak dan ujung acak. |
-| [05 · Belahan dan gelombang](qa/rambut/2026-12-30/05.webp) | Perm Tengah membuka dahi di tengah. Pertahankan lengkung tiap sisi dan asimetri poni menyamping. |
-| [06 · Ikal, kepang dan fantasi](qa/rambut/2026-12-30/06.webp) | Kribo memiliki kelompok ikal, Awan Cokelat bervolume halus. Pertahankan sisi cukur Kuncir Punk dan tinggi ikatannya. |
-| [07 · Potongan pendek](qa/rambut/2026-12-30/07.webp) | Jaga tinggi pelipis, batas cukur dan bukaan yang disengaja, termasuk puncak terbuka Pangkas Senior. |
-| [08 · Jambul dan bentuk tegas](qa/rambut/2026-12-30/08.webp) | Pertahankan tinggi, lebar dan arah ujung. Jambul Kanopi menjorok ke depan, Jambul Tinggi melengkung ke belakang. |
-| [09 · Bawaan, ikatan dan rambut panjang](qa/rambut/2026-12-30/09.webp) | Rapikan tengkuk pada ikatan. Pertahankan ujung bob, panjang Hime dan rambut bergelombang. |
-| [10 · Bawaan, potongan lain dan penutup kepala](qa/rambut/2026-12-30/10.webp) | Pertahankan siluet tiap gaya. Pada V4 pilihan lama `cap` memakai bentuk `short`. |
-
-### Lima acuan gerak awal
-
-Gunakan [acuan enam sudut](qa/rambut/2026-12-30/lima-gaya.webp) untuk lima ID berikut. Lembar 01–10 mendokumentasikan bentuk sebelum pembaruan seluruh koleksi. Pertahankan arah serat dan kilau lembut saat warna diganti.
-
-| ID | Bentuk dan gerak yang dipertahankan |
-| --- | --- |
-| `salon-crest` | Dahi terbuka. Sapuan utama terangkat ke belakang, ujung bertingkat dan jambang meruncing. Jambul mengikuti kepala tanpa berayun. |
-| `salon-center` | Dua lengkung membuka belahan tengah. Ujung poni bergerak sedikit di atas mata. |
-| `salon-clip` | Ujung bob membelok ke dalam. Jepit merah mengikuti sisi poni dan tetap terlihat di ketiga tingkat detail. |
-| `salon-afro` | Siluet ikal menyatu dengan volume yang bervariasi. Gerak kecil hanya di sisi luar. |
-| `salon-berry` | Poni menutup satu mata. Pangkal kuncir tetap di ikatan emas. Bagian tengah menyusul kepala, lalu ujung kuncir. |
-
-Uji pada 30 dan 60 fps dengan [tes gerak](../tests/hair-response.test.mjs). Putar kepala ke kedua sisi lalu berhenti. Setelah ujung tenang, putar kamera saja. Pangkal dan ujung harus tetap di tempat relatif terhadap kepala. Ganti gaya, pasang dan lepas topi, lalu ulangi setelah jeda. Matikan simulasi di tingkat LOW.
-
-Gerak santai khusus Toko dan Lemari memakai mixer avatar. Pertahankan kontak kaki dan jeda antara lirikan, kepala, bahu dan tangan. Untuk perbandingan statis, aktifkan pengaturan perangkat **Kurangi gerakan** atau gunakan rig acuan dengan pose `Idle` pada 0,2 detik. Pertahankan animasi dunia saat mengubah pratinjau.
-
-## Aturan pemodelan
-
-- **Satu gaya aktif.** Sambungkan puncak, poni, pelipis, area telinga dan tengkuk dalam satu permukaan utama. Tutup celah dengan memperbaiki tepi atau lebar helai yang bersangkutan. Jangan menumpuk rambut pendek, kulit kepala tiruan, atau lapisan kedua di bawahnya. Ujung, kepang, cepol dan aksesori harus menempel pada pangkalnya.
-- **Garis rambut per gaya.** Ikuti acuan dari depan, kedua profil dan belakang. Jaga mata yang semestinya terbuka, arah belahan, volume akar dan helai kecil di pelipis. Poni boleh melintas di depan mata sesuai desain tanpa menembus wajah. Pertahankan ciri khas saat dilihat dalam warna abu-abu polos.
-- **Batas tengkuk.** Pada gaya terikat, periksa tengah dan kedua sisi di belakang telinga dari arah lurus, serong dan sedikit dari bawah. Bedakan panjang rambut yang membungkus kepala dari panjang kuncir atau kepang. Hindari menerapkan satu panjang ke semua gaya wanita. Semua gaya bisa dipakai lintas gender, usia dan bentuk tubuh.
-- **Warna dan gerak.** Serat dan kilau mengikuti arah sisiran. Pewarna pemain hanya memengaruhi bagian yang dapat diwarnai. Aksen tetap mengikuti helai saat bergerak. Pangkal mengikuti `Head`, ujung boleh berayun saat berjalan, berlari, berputar dan mendarat. Periksa juga saat duduk dan berhenti.
-- **Topi dan aksesori.** Pilih versi penuh atau versi yang muat di bawah topi secara bergantian. Ikuti [aturan pemasangan](../src/game/avatar/explorer-look.ts). `oasis-veil` memakai rambut penuh pada `salon-oasis` dan versi bawah topi pada gaya lain. Uji jepit, bando, kacamata dan headphone. Setelah dilepas, posisi dan bentuk awal harus kembali.
+Di dunia, periksa perpindahan detail saat tinggi kepala melewati 70 dan 180 piksel, lalu naik kembali melewati 78 dan 201 piksel. Jarak dan pilihan grafis tetap membatasi tingkat detail. Uji di [layar mendatar](tampilan-landscape.md), termasuk ukuran HP 844 × 390. Ukur kinerja pada perangkat sasaran jika melaporkan FPS HP.
 
 ## Menambah satu gaya
 
-1. Catat ID baru, gambar acuan, arah poni, mata yang terlihat, batas tengkuk, jumlah ikatan, panjang ujung, warna dan aksesori. Jika satu set memakai gaya yang sudah ada, rujuk ID itu langsung. Beri varian dengan bentuk berbeda ID tersendiri.
-2. Untuk Toko, tambahkan `salon-<nama>` di [katalog](../src/identity/wardrobe-catalog.json) dengan `slot: "hair"`, `label`, `description`, `price`, `tier` dan `colors.hair`. Ikuti [tampilan tier perabotan](../style-game.md) untuk Biasa (`common`), Unik (`uncommon`), Langka (`rare`) dan Epik (`epic`). Harga tiap tingkat berada di atas harga tertinggi tingkat sebelumnya. Pertahankan harga item dan paket lama.
-3. Pisahkan gaya Toko dari `HAIR_STYLES` dan `WARDROBE_SLOTS`. Simpan ID di `avatar.hair`, warna di `avatar.explorer.colors.hair`. Pilih siluet pengganti untuk potret lama lewat [`simplifiedHair`](../src/identity/avatar.ts). Perubahan jumlah atau urutan pilihan bawaan dapat mengubah hasil `avatarFromSeed`. Jika menambah pilihan bawaan, pertahankan pemetaan avatar lama dan uji seed yang sama.
-4. Batasi perubahan geometri pada ID sasaran. Gunakan [`flow.ts`](../src/game/avatar/salon/flow.ts) untuk bentuk dan tengkuk, [`hairlines.ts`](../src/game/avatar/salon/hairlines.ts) untuk garis dahi, serta [modul salon](../src/game/avatar/salon/) untuk ikatan, ikal, jambul dan koleksi. Pertahankan nilai awal fungsi bersama. [`Groom`](../src/game/avatar/salon/groom.ts) memakai ID dan urutan pembuatan helai untuk variasi bentuk. Mengubah urutan dapat menggeser detail model lama.
-5. Pertahankan satu mesh berindeks dengan material opak per gaya Toko yang aktif. Geometri boleh dipakai bersama, warna dan gerak terpisah per avatar. Batas segitiga untuk versi penuh maupun bertopi adalah **4.500 HIGH, 1.500 MEDIUM, 500 LOW**. Pertahankan siluet dan bukaan wajah pada ketiganya. Jangan membangun ulang GLB hanya untuk menambah gaya salon prosedural. Gunakan [panduan Chibi V4](../art/characters/chibi-v4/README.md) untuk gaya bawaan, sumber Blender dan pembuatan ulang GLB.
-6. Tambahkan tes ciri khas ID baru di [tes rambut](../tests/salon.test.mjs). Untuk gaya yang menutup tengkuk, masukkan ID ke daftar `salon` atau `starters` pada tes kulit kepala bagian bawah. Sesuaikan jumlah dan judul [tes katalog](../tests/wardrobe.test.mjs) sebesar penambahan yang sebenarnya. Pertahankan pemeriksaan gaya lama.
+**Gunakan ID baru untuk bentuk baru.** Batasi revisi pada ID dan bagian yang diminta. Simpan acuan utama, arah poni, bukaan mata, batas tengkuk, ikatan, panjang, palet, gerak dan aksesori sebelum mulai. Bila set memakai gaya yang sudah ada, rujuk ID itu. Pertahankan bentuk, warna, gerak, harga, tier dan kepemilikan seluruh ID di luar lingkup perubahan.
 
-> **Khusus Oasis pada rig V4.** Tes menelusuri 15 titik ke permukaan kulit sampai `y = -0.207` dalam koordinat lokal kepala. Pada bagian belakang (`z < 0`), area tengah (`|x| < 0.2`) harus tetap di `y ≥ -0.26`. Kedua sisi harus memiliki ujung di `y < -0.5` dengan `|x| > 0.3`. Gunakan batas ini hanya untuk Oasis. Ukur gaya lain dari acuannya sendiri.
+1. Tambahkan `salon-<nama>` di [katalog](../src/identity/wardrobe-catalog.json) dengan `slot: "hair"`, `label`, `description`, `price`, `tier` dan `colors.hair`. Ikuti [tier perabotan](../style-game.md) untuk Biasa (`common`), Unik (`uncommon`), Langka (`rare`) dan Epik (`epic`). Harga tiap tingkat berada di atas harga tertinggi tingkat sebelumnya.
+2. Pisahkan gaya Toko dari `HAIR_STYLES` dan `WARDROBE_SLOTS`. Simpan ID di `avatar.hair` dan warna di `avatar.explorer.colors.hair`. Pilih siluet potret lama lewat [simplifiedHair](../src/identity/avatar.ts). Jaga pemetaan `avatarFromSeed` saat mengubah daftar bawaan.
+3. Sunting sumber pembuat model. Untuk salon, atur [bentuk dan tengkuk](../src/game/avatar/salon/flow.ts), [garis dahi](../src/game/avatar/salon/hairlines.ts), [alur](../src/game/avatar/salon/contours.ts), [poni](../src/game/avatar/salon/sweeps.ts) dan [ikatan](../src/game/avatar/salon/ties.ts) per ID. Urutan pembuatan helai memengaruhi variasi `Groom`. Pertahankan nilai awal fungsi bersama. Penambahan salon prosedural tidak memerlukan ekspor ulang GLB.
+4. Tambahkan tes ciri khas ID baru di [tes rambut](../tests/salon.test.mjs). Untuk gaya yang menutup tengkuk, masukkan ID ke daftar `salon` atau `starters` pada tes kulit kepala bawah. Sesuaikan jumlah di [tes katalog](../tests/wardrobe.test.mjs) sesuai penambahan sebenarnya. Pertahankan pengujian lama.
+
+**Kasus khusus yang harus tetap berfungsi**
+
+- `cap` memakai geometri `short`. Pertahankan hijab sebagai kain, bukaan `salon-recede` dan ciri poni tiap gaya. `forest-crown` bertumpu pada rambut penuh. `oasis-veil` memakai rambut penuh pada `salon-oasis` dan versi bawah topi pada gaya lain.
+- Untuk Oasis di rig V4, tes memeriksa 15 titik sampai `y = -0.207` dalam ruang kepala. Di belakang (`z < 0`), tengah (`|x| < 0.2`) tetap di `y ≥ -0.26`. Ujung kuncir di kedua sisi mencapai `y < -0.5` dengan `|x| > 0.3`. Gunakan ukuran itu hanya untuk Oasis.
 
 ## Bandingkan sebelum dan sesudah
 
-Jalankan dari akar proyek game dengan Chrome dan dependensi proyek terpasang. Pakai terminal yang sama, versi browser, kamera, pencahayaan dan label gambar yang sama. Simpan kondisi kerja **sebelum** menyunting, termasuk perubahan lokal yang belum masuk Git.
+Dari akar proyek game dengan Chrome dan dependensi terpasang, simpan kondisi kerja awal sebelum menyunting. Pakai terminal, label, versi browser, kamera, pose dan pencahayaan yang sama. Untuk gambar statis gunakan `Idle` pada 0,2 detik atau pengaturan **Kurangi gerakan**. Gunakan [landscape](tampilan-landscape.md) untuk seluruh pratinjau dan tangkapan layar.
 
 ```sh
 qa=$(mktemp -d)
 node scripts/check-salon-shapes.mjs "$qa/sebelum" Acuan --all
 ```
 
-Sesudah menyunting, buat hasil kedua di direktori terpisah. Opsi `--all` mencakup seluruh katalog Toko. Tanpa opsi itu, skrip hanya memilih sembilan contoh.
+Setelah menyunting, bandingkan setiap ID. Untuk penambahan murni hanya ID baru yang boleh muncul. Status 1 dari `diff` menunjukkan ada perbedaan. Periksa setiap ID yang berubah atau hilang sebelum melanjutkan.
 
 ```sh
 node scripts/check-salon-shapes.mjs "$qa/sesudah" Acuan --all
@@ -170,46 +128,154 @@ diff -qr "$qa/sebelum" "$qa/sesudah"
 SALON_QA_OUTPUT="$qa/sudut" node scripts/check-salon-browser.mjs --angles
 ```
 
-Untuk penambahan murni, hasil yang diharapkan hanya berkas ID baru di `sesudah`. `diff` mengembalikan status 1 bila ada perbedaan, termasuk penambahan. **Jika ID lama hilang atau ikut berubah, periksa penyebabnya sebelum menyelesaikan pekerjaan.** Bandingkan keenam sudut dalam warna asli, abu-abu polos, hitam, cokelat dan pirang. Pisahkan perubahan bentuk dari perbedaan pencahayaan atau lingkungan render.
-
-Skrip salon hanya memuat gaya Toko. Saat menyentuh kepala, GLB, material atau logika bersama, bandingkan juga semua pilihan bawaan dengan lembar 09–10 di atas. Uji avatar anak dan dewasa, dekat dan jauh, dengan dan tanpa topi. Gunakan warna kulit yang kontras untuk mencari celah.
-
-Pengujian katalog mencakup setiap kombinasi usia, penutup kepala, aksesori wajah dan tingkat detail. Periksa secara visual juga karena tes ini tidak mengukur setiap perpotongan helai. Untuk memeriksa rambut Toko sekaligus bawaan, jalankan perintah berikut sebelum dan sesudah revisi di folder hasil terpisah. Simpan berkas pengukuran dan gambar di luar `public`. Gunakan ukuran layar, versi Chrome dan adegan yang sama di kedua putaran.
+Untuk perubahan kepala, rambut bawaan, material, gerak atau kode bersama, jalankan juga blok ini dua kali. Gunakan `tahap=sebelum` untuk kondisi awal lalu `tahap=sesudah` setelah revisi.
 
 ```sh
-node --import tsx scripts/check-head.mjs "$qa/warna"
-node --import tsx scripts/check-head.mjs "$qa/matte" --clay
-node --import tsx scripts/check-head-catalog.mjs "$qa/katalog.json"
-node scripts/check-head-swap.mjs "$qa/ganti.json"
-node scripts/profile-head.mjs "$qa/performa"
+tahap=sebelum
+hasil="$qa/kepala-$tahap"
+mkdir -p "$hasil"
+node --import tsx scripts/check-head.mjs "$hasil/warna"
+node --import tsx scripts/check-head.mjs "$hasil/matte" --clay
+node --import tsx scripts/check-head-catalog.mjs "$hasil/katalog.json"
+node scripts/check-head-swap.mjs "$hasil/ganti.json"
+node --import tsx scripts/check-brow-color.mjs "$hasil/alis"
+node scripts/profile-head.mjs "$hasil/performa"
 ```
 
-## Pemeriksaan akhir
+Skrip salon mencakup rambut Toko. Pemeriksaan kepala meliputi avatar bawaan dan salon. Untuk karakter GLB terpisah, muat aset lengkap di penampil dan di mode game yang mendukungnya. Periksa karakter sendiri serta tampilan dari pemain lain bila tersedia. Tambahkan secara manual sudut bawah, pembanding warna rata dan gerak yang belum dicakup skrip.
 
-Buat ikon sebelum menjalankan tes katalog. Perintah sinkronisasi di bawah memeriksa kecocokan dengan backend lokal tanpa menulis berkas.
+### Pemeriksaan visual dan gerak
+
+- [ ] Bandingkan **acuan pilihan, versi sebelum dan hasil revisi** dari depan, serong, kedua sisi, belakang dan atas. Tambahkan pandangan dari bawah ke akar poni dan tengkuk. Perlihatkan ujung kepang atau kuncir utuh. Gunakan kulit terang dan gelap, usia anak dan dewasa pada rig yang mendukungnya.
+- [ ] Dalam tampilan polos, cek siluet, pelipis, telinga, kontak akar dan ruang antara rambut dan kepala. Tidak ada celah tembus, potongan melayang, kubah tambahan atau rambut menembus mata dan kerah. Ujung bebas dan ruang yang sengaja terbuka tetap terbaca.
+- [ ] Bandingkan warna rata dan tekstur final pada mesh yang sama. Pastikan gradasi menguatkan arah sisiran dan kedalaman sampai ke belakang. Cek warna asli, hitam, cokelat, pirang dan ombré jika tersedia. Pastikan volume tetap terbaca di LOW dan dari jarak bermain.
+- [ ] Uji pada 30 dan 60 fps saat diam, jalan, lari, menoleh, lompat, mendarat, duduk dan berhenti. Uji juga pose berkendara, menunggang dan aksi mode permainan yang didukung rig. Setelah ujung tenang, putar kamera saja. Pastikan rambut tidak tersentak saat jeda, perpindahan mendadak, ganti gaya atau ganti LOD.
+- [ ] Pasang dan lepas topi, jepit, bando, kacamata dan headphone. Pastikan bentuk semula pulih. Periksa Toko, Penampilan, Lemari dan dunia dengan `node scripts/check-wardrobe-browser.mjs` untuk alur Toko. Coba, batal, pakai, warnai, simpan dan muat ulang. Pastikan pilihan avatar lain tetap sama.
+
+### Pemeriksaan akhir
+
+Buat ikon final sebelum tes katalog. Gunakan `SALON_IDS=nama node scripts/check-salon-browser.mjs --thumbs` dengan slug yang benar. Untuk paket, `node scripts/check-set-outfits.mjs` membuat pratinjau. Batasi `OUTFIT_COLLECTION` sebelum memakai `--thumbs` agar ikon lain tetap utuh. Perintah sinkronisasi di bawah memeriksa kecocokan dengan backend lokal tanpa menulis berkas.
 
 ```sh
-node --import tsx --test tests/salon.test.mjs tests/hair-response.test.mjs tests/wardrobe.test.mjs tests/avatar.test.mjs tests/explorer-rig.test.mjs
+node --import tsx --test tests/salon.test.mjs tests/hair-response.test.mjs tests/wardrobe.test.mjs tests/avatar.test.mjs tests/explorer-rig.test.mjs tests/salon-fade.test.mjs tests/brow-color.test.mjs tests/starter-hair-color.test.mjs
 WARDROBE_BACKEND_ROOT=../microservices/toko-cung node scripts/sync-wardrobe-catalog.mjs
 ```
 
-- [ ] Ikon berasal dari model final. Untuk satu gaya, gunakan `SALON_IDS=nama node scripts/check-salon-browser.mjs --thumbs` dengan slug yang benar. Perintah ini menulis PNG. Hindari menimpa ikon lama. Untuk paket, `node scripts/check-set-outfits.mjs` membuat pratinjau, sedangkan `--thumbs` menulis ulang seluruh ikon koleksi yang didukung skrip.
-- [ ] Untuk penambahan katalog, cocokkan ID, harga dan kepemilikan dengan backend sebelum rilis. Ikuti [panduan sinkronisasi](../art/characters/chibi-v4/README.md#wardrobe-and-effects) untuk pembaruan yang disengaja.
-- [ ] Jalankan `node scripts/check-wardrobe-browser.mjs` untuk simulasi Toko dan Lemari. Cocokkan model di Toko, Penampilan, Lemari dan dunia. Uji coba, batal, pakai, ganti warna, simpan dan muat ulang. Pastikan pilihan pemain lain tetap sama.
-- [ ] Catat ID baru, ID lama yang sengaja dikoreksi, bukti perbandingan dan hasil tes. Simpan gambar ID baru atau revisi yang diminta di `docs/qa/rambut/YYYY-MM-DD/`, lalu tambahkan tautannya di riwayat ini. Pertahankan acuan sebelumnya. Untuk perubahan yang dirasakan pemain, ikuti [aturan catatan rilis](../AGENTS.md).
+Jika mengubah integrasi karakter Aether, tambahkan `node --import tsx --test tests/local-avatar.test.mjs tests/aether-combat.test.mjs`. Periksa animasi rambut secara visual juga. Untuk penambahan katalog, cocokkan ID, harga dan kepemilikan dengan backend melalui [panduan sinkronisasi](../art/characters/chibi-v4/README.md#wardrobe-and-effects).
 
-## Riwayat acuan
+Catat ID, acuan yang dipakai, perubahan bentuk dan warna, biaya render tiap LOD serta hasil tes. Simpan bukti untuk gaya baru atau revisi yang diminta di `docs/qa/rambut/YYYY-MM-DD/` dan tautkan di sini. Pertahankan gambar lama. Untuk perubahan yang dirasakan pemain, ikuti [aturan catatan rilis](../AGENTS.md).
 
-| Tanggal | ID dan lingkup | Acuan |
-| --- | --- | --- |
-| 30 Desember 2026 | 80 gaya Toko dan 18 pilihan bawaan, termasuk koreksi tengkuk Oasis | [Lembar 01–10](#lembar-acuan-30-desember-2026) |
-| 30 Desember 2026 | Revisi bentuk, kilau dan gerak `salon-crest`, `salon-center`, `salon-clip`, `salon-afro` dan `salon-berry` | [Lima gaya dari enam sudut](qa/rambut/2026-12-30/lima-gaya.webp) |
-| 30 Desember 2026 | Revisi 75 gaya Toko lainnya dan 18 pilihan bawaan. Verifikasi ulang lima gaya awal. | [Koleksi lengkap dan gerak](#koleksi-lengkap-dengan-gerak-per-potongan) |
-| 30 Desember 2026 | Penambahan `salon-forest` untuk Set Anak Hutan. Kini ada 81 gaya Toko dan 18 pilihan bawaan. | [Kuncup Anak Hutan](qa/rambut/2026-12-30/forest.webp) · [Set lengkap](qa/rambut/2026-12-30/forest-set.webp) |
-| 30 Desember 2026 | Revisi 36 gaya Toko. Bentuk, warna awal dan detail ikatan mengikuti contoh tiga sudut. | [Galeri tiga sudut](#galeri-tiga-sudut) |
-| 30 Desember 2026 | Kepala bersama, ekspresi dan 99 gaya. Periksa seluruh katalog bila bentuk kepala berubah. | [Lembar terbaru](#kepala-dan-rambut-30-desember-2026) |
-| 30 Desember 2026 | Penyempurnaan geometri, garis tumbuh, bahan dan pewarna alis untuk seluruh katalog aktif. ID, harga dan kepemilikan tetap. | [Rambut natural dan alis](#rambut-natural-dan-alis-30-desember-2026) |
-| 30 Desember 2026 | Studi Oniks `salon-amethyst` di luar katalog. Sembunyikan tepi dasar di balik pangkal poni. Gambar ujung halus pada tekstur dahi agar permukaan polos tetap mulus. | [Sebelum dan sesudah dalam mode polos dan bertekstur](qa/rambut/2026-12-30/oniks-dahi.webp) |
-| 30 Desember 2026 | Studi Oniks `salon-amethyst` di luar katalog. Dasar mengikuti kontur kepala. Susun ujung pendek berselang dari belakang telinga menuju tengkuk hingga tepi kerah. | [Sebelum dan sesudah dalam mode polos dan bertekstur](qa/rambut/2026-12-30/oniks-tengkuk.webp) |
-| 30 Desember 2026 | Studi Oniks `salon-amethyst` di luar katalog. Lengkungkan sisi dalam poni dan pelipis mengikuti dahi sampai ke atas telinga. Periksa dari bawah dalam mode polos saat diam dan berayun. | [Sambungan dari bawah dan depan](qa/rambut/2026-12-30/oniks-sambungan.webp) |
-| 30 Desember 2026 | Studi mandiri Luma `salon-luma-madu` di luar katalog. Poni pirang madu menyapu ke kanan gambar dan kedua mata tetap terlihat. Dua ikal sebatas pinggang, satu kuncir berpilin dengan pita hijau kebiruan. Tengkuk tertutup sampai di atas kerah. Periksa sambungan dari bawah selama animasi. | [Tiga sudut Luma](qa/rambut/2026-12-30/luma-madu.webp) |
+## Sumber dan riwayat
+
+Lima lembar tanggal 31 Desember 2026 dirender dari adaptasi lokal `Aether.glb`, `Valeriy.glb` dan `Oguri.glb` pada `Idle` 0,2 detik. Lembar teknis menampilkan seleksi bagian mesh dan bobot sendi. Lembar warna memakai sampel dari render tanpa lampu tambahan. Aether tersedia sebagai [aset game](../public/assets/characters/aether-v1.glb). Valeriy dan Oguri Cap merupakan acuan lokal. Seluruh lembar tetap bisa dilihat tanpa memasang model lokal.
+
+- [Aether – Genshin impact](https://sketchfab.com/3d-models/aether-genshin-impact-ec9e6296f4e74cac9698d7a201b15314) oleh darknessvoid403. Lihat [kredit dan perubahan rig](../public/assets/characters/aether-v1.txt).
+- [Valeriy Default](https://sketchfab.com/3d-models/genshin-impact-valeriy-default-cc54a28cca5e42fbbf57ce11f1b728ca) oleh tofubowl aughhhh.
+- [Oguri Cap Anime](https://sketchfab.com/3d-models/umamusume-oguri-cap-anime-9a0be3afd69b40099129093a394a8015) oleh symbol aughhhh.
+
+Metadata sumber mencantumkan [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Adaptasi lokal mencakup penyesuaian rig, material dan animasi. Render dokumentasi menambahkan tampilan polos, perbandingan warna, garis mesh serta peta bobot.
+
+### 31 Desember 2026 · Embun pada Aether
+
+Contoh lokal di luar katalog. [Bandingkan Aether asli dengan Embun](qa/rambut/2026-12-31/embun-perbandingan.png) lalu periksa [tujuh sudut dalam mode tekstur dan polos](qa/rambut/2026-12-31/embun.webp). Potongan ini memakai [Illuga karya Aether36](https://sketchfab.com/3d-models/illuga-rigged-7ab108c46ce5429a87ca69b45dad559f) sebagai acuan visual. Mesh serta tekstur rambut dibuat khusus untuk kepala Aether. Poni perak menyapu ke kiri gambar depan, satu ujung bergradasi cokelat dan tengkuk berwarna kastanye. Sapuan silang di belakang dibuat pada tekstur.
+
+Pada adaptasi Aether yang diuji, bagian iris dan pantulan mata berbagi `Object_8` dengan rambut lama. Pertahankan bagian mata ketika mengganti rambut. Varian Embun memakai 4.342 segitiga rambut, satu material opak, tekstur 1.024 × 1.024 dan enam sendi tambahan. Keempat tes integrasi Aether lulus pada varian lokal dan pangkal tetap mengikuti kepala pada 52 klip. Model aktif di server tetap memakai rambut aslinya.
+
+### 31 Desember 2026 · Rambut Illuga dan Embun pada kepala yang sama
+
+[Studi lengkap](studi-illuga-embun.md) · [GLB sumber dan kedua hasil](qa/rambut/2026-12-31/illuga-embun.webp) · [Bentuk polos](qa/rambut/2026-12-31/illuga-embun-polos.webp) · [Tujuh sudut](qa/rambut/2026-12-31/illuga-aether.webp)
+
+Contoh ini menguji sambungan, warna dan gerak pada Aether. Setelah mencocokkan titik seposisi, 95,3% segitiga rambut Illuga berada dalam satu bagian yang berbagi tepi, dibandingkan 31,5% pada Embun. Lihat dua sapuan silang di belakang. Keduanya jelas ketika tekstur aktif dan hampir hilang dalam mode polos. Pertahankan satu permukaan utama yang mengalir ke poni dan tengkuk. Tambahkan bentuk pada ujung yang mengubah siluet atau bergerak bebas. Bedakan sisiran di dalam permukaan dengan bayangan terarah. Angka di atas menggambarkan kedua contoh ini dan tidak menjadi syarat semua potongan.
+
+Adaptasi lokal memakai geometri dan atlas [Illuga karya Aether36](https://sketchfab.com/3d-models/illuga-rigged-7ab108c46ce5429a87ca69b45dad559f), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Material disesuaikan ke jalur tanpa pencahayaan Aether. GLB Illuga memiliki rig tanpa klip. Gerak 15 sendi rambut dibuat untuk 52 klip Aether. Katalog dan model aktif tetap sama.
+
+### 31 Desember 2026 · Embun 2 pada Aether
+
+[Perbandingan tiga versi](qa/rambut/2026-12-31/embun2-perbandingan.webp) · [Geometri polos](qa/rambut/2026-12-31/embun2-polos.webp) · [Sambungan dan peta UV](qa/rambut/2026-12-31/embun2-sambungan.webp) · [Normal dan warna](qa/rambut/2026-12-31/embun2-normal.webp) · [Tujuh sudut](qa/rambut/2026-12-31/embun2.webp)
+
+Contoh lokal prosedural dengan Aether sebagai satu-satunya model masukan. Geometri dan atlas warna Embun 2 dibuat baru. Adaptasi Illuga dari [studi sebelumnya](studi-illuga-embun.md) hanya dimuat untuk pembandingan. Kamera, kepala dan waktu animasi sama di ketiga baris. Belahan Embun 2 lebih bulat dan ujung tengkuknya lebih panjang daripada acuan.
+
+Puncak berlanjut ke 21 bidang ujung. Lima helai bebas memecah garis luar. Setelah mencocokkan posisi identik, 5.128 dari 5.617 segitiga rambut berbagi tepi dalam satu kelompok (91,3%, sebelumnya 31,5%). Salinan di batas UV memiliki bobot yang sama. Lihat perubahan di tengkuk ketika tekstur diaktifkan. Dua sapuan silang dan variasi bayangan mengikuti permukaan utama tanpa perlu menambah lapisan.
+
+Varian ini memakai sembilan sendi rambut, atlas 1.024 × 1.024 dan satu panggilan gambar rambut. Karakter lengkap memakai empat panggilan gambar pada kedua versi Embun. Uji 90 bingkai per karakter saat berlari di Chrome, Apple M1 Pro, 844 × 390 menghasilkan median 0,9 ms untuk Embun awal dan 1,0 ms untuk Embun 2. Hasil ini terbatas pada satu tingkat detail di komputer uji. Seluruh 52 klip diperiksa dan empat tes integrasi karakter lulus. Model aktif dan katalog tetap sama.
+
+### 31 Desember 2026 · Belahan dan tengkuk Embun 2.1 pada Aether
+
+[Detail poni, puncak dan tengkuk](qa/rambut/2026-12-31/embun21-detail.webp) · [Perbandingan](qa/rambut/2026-12-31/embun21-perbandingan.webp) · [Geometri polos](qa/rambut/2026-12-31/embun21-polos.webp) · [Sambungan dan UV](qa/rambut/2026-12-31/embun21-sambungan.webp) · [Normal dan warna](qa/rambut/2026-12-31/embun21-normal.webp) · [Tujuh sudut](qa/rambut/2026-12-31/embun21.webp)
+
+Contoh lokal `Embun21_Hair`. Periksa dari atas dulu. Garis di puncak Embun 2 mengarah ke satu titik. Pada 2.1, bidang UV puncak dibuka dari atas sebagai satu bidang utuh. Mulai tiap sapuan di titik berbeda sepanjang lekukan belahan. Pertahankan ruang terang di antaranya. Lengkung poni kini membuka dahi secara asimetris dan memperlihatkan lebih banyak iris. Pada tampak belakang, pisahkan dua ujung perak di atas tengkuk dengan bayangan dan bentuk ujung kastanye bergantian mengikuti leher. Cek juga dari samping agar ujung terpanjang bebas dari kerah. Alur atas dan beberapa ujung masih lebih tegas daripada acuan.
+
+Empat kontrol bentuk di Blender 5.3.1 mengatur belahan, poni, tengkuk dan helai samping. Pembuatan ulang dari Aether bawaan dan sumber Embun menghasilkan GLB dan atlas yang identik per byte dengan hasil revisi. Adaptasi Illuga dari [studi sebelumnya](studi-illuga-embun.md) hanya dipakai sebagai pembanding terpisah. Kedua versi Embun memakai 5.617 segitiga, sembilan sendi dan satu panggilan gambar rambut. Jumlah verteks turun dari 3.499 ke 3.406. Seluruh 52 klip dan empat tes integrasi diperiksa. Model aktif dan isi katalog tetap sama.
+
+### 31 Desember 2026 · Lengkung dahi dan ujung Embun 2.2 pada Aether
+
+[Bukaan dan lipatan dalam](qa/rambut/2026-12-31/embun22-dahi.webp) · [Poni, pelipis dan tengkuk](qa/rambut/2026-12-31/embun22-detail.webp) · [Perbandingan](qa/rambut/2026-12-31/embun22-perbandingan.webp) · [Polos](qa/rambut/2026-12-31/embun22-polos.webp) · [Sambungan dan UV](qa/rambut/2026-12-31/embun22-sambungan.webp) · [Normal dan warna](qa/rambut/2026-12-31/embun22-normal.webp) · [Tujuh sudut](qa/rambut/2026-12-31/embun22.webp)
+
+**Dahi.** Cek dalam mode polos dari depan dan dari bawah pada 30°. Pada Embun 2.1, lengkung yang terbaca saat berwarna hilang ketika tekstur dimatikan. Di Embun 2.2, naikkan titik pertemuan dua tepi poni. Mulai kedua lengkung hampir mendatar, lalu belokkan bertahap ke arah alis. Lipat permukaan di balik bukaan kembali ke dahi mengikuti kontur kulit. Ikat lipatan ke kepala dan mulai gerak setelah pangkal. Gelapkan bagian terdalam, lalu terangkan mendekati kulit. Hindari garis melintang atau dasar tambahan yang menutup bukaan.
+
+**Ujung.** Bentuk kedua tepi tiap helai secara terpisah dengan kurva Bézier. Geser titik kendali terakhir sampai arah tepi dan ketebalan menyusut mulus menuju satu ujung. Pertahankan ruang untuk telinga dari samping. Cocokkan batas perak dan kastanye dengan lengkung di tengkuk sesudah memeriksa siluet. Dari 52 tepi yang diukur dengan jarak relatif sama, 37 mengalami penurunan belokan terbesar. Median seluruh tepi turun dari 30,79° ke 20,72°. Jaga karakter sapuan dengan tetap melihat render karena tepi lurus juga bisa memberi nilai rendah. Helai di belakang telinga Embun masih lebih lebar daripada acuan.
+
+Contoh lokal `Embun22_Hair` dibuat ulang dari Aether dan sumber Embun di Blender 5.3.1. Adaptasi Illuga pada [studi sebelumnya](studi-illuga-embun.md) hanya tampil sebagai pembanding. Hasil pembuatan ulang GLB dan atlas sama per byte. Ada 6.681 segitiga, 4.100 verteks, sembilan sendi dan satu panggilan gambar rambut. Seluruh 52 klip dan empat tes integrasi diperiksa. Pada 7.988 sampel waktu dengan laju 30 dan 60 Hz, lipatan tetap mengikuti kepala. Pengukuran Chrome pada Apple M1 Pro 844 × 390 menghasilkan median 1,0 ms per bingkai untuk kedua versi saat satu karakter berlari. Ponsel fisik belum diuji. Katalog dan avatar aktif tetap sama.
+
+### 31 Desember 2026 · Alur mesh dan volume Embun 2.3 pada Aether
+
+[Profil dan jalur mesh](qa/rambut/2026-12-31/embun23-alur.webp) · [Pelipis, poni dan tengkuk](qa/rambut/2026-12-31/embun23-detail.webp) · [Dahi](qa/rambut/2026-12-31/embun23-dahi.webp) · [Perbandingan](qa/rambut/2026-12-31/embun23-perbandingan.webp) · [Polos](qa/rambut/2026-12-31/embun23-polos.webp) · [Sambungan dan UV](qa/rambut/2026-12-31/embun23-sambungan.webp) · [Normal dan warna](qa/rambut/2026-12-31/embun23-normal.webp) · [Tujuh sudut](qa/rambut/2026-12-31/embun23.webp)
+
+**Belahan.** Di Embun 2.2, satu titik di puncak memiliki 82 tetangga. Ganti pusat itu dengan garis lengkung bersama. Di Embun 2.3, 42 titik membentuk 41 ruas sepanjang belahan. Setiap titik di permukaan atas memiliki paling banyak delapan tetangga. Ikuti arah belahan sampai ke 21 ujung utama dan sesuaikan jumlah potongan melintang dengan panjang lengkung. Pilih diagonal yang menjaga orientasi UV saat menyambung dua jalur berbeda panjang. Gunakan koordinat yang sama untuk melukis bayangan alur. Periksa hasil di mode mesh, polos dan tekstur dengan kamera terkunci.
+
+**Poni dan telinga.** Untuk mengembangkan poni, atur radius luar sekaligus kedalaman lipatan dalam. Dari profil kiri, periksa ruang antara dahi dan rambut. Putar penampang sapuan di atas telinga sampai ujungnya juga terbaca dari depan. Di belakang telinga, dua ujung perak berbelok mengikuti kepala dan mengecil di atas lapisan kastanye. Di sudut serong, cek agar pangkal tetap tertanam dan ujung bebas bergerak. Dibanding acuan, ujung tengkuk Embun masih lebih rapat dan beberapa garis di belakang telinga lebih tegas.
+
+Contoh lokal `Embun23_Hair` dibuat di Blender 5.3.1 dari Aether dan generator Embun. GLB serta atlas dapat dibuat ulang identik tanpa berkas Illuga. [Adaptasi Illuga terdahulu](studi-illuga-embun.md) dipakai terpisah di galeri. Rambut menggunakan 6.985 segitiga, 4.267 verteks, sembilan sendi dan satu panggilan gambar. Pada 7.988 sampel dari 52 klip, pangkal poni tetap mengikuti kepala. Tidak ada sinar yang lolos pada enam pose uji dengan 43.740 arah per pose. Pengukuran satu karakter berlari di Chrome pada Apple M1 Pro, 844 × 390, 90 bingkai per versi menghasilkan median 0,6 ms untuk Embun 2.2 dan 2.3. Ponsel fisik belum diuji. Katalog dan avatar aktif tetap sama.
+
+### 31 Desember 2026 · Lipatan belakang dan tengkuk Embun 2.4 pada Aether
+
+[Lipatan belakang, mesh dan polos](qa/rambut/2026-12-31/embun24-alur.webp) · [Pelipis, poni dan tengkuk](qa/rambut/2026-12-31/embun24-detail.webp) · [Dahi](qa/rambut/2026-12-31/embun24-dahi.webp) · [Perbandingan](qa/rambut/2026-12-31/embun24-perbandingan.webp) · [Polos](qa/rambut/2026-12-31/embun24-polos.webp) · [Sambungan dan UV](qa/rambut/2026-12-31/embun24-sambungan.webp) · [Normal dan warna](qa/rambut/2026-12-31/embun24-normal.webp) · [Tujuh sudut](qa/rambut/2026-12-31/embun24.webp)
+
+**Cara membentuk lipatan.** Di belakang Embun 2.3, garis silang melintasi bidang segitiga lebar. Untuk setiap lipatan utama Embun 2.4, gambar satu kurva dan bentuk dua jalur tepi yang mengikuti kurva tersebut. Turunkan sisi dalam, angkat sisi luar, lalu satukan keduanya di ujung. Di titik silang, teruskan satu lengkung dan sambungkan cabang satunya ke tepi bersama. Bentuk ulang segitiga di antara jalur dengan batas luar tetap. Gunakan kurva tadi saat melukis bayangan pada atlas. Empat belas lipatan belakang membentuk 28 jalur dengan 264 ruas. Setiap ruas dipakai dua segitiga. Periksa mode polos di bawah cahaya miring, lalu cocokkan mesh dengan tekstur.
+
+**Samping dan tengkuk.** Kurangi kontras dan lebar sapuan gelap di pelipis. Pertahankan lebar pangkal, buat ujung perak berbelok di atas lapisan cokelat dan variasikan arah tiap ujung bebas. Dalam proyeksi belakang pose netral, rata-rata jarak mendatar antarlima ujung utama bertambah 8,5%. Pada 430 irisan di area tengkuk, ruang kosong di antara ujung berubah dari 20,3% menjadi 27,0% dari rentang siluet rambut. Ukuran ini hanya mencakup proyeksi ujung rambut. Ujung perak Embun masih lebih bersudut daripada acuan, terutama dari arah serong belakang.
+
+Contoh lokal `Embun24_Hair` menggunakan Blender 5.3.1, generator Embun dan Aether bawaan. GLB dan teksturnya bisa dibuat ulang identik tanpa berkas Illuga. [Adaptasi Illuga terdahulu](studi-illuga-embun.md) hanya tampil sebagai pembanding. Model uji memakai satu tingkat detail, 6.981 segitiga rambut, 4.223 verteks, sembilan sendi dan satu panggilan gambar. GLB lolos validasi dan 49 tes proyek lulus. Pangkal poni tetap mengikuti kepala pada 7.988 sampel dari 52 animasi. Enam pose lolos uji cakupan 43.740 sinar per pose. Di Chrome pada Apple M1 Pro, 844 × 390, satu karakter berlari, 90 bingkai per versi, median waktu render 1,0 ms untuk kedua versi. Persentil ke-95 naik dari 1,2 menjadi 1,5 ms. Ponsel fisik belum diuji. Karakter dan katalog aktif tetap sama.
+
+### 31 Desember 2026 · Helai dari belahan Embun 2.5 pada Aether
+
+[Peta 21 kelompok helai](qa/rambut/2026-12-31/embun25-peta.webp) · [Belahan dari atas dalam mode tekstur, mesh dan polos](qa/rambut/2026-12-31/embun25-alur.webp) · [Profil kanan dan tengkuk](qa/rambut/2026-12-31/embun25-detail.webp) · [Dahi](qa/rambut/2026-12-31/embun25-dahi.webp) · [Perbandingan](qa/rambut/2026-12-31/embun25-perbandingan.webp) · [Polos](qa/rambut/2026-12-31/embun25-polos.webp) · [Sambungan dan UV](qa/rambut/2026-12-31/embun25-sambungan.webp) · [Normal dan warna](qa/rambut/2026-12-31/embun25-normal.webp) · [Tujuh sudut](qa/rambut/2026-12-31/embun25.webp)
+
+**Mulai dari belahan.** Tentukan dulu arah belahan pada tampak atas. Untuk Embun, buat lengkung sedikit bergeser dari tengah, dari bukaan poni ke belakang ubun-ubun. Sebar pangkal di sepanjang garis ini. Beri setiap kelompok helai dua tepi, lebar yang berubah sepanjang jalurnya, punggung yang naik dari pangkal dan satu ujung bebas. Pilih arah keluar sesuai posisi pelipis, telinga dan tengkuk. Satukan titik di tepi kelompok yang bersebelahan. Tiga ujung yang berbelok keluar bercabang langsung dari bidang induknya. Pada revisi ini kedua tepi dari setiap kelompok bisa ditelusuri dari belahan sampai ujung. Di Blender, pilih grup `Helai 01` hingga `Helai 21` untuk memeriksanya.
+
+**Ikuti bentuk saat memberi warna.** Letakkan gradasi gelap di lekukan dengan panduan jalur tepi yang sama, lalu variasikan lebar dan panjang bayangan tiap pangkal. Biarkan warna terang mengikuti bagian cembung. Cek arah tersebut dari atas 66° dengan beralih dari tekstur ke mesh dan polos. Di Embun 2.4 beberapa bayangan berhenti sebelum bertemu belahan. Kini garis belahan menyambung lewat 41 ruas bersama, naik dari 32. Keempat belas lipatan belakang tetap terbentuk dengan 294 ruas yang masing-masing dipakai dua segitiga. Tidak ada UV terbalik atau runtuh di permukaan luar ubun-ubun. Dari profil kanan, celah besar di sekitar telinga mengecil. Ujung samping masih lebih tajam dan lapisan cokelat di tengkuk tampak lebih ramping daripada acuan.
+
+**Hasil uji lokal.** Blender 5.3.1 dan generator Embun menghasilkan GLB serta atlas yang sama per byte saat dibuat ulang dengan Aether bawaan. [Adaptasi Illuga](studi-illuga-embun.md) hanya digunakan di galeri pembanding. Embun 2.5 memakai satu tingkat detail, 6.965 segitiga rambut, 4.249 verteks, sembilan sendi dan satu panggilan gambar rambut. GLB lolos validasi, 49 tes proyek lulus dan pangkal poni tetap mengikuti kepala pada 7.988 sampel dari 52 animasi. Uji cakupan pada enam pose tidak menemukan celah dari 43.740 sinar per pose. Di Chrome pada Apple M1 Pro, 844 × 390, satu Aether berlari dan 90 bingkai per versi, median waktu render kedua versi 0,6 ms. Persentil ke-95 naik dari 0,8 menjadi 1,1 ms. Ponsel fisik belum diuji. Karakter bawaan dan katalog aktif tetap sama.
+
+### 31 Desember 2026 · Gradasi perak Embun 2.6 pada Aether
+
+[Dua profil dan poni](qa/rambut/2026-12-31/embun26-gradasi.webp) · [Perbandingan lima sudut](qa/rambut/2026-12-31/embun26-perbandingan.webp) · [Belahan](qa/rambut/2026-12-31/embun26-alur.webp) · [Tengkuk](qa/rambut/2026-12-31/embun26-detail.webp) · [Dahi](qa/rambut/2026-12-31/embun26-dahi.webp) · [Peta helai](qa/rambut/2026-12-31/embun26-peta.webp) · [Polos](qa/rambut/2026-12-31/embun26-polos.webp) · [Sambungan dan UV](qa/rambut/2026-12-31/embun26-sambungan.webp) · [Normal dan warna](qa/rambut/2026-12-31/embun26-normal.webp) · [Tujuh sudut](qa/rambut/2026-12-31/embun26.webp)
+
+**Bayangan di profil.** Di Embun 2.5, beberapa bayangan menumpuk pada tepi yang sama. Hasilnya berupa garis ganda di pelipis dan potongan warna ungu di dalam poni. Pada Embun 2.6, sisakan bidang perak yang tenang. Ikuti kurva helai dengan satu sapuan meruncing di sisi cekung. Lembutkan tepinya dengan bayangan yang lebih lebar dan tipis. Untuk helai terangkat, cari posisi jatuhnya bayangan dengan memproyeksikan kontur ujung ke bidang di bawahnya. Dekatkan warna sisi dalam dengan warna tengah. Pertahankan kilau pendek yang terputus pada punggung helai dan warna cokelat di balik poni serta tengkuk. Kurangi lagi kilau bila terlihat seperti satu pita. Cocokkan tekstur dan warna rata tanpa mengubah kamera.
+
+**Uji gradasi.** Pada lima sudut 960 × 640 dengan pose diam di 0,20 detik, bandingkan piksel yang berada di area perak pada kedua versi. Keluarkan latar, tepi siluet dan lapisan cokelat. Dari 1.224.274 pasangan piksel bertetangga, bagian dengan selisih terang minimal 12 dari 255 turun dari 1,79% menjadi 0,83%. Penurunan tampak pada kedua profil, depan, belakang dan puncak. Angka ini mengukur transisi lokal. Tetap periksa apakah batas helai dan pantulan yang diinginkan masih terbaca. Kilau kanan lebih samar dan beberapa ujung samping masih lebih bersudut dibanding [acuan Illuga](studi-illuga-embun.md).
+
+**Aset lokal.** Generator memakai Aether bawaan dan sumber Embun. Illuga hanya muncul di perbandingan. Pada GLB, 1.791 bagian data biner tetap identik dengan 2.5. Hanya PNG rambut 1.024 × 1.024 yang berubah, dari 131.885 ke 223.291 byte setelah beralih ke RGB penuh. Blender 5.3.1 mempertahankan 21 kelompok, 6.965 segitiga, 4.249 verteks, sembilan sendi rambut dan 52 animasi. Satu tingkat detail dan satu panggilan gambar rambut. Validasi GLB, 45 tes proyek dan empat uji integrasi lulus. Dalam Chrome pada Apple M1 Pro, satu Aether berlari di 844 × 390 selama 90 bingkai per versi, kedua versi mencatat median 0,6 ms dan persentil ke-95 0,8 ms. Ponsel fisik belum diuji. Karakter bawaan tetap sama.
+
+### 31 Desember 2026 · Illuga di Toko
+
+**Illuga** memakai ID `salon-illuga` dan tier Epik seharga Rp320.000 di katalog game dan backend. Di **Toko → Gaya rambut**, coba sebelum membeli. Pilih **Pakai → Sesuaikan → Simpan** untuk menyimpan rambut di profil. Koleksi tetap dimiliki saat gaya dilepas. Di **Penampilan → Warna**, pilih kembali `#a6a3a4` untuk mengembalikan poni perak dan tengkuk kastanye. [Metode Embun 2.6](metode-rambut-embun-26.md) tetap menjadi contoh pembuatan gaya baru yang terpisah dari barang ini.
+
+[Toko pada Aether](qa/rambut/2026-12-31/salon-illuga-toko.png) · [Toko pada Explorer](qa/rambut/2026-12-31/salon-illuga-explorer.webp) · [Konfirmasi](qa/rambut/2026-12-31/salon-illuga-konfirmasi.webp) · [Koleksi](qa/rambut/2026-12-31/salon-illuga-milik.webp) · [Contoh warna](qa/rambut/2026-12-31/salon-illuga-warna.webp)
+
+**Aether.** [GLB Toko](../public/assets/characters/aether-illuga-v1.glb) identik per byte dengan adaptasi Illuga dari [galeri acuan](studi-illuga-embun.md). Lihat [kredit dan perubahan](../public/assets/characters/aether-illuga-v1.txt). Satu mesh rambut berisi 6.032 segitiga, 15 sendi rambut dan 52 animasi karakter. Simpan ID gaya dan warna dalam profil. [Pemilih model](../src/game/avatar/aether-hair.ts) menggunakan aset ini hanya saat Aether memakai Illuga. Masing-masing pemakai mendapat warna sendiri. Kembali ke gaya lain memulihkan GLB Aether biasa.
+
+**Explorer.** Jalankan `node scripts/build-illuga-salon.mjs` dari akar proyek bila perlu membangun ulang [adaptasi kepala bawaan](../scripts/build-illuga-salon.mjs). Gunakan `SALON_IDS=illuga node scripts/check-salon-browser.mjs --thumbs` untuk membuat ulang ikon. Pertahankan belahan, poni yang melewati satu mata dan ujung kastanye ketika menyederhanakan bentuk. Satukan posisi akar yang bersisian pada batas UV sebelum penyederhanaan. HIGH dan MEDIUM memuat atlas rambut 32.332 byte saat dipakai. LOW dan bingkai pertama mengambil warna dari verteks.
+
+| Segitiga rambut Explorer | HIGH | MEDIUM | LOW |
+| --- | ---: | ---: | ---: |
+| Tanpa topi | 4.480 | 1.470 | 497 |
+| Di bawah topi | 2.844 | 984 | 344 |
+
+Satu panggilan gambar untuk rambut pada tiap tingkat. [Enam sudut dan pewarnaan](qa/rambut/2026-12-31/salon-illuga-sudut.webp) · [Peralihan tingkat detail](qa/rambut/2026-12-31/salon-illuga-detail.webp) · [Usia dan topi](qa/rambut/2026-12-31/salon-illuga-topi.webp) · [Kacamata, headphone dan bando](qa/rambut/2026-12-31/salon-illuga-aksesori.webp)
+
+**Pemeriksaan lokal.** Hasil render 81 gaya lama identik per byte. Illuga menjadi gaya ke-82. Pengujian profil simulasi di Chrome mencakup filter, coba, batal, konfirmasi, pakai, warna dan muat ulang. Uji backend SQLite memeriksa harga, kepemilikan, penyimpanan dan transaksi berulang. Tiga belas berkas pengujian game memuat 76 tes yang lulus, termasuk respons rambut pada 30 dan 60 Hz, FPS dan lima peran Kaldera. Uji satu Aether berlari di Chrome pada Apple M1 Pro, 844 × 390 dengan 90 bingkai per model, mencatat median 0,6 ms untuk keduanya. Persentil ke-95 berubah dari 0,8 menjadi 0,9 ms. Jumlah panggilan gambar karakter lengkap berubah dari tiga menjadi empat. Belum diuji di ponsel fisik atau sesi multipemain langsung.
+
+Untuk merilisnya, sinkronkan katalog backend dan sertakan aset, ikon dan kode game dalam versi yang sama. Pemeriksaan lokal dari akar game memakai `WARDROBE_BACKEND_ROOT=../microservices/toko-cung node scripts/sync-wardrobe-catalog.mjs`.
+
+[Arsip rambut 30 Desember 2026](arsip-rambut-2026-12-30.md) hanya untuk memeriksa apakah ID lama di luar lingkup ikut berubah. Semua desain dan revisi rambut mengikuti standar aktif di halaman ini.

@@ -156,6 +156,7 @@ response("pixie curtains curls", -0.46, 0.23);
 response("salon-neat salon-part salon-crop", -0.39, 0.23);
 response("salon-hedgehog salon-visor salon-scarlet salon-sun salon-crest salon-bat", -0.26, 0.17);
 response("salon-hawk salon-quiff salon-cobalt", 0.44, 0.31);
+response("salon-illuga", 0.61, 0.38, 0.27, 0.08);
 response("salon-center", -0.78, 0.13);
 response("salon-afro", 0.49, 0.28);
 response("salon-puff salon-snow salon-swirl salon-cherry salon-perm", 0.58, 0.36);

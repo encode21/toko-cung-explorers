@@ -2,6 +2,12 @@
 
 ## 31 Desember 2026
 
+### Rambut Illuga
+
+- Game-New: Rambut Illuga kini tersedia di Toko untuk karakter bawaan dan Aether.
+
+Buka **Toko → Gaya rambut** dan pilih **Epik**. Coba Illuga untuk melihat poni perak dan ujung kastanye sebelum membeli seharga Rp320.000 dari Kas atau tabungan modal. Setelah membeli, pilih **Pakai**, lalu buka **Sesuaikan → Simpan**. Kamu bisa memakainya lagi dari **Lemari → Gaya rambut**.
+
 ### Aether di World dan Arena
 
 - Game-New: Pemain lain sekarang bisa melihatmu sebagai Aether di World, FPS, dan Dungeon Gua Kaldera.

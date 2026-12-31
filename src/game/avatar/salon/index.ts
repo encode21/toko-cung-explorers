@@ -4,6 +4,7 @@ import type { RenderTier } from "../../engine/quality.ts";
 import { cut } from "./cut.ts";
 import { movesWithHead, splitHairTip } from "../hair-motion.ts";
 import { Groom, type Detail } from "./groom.ts";
+import { illugaGeometry } from "./illuga.ts";
 import { createSilk } from "./silk.ts";
 
 // Both shop entries use one two-block cut. The style ID, dye and response
@@ -21,9 +22,13 @@ const idle = new Set<string>();
 function borrow(key: string, style: string, hat: boolean, lod: Detail) {
   let entry = cache.get(key);
   if (!entry) {
-    const g = new Groom(hat, lod, style);
-    cut(g, style.slice(6));
-    const geometry = g.finish();
+    let geometry: T.BufferGeometry;
+    if (style === "salon-illuga") geometry = illugaGeometry(hat, lod);
+    else {
+      const g = new Groom(hat, lod, style);
+      cut(g, style.slice(6));
+      geometry = g.finish();
+    }
     if (movesWithHead(style)) geometry.morphAttributes = {};
     else if (lod !== 2) splitHairTip(geometry, style);
     entry = { geometry, users: 0 };

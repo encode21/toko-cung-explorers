@@ -104,6 +104,7 @@ export function simplifiedHair(style: HairStyle): HairStyle {
       "veil",
       "clip",
       "maple",
+      "illuga",
       "ink",
       "bubble",
       "curtain",

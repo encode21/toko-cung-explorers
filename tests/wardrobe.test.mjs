@@ -27,9 +27,9 @@ function stats(scene) {
   });
   return { calls, triangles };
 }
-test("115 wearables, 81 salon styles, three expressions and 15 sets have valid IDs, presets, static thumbnails and clear ownership", async () => {
+test("115 wearables, 82 salon styles, three expressions and 15 sets have valid IDs, presets, static thumbnails and clear ownership", async () => {
   assert.equal(WARDROBE.filter((i) => WARDROBE_SLOTS.includes(i.slot)).length, 115);
-  assert.equal(WARDROBE.filter((i) => i.slot === "hair").length, 81);
+  assert.equal(WARDROBE.filter((i) => i.slot === "hair").length, 82);
   assert.equal(WARDROBE.filter((i) => i.preset).length, 15);
   assert.equal(WARDROBE.filter((i) => i.slot === "expression").length, 3);
   assert.equal(new Set(WARDROBE.map((i) => i.id)).size, WARDROBE.length);

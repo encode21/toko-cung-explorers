@@ -125,6 +125,7 @@ export function ExplorerWardrobe({
   const [previewAnimation, setPreviewAnimation] = useState<string | undefined>();
   const [category, setCategory] = useState<WardrobeItem["slot"] | "all">("all");
   const [tier, setTier] = useState("");
+  const [editingHair, setEditingHair] = useState(false);
   const [closeUp, setCloseUp] = useState(false);
   const [selected, setSelected] = useState<WardrobeItem | null>(null),
     [confirm, setConfirm] = useState<{
@@ -170,10 +171,12 @@ export function ExplorerWardrobe({
   };
   const leaveCategory = () => {
     clearTrial();
+    setEditingHair(false);
     setTier("");
     setCloseUp(false);
   };
   const chooseColor = (key: keyof typeof colorLabels, color: string) => {
+    setEditingHair(key === "hair");
     equipped.current = {
       ...equipped.current,
       colors: { ...equipped.current.colors, [key]: color },
@@ -325,8 +328,10 @@ export function ExplorerWardrobe({
     );
   const hairCatalog = category === "hair" && (mode === "shop" || section === "closet");
   const hairSelected = selected?.slot === "hair";
-  const showHairTool = hairCatalog || hairSelected;
+  const showHairTool =
+    hairCatalog || hairSelected || (editingHair && draft.hair === "salon-illuga");
   const ownedHair = catalog.filter((item) => item.slot === "hair" && owned(item));
+  const originalHairColor = ownedHair.find((item) => item.id === draft.hair)?.colors?.["hair"];
   const cards = (
     category === "set"
       ? [...catalog].sort((a, b) => Number(!!b.collection) - Number(!!a.collection))
@@ -453,6 +458,7 @@ export function ExplorerWardrobe({
               wardrobePreview
               avatar={draft}
               animation={previewAnimation}
+              hairPreview={showHairTool}
               focusHair={showHairTool && closeUp}
             />
           </Suspense>
@@ -599,6 +605,7 @@ export function ExplorerWardrobe({
                 }}
                 ownedHair={ownedHair}
                 ownedExpressions={catalog.filter((i) => i.slot === "expression" && owned(i))}
+                onHairPreview={setEditingHair}
                 onHair={(id) => {
                   const item = ownedHair.find((item) => item.id === id);
                   equipped.current = item ? previewItem(item) : hairLook(equipped.current);
@@ -626,7 +633,11 @@ export function ExplorerWardrobe({
                             ...(key === "skin"
                               ? SKIN_TONES
                               : key === "hair"
-                                ? [...HAIR_COLORS, ...Object.keys(HAIR_GRADIENTS)]
+                                ? [
+                                    ...HAIR_COLORS,
+                                    ...Object.keys(HAIR_GRADIENTS),
+                                    ...(originalHairColor ? [originalHairColor] : []),
+                                  ]
                                 : [...OUTFIT_COLORS, "#272436", "#9a71d5", "#f7cbd7", "#82ddeb"]),
                           ]),
                         ].map((color) => {

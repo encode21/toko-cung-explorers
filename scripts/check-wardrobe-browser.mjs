@@ -146,18 +146,21 @@ async function checkOutfitOffers(width, height, forest = false) {
   await page.close();
 }
 
-async function checkSalon(width, height) {
+async function checkSalon(width, height, id = "salon-sun", aether = false) {
   const page = await browser.newPage({ viewport: { width, height }, hasTouch: true });
   page.on("pageerror", (e) => errors.push(e.message));
+  if (aether)
+    await page.addInitScript(() => localStorage.setItem("toko-cung-local-avatar", "aether"));
+  const prefix = id === "salon-illuga" ? (aether ? "illuga-aether" : "illuga-explorer") : "salon";
   await page.goto(server.resolvedUrls.local[0]);
   const button = (name) => page.getByRole("button", { name, exact: true });
   const draft = () => page.evaluate(() => window.profile.getState().appearanceDraft);
   const shot = async (name) => {
     await page.waitForTimeout(320);
-    await page.screenshot({ path: `${output}/salon-${name}-${width}x${height}.png` });
+    await page.screenshot({ path: `${output}/${prefix}-${name}-${width}x${height}.png` });
   };
   const hair = catalog.filter((item) => item.slot === "hair");
-  const sun = hair.find((item) => item.id === "salon-sun");
+  const style = hair.find((item) => item.id === id);
   if (width === 844) {
     await page.waitForFunction(() => !!window.hud);
     await page.evaluate(() => window.hud.getState().setSheet("shop"));
@@ -197,7 +200,11 @@ async function checkSalon(width, height) {
     assert.equal(trial.explorer.headwear, "none");
     assert.equal(await page.locator(".appearance-stage header p").innerText(), item.description);
   };
-  await select(sun.id);
+  // The full HUD often exceeds the browser's resource timing buffer.
+  const asset = aether ? "aether-illuga-v1.glb" : "illuga-hair-v1.webp";
+  const loaded =
+    id === "salon-illuga" ? page.waitForResponse("**/assets/characters/" + asset) : null;
+  await select(style.id);
   const tile = grid.locator("[aria-pressed=true] img");
   await tile.evaluate((img) => img.decode());
   assert.equal(
@@ -205,8 +212,15 @@ async function checkSalon(width, height) {
     "rgb(232, 154, 222)",
   );
   assert.equal(await tile.evaluate((img) => getComputedStyle(img).outlineStyle), "solid");
-  await shot("sun");
+  if (loaded) {
+    const response = await loaded;
+    assert(response.ok(), response.url());
+    await response.finished();
+    await page.waitForTimeout(900);
+  }
+  await shot(id === "salon-illuga" ? "full" : "sun");
   await button("Perbesar gaya rambut").click();
+  if (id === "salon-illuga") await shot("close");
   await select("salon-scarlet");
   await shot("scarlet");
   await filter.selectOption("");
@@ -234,7 +248,7 @@ async function checkSalon(width, height) {
   assert.equal((await draft()).hair, before.hair);
   assert.equal(await page.evaluate(() => window.wardrobeFixture.calls), 0);
   await button("Toko").click();
-  await select(sun.id);
+  await select(style.id);
   assert(await grid.evaluate((el) => el.scrollWidth === el.clientWidth));
   const buy = await page
     .locator(".appearance-stage")
@@ -249,30 +263,40 @@ async function checkSalon(width, height) {
   await shot("confirm");
   await button("Konfirmasi beli").click();
   await button("Pakai").waitFor();
-  assert.equal(await page.evaluate(() => window.wardrobeFixture.balance), 1250000 - sun.price);
+  assert.equal(await page.evaluate(() => window.wardrobeFixture.balance), 1250000 - style.price);
   await button("Pakai").click();
   await button("Lemari").click();
   assert.equal(await cards.count(), 1);
-  assert.equal((await draft()).hair, sun.id);
+  assert.equal((await draft()).hair, style.id);
   await button("Penampilan").click();
   await button("Rambut").click();
   await button("Kuncir").click();
-  await button(sun.label).click();
-  assert.equal((await draft()).hair, sun.id);
+  await button(style.label).click();
+  assert.equal((await draft()).hair, style.id);
+  if (id === "salon-illuga") await button("Perbesar gaya rambut").click();
   await shot("owned");
   await button("Warna").click();
+  if (id === "salon-illuga") {
+    await button("Warna rambut Biru malam").click();
+    await shot("dye");
+    await button("Warna rambut " + style.colors.hair).click();
+    assert.equal((await draft()).explorer.colors.hair, style.colors.hair);
+  }
   await button("Warna rambut Biru malam").click();
   await button("Toko").click();
-  await button("Coba " + sun.label).click();
+  await button("Coba " + style.label).click();
   assert.equal((await draft()).explorer.colors.hair, "#21233f", "keep custom tint on re-selection");
   await select("salon-ivy");
   await button("Sesuaikan").click();
   await button("Simpan").click();
-  await page.waitForFunction((id) => window.profile.getState().profile.avatar.hair === id, sun.id);
+  await page.waitForFunction(
+    (id) => window.profile.getState().profile.avatar.hair === id,
+    style.id,
+  );
   await page.reload();
   await button("Buka profil dan progression").click();
   const saved = await page.evaluate(() => window.profile.getState().profile.avatar);
-  assert.equal(saved.hair, sun.id);
+  assert.equal(saved.hair, style.id);
   assert.equal(saved.explorer.colors.hair, "#21233f");
   assert.equal(saved.explorer.headwear, "none");
   await page.close();
@@ -282,6 +306,8 @@ try {
   await checkOutfitOffers(667, 375);
   await checkOutfitOffers(844, 390);
   await checkOutfitOffers(1024, 768);
+  await checkSalon(844, 390, "salon-illuga", true);
+  await checkSalon(844, 390, "salon-illuga");
   await checkSalon(844, 390);
   await checkSalon(1024, 768);
   for (const [width, height] of [

@@ -1,5 +1,6 @@
 /** @jsxImportSource @/game/jsx */
 import type { LocalAvatar } from "@/state/local-avatar";
+import { aetherAssetUrl } from "./aether-hair";
 import { loungeClip } from "./lounge-clip";
 import { onLounger } from "../seribu/sunbeds";
 import { createRidePose } from "./ride-pose";
@@ -127,6 +128,8 @@ const LocalAvatarTrial = lazy(() => import("./LocalAvatarTrial"));
 
 /** Controller-independent feet-origin renderer. Never scales the canonical player root. */
 export function BaseAvatarV2(props: AvatarV2Props) {
+  const trialKey =
+    props.localTrial === "aether" ? aetherAssetUrl(props.avatar?.hair) : props.localTrial;
   const regular =
     props.playerAvatar && !props.character && !props.modelUrl ? (
       <ExplorerAvatar {...props} />
@@ -141,7 +144,7 @@ export function BaseAvatarV2(props: AvatarV2Props) {
         <AssetBoundary key={props.modelUrl ?? BASE_AVATAR_URL} fallback={<Fallback {...props} />}>
           <Suspense fallback={<LoadingAsset />}>
             {props.playerAvatar && props.localTrial ? (
-              <AssetBoundary key={props.localTrial} fallback={regular}>
+              <AssetBoundary key={trialKey} fallback={regular}>
                 <Suspense fallback={regular}>
                   <LocalAvatarTrial {...props} localTrial={props.localTrial} />
                 </Suspense>

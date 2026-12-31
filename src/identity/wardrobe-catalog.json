@@ -907,6 +907,17 @@
     "auraColor": "#6affba"
   },
   {
+    "id": "salon-illuga",
+    "slot": "hair",
+    "label": "Illuga",
+    "price": 320000,
+    "tier": "epic",
+    "colors": {
+      "hair": "#a6a3a4"
+    },
+    "description": "Poni perak belah samping dengan ujung cokelat kastanye di tengkuk."
+  },
+  {
     "id": "salon-ivy",
     "slot": "hair",
     "label": "Ivy League",

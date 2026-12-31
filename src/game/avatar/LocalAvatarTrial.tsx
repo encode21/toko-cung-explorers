@@ -17,6 +17,7 @@ import { isRideAnimation } from "./ride-clips";
 import { carBoardingPose, riderSeat } from "../vehicles/runtime";
 import { isMotorcycle } from "../vehicles/motorcycles";
 import { VEHICLE_DEFINITIONS } from "../vehicles/definitions";
+import { aetherAssetUrl, dyeIlluga, previewAetherHair } from "./aether-hair";
 import { createAetherCombat } from "./aether-combat";
 import { createAetherRide } from "./aether-ride";
 import { createLocalSaddle } from "./local-saddle";
@@ -83,7 +84,7 @@ function createTrial(
       throw new Error(model.name + " GLB is missing " + key);
   }
   const scene = clone(asset.scene);
-  // Mesh data is shared with useGLTF. Each instance owns its skeleton and mixer only.
+  // Mesh data is shared with useGLTF. Each instance owns its skeleton and mixer.
   const skeletons = new Set<T.Skeleton>();
   scene.traverse((node) => {
     if (node instanceof T.SkinnedMesh) {
@@ -293,7 +294,7 @@ export default function LocalAvatarTrial(props: AvatarV2Props & { localTrial: Lo
   const asset = useGLTF(
     import.meta.env.DEV && id !== "aether"
       ? `/art/oguri-local/${model.name}.glb`
-      : "/assets/characters/aether-v1.glb",
+      : aetherAssetUrl(props.avatar?.hair),
   );
   const arena = !!props.arena;
   const trial = useMemo(() => createTrial(asset, id, arena), [asset, id, arena]);
@@ -301,6 +302,11 @@ export default function LocalAvatarTrial(props: AvatarV2Props & { localTrial: Lo
     placement = useRef<T.Group>(null),
     shadow = useRef<T.Mesh>(null);
   useLayoutEffect(() => trial.dispose, [trial]);
+  const shade = props.avatar?.explorer?.colors.hair ?? props.avatar?.hairColor;
+  useLayoutEffect(() => {
+    if (previewAetherHair(id, props.avatar?.hair)) return dyeIlluga(trial.scene, shade);
+    return undefined;
+  }, [trial, id, props.avatar?.hair, shade]);
   useFrame((_, delta) => {
     if (root.current && placement.current)
       trial.update(props, root.current, placement.current, shadow.current, delta);

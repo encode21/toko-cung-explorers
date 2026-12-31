@@ -1,13 +1,12 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { test } from "node:test";
+import { aetherAssetUrl, previewAetherHair } from "../src/game/avatar/aether-hair.ts";
 
 test("the shared game offers only Aether, keeps the choice on this device and restores Bawaan", async () => {
   const key = "toko-cung-local-avatar";
   const saved = new Map([[key, "oguri"]]);
-  const location = new URL(
-    "https://example.invalid/world?karakter=valeriy&oguri=1&world=1",
-  );
+  const location = new URL("https://example.invalid/world?karakter=valeriy&oguri=1&world=1");
   globalThis.window = {
     location,
     localStorage: {
@@ -41,26 +40,34 @@ test("the shared game offers only Aether, keeps the choice on this device and re
   }
 });
 
-test("Aether ships with embedded textures, action clips and ride attachment points", async () => {
-  const path = new URL(
-    "../public/assets/characters/aether-v1.glb",
-    import.meta.url,
-  );
+test("only Illuga on Aether selects the alternate built-in rig", () => {
+  assert.equal(previewAetherHair("aether", "salon-illuga"), true);
+  for (const model of [null, "oguri", "valeriy"])
+    assert.equal(previewAetherHair(model, "salon-illuga"), false);
+  for (const hair of [
+    undefined,
+    "short",
+    "salon-ivy",
+    "salon-illuga.glb",
+    "https://example.invalid",
+  ]) {
+    assert.equal(previewAetherHair("aether", hair), false);
+    assert.equal(aetherAssetUrl(hair), "/assets/characters/aether-v1.glb");
+  }
+  assert.equal(aetherAssetUrl("salon-illuga"), "/assets/characters/aether-illuga-v1.glb");
+});
+
+async function readAether(hair) {
+  const path = new URL("../public" + aetherAssetUrl(hair), import.meta.url);
   const bytes = await readFile(path);
   assert.equal(bytes.toString("ascii", 0, 4), "glTF");
   assert.equal(bytes.readUInt32LE(8), bytes.length);
-  const doc = JSON.parse(
-    bytes.toString("utf8", 20, 20 + bytes.readUInt32LE(12)),
-  );
-  assert.ok(
-    doc.images.length && doc.images.every((image) => image.bufferView != null),
-  );
+  const doc = JSON.parse(bytes.toString("utf8", 20, 20 + bytes.readUInt32LE(12)));
+  assert.ok(doc.images.length && doc.images.every((image) => image.bufferView != null));
   const nodes = new Set(doc.nodes.map((node) => node.name));
   for (const name of ["AetherGripL", "AetherGripR", "AetherMouth"])
     assert.ok(nodes.has(name), name);
-  const actions = new Set(
-    doc.animations.filter((clip) => clip.channels.length).map((c) => c.name),
-  );
+  const actions = new Set(doc.animations.filter((clip) => clip.channels.length).map((c) => c.name));
   assert.ok(actions.size >= 52);
   for (const action of [
     "Idle",
@@ -73,5 +80,32 @@ test("Aether ships with embedded textures, action clips and ride attachment poin
     "RideMount",
   ]) {
     assert.ok(actions.has(action), action);
+  }
+  return doc;
+}
+
+test("both Aether variants keep embedded textures, all actions and ride sockets", async () => {
+  const base = await readAether();
+  const variant = await readAether("salon-illuga");
+  assert.deepEqual(
+    variant.animations.map((a) => a.name),
+    base.animations.map((a) => a.name),
+  );
+  const hair = variant.nodes.find((node) => node.name === "Illuga_Hair");
+  assert.ok(!variant.meshes.some((mesh) => mesh.name.startsWith("Aether_Hair")));
+  const [primitive] = variant.meshes[hair.mesh].primitives;
+  const material = variant.materials[primitive.material];
+  assert.ok(material.extensions.KHR_materials_unlit);
+  assert.ok(material.pbrMetallicRoughness.baseColorTexture);
+  const joints = variant.skins[hair.skin].joints.filter((i) =>
+    variant.nodes[i].name.startsWith("Illuga_Hair"),
+  );
+  assert.equal(joints.length, 15);
+  for (const clip of variant.animations) {
+    const animated = new Set(clip.channels.map((channel) => channel.target.node));
+    assert.ok(
+      joints.every((i) => animated.has(i)),
+      clip.name,
+    );
   }
 });

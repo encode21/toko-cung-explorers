@@ -1,6 +1,7 @@
 import * as T from "three";
 import { HAIR_GRADIENTS } from "../../../identity/avatar.ts";
 
+import { atlasReady, illugaMap } from "./illuga.ts";
 import type { Detail } from "./groom.ts";
 
 let atlas: T.DataTexture | undefined;
@@ -67,6 +68,7 @@ export function createSilk(lod: Detail) {
     lod > 0
       ? new T.MeshLambertMaterial({ ...common, map: distant ? null : fibers() })
       : new T.MeshStandardMaterial({ ...common, map: fibers(), metalness: 0, roughness: 0.78 });
+  const painted = { value: false };
   const skin = { value: new T.Color() };
   const tip = { value: new T.Color() },
     settings = { value: new T.Vector3() };
@@ -75,6 +77,8 @@ export function createSilk(lod: Detail) {
   // beads, clips and the silhouette are masked out of the satin highlight.
   material.customProgramCacheKey = () => "salon-satin-" + lod;
   material.onBeforeCompile = (shader) => {
+    shader.uniforms["paintedHair"] = painted;
+    shader.uniforms["paintedReady"] = atlasReady;
     shader.uniforms["skinTint"] = skin;
     shader.uniforms["hairTip"] = tip;
     shader.uniforms["hairSettings"] = settings;
@@ -88,7 +92,7 @@ export function createSilk(lod: Detail) {
        vFiber=vec4(normalMatrix*hairAxis.xyz,hairAxis.w);`,
       );
     shader.fragmentShader =
-      "varying vec4 vFiber; varying vec3 vStroke; uniform vec3 skinTint; uniform vec3 hairTip; uniform vec3 hairSettings;\n" +
+      "varying vec4 vFiber; varying vec3 vStroke; uniform bool paintedHair; uniform bool paintedReady; uniform vec3 skinTint; uniform vec3 hairTip; uniform vec3 hairSettings;\n" +
       shader.fragmentShader
         .replace(
           "#include <map_fragment>",
@@ -104,7 +108,7 @@ export function createSilk(lod: Detail) {
         vec3 ink=mix(diffuse,hairTip,smoothstep(0.39,0.96,dyeLength));
         vec4 detail=vec4(0.5);
         #ifdef USE_MAP
-          detail=texture2D(map, vec2(vStroke.x,0.012+0.476*lengthOnLock+hairSettings.x));
+          detail=texture2D(map, paintedHair ? vStroke.xy : vec2(vStroke.x,0.012+0.476*lengthOnLock+hairSettings.x));
         #endif
         // Use the filtered fiber grain along the contour. The short crest
         // blends into the actual skin color of this particular rig.
@@ -134,13 +138,28 @@ export function createSilk(lod: Detail) {
         totalEmissiveRadiance=mix(.28,.105,coverage)*diffuseColor.rgb*(1.-hairSettings.y);
       `,
         );
+    // Preserve the authored unlit silver and chestnut at the default dye.
+    // Height is independent of the source UV islands. Both LOW and the
+    // loading fallback use vertex samples from that exact same map.
+    shader.fragmentShader = shader.fragmentShader.replace(
+      "#include <opaque_fragment>",
+      `if(paintedHair){
+        vec3 base=vColor.rgb;
+        #ifdef USE_MAP
+          if(paintedReady)base=detail.rgb;
+        #endif
+        vec3 tint=mix(diffuse,hairTip,smoothstep(.39,.96,vStroke.z));
+        outgoingLight=mix(base*tint/vec3(.381326,.366253,.371238),diffuse,hairSettings.y);
+      }
+      #include <opaque_fragment>`,
+    );
     if (distant) return;
     if (lod === 1) {
       // At playing distance the atlas carries the sheen. Skip the PBR lighting
       // path, normal perturbation and per-fragment directional lobe.
       shader.fragmentShader = shader.fragmentShader.replace(
         "#include <opaque_fragment>",
-        `outgoingLight+=(0.014+0.078*diffuseColor.rgb)*detail.g*strand*(1.-hairSettings.y);
+        `if(!paintedHair)outgoingLight+=(0.014+0.078*diffuseColor.rgb)*detail.g*strand*(1.-hairSettings.y);
          #include <opaque_fragment>`,
       );
       return;
@@ -176,6 +195,8 @@ export function createSilk(lod: Detail) {
   return {
     material,
     dye(style: string, shade: string, silhouette: boolean, complexion: string) {
+      painted.value = style === "salon-illuga";
+      if (!distant) material.map = painted.value ? illugaMap() : fibers();
       skin.value.set(silhouette ? "#131b24" : complexion);
       const root = silhouette ? "#131b24" : shade;
       material.color.set(root);

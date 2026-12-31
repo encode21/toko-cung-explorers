@@ -16,6 +16,7 @@ export function ExplorerLookControls({
   appearance,
   onAppearance,
   onHair,
+  onHairPreview,
   onExpression,
   ownedHair,
   ownedExpressions,
@@ -24,6 +25,7 @@ export function ExplorerLookControls({
   avatar: AvatarConfig;
   appearance: ExplorerAppearance;
   onAppearance: (value: ExplorerAppearance) => void;
+  onHairPreview: (active: boolean) => void;
   onHair: (id: AvatarConfig["hair"]) => void;
   onExpression: (id: AvatarConfig["expression"]) => void;
   ownedHair: WardrobeItem[];
@@ -56,6 +58,7 @@ export function ExplorerLookControls({
             aria-pressed={tab === id}
             onClick={(event) => {
               setTab(id);
+              onHairPreview(id === "hair");
               event.currentTarget.closest(".appearance-options")?.scrollTo({ top: 0 });
             }}
           >
