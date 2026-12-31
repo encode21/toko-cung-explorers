@@ -93,7 +93,7 @@ export function courierAlerts(delivery: DeliverySnapshot): CourierAlert[] {
             title: stuck ? `Paket ${trip.offer.npcName} menunggu` : `${trip.admin.name} minta izin`,
             text: stuck
               ? `${trip.offer.boxes} dus sudah disiapkan ${trip.admin.name}.`
-              : `${trip.offer.boxes} dus untuk ${trip.offer.npcName} sudah siap. Boleh ${trip.courier!.name} berangkat?`,
+              : `${trip.offer.boxes} dus untuk ${trip.offer.npcName}`,
             tab: trip.courier ? "antar" : "kurir",
             ...(trip.waiting ? { hint: trip.waiting } : { trip }),
           },

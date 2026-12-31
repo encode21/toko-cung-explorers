@@ -139,7 +139,7 @@ test("the admin's request carries the same ride and cost as the delivery panel",
   assert.equal(rest.length, 0);
   assert.equal(alert.title, "Nisa minta izin");
   assert.deepEqual(alert.trip, adminTrip(delivery));
-  assert.match(alert.text, /Boleh Mas Budi berangkat/);
+  assert.equal(alert.text, "2 dus untuk Teh Euis");
   assert.equal(alert.trip.courier, budi);
   assert.equal(alert.trip.ride, van);
   assert.equal(alert.trip.commission, 1499);

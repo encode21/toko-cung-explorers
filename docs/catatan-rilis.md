@@ -2,6 +2,13 @@
 
 ## 31 Desember 2026
 
+### Kabar kurir
+
+- Game-Fix: Tujuan dan kendaraan kini tampil di baris terpisah dengan tombol aksi berdampingan di bawah pesan.
+- Game-Fix: Kabar kurir kini menunggu pemberitahuan lokasi selesai agar keduanya tidak bertumpuk.
+
+Cek penerima, kurir dan biaya di popup. Ketuk **Izinkan berangkat** untuk mengirim pesanan atau **Nanti** untuk memutuskan lewat **Warungku → Pesan antar**.
+
 ### Aether di World dan Arena
 
 - Game-New: Pemain lain sekarang bisa melihatmu sebagai Aether di World, FPS, dan Dungeon Gua Kaldera.
