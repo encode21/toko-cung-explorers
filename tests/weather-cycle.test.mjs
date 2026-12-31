@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
+  puddlesAt,
   weatherAt,
   floodSpeedFactor,
   WEATHER_SLOT_MS,
@@ -64,4 +65,18 @@ test("Kampung flood contacts use the mounted surface and leave the bridge dry", 
     unmount();
   }
   assert.equal(floodSurfaceAt(6000, 3016, 1), null);
+});
+
+test("puddles fill during a shower and dry up over the next slot", () => {
+  let slot = 0;
+  while (weatherAt(slot * WEATHER_SLOT_MS + WEATHER_SLOT_MS * 0.4).rain === 0) slot++;
+  const at = (p) => puddlesAt((slot + p) * WEATHER_SLOT_MS);
+  assert.equal(at(-0.5), 0);
+  assert.equal(at(0), 0);
+  assert.ok(at(0.2) > 0 && at(0.2) < 1);
+  assert.equal(at(0.99), 1);
+  assert.equal(at(1), 1, "no jump when the shower ends");
+  assert.ok(Math.abs(at(1.5) - 0.5) < 0.001);
+  assert.ok(at(1.99) < 0.02);
+  assert.equal(at(2.5), 0);
 });

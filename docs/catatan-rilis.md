@@ -2,6 +2,13 @@
 
 ## 31 Desember 2026
 
+### Genangan hujan
+
+- Game-New: Genangan hujan di gang Kampung, Bundaran HI, dan Bromo kini memantulkan pemandangan di sekitarnya.
+- Game-New: Kolam Bundaran HI memantulkan patung, pohon, dan gedung saat cuaca kering.
+
+Pilih kualitas grafis **Tinggi** untuk melihat pantulannya. Pada kualitas lain, genangan memantulkan warna langit. Genangan terisi saat hujan turun dan mengering sekitar 15 menit setelahnya. Di Bromo, cari genangan di dekat Savana, Kemah Savana, Pasir Berbisik, dan Lautan Pasir.
+
 ### Kamera foto
 
 - Game-New: Foto dan video selfie kini punya latar blur seperti mode potret.

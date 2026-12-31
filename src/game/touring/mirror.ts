@@ -34,21 +34,39 @@ export function mirrorCamera(camera: T.PerspectiveCamera) {
     return;
   view.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
   if (!frustum.setFromProjectionMatrix(view).intersectsObject(mesh)) return;
+  return reflectCamera(camera, level, matrix.value);
+}
 
+/**
+ * The camera mirrored in the plane y = level. `at` receives world to reflection coordinates.
+ * Anything lower than `skip` above the plane is left out.
+ */
+export function reflectCamera(
+  camera: T.PerspectiveCamera,
+  level: number,
+  at: T.Matrix4,
+  far = camera.far,
+  skip = 0,
+) {
+  eye.position.setFromMatrixPosition(camera.matrixWorld);
   camera.getWorldDirection(ahead).add(eye.position);
   ahead.y = 2 * level - ahead.y;
   eye.position.y = 2 * level - eye.position.y;
   eye.up.set(0, 1, 0).transformDirection(camera.matrixWorld);
   eye.up.y *= -1;
   eye.lookAt(ahead);
-  eye.far = camera.far;
+  eye.near = camera.near;
+  eye.far = far;
+  eye.fov = camera.fov;
+  eye.aspect = camera.aspect;
+  eye.zoom = camera.zoom;
   eye.updateMatrixWorld();
-  eye.projectionMatrix.copy(camera.projectionMatrix);
-  matrix.value.copy(toUv).multiply(eye.projectionMatrix).multiply(eye.matrixWorldInverse);
+  eye.updateProjectionMatrix();
+  at.copy(toUv).multiply(eye.projectionMatrix).multiply(eye.matrixWorldInverse);
 
   // Move the near plane onto the water so the lake bed cannot cover the reflection (Lengyel).
   water.normal.set(0, 1, 0);
-  water.constant = -level;
+  water.constant = -level - skip;
   water.applyMatrix4(eye.matrixWorldInverse);
   clip.set(water.normal.x, water.normal.y, water.normal.z, water.constant);
   const p = eye.projectionMatrix.elements;

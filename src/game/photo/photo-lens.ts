@@ -1,5 +1,6 @@
 import * as T from "three";
 import { FullScreenQuad } from "three/examples/jsm/postprocessing/Pass.js";
+import { displayTarget } from "../engine/display-target";
 
 export const photoLens = {
   /** Metres to the subject. 0 focuses on whatever is in the middle of the frame. */
@@ -39,15 +40,10 @@ const quad = (uniforms: Record<string, T.IUniform>, fragmentShader: string) =>
 
 /** Soft background for the phone camera. Exists only while the camera is open. */
 export function createPhotoLens(gl: T.WebGLRenderer) {
-  const frame = new T.WebGLRenderTarget(1, 1, {
+  const frame = displayTarget({
     samples: gl.getContextAttributes()?.antialias ? 4 : 0,
     depthTexture: new T.DepthTexture(1, 1),
   });
-  // The sky and mist shaders finish in display colours. Draw exactly as on the canvas: three
-  // applies its output transform to XR targets, and RGBA8 stops a second sRGB encode.
-  (frame as T.WebGLRenderTarget & { isXRRenderTarget: boolean }).isXRRenderTarget = true;
-  frame.texture.colorSpace = T.SRGBColorSpace;
-  frame.texture.internalFormat = "RGBA8";
   const blurred = new T.WebGLRenderTarget(1, 1, { depthBuffer: false });
   const pixel = () => new T.WebGLRenderTarget(1, 1, { depthBuffer: false, type: T.HalfFloatType });
   let near = pixel(),

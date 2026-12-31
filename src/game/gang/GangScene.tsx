@@ -3,6 +3,7 @@ import { PropertyBeacon, PropertySign } from "@/game/world/PropertySign";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Text } from "@react-three/drei";
 import { useFrame } from "@react-three/fiber";
+import { PlaneGeometry } from "three";
 import { CuboidCollider, RigidBody } from "@react-three/rapier";
 import { ArchitectureBatch } from "@/game/world/ArchitectureBatch";
 import { CoastalBridge } from "@/game/world/CoastalBridge";
@@ -46,6 +47,7 @@ import { Halte } from "./Halte";
 import { Empang } from "@/game/easyjobs/Empang";
 import { gangHasEmpang } from "@/game/easyjobs/model";
 import { Flood } from "@/game/weather/Flood";
+import { Puddles, type Puddle } from "@/game/weather/Puddles";
 import { BuildingEntryRing } from "@/game/home/EntryRing";
 import { enterHome } from "@/game/home/store";
 import { startBuildingWalk } from "@/game/interactions/building-walk";
@@ -325,6 +327,18 @@ function GangStreet({ data, prologHome }: { data: GangData; prologHome: boolean 
     setVisible((old) => (old.join() === next.join() ? old : next));
   });
   const { end, road: lane, walks } = gangPaving(data);
+  const puddles = useMemo((): Puddle[] => {
+    const [x, y, z] = data.layout.origin;
+    return [
+      {
+        geometry: new PlaneGeometry(lane.maxX - lane.minX, lane.maxZ - lane.minZ).rotateX(
+          -Math.PI / 2,
+        ),
+        position: [x, y + ROAD_STYLE.asphaltY + 0.003, z + (lane.minZ + lane.maxZ) / 2],
+      },
+    ];
+  }, [data.layout.origin, lane]);
+  useEffect(() => () => puddles.forEach((p) => p.geometry.dispose()), [puddles]);
   const lawn = useMemo(() => naturalGroundMaterial(false, true), []);
   useEffect(() => () => lawn.dispose(), [lawn]);
   const surfaces = useMemo(() => {
@@ -450,6 +464,7 @@ function GangStreet({ data, prologHome }: { data: GangData; prologHome: boolean 
   );
   return (
     <>
+      <Puddles puddles={puddles} floods />
       <group position={data.layout.origin}>
         <GangResidents data={data} />
         <PakKades />

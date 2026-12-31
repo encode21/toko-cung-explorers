@@ -63,6 +63,8 @@ import { BoulevardTrees, Shrubs } from "./BoulevardTrees";
 import { OptionalModel } from "./Model";
 import { GbkPark } from "./GbkPark";
 import { BundaranHI } from "./BundaranHI";
+import { hiPuddles } from "./hi-puddles";
+import { Puddles } from "../weather/Puddles";
 import { HI, hiDistance } from "./bundaran-hi";
 import { OptionalAsset } from "../engine/OptionalAsset";
 import { POCKET_PARKS } from "./pocket-parks";
@@ -688,6 +690,7 @@ export function Jakarta() {
       <Monas />
       <Semanggi />
       <BundaranHI />
+      <Puddles puddles={hiPuddles} />
       <CityPlazas />
       <TransJakarta />
       <LrtLine />
