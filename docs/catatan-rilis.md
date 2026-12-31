@@ -2,6 +2,12 @@
 
 ## 31 Desember 2026
 
+### Kamera foto
+
+- Game-New: Foto dan video selfie kini punya latar blur seperti mode potret.
+
+Buka **Handphone → Kamera**. Pada **Selfie**, karaktermu tetap tajam dan latar di belakangnya melembut. Pada **Kamera Belakang**, arahkan objek yang dekat ke tengah bingkai untuk melembutkan latarnya. Pemandangan jauh tetap tajam.
+
 ### Alun-Alun Malang
 
 - Game-New: Air mancur bertingkat kini menghiasi tengah taman, dengan pancuran air dan lampu yang menyala saat senja.

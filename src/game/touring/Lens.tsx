@@ -5,6 +5,7 @@ import { FullScreenQuad } from "three/examples/jsm/postprocessing/Pass.js";
 import { useRenderBudget } from "../engine/AdaptiveQuality";
 import { streetLevel } from "../time/lighting";
 import { smoothRange } from "../time/model";
+import { drawScene, photoLens } from "../photo/photo-lens";
 import { lakeMirror, mirrorCamera } from "./mirror";
 
 const vertexShader = "varying vec2 at; void main(){ at=uv; gl_Position=vec4(position.xy,0.,1.); }";
@@ -85,7 +86,9 @@ export function Lens() {
   useEffect(() => {
     // Count every pass of a frame together, not only the last one.
     gl.info.autoReset = false;
+    photoLens.hosted = true;
     return () => {
+      photoLens.hosted = false;
       gl.info.autoReset = true;
       lakeMirror.amount.value = 0;
       lakeMirror.map.value?.dispose();
@@ -129,7 +132,7 @@ export function Lens() {
       lakeMirror.amount.value = 1;
     }
 
-    gl.render(scene, camera);
+    drawScene(gl, scene, camera);
     if (tier === "LOW" || !strength) return;
     const { frame, glow, bright, blur, grade } = kit;
     if (frame.value?.image.width !== size.x || frame.value.image.height !== size.y) {
