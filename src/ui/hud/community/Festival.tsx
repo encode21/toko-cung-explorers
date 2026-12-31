@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Bird, Check, CircleHelp, MapPin, Trophy } from "lucide-react";
+import { Bird, Check, CircleHelp, MapPin, Sailboat, Trophy } from "lucide-react";
 import { community, openCommunity } from "@/game/social/community";
 import { useGame } from "@/state/game-store";
 import { useHud } from "@/state/hud-store";
@@ -16,7 +16,7 @@ import { guide } from "./activities";
 import type { Run } from "./CommunityPanel";
 
 type Reward = { kas: number; claimed: boolean; done: boolean };
-type Activity = MiniGame | "fish" | "duel" | "lap" | "kades" | "walikota";
+type Activity = MiniGame | "fish" | "duel" | "lap" | "kades" | "walikota" | "melaut";
 export type Calendar = {
   week: Activity[];
   index: number;
@@ -48,6 +48,7 @@ const titles = {
   lap: "Piala Mandalika",
   kades: "Pesta Kampung",
   walikota: "Hari Warga",
+  melaut: "Hari Berlayar",
 };
 const art = {
   fish: "beginner-guide/mancing",
@@ -55,6 +56,7 @@ const art = {
   lap: "travel/mandalika",
   kades: "travel/gang",
   walikota: "travel/kota",
+  melaut: Sailboat,
   SACK: Trophy,
   CHICKEN: Bird,
   QUIZ: CircleHelp,
@@ -127,7 +129,9 @@ export function Festival({ data, run }: { data: Calendar; run: Run }) {
         ? "Kampung"
         : today === "lap"
           ? "Sirkuit Mandalika"
-          : "Dermaga Cung";
+          : today === "melaut"
+            ? "Dermaga Nelayan"
+            : "Dermaga Cung";
   const hint = mini
     ? schedule
       ? "Datang ke panggung, sendiri atau bareng teman. Menang untuk dapat lencana."
@@ -138,9 +142,11 @@ export function Festival({ data, run }: { data: Calendar; run: Run }) {
         ? "Duel lawan teman atau Pak Darto. Tangkap satu ikan untuk menyelesaikannya."
         : today === "fish"
           ? "Tangkap satu ikan. Tarik saat tanda seru muncul."
-          : town?.status === "resting"
-            ? "Kamu sedang istirahat. Datang lagi besok menurut jam game."
-            : `Selesaikan ${town?.event.title ?? "acara warga"} dan lapor ke ${city ? "Pak Wali Kota" : "Pak Kades"}.`;
+          : today === "melaut"
+            ? "Naik kapal di Dermaga Nelayan, sendiri atau bareng awak. Selesai saat hasil laut dibayar."
+            : town?.status === "resting"
+              ? "Kamu sedang istirahat. Datang lagi besok menurut jam game."
+              : `Selesaikan ${town?.event.title ?? "acara warga"} dan lapor ke ${city ? "Pak Wali Kota" : "Pak Kades"}.`;
   function begin() {
     if (today === "duel") return openCommunity("board");
     if (today === "lap" && here) return useHud.getState().setSheet("racing");
@@ -156,11 +162,13 @@ export function Festival({ data, run }: { data: Calendar; run: Run }) {
           ? "venue-yacht"
           : today === "fish"
             ? "venue-fishing"
-            : city
-              ? "venue-city-hall"
-              : gang
-                ? "festival-kades"
-                : "gang-gate",
+            : today === "melaut"
+              ? "venue-nelayan"
+              : city
+                ? "venue-city-hall"
+                : gang
+                  ? "festival-kades"
+                  : "gang-gate",
       today === "kades" && !gang ? "Naik bus ke kampung. Temui Pak Kades di samping halte." : hint,
     );
   }

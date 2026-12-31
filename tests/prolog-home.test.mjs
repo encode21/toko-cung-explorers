@@ -8,7 +8,13 @@ import { Vector3 } from "three";
 import { doorWalkActive, gameUiBlocked, useGameUi } from "../src/state/game-ui-store.ts";
 import { WALK_SPEED } from "../src/game/player/movement.ts";
 import { BUILTINS, STARTER_LAYOUT, homeAccess } from "../src/game/home/design.ts";
-import { deviceOn, deviceDistance, homeDistance, homeInteractions, nearbyBed } from "../src/game/home/interaction-layout.ts";
+import {
+  deviceOn,
+  deviceDistance,
+  homeDistance,
+  homeInteractions,
+  nearbyBed,
+} from "../src/game/home/interaction-layout.ts";
 import { nearbyHomeSeat } from "../src/game/home/seats.ts";
 import { createHomeBedMotion } from "../src/game/home/bed-motion.ts";
 import * as travel from "../src/ui/hud/travel-loader.ts";
@@ -328,12 +334,12 @@ const V2_STEPS = [
   "wake",
   "window",
   "box",
+  "path",
   "phone",
   "gang",
   "reveal",
   "map",
   "koko",
-  "path",
   "goal",
   "return",
   "sleep",

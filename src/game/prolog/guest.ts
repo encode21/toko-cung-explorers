@@ -1,20 +1,13 @@
-import type { PrologStep } from "./types";
+import type { PrologData, PrologStep } from "./types";
 
 /** Remembers on this device that a guest finished the prolog, so the registered account can skip the replay. */
 const KEY = "tc:guest-prolog-done";
-const BEFORE_PATH: PrologStep[] = [
-  "meet",
-  "book",
-  "reveal",
-  "map",
-  "wake",
-  "window",
-  "box",
-  "phone",
-  "gang",
-  "koko",
-];
-export const beforePath = (step: PrologStep) => BEFORE_PATH.includes(step);
+const BEFORE_PATH: Record<number, PrologStep[]> = {
+  1: ["meet", "book", "reveal", "map"],
+  2: ["wake", "window", "box"],
+};
+export const beforePath = (d: Pick<PrologData, "version" | "step">) =>
+  !!BEFORE_PATH[d.version]?.includes(d.step);
 
 // Blocked storage (private mode) only means the new account sees the opening again.
 export function rememberGuestProlog() {

@@ -46,10 +46,12 @@ export function PrologRuntime() {
     hud.setPrologOpen(version === 2 && (step === "wake" || step === "phone"));
     if (step === "map") markMapAnnouncementSeen(useProfile.getState().profile?.id);
     if (step === "book" || step === "finish") hud.setSheet("kulakan-book");
-    else if (step === "reveal" || step === "map" || step === "path") hud.setSheet(null);
+    // At home the choice follows Buku Mbah: it waits for the book to be closed.
+    else if (step === "reveal" || step === "map" || (step === "path" && version === 1))
+      hud.setSheet(null);
   }, [step, version]);
   // Someone who just finished this as a guest on this device goes straight to the path choice.
-  const skip = !!seenAt && !!data && !data.guest && !data.completedAt && beforePath(data.step);
+  const skip = !!seenAt && !!data && !data.guest && !data.completedAt && beforePath(data);
   useEffect(() => {
     if (skip && finishedAsGuest()) void prologCommand("resume");
   }, [skip]);

@@ -88,6 +88,7 @@ import { Waypoint } from "@/game/navigation/Waypoint";
 import { PlayerTap } from "@/game/net/PlayerTap";
 import { ActionProjection } from "@/game/interactions/ActionProjection";
 import { RemotePlayers } from "@/game/net/RemotePlayers";
+import { Companion } from "@/game/companion/Companion";
 import { Pets } from "@/game/pets/Pets";
 import { BarnFind } from "@/game/barn/BarnFind";
 import { LOW_POWER, LOW_QUALITY } from "./quality";
@@ -451,6 +452,7 @@ export function GameCanvas() {
                   )}
                   <RemotePlayers />
                   {(city || gang || home || petHouse || bromo) && <Pets />}
+                  {(city || gang || home) && <Companion />}
                   {(city || bromo) && <BarnFind bromo={bromo} />}
                 </Physics>
               </Suspense>

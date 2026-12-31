@@ -4,7 +4,8 @@ import { loadMissions, missionsReady, useWorldMissions } from "@/game/world-miss
 import { MissionDot } from "./MissionNotifications";
 import { usePhoneNotices } from "./use-phone-notices";
 import { ArrowLeft, Bell, House } from "lucide-react";
-import { useEffect, useRef, type CSSProperties, type ReactNode, type Ref } from "react";
+import { Fragment, useEffect, useRef, type CSSProperties, type ReactNode, type Ref } from "react";
+import { useNewcomer } from "@/game/companion/newcomer";
 import { useDungeon } from "@/game/dungeon/store";
 import { useModernHud } from "@/state/game-settings";
 import { useSceneTime } from "@/game/time/scene-time";
@@ -113,6 +114,18 @@ const APPS = [
     color: "#eda86e",
   },
 ] as const;
+/** What a new player needs first; the rest waits under "Lainnya". */
+const CORE_APPS = new Set<string>([
+  "warung",
+  "tokocung",
+  "ojek",
+  "map",
+  "cngbank",
+  "cungchat",
+  "daily-missions",
+  "passport",
+  "help",
+]);
 const WORLD_APPS = new Set<string>([
   "community",
   "racing",
@@ -284,6 +297,15 @@ export function PhonePanel() {
   const missionsDot = useWorldMissions((s) => missionsReady(s.board));
   useEffect(() => void loadMissions(), []);
 
+  const newcomer = useNewcomer();
+  const apps = APPS.filter(({ id }) => !dungeon || !needsWorld(id));
+  const groups = newcomer
+    ? [
+        { title: "Aplikasi utama", list: apps.filter((a) => CORE_APPS.has(a.id)) },
+        { title: "Lainnya", list: apps.filter((a) => !CORE_APPS.has(a.id)) },
+      ]
+    : [{ title: "Aplikasi handphone", list: apps }];
+
   const openApp = (id: PhoneAppKind) => {
     if (useDungeon.getState().data?.instance && needsWorld(id)) return;
     if (id === "pets") {
@@ -341,37 +363,44 @@ export function PhonePanel() {
       </header>
       <OjekBidCard />
       <div ref={content} className="phone-content">
-        <nav className="phone-app-grid" aria-label="Aplikasi handphone">
-          {APPS.filter(({ id }) => !dungeon || !needsWorld(id)).map(
-            ({ id, label, accessible, color }) => (
-              <button
-                key={id}
-                type="button"
-                className="phone-app"
-                data-phone-app={id}
-                aria-label={accessible}
-                onClick={() => openApp(id)}
-                style={{ "--phone-app-color": color } as CSSProperties}
-              >
-                <span className="phone-app-icon">
-                  <PhoneAppArtwork kind={id} />
-                  {id === "community" && invites && (
-                    <span className="quest-notification-dot" role="img" aria-label="Ada undangan" />
-                  )}
-                  {id === "inventory" && <MissionDot scope="inventory" />}
-                  {(id === "quest" || id === "daily-missions") && missionsDot && (
-                    <span
-                      className="quest-notification-dot"
-                      role="img"
-                      aria-label="Ada hadiah misi"
-                    />
-                  )}
-                </span>
-                <span className="phone-app-label">{label}</span>
-              </button>
-            ),
-          )}
-        </nav>
+        {groups.map(({ title, list }, i) => (
+          <Fragment key={title}>
+            {i > 0 && <h3 className="phone-app-more">{title}</h3>}
+            <nav className="phone-app-grid" aria-label={title}>
+              {list.map(({ id, label, accessible, color }) => (
+                <button
+                  key={id}
+                  type="button"
+                  className="phone-app"
+                  data-phone-app={id}
+                  aria-label={accessible}
+                  onClick={() => openApp(id)}
+                  style={{ "--phone-app-color": color } as CSSProperties}
+                >
+                  <span className="phone-app-icon">
+                    <PhoneAppArtwork kind={id} />
+                    {id === "community" && invites && (
+                      <span
+                        className="quest-notification-dot"
+                        role="img"
+                        aria-label="Ada undangan"
+                      />
+                    )}
+                    {id === "inventory" && <MissionDot scope="inventory" />}
+                    {(id === "quest" || id === "daily-missions") && missionsDot && (
+                      <span
+                        className="quest-notification-dot"
+                        role="img"
+                        aria-label="Ada hadiah misi"
+                      />
+                    )}
+                  </span>
+                  <span className="phone-app-label">{label}</span>
+                </button>
+              ))}
+            </nav>
+          </Fragment>
+        ))}
       </div>
       <PhoneDockLens content={content} dock={dock} />
       <nav ref={dock} className="phone-footer" data-phone-footer aria-label="Menu handphone">

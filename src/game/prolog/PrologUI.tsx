@@ -4,7 +4,7 @@ import { useGame } from "@/state/game-store";
 import { useGameUi } from "@/state/game-ui-store";
 import { useHud } from "@/state/hud-store";
 import { useChannels } from "@/net/channel-store";
-import { NPC_AVATARS } from "@/identity/characters";
+import { COMPANION_LOOK, NPC_AVATARS } from "@/identity/characters";
 import { DEFAULT_AVATAR } from "@/identity/avatar";
 import { NpcDialogueShell } from "@/ui/dialogue/NpcDialogueShell";
 import { GameModal, useGamePanelLock } from "@/ui/game-ui/GamePanel";
@@ -142,9 +142,9 @@ export function PrologUI() {
   if (d.step === "path" && showPresentation)
     return (
       <NpcDialogueShell
-        name={t["koko"]!}
-        role={t["role"]}
-        avatar={NPC_AVATARS["npc_daily_cung"] ?? DEFAULT_AVATAR}
+        name={t["path_by"] ?? t["koko"]!}
+        role={t["path_role"] ?? t["role"]}
+        avatar={t["path_by"] ? COMPANION_LOOK : (NPC_AVATARS["npc_daily_cung"] ?? DEFAULT_AVATAR)}
         onClose={close}
         busy={busy}
         footer={
@@ -174,7 +174,7 @@ export function PrologUI() {
   if (d.step === "goal") titleKey = d.goal.kind;
   else if (d.step === "meet") titleKey = "meet";
   else if (d.step === "map" || d.step === "reveal") titleKey = "map";
-  else if (d.step === "path") titleKey = "koko";
+  else if (d.step === "path") titleKey = t["path_by"] ? "path_by" : "koko";
   const title = t[titleKey]!;
   const showLegacyGoalControls = d.version === 1;
   const showGuide = open && guidanceMuted && !!prologRoute();

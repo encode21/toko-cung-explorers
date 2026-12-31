@@ -307,6 +307,12 @@
   align-items: start;
   gap: 16px 8px;
 }
+.phone-app-more {
+  margin: 4px 2px 10px;
+  color: #5f655f;
+  font-size: 13px;
+  font-weight: 700;
+}
 .phone-panel .phone-app {
   display: flex;
   align-items: center;

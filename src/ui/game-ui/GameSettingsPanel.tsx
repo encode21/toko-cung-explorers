@@ -437,7 +437,7 @@ export function GameSettingsPanel({ arena }: { arena?: boolean }) {
           </label>
           <div className="settings-divider" />
           <SettingsSwitch
-            label="Tampilkan kartu tujuan"
+            label="Tampilkan kartu tujuan dan pemandu"
             checked={settings.showQuest}
             onChange={() => settings.update({ showQuest: !settings.showQuest })}
           />

@@ -55,7 +55,7 @@ export const HOME_SPOTS = {
   box: [4.6, -3.6] as Spot,
   door: HOME_ROOM.door,
 };
-const BEFORE_HOME_EXIT = new Set<PrologStep>(["wake", "window", "box", "phone"]);
+const BEFORE_HOME_EXIT = new Set<PrologStep>(["wake", "window", "box", "path", "phone"]);
 
 export function canLeaveHome(prolog: Pick<PrologData, "version" | "step" | "completedAt"> | null) {
   return prolog?.version !== 2 || !!prolog.completedAt || !BEFORE_HOME_EXIT.has(prolog.step);

@@ -2,6 +2,18 @@
 
 ## 31 Desember 2026
 
+### Benni menemani pemain baru
+
+- Game-New: Benni, teman kecilmu, ikut berjalan di sampingmu selama prolog dan tahap Pendatang.
+- Game-New: Ketuk tanda **?** di dekat Benni untuk bertanya arah. Tandanya berdenyut kalau kamu lama tidak mendekati tujuan.
+- Game-New: Pilihan awal cerita, warung atau ojek, kini muncul di rumah setelah membuka Buku Mbah.
+- Game-New: Jumat kini jadi Hari Berlayar. Pulang melaut sekali untuk mengambil hadiah Rp12.000.
+- Game-New: HP pemain baru menaruh sembilan aplikasi utama di atas. Aplikasi lain ada di bagian **Lainnya**.
+
+Petunjuk Benni hanya muncul saat kamu bertanya. Ketuk bubble-nya untuk menutup. Benni tidak ikut saat kamu naik kendaraan atau berenang, dan hanya kamu yang bisa melihatnya. Matikan lewat **Pengaturan → Tampilkan kartu tujuan dan pemandu**.
+
+Tangkap Ayam kini bergantian dengan Balap Karung setiap Rabu.
+
 ### Toko dan preset penampilan
 
 - Game-New: Simpan hingga tiga preset penampilan di akunmu dan buka lagi di perangkat lain.
@@ -68,7 +80,7 @@ Buka **Toko → Gaya rambut** dan pilih **Epik**. Coba Illuga untuk melihat poni
 - Game-Fix: Hadiah login harian kini bisa diambil tanpa warung.
 - Game-Fix: Tombol Misi kini menyala saat ada hadiah yang siap diambil.
 
-Kartu Tujuan ada di bawah profil setelah prolog selesai. Ketuk untuk melihat ide **Santai** dan **Jelajah** kalau sedang bosan. Kartu ini sembunyi saat menyetir atau saat ada tugas aktif, dan bisa dimatikan di **Pengaturan → Tampilkan kartu tujuan**.
+Kartu Tujuan ada di bawah profil setelah prolog selesai. Ketuk untuk melihat ide **Santai** dan **Jelajah** kalau sedang bosan. Kartu ini sembunyi saat menyetir atau saat ada tugas aktif, dan bisa dimatikan di **Pengaturan → Tampilkan kartu tujuan dan pemandu**.
 
 Tanpa warung, hadiah login masuk ke tabungan modal. Kalau kamu menamatkan prolog sebagai tamu lalu mendaftar di perangkat yang sama, akun barumu langsung mulai dari memilih jalur.
 

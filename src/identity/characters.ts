@@ -113,7 +113,7 @@ function vendorLook(
       back: "none",
       footwear: "sneakers",
       ...explorer,
-      colors: { ...DEFAULT_EXPLORER.colors, skin, hair, jacket },
+      colors: { ...(explorer.colors ?? DEFAULT_EXPLORER.colors), skin, hair, jacket },
     },
   };
 }
@@ -166,6 +166,13 @@ function shopkeeperLook(koko: boolean): AvatarConfig {
     },
   };
 }
+
+/** Benni (game/companion). Not in NPC_AVATARS: those also need a mesh in crowd.glb, and he is always close. */
+export const COMPANION_LOOK = vendorLook("#c98d62", "#2b1d16", "#f2a33c", {
+  top: "hoodie",
+  headwear: "baseball-cap",
+  colors: { ...DEFAULT_EXPLORER.colors, pants: "#2f4a63", shoes: "#f4f1ea", trim: "#fff4dc" },
+});
 
 /** Preset ringan agar pemain, warga, dan staf toko memakai bahasa visual yang sama. */
 export const NPC_AVATARS: Record<string, AvatarConfig> = {

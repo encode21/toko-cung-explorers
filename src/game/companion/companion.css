@@ -1,0 +1,87 @@
+.companion-bubble {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  box-sizing: border-box;
+  width: 180px;
+  margin: 0;
+  padding: 7px 11px 8px;
+  transform: translateX(-50%);
+  border-radius: 14px;
+  background: #fff;
+  color: #26332e;
+  font-size: 12.5px;
+  font-weight: 600;
+  line-height: 1.3;
+  box-shadow: 0 4px 14px #243f4840;
+  border: 0;
+  text-align: left;
+  cursor: pointer;
+}
+.companion-bubble b {
+  display: block;
+  color: #b8690b;
+  font-size: 11px;
+}
+.companion-bubble::after {
+  position: absolute;
+  top: 100%;
+  left: calc(50% + var(--lean, 0px));
+  border: 7px solid transparent;
+  border-top-color: #fff;
+  border-bottom: 0;
+  transform: translateX(-50%);
+  content: "";
+}
+.companion-bubble[data-tail="up"]::after {
+  top: auto;
+  bottom: 100%;
+  border: 7px solid transparent;
+  border-bottom-color: #fff;
+  border-top: 0;
+}
+.companion-bubble[data-tail="none"]::after {
+  display: none;
+}
+/* 44 px to tap, 26 px to look at. */
+.companion-ask {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  transform: translateX(-50%);
+  cursor: pointer;
+}
+.companion-ask span {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: #ffffffd9;
+  color: #b8690b;
+  font-size: 15px;
+  font-weight: 800;
+  box-shadow: 0 2px 8px #243f4840;
+}
+.companion-ask[data-nudge] span {
+  background: #ffc94c;
+  color: #5b3200;
+  animation: companion-nudge 0.8s ease-in-out infinite alternate;
+}
+@keyframes companion-nudge {
+  to {
+    transform: scale(1.3);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .companion-ask[data-nudge] span {
+    animation: none;
+  }
+}

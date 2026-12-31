@@ -35,7 +35,14 @@ const HOME_STEPS = new Set<PrologStep>([
 ]);
 export const isHomeStep = (d: PrologData) => d.version === 2 && HOME_STEPS.has(d.step);
 /** Before leaving the Rumah, a resumed session respawns inside it. */
-export const IN_ROOM_STEPS = new Set<PrologStep>(["wake", "window", "box", "phone", "sleep"]);
+export const IN_ROOM_STEPS = new Set<PrologStep>([
+  "wake",
+  "window",
+  "box",
+  "path",
+  "phone",
+  "sleep",
+]);
 /** Jendela, kardus and kasur exist only in the Rumah: outside it (door, city gate fallback) the step leads home first. */
 const ROOM_TASKS = new Set<PrologStep>(["window", "box", "sleep"]);
 export const needsHome = (step: PrologStep) => ROOM_TASKS.has(step) && !useHome.getState().inside;
