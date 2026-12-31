@@ -82,6 +82,8 @@ jepret tampilkan pratinjau dengan **Simpan ke Album** cyan, **Unduh** dan **Ambi
 nama dan balon chat saat memotret. Saat berjalan kaki, tutup kamera untuk kembali ke handphone. Foto PNG mengikuti
 area bingkai dan disimpan di perangkat atas aksi pemain. **Simpan ke Album** hanya menaruh salinan kecil di Album Foto (maksimal 60, tidak diunggah, tidak ada foto yang dihapus otomatis) dan memberi pesan jika gagal; **Unduh** hanya mengunduh. **Kartu Natal** (1 Desember–6 Januari) membingkai foto dengan ucapan pemain lewat `ChristmasCard`; kartu dibuat di perangkat dan hanya keluar lewat **Simpan** atau **Bagikan**. Saat kamera aktif, gunakan WASD
 atau joystick kiri untuk berjalan. Pratinjau menahan gerak. Penumpang mengikuti kendaraannya.
+Latar foto dan video melembut lewat `photo-lens.ts`: Selfie fokus ke pemain, Kamera Belakang fokus ke tengah
+bingkai. Hanya latar yang melembut, wajah dan objek di depan fokus tetap tajam. Efek ini hanya aktif saat kamera terbuka.
 
 **Rekam** memulai video dari bingkai yang sama. Tampilkan durasi, tombol **Stop**, dan
 pilihan lensa serta zoom selama merekam. Mikrofon awalnya mati dan hanya diminta jika pemain
