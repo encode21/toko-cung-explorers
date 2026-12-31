@@ -52,6 +52,7 @@ export function motorcycleDefinition(model: MotorcycleModel): VehicleDefinition 
       seats: [
         {
           lean: 0.91,
+          sway: 0.2,
           cushion: [0, 0.935, -0.115],
           door: [1.03, 0.93, -0.21],
           doorWidth: 0.7,
@@ -62,6 +63,7 @@ export function motorcycleDefinition(model: MotorcycleModel): VehicleDefinition 
           ],
         },
         {
+          sway: 0.1,
           cushion: [0, 1.14, -0.77],
           door: [-1.03, 0.93, -0.77],
           doorWidth: 0.7,
@@ -90,6 +92,7 @@ export function motorcycleDefinition(model: MotorcycleModel): VehicleDefinition 
       seats: [
         {
           lean: 0.46,
+          sway: -0.3,
           cushion: [0, 1.05, -0.085],
           door: [1.03, 0.93, -0.085],
           doorWidth: 0.7,
@@ -100,6 +103,7 @@ export function motorcycleDefinition(model: MotorcycleModel): VehicleDefinition 
           ],
         },
         {
+          sway: -0.15,
           cushion: [0, 1.067, -0.637],
           door: [-1.03, 0.93, -0.637],
           doorWidth: 0.7,

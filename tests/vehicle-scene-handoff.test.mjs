@@ -494,7 +494,7 @@ test("a remote Ducati and both riders lean into a bend and straighten on exit", 
     assert.equal(anchor.rz, motion().roll);
     assert.equal(anchor.rx, motion().pitch);
   }
-  for (let i = 0; i < 60; i++) scene.frame();
+  for (let i = 0; i < 120; i++) scene.frame();
   assert(Math.abs(motion().roll) < 0.01);
   scene.unmount();
 });

@@ -25,9 +25,12 @@ Masuk lewat tulisan **Alun-Alun Malang** dan ikuti jalur batu menuju kolam. Pada
 ### Berkendara motor
 
 - Game-New: Jalan basah kini licin untuk semua motor, di jalur touring maupun area lain.
-- Game-Fix: Motor lebih rebah saat menikung, dan setang bergetar saat ban kehilangan cengkeraman.
+- Game-Fix: Tiap motor kini rebah bertahap dengan gayanya sendiri, dan setang bergetar saat ban kehilangan cengkeraman.
 - Game-New: Motor bisa jatuh di jalan kering maupun basah kalau menikung terlalu kencang, atau mengerem dan menarik gas penuh saat rebah.
 - Game-Fix: Motor yang rebah di dekat pagar atau tanah miring kini bisa dinaiki dari sisi yang lapang.
+- Game-Fix: Tangan pengendara kini menggenggam setang, dan penumpang Ducati serta Trail MX ikut bergerak saat motor rebah.
+
+Ducati rebah paling dalam dengan badan pengendara turun ke sisi dalam. Trail MX lincah dengan pengendara tetap tegak, sedangkan Vespa dan PCX lebih santai. Saat pelan, motor berbelok dengan setang dan hampir tidak miring.
 
 Kurangi kecepatan sebelum tikungan, terutama saat hujan. Hindari mengerem kuat atau menarik gas penuh sambil rebah. Setang yang bergetar adalah tanda ban hampir lepas. Motor melebar ke luar tikungan saat ban selip. Luruskan setang untuk mendapatkan cengkeraman lagi. Jalan tetap licin sampai mengering setelah hujan.
 

@@ -3,6 +3,8 @@ import type { VehicleSeatDefinition } from "../vehicles/definitions";
 import type { CarBoardingPose } from "../vehicles/model";
 import { createBoardingPose, handWeight } from "./boarding-pose.ts";
 
+const FORWARD = new Vector3(0, 0, 1);
+
 /** Fit the mixed pose to the seat and grips. Restore before the next mixer tick. */
 export function createRidePose(scene: Object3D, scale = 1) {
   const explorer = !!scene.getObjectByName("RightElbow");
@@ -40,6 +42,17 @@ export function createRidePose(scene: Object3D, scale = 1) {
     }
   }
   const backPosition = new Vector3();
+  const upright = [back, head, ...legs.map((l) => l.bone)].map((bone) => ({
+    bone,
+    rest: new Quaternion(),
+  }));
+  const uprightPosition = new Vector3();
+  let swaying = false;
+  const reachFrom = new Vector3();
+  let reaching = false;
+  /** The point of the hand that takes the grip. */
+  const palm = (hand: Object3D, out: Vector3) =>
+    hand.localToWorld(out.set(0, reaching ? -0.075 : 0, 0));
   let leaning = false;
   let seatedY: number | undefined;
   let applied = false;
@@ -50,6 +63,13 @@ export function createRidePose(scene: Object3D, scale = 1) {
       for (const a of arms) {
         a.upper.quaternion.copy(a.saved[0]!);
         a.lower.quaternion.copy(a.saved[1]!);
+      }
+      if (reaching) back!.position.copy(reachFrom);
+      reaching = false;
+      if (swaying) {
+        for (const { bone, rest } of upright) bone?.quaternion.copy(rest);
+        back!.position.copy(uprightPosition);
+        swaying = false;
       }
       // Car legs are fitted after the boarding pose, bike legs before it.
       if (seatedY !== undefined) {
@@ -125,6 +145,55 @@ export function createRidePose(scene: Object3D, scale = 1) {
           foot.rotateX(0.63 * bend);
         }
       }
+      // Hang into the corner, or let the bike tip underneath, before the hands reach for the bars.
+      if (seat.bank && !pose && back && hasLegs) {
+        for (const { bone, rest } of upright) if (bone) rest.copy(bone.quaternion);
+        uprightPosition.copy(back.position);
+        const roll = seat.bank * (seat.sway ?? 0);
+        back.quaternion.premultiply(q.setFromAxisAngle(FORWARD, roll));
+        if (explorer) {
+          // The legs hang from the torso root here: keep the hips and boots where they were.
+          q.copy(back.quaternion).invert().multiply(upright[0]!.rest);
+          origin
+            .copy(legs[0]!.bone.position)
+            .lerp(legs[1]!.bone.position, 0.5)
+            .multiply(back.scale);
+          back.position
+            .add(end.copy(origin).applyQuaternion(upright[0]!.rest))
+            .sub(origin.applyQuaternion(back.quaternion));
+          for (const { bone } of legs) bone.quaternion.premultiply(q);
+        }
+        // The eyes look for the horizon.
+        head?.quaternion.premultiply(q.setFromAxisAngle(FORWARD, -roll - seat.bank * 0.45));
+        swaying = true;
+      }
+      // Explorer's palm closes on the bars, not the wrist. If the arms still fall short, slide up
+      // the saddle until the elbows can bend.
+      if (
+        explorer &&
+        driver &&
+        back &&
+        (pose ? pose.driver && pose.bikeGrips : seat.bank !== undefined)
+      ) {
+        reachFrom.copy(back.position);
+        reaching = true;
+        let slide = 0;
+        for (const { upper, lower, hand } of arms) {
+          const grip = seat.grips[upper.position.x < 0 ? 0 : 1];
+          upper.getWorldPosition(origin);
+          const arm =
+            origin.distanceTo(lower.getWorldPosition(end)) + end.distanceTo(palm(hand, toward));
+          const length = (arm / scene.getWorldScale(end).x) * scale * 0.97;
+          scene.worldToLocal(origin).multiplyScalar(scale);
+          const x = grip[0] - seat.cushion[0] - origin.x,
+            y = grip[1] - seat.cushion[1] + 0.36 - origin.y,
+            z = grip[2] - seat.cushion[2] - origin.z;
+          slide = Math.max(slide, z - Math.sqrt(Math.max(0, length ** 2 - x * x - y * y)));
+        }
+        back.position.z +=
+          (Math.min(0.12, slide) * (pose ? MathUtils.smoothstep(pose.progress, 0.6, 0.95) : 1)) /
+          scale;
+      }
       for (const a of arms) {
         a.saved[0]!.copy(a.upper.quaternion);
         a.saved[1]!.copy(a.lower.quaternion);
@@ -154,11 +223,11 @@ export function createRidePose(scene: Object3D, scale = 1) {
         scene.localToWorld(target.multiplyScalar(1 / scale));
         // Blend the wrist target before solving so a tight elbow never
         // flips between two equally short quaternion paths during a reach.
-        if (weight < 1) target.lerp(a.hand.getWorldPosition(end), 1 - weight);
-        for (let i = 0; i < 6; i++)
+        if (weight < 1) target.lerp(palm(a.hand, end), 1 - weight);
+        for (let i = 0; i < (reaching ? 12 : 6); i++)
           for (const joint of [a.lower, a.upper]) {
             joint.getWorldPosition(origin);
-            a.hand.getWorldPosition(end);
+            palm(a.hand, end);
             end.sub(origin).normalize();
             toward.copy(target).sub(origin).normalize();
             q.setFromUnitVectors(end, toward);

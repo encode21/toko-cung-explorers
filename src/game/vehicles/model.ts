@@ -292,12 +292,19 @@ export function motorcycleTurn(
 ) {
   if (speed <= 0) return { lean: 0, slip: 0, load: 0 };
   const racing = model === "cung-eclipse";
-  const limit = ((racing ? 56 : model === "sport-bike" ? 48 : 44) * Math.PI) / 180;
-  // The angle that balances cornering force against gravity, easing into the limit of the bike.
+  // Each bike has its own depth and pace: the scooters stay upright, the Trail is nimble, and the
+  // superbike goes deepest but gets heavier to tip in with speed.
+  const [degrees, pace] = racing
+    ? [56, 6.5 / (1 + speed / 90)]
+    : model === "sport-bike"
+      ? [35, 7.5]
+      : [28, 6.5];
   const cornering = (speed * speed * rideCurvature(steer, speed, true, racing)) / 9.81;
-  const balance = Math.atan(cornering);
-  const target = limit * Math.tanh(balance / limit);
-  const lean = previous + (target - previous) * (1 - Math.exp(-13 * dt));
+  // Below 25 km/h the bars do the turning, so the frame barely leans.
+  const target = ((degrees * Math.PI) / 180) * Math.tanh(cornering / 1.6) * ease(2, 11, speed);
+  // Drive stands the bike up out of a corner.
+  const rising = Math.abs(target) < Math.abs(previous) ? 1 + 0.5 * Math.max(0, throttle) : 1;
+  const lean = previous + (target - previous) * (1 - Math.exp(-pace * rising * dt));
   // One tyre contact carries cornering plus braking or drive: the traction circle, in g. Bikes here
   // corner about twice as hard as real ones, so grip, braking and drive share that scale.
   // Above 1 the tyres are asked for more than they hold. Upright braking and drive never reach it.

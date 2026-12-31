@@ -40,7 +40,7 @@ test("Trail MX reaches the grip limit in a mountain bend with throttle and steer
     assert.equal(ride(50, 0.5, hz).slip, 0);
     const lock = ride(50, 1, hz);
     const analog = ride(50, 0.9, hz);
-    assert(lock.degrees > 38 && lock.degrees < 50);
+    assert(lock.degrees > 24 && lock.degrees < 35);
     assert(analog.slip > 0 && analog.slip < lock.slip && lock.slip < 1);
     assert(analog.yaw < -0.48);
     assert.equal(ride(50, -1, hz).degrees, -lock.degrees);

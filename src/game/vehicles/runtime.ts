@@ -925,7 +925,10 @@ export function riderSeat(id?: string) {
     return VEHICLE_DEFINITIONS.truck.seats[0];
   const v = vehicleFor(useMobility.getState().vehicles ?? [], id);
   const rider = v?.occupants.find((s) => s.connectionId === id);
-  return v && rider ? VEHICLE_DEFINITIONS[v.model].seats[rider.seat] : undefined;
+  const seat = v && rider ? VEHICLE_DEFINITIONS[v.model].seats[rider.seat] : undefined;
+  return seat && bikeModel(v!.model)
+    ? { ...seat, bank: renderedVehicleMotion.get(v!.id)?.roll ?? 0 }
+    : seat;
 }
 
 export function cancelVehicle() {

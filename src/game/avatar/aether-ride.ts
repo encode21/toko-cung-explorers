@@ -187,6 +187,16 @@ export function createAetherRide(scene: Object3D) {
     pitch(upperBack, lean * 0.12, seated);
     pitch(neck, -lean * 0.35, seated);
     pitch(head, -lean * 0.54, seated);
+    if (seat.bank && !pose) {
+      // Hang into the corner, or let the bike tip underneath, with the eyes on the horizon.
+      const sway = seat.bank * (seat.sway ?? 0);
+      const roll = (k: typeof back, z: number) =>
+        k.q.premultiply(rotation.setFromEuler(euler.set(0, 0, z)));
+      roll(back, sway * 0.6);
+      roll(chest, sway * 0.4);
+      roll(neck, -sway * 0.4 - seat.bank * 0.15);
+      roll(head, -sway * 0.6 - seat.bank * 0.3);
+    }
     if (seat.lean) {
       // Let the cape hang from the shoulders despite the forward lean.
       cloth.q.premultiply(rotation.setFromEuler(euler.set(-0.55 * lean * seated, 0, 0)));

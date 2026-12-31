@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import RAPIER from "@dimforge/rapier3d-compat";
 import { tollRails } from "../src/game/bromo/guardrail.ts";
+import { pakisLink } from "../src/game/touring/model.ts";
 import { atPost, canTraverse, elevation, routes, setHeightData } from "../src/game/bromo/model.ts";
 import { VEHICLE_DEFINITIONS } from "../src/game/vehicles/definitions.ts";
 
@@ -17,6 +18,7 @@ test("every vehicle meets a visible rail on the toll road before the invisible l
   }
   world.step();
   const road = routes.malang;
+  const openings = new Set();
   for (const model of ["car", "cung-raptor", "sport-bike"]) {
     const { half, centerY } = VEHICLE_DEFINITIONS[model].collision;
     const shape = new RAPIER.Cuboid(...half);
@@ -39,6 +41,11 @@ test("every vehicle meets a visible rail on the toll road before the invisible l
           `${model}: lane ${side} blocked at ${i}`,
         );
         const hit = world.castShape(at, rotation, { x: nx, y: 0, z: nz }, shape, 0.08, 8, false);
+        // The rail opens where the touring road from Malang joins.
+        if (!hit && [6, 10].every((d) => pakisLink(x + d * nx, z + d * nz))) {
+          openings.add(i);
+          continue;
+        }
         assert.ok(hit, `${model}: no rail ${side} at ${i}`);
         const reach = lane + hit.time_of_impact + half[0];
         assert.ok(
@@ -48,5 +55,6 @@ test("every vehicle meets a visible rail on the toll road before the invisible l
       }
     }
   }
+  assert.ok(openings.size > 0 && openings.size <= 4, `junction opening ${[...openings]}`);
   world.free();
 });

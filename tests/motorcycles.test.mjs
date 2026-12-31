@@ -24,7 +24,7 @@ test("the Panigale banks progressively, unwinds through centre and stays upright
     motorcycleTurn("cung-eclipse", speed, steer, roll, dt).lean;
   const hold = (speed, steer, hz = 60) => {
     let roll = 0;
-    for (let i = 0; i < hz; i++) roll = step(speed, steer, roll, 1 / hz);
+    for (let i = 0; i < 4 * hz; i++) roll = step(speed, steer, roll, 1 / hz);
     return roll;
   };
   const fast = hold(55, 1);
@@ -34,11 +34,36 @@ test("the Panigale banks progressively, unwinds through centre and stays upright
   assert(hold(55, 0.05) < fast / 2 && hold(55, 0.25) < fast);
   assert(Math.abs(hold(55, 1, 30) - fast) < 1e-6);
   assert(step(55, -1, fast) > 0);
+  // The first tenth of a second only starts the lean.
+  let entry = 0;
+  for (let i = 0; i < 6; i++) entry = step(55, 1, entry);
+  assert(entry > 0 && entry < fast / 2);
   let roll = fast;
-  for (let i = 0; i < 30; i++) roll = step(55, 0, roll);
-  assert(Math.abs(roll) < 0.01);
+  for (let i = 0; i < 90; i++) roll = step(55, 0, roll);
+  assert(Math.abs(roll) < 0.02);
   assert.equal(step(0, 1, fast), 0);
   assert.equal(step(-4, 1, fast), 0);
+});
+
+test("each motorcycle leans in its own way and barely tips at walking pace", () => {
+  const lean = (model, kmh, throttle = 0, from = 0, steer = 1, seconds = 4) => {
+    let roll = from;
+    for (let i = 0; i < seconds * 60; i++)
+      roll = motorcycleTurn(model, kmh / 3.6, steer, roll, 1 / 60, 1, false, throttle).lean;
+    return (roll * 180) / Math.PI;
+  };
+  for (const kmh of [30, 50, 80])
+    assert(
+      lean("motorcycle", kmh) < lean("sport-bike", kmh) &&
+        lean("sport-bike", kmh) < lean("cung-eclipse", kmh),
+    );
+  assert.equal(lean("motorcycle", 80), lean("scooter", 80));
+  assert(lean("motorcycle", 100) < 28 && lean("sport-bike", 100) < 35);
+  for (const model of Object.keys(MOTORCYCLES)) {
+    assert(lean(model, 20) < 10, model);
+    // Opening the gas stands the bike up sooner.
+    assert(lean(model, 60, 1, 0.4, 0, 0.2) < lean(model, 60, 0, 0.4, 0, 0.2));
+  }
 });
 
 test("the dealer and actual game models agree, preserving saved tier IDs", () => {

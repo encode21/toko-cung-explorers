@@ -25,8 +25,8 @@ import {
 import { TREE_SPOTS } from "../src/game/world/street-props.ts";
 import { BRT_STOPS } from "../src/game/world/transjakarta.ts";
 
-// Cars drive through the toll gate, so these pins have no parking lot.
-const TOLL_GATES = ["venue-bromo", "venue-airport"];
+// Cars drive through these gates, so their pins have no parking lot.
+const GATES = ["venue-bromo", "venue-airport", "venue-touring"];
 const start = { x: 0, z: 15.2, yaw: Math.PI / 2 };
 
 test("visitor bays have road access and leave buildings, sidewalks and one another clear", () => {
@@ -78,9 +78,9 @@ test("both cinema lots serve three cars and the guide uses the nearer entrance",
 });
 
 test("city destinations have parking and a parked car does not get sent around the block", () => {
-  const places = EXPANSION_DESTINATIONS.filter((p) => !TOLL_GATES.includes(p.id));
+  const places = EXPANSION_DESTINATIONS.filter((p) => !GATES.includes(p.id));
   const ids = [...places, ...BRT_STOPS].map((p) => p.id);
-  for (const id of TOLL_GATES) {
+  for (const id of GATES) {
     const [x, , z] = EXPANSION_DESTINATIONS.find((p) => p.id === id).position;
     assert.equal(parkingFor(id, start), undefined, id);
     const end = parkingRoute(start, { x, z }, id).at(-1);
