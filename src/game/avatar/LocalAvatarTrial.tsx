@@ -19,7 +19,8 @@ import { isRideAnimation } from "./ride-clips";
 import { carBoardingPose, riderSeat } from "../vehicles/runtime";
 import { isMotorcycle } from "../vehicles/motorcycles";
 import { VEHICLE_DEFINITIONS } from "../vehicles/definitions";
-import { aetherAssetUrl, dyeIlluga, previewAetherHair } from "./aether-hair";
+import { sharedAssetUrl, dyeIlluga, usesIlluga } from "./aether-hair";
+import { createTrialProportions, trialScale } from "./trial-proportions";
 import { createAetherCombat } from "./aether-combat";
 import { createAetherRide } from "./aether-ride";
 import { createLocalSaddle } from "./local-saddle";
@@ -50,7 +51,6 @@ const models = {
   oguri: {
     name: "Oguri",
     cupScale: 0.55,
-    scale: 1,
     mouth: "Mouth_Root_0188",
     left: "Hand_Attach_L_0312",
     right: "Hand_Attach_R_0349",
@@ -58,7 +58,6 @@ const models = {
   valeriy: {
     name: "Valeriy",
     cupScale: 0.85,
-    scale: 0.9,
     mouth: "+ToothBone_U_A01_059",
     left: "Bip001_L_Hand_027",
     right: "Bip001_R_Hand_079",
@@ -66,7 +65,6 @@ const models = {
   aether: {
     name: "Aether",
     cupScale: 0.65,
-    scale: 1,
     mouth: "AetherMouth",
     left: "AetherGripL",
     right: "AetherGripR",
@@ -136,9 +134,10 @@ function createTrial(
       if (side === "Left") anchor.add(cup);
     }
   const mixer = new T.AnimationMixer(scene);
-  const combat = arena && id === "aether" ? createAetherCombat(scene, clips) : null;
+  const combat = arena && id !== "valeriy" ? createAetherCombat(scene, clips) : null;
   const ride = !arena && id === "aether" ? createAetherRide(scene) : null;
   const saddle = arena ? null : createLocalSaddle(scene, id);
+  const proportions = createTrialProportions(scene, id);
   const blend = createActionBlend();
   const lean = createTurnLean();
   let active: T.AnimationAction | undefined;
@@ -215,8 +214,10 @@ function createTrial(
     combat?.restore();
     saddle?.restore();
     ride?.restore();
+    proportions.restore();
     blend.update(dt);
     mixer.update(dt);
+    proportions.apply(props.avatar?.explorer, phase);
     lean(scene, root, velocity, dt, !!props.groundToWorld && stride.test(phase));
     if (combat && props.sportPose) {
       combat.apply(
@@ -255,15 +256,17 @@ function createTrial(
         props.remoteGroup ? (props.petLook ?? null) : usePetRide.getState().look,
       );
     else placement.position.set(0, grounded ? avatarGroundOffset(world) : seated ? -0.125 : 0, 0);
+    const seatOffset = proportions.seatOffset(phase);
+    placement.position.y += seatOffset;
     if (ride && !onPet && props.dancePlayerId) {
       const pose = carBoardingPose(props.dancePlayerId);
-      if (pose) ride.apply(pose.seat, pose);
+      if (pose) ride.apply(pose.seat, pose, undefined, undefined, seatOffset);
       else if (phase === "RideDrive" || phase === "RideBike" || phase === "RidePassenger") {
         const seat = riderSeat(props.dancePlayerId);
         if (seat) {
           const passenger =
             phase === "RidePassenger" || (phase === "RideBike" && bikePassengerSeats.has(seat));
-          ride.apply(seat, undefined, !passenger, phase === "RideBike");
+          ride.apply(seat, undefined, !passenger, phase === "RideBike", seatOffset);
         }
       }
     }
@@ -289,14 +292,14 @@ function createTrial(
   return { scene, update, dispose };
 }
 
-// Aether is shared on demand. Additional development models stay on this device.
+// Aether and Oguri load on demand. Valeriy remains development-only.
 export default function LocalAvatarTrial(props: AvatarV2Props & { localTrial: LocalAvatar }) {
   const id = props.localTrial;
   const model = models[id];
   const asset = useGLTF(
-    import.meta.env.DEV && id !== "aether"
+    import.meta.env.DEV && id === "valeriy"
       ? `/art/oguri-local/${model.name}.glb`
-      : aetherAssetUrl(props.avatar?.hair),
+      : sharedAssetUrl(id, props.avatar?.hair),
   );
   const arena = !!props.arena;
   const trial = useMemo(() => createTrial(asset, id, arena), [asset, id, arena]);
@@ -306,7 +309,7 @@ export default function LocalAvatarTrial(props: AvatarV2Props & { localTrial: Lo
   useLayoutEffect(() => trial.dispose, [trial]);
   const shade = props.avatar?.explorer?.colors.hair ?? props.avatar?.hairColor;
   useLayoutEffect(() => {
-    if (previewAetherHair(id, props.avatar?.hair)) return dyeIlluga(trial.scene, shade);
+    if (usesIlluga(id, props.avatar?.hair)) return dyeIlluga(trial.scene, shade);
     return undefined;
   }, [trial, id, props.avatar?.hair, shade]);
   useFrame((_, delta) => {
@@ -316,7 +319,11 @@ export default function LocalAvatarTrial(props: AvatarV2Props & { localTrial: Lo
   return (
     <group ref={root} name={model.name + "LocalTrial"}>
       <group ref={placement}>
-        <primitive object={trial.scene} scale={model.scale} dispose={null} />
+        <primitive
+          object={trial.scene}
+          scale={trialScale(id, props.avatar?.explorer)}
+          dispose={null}
+        />
         {props.groundToWorld && <SoftShadow ref={shadow} />}
       </group>
     </group>

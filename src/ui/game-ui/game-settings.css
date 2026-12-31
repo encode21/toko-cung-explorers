@@ -236,7 +236,7 @@
   box-shadow: 0 2px 2px #a5783226;
 }
 .settings-avatar {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 78px), 1fr));
 }
 .game-settings-modal .settings-quality.settings-avatar button {
   min-height: 44px;

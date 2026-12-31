@@ -278,4 +278,18 @@ Satu panggilan gambar untuk rambut pada tiap tingkat. [Enam sudut dan pewarnaan]
 
 Untuk merilisnya, sinkronkan katalog backend dan sertakan aset, ikon dan kode game dalam versi yang sama. Pemeriksaan lokal dari akar game memakai `WARDROBE_BACKEND_ROOT=../microservices/toko-cung node scripts/sync-wardrobe-catalog.mjs`.
 
+### 31 Desember 2026 · Illuga pada Oguri Cap
+
+Gunakan ID dan kepemilikan `salon-illuga` yang sama saat berganti model. [Oguri asli](../public/assets/characters/oguri-v1.txt) mempertahankan gaya bawaannya untuk pilihan rambut lain. [Oguri dengan Illuga](../public/assets/characters/oguri-illuga-v1.txt) mempertahankan telinga, hiasan emas, wajah, kostum, ekor dan 52 animasi. Kedua pangkal telinga masuk ke rambut perak. Warna pilihan pemain hanya diterapkan ke rambut Illuga pada modelnya sendiri.
+
+Jalankan `node scripts/build-oguri-illuga.mjs` untuk membangun ulang adaptasi dari Oguri dan Aether berambut Illuga dalam proyek. Periksa rangka, bobot rambut dan ukuran dengan `node --import tsx --test tests/oguri-illuga.test.mjs tests/trial-proportions.test.mjs`. Uji Toko memakai profil simulasi di lima ukuran layar mendatar.
+
+[Oguri sebelum](qa/rambut/2026-12-31/oguri-asal.webp) · [Oguri dengan Illuga](qa/rambut/2026-12-31/oguri-illuga.webp) · [Saat bergerak](qa/rambut/2026-12-31/oguri-illuga-gerak.webp) · [Pratinjau Toko](qa/rambut/2026-12-31/oguri-toko.png)
+
+**Patokan ukuran.** Pada pose diam di 0,20 detik dengan gaya asli, ukur dari telapak kaki ke pucuk rambut Aether atau ujung telinga Oguri. Tinggi keduanya sekitar 1,847 m untuk dewasa dan 1,623 m untuk anak. Saat berganti rambut, pertahankan skala tubuh. Telinga Oguri tetap lebih tinggi dari pucuk Illuga pada Aether. Ubah proporsi pada rangka visual agar gerakan pemain dan batas fisik tetap konsisten.
+
+**Cara membaca perbandingan.** Empat kolom pertama memperlihatkan Aether, empat berikutnya Oguri. Baris atas dewasa dan baris bawah anak. Urutan tiap kelompok adalah Kurus, Sedang, Gemuk, Berotot.
+
+[Depan](qa/rambut/2026-12-31/badan-aether-oguri.webp) · [Samping](qa/rambut/2026-12-31/badan-samping.webp) · [Berlari](qa/rambut/2026-12-31/badan-lari.webp) · [Illuga](qa/rambut/2026-12-31/badan-illuga.webp)
+
 [Arsip rambut 30 Desember 2026](arsip-rambut-2026-12-30.md) hanya untuk memeriksa apakah ID lama di luar lingkup ikut berubah. Semua desain dan revisi rambut mengikuti standar aktif di halaman ini.

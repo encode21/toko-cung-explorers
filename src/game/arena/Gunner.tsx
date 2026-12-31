@@ -5,6 +5,7 @@ import { Euler, Group, MathUtils, Object3D, Quaternion, Vector3 } from "three";
 import { type AvatarConfig } from "@/identity/avatar";
 import { DEFAULT_EXPLORER } from "@/identity/explorer";
 import { BaseAvatarV2 } from "../avatar/BaseAvatarV2";
+import { trialScale } from "../avatar/trial-proportions";
 import { readParachuteGrip } from "../avatar/hand-grip";
 import { useSceneryModel } from "../engine/model-memory";
 import { toss } from "../../../relay/arena-world.mjs";
@@ -71,6 +72,10 @@ type Stance = {
 };
 // Thigh and shin angles in radians, measured at the leading heel and trailing toe.
 const stances = {
+  oguri: {
+    crouch: { Left: [-1.77, 1.77], Right: [-0.16, 1.866] },
+    slide: { Left: [-1.285, 0.435], Right: [-1.775, 2.03] },
+  },
   aether: {
     crouch: { Left: [-1.68, 1.68], Right: [-0.16, 1.96] },
     slide: { Left: [-1.31, 0.43], Right: [-1.71, 1.97] },
@@ -90,7 +95,7 @@ const carries = [
   { across: 1.07, lower: 0.045, roll: -0.025, y: -0.02, rest: 0.42, aimed: 0.2, aether: 0.28 },
 ] as const;
 
-// Aether closes its fingers along local X, thumb towards Z. Orient that fist
+// Both imported rigs close their fingers along local X, thumb towards Z. Orient that fist
 // in handle space before reading the palm, independent of the running clip.
 const gunFist = new Quaternion(0, Math.SQRT1_2, Math.SQRT1_2, 0),
   knifeFist = new Quaternion().setFromEuler(new Euler(-1.3, 0.144, -0.553)),
@@ -112,11 +117,14 @@ function gunPose(
   kit: number,
   p: Fighter | undefined,
   { crouch, aim, pitch, load, ready, kick, gripAt, supportAt, angle, follow, swing }: Stance,
+  ageScale: number,
 ) {
-  const aether = scene.name === "AetherCombat";
+  const oguri = scene.name === "OguriCombat";
+  const native = oguri || scene.name === "AetherCombat";
   const slide = MathUtils.smoothstep(crouch, 0, 1);
   if (slide > 0) {
-    const legs = stances[aether ? "aether" : "explorer"][p?.slide ? "slide" : "crouch"];
+    const legs =
+      stances[oguri ? "oguri" : native ? "aether" : "explorer"][p?.slide ? "slide" : "crouch"];
     for (const side of ["Left", "Right"] as const) {
       const hip = scene.getObjectByName(side + "Leg"),
         knee = scene.getObjectByName(side + "Knee");
@@ -131,7 +139,7 @@ function gunPose(
   if (!right || !left) return;
   // Ease the targets before solving the arms so the fingers travel with the weapon.
   if (p?.hold) {
-    held.scale.setScalar(1);
+    held.scale.setScalar(ageScale);
     const knife = p?.hold === 3;
     const lob = overhand(swing, p.charge / toss.full);
     const wind = MathUtils.smoothstep(swing, 0, 0.25),
@@ -156,11 +164,13 @@ function gunPose(
     }
     held.quaternion.copy(angle.slerp(held.quaternion, follow));
     braceArm(scene, triggerHand, body, gripAt.lerp(target, follow));
-    if (knife && aether) fitFist(right, held, knifeFist);
+    if (knife && native) fitFist(right, held, knifeFist);
     if (readParachuteGrip(scene, triggerHand, body, palm)) {
       held.position.copy(palm);
-      if (knife && aether)
-        held.position.sub(zero.set(-0.008, 0.016, -0.017).applyQuaternion(held.quaternion));
+      if (knife && native)
+        held.position.sub(
+          zero.set(-0.008, 0.016, -0.017).multiplyScalar(ageScale).applyQuaternion(held.quaternion),
+        );
     }
     body.worldToLocal(left.getWorldPosition(target));
     if (knife) {
@@ -189,23 +199,21 @@ function gunPose(
   body.worldToLocal(left.getWorldPosition(shoulder));
   // Explorer arm length follows the visual age and is about one shoulder span.
   // Size the carried model and its two grip offsets together, never the actor.
-  // Leave room for the Aether wrist to turn as the gun comes up.
-  const reach = carry
-    ? aether
-      ? 0.375
-      : shoulder.distanceTo(target) * 0.94
-    : aether
-      ? 0.45
+  // Leave room for each wrist to turn as the gun comes up.
+  const reach = native
+    ? (carry ? 0.375 : 0.45) * ageScale
+    : carry
+      ? shoulder.distanceTo(target) * 0.94
       : 0.32;
-  const scale = carry && !aether ? reach / 0.45 : 1;
+  const scale = carry && !native ? reach / 0.45 : ageScale;
   held.scale.setScalar(scale);
-  target.x = pistol ? -0.022 : -0.115 + 0.07 * ready;
-  target.y += -0.16 + 0.05 * aim + 0.01 * load - 0.067 * Math.sin(pitch);
-  target.z += weight + (aether ? 0.083 : 0) - 0.04 * kick;
+  target.x = (pistol ? -0.022 : -0.115 + 0.07 * ready) * ageScale;
+  target.y += (-0.16 + 0.05 * aim + 0.01 * load - 0.067 * Math.sin(pitch)) * ageScale;
+  target.z += (weight + (native ? 0.083 : 0) - 0.04 * kick) * ageScale;
   if (carry) {
-    if (!aether) target.z += 0.03 + 0.17 * ready;
-    const front = MathUtils.lerp(carry.rest, aether ? carry.aether : carry.aimed, ready);
-    if (aether && kit === 1) supportOffset.set(-0.046, -0.086, -0.18);
+    if (!native) target.z += 0.03 + 0.17 * ready;
+    const front = MathUtils.lerp(carry.rest, native ? carry.aether : carry.aimed, ready);
+    if (native && kit === 1) supportOffset.set(-0.046, -0.086, -0.18);
     else supportOffset.set(-0.032, carry.y, -front);
   } else if (pistol) {
     supportOffset.set(-0.053, -0.072, -0.03);
@@ -213,8 +221,8 @@ function gunPose(
     const front = MathUtils.lerp(-0.124, -0.265, MathUtils.smoothstep(across, 0.16, 1.1));
     supportOffset.set(-0.02, -0.014 - 0.045 * ready, front);
   }
-  // Aether's socket is in the palm. The Explorer glove wraps a central socket.
-  if (carry && aether) handle.set(0.042, -0.073, 0.02);
+  // Oguri and Explorer use a centred grip. Aether's palm needs a lateral offset.
+  if (carry && native) handle.set(oguri ? 0 : 0.042, -0.073, 0.02);
   else handle.set(0, -0.068, 0.016);
   supportOffset
     .lerp(
@@ -231,24 +239,24 @@ function gunPose(
   // Clamp after smoothing the trigger position so turning towards the sight
   // or switching from the knife cannot leave the fore-end out of reach.
   const handleAt = carry ? gripAt.lerp(target, follow) : target;
-  // Aether's longer forearm cannot fold all the way back onto the shoulder.
+  // The forearm cannot fold all the way back onto the shoulder.
   handleAt
     .add(supportOffset)
     .sub(shoulder)
-    .clampLength(carry && aether ? 0.16 : 0, reach)
+    .clampLength(carry && native ? 0.16 * ageScale : 0, reach)
     .add(shoulder)
     .sub(supportOffset);
   braceArm(scene, triggerHand, body, carry ? handleAt : gripAt.lerp(target, follow));
-  if (carry && aether) fitFist(right, held, gunFist);
+  if (carry && native) fitFist(right, held, gunFist);
   if (!readParachuteGrip(scene, triggerHand, body, palm)) return;
   held.position.copy(palm).sub(handle.multiplyScalar(scale).applyQuaternion(held.quaternion));
   target.copy(palm).add(supportOffset);
   // The stock and the trigger palm are already smoothed. A second lag here
   // would pull the fingers off the handguard as the gun turns to aim.
   braceArm(scene, supportHand, body, supportAt.lerp(target, carry ? 1 : follow));
-  // Aether's palm socket lies on local Y. Turn it up under the rifle, then
+  // The palm socket lies on local Y. Turn it up under the rifle, then
   // upright for the magazine, keeping the contact point fixed.
-  if (aether && (kit === 0 || kit === 3)) {
+  if (native && (kit === 0 || kit === 3)) {
     left.getObjectByName(supportHand + "Wrist")?.rotateY(1.3 * (1 - grip));
   }
 }
@@ -296,6 +304,10 @@ function Uniform({
 export function Gunner({ avatar, avatarModel, kit, outfit, player: p, speed }: Props) {
   const body = useRef<Group>(null),
     held = useRef<Group>(null);
+  // The hand and sole targets follow the visual rig. The fighter root and hitbox stay fixed.
+  const stature = avatarModel ? trialScale(avatarModel, avatar.explorer) : 1;
+  const ageScale = avatarModel ? stature / trialScale(avatarModel) : 1;
+  const crouchDrop = avatarModel === "oguri" ? 0.434 : avatarModel ? 0.475 : 0.43;
   const state = useRef({
     aim: 0,
     pitch: 0,
@@ -323,12 +335,12 @@ export function Gunner({ avatar, avatarModel, kit, outfit, player: p, speed }: P
     r.left = p?.throw ?? 0;
     r.swing = handSwing(r.swing * toss.swing, p?.draw ? 0 : r.left, dt) / toss.swing;
     r.load = MathUtils.damp(r.load, reloadPose(kit, p?.reload ?? 0).raise, 24, dt);
-    body.current!.position.y = (avatarModel ? -0.475 : -0.43) * r.crouch;
-    body.current!.position.z = avatarModel ? -0.13 * r.crouch : 0;
+    body.current!.position.y = -crouchDrop * stature * r.crouch;
+    body.current!.position.z = avatarModel ? -0.13 * ageScale * r.crouch : 0;
   });
   function pose(scene: Object3D) {
     if (!body.current || !held.current) return;
-    gunPose(scene, body.current, held.current, kit, p, state.current);
+    gunPose(scene, body.current, held.current, kit, p, state.current, ageScale);
   }
   return (
     <group ref={body}>

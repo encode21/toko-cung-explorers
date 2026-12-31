@@ -265,7 +265,11 @@ export function ProfilePanel() {
               />
             }
           >
-            <AvatarPreview avatar={profile.avatar} character={profile.equippedCharacter} />
+            <AvatarPreview
+              bodyPreview
+              avatar={profile.avatar}
+              character={profile.equippedCharacter}
+            />
           </Suspense>
         </div>
         <div className="profile-showcase-actions">

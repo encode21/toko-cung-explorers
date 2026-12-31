@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from "react";
+import type { ReactNode } from "react";
 import { Check } from "lucide-react";
 import { HAIR_STYLES, EXPRESSIONS, type AvatarConfig } from "@/identity/avatar";
 import {
@@ -11,12 +11,15 @@ import type { WardrobeItem } from "@/identity/wardrobe";
 import { CATALOG_TIERS } from "@/ui/game-ui/catalog-tiers";
 import { ExplorerLookIcon } from "./ExplorerLookIcon";
 
+export type LookTab = "body" | "hair" | "face" | "colors";
+
 export function ExplorerLookControls({
   avatar,
   appearance,
   onAppearance,
   onHair,
-  onHairPreview,
+  tab,
+  onTabChange,
   onExpression,
   ownedHair,
   ownedExpressions,
@@ -25,14 +28,14 @@ export function ExplorerLookControls({
   avatar: AvatarConfig;
   appearance: ExplorerAppearance;
   onAppearance: (value: ExplorerAppearance) => void;
-  onHairPreview: (active: boolean) => void;
+  tab: LookTab;
+  onTabChange: (value: LookTab) => void;
   onHair: (id: AvatarConfig["hair"]) => void;
   onExpression: (id: AvatarConfig["expression"]) => void;
   ownedHair: WardrobeItem[];
   ownedExpressions: WardrobeItem[];
   children: ReactNode;
 }) {
-  const [tab, setTab] = useState<"body" | "hair" | "face" | "colors">("body");
   const icon = (kind: typeof tab, id: string) => (
     <ExplorerLookIcon
       kind={kind}
@@ -57,8 +60,7 @@ export function ExplorerLookControls({
             type="button"
             aria-pressed={tab === id}
             onClick={(event) => {
-              setTab(id);
-              onHairPreview(id === "hair");
+              onTabChange(id);
               event.currentTarget.closest(".appearance-options")?.scrollTo({ top: 0 });
             }}
           >

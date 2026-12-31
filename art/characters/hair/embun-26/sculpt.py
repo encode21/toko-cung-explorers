@@ -915,4 +915,3 @@ if os.getenv('EMBUN_SAVE_CAGE'):
     bpy.ops.wm.save_as_mainfile(filepath=str(Path(os.environ['EMBUN_SAVE_CAGE']).resolve()),check_existing=False)
 payload=dict(position=coords,indices=[v for t in newfaces for v in t],uv=uvs,weights=weight,joints=joint,soft=soft,regions=meta,guideData=upper_guides,folds=railinfo,panels=panels,groups=groups)
 dst.write_text(json.dumps(payload))
-

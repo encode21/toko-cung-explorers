@@ -1,0 +1,19 @@
+Illuga hair on Oguri Cap • Toko Cung World • salon-illuga
+
+Character from (Umamusume) Oguri Cap Anime by symbol aughhhh
+https://sketchfab.com/yabadiba
+https://sketchfab.com/3d-models/umamusume-oguri-cap-anime-9a0be3afd69b40099129093a394a8015
+
+Hair from Illuga (Rigged) by Aether36
+https://sketchfab.com/ather36
+https://sketchfab.com/3d-models/illuga-rigged-7ab108c46ce5429a87ca69b45dad559f
+
+Creative Commons Attribution 4.0 International (CC BY 4.0)
+https://creativecommons.org/licenses/by/4.0/
+
+The Oguri Cap game rig retains the ears, gold cuff, eyes, outfit and tail.
+The fringe, ponytail and hair accessories were replaced with the supplied
+Illuga cut. Both ear roots were seated into its crown. The original hair
+texture and UVs were retained and 15 fitted joints carry secondary motion
+on all 52 character animations. See oguri-v1.txt and aether-illuga-v1.txt
+for the base character and intermediate hair adaptations.

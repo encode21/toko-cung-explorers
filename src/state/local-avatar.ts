@@ -1,17 +1,26 @@
 import { create } from "zustand";
+import type { ExplorerAppearance } from "../identity/explorer.ts";
+import { sharedAvatarModel } from "../net/avatar-model.ts";
 
 const options = [
   [null, "Bawaan"],
+  ["aether", "Aether"],
   ["oguri", "Oguri Cap"],
   ["valeriy", "Valeriy"],
-  ["aether", "Aether"],
 ] as const;
 export type LocalAvatar = NonNullable<(typeof options)[number][0]>;
 
-// Only Aether ships with the game. Keep the same allowlist for settings, URLs and storage.
+// Settings, deep links and local storage share the same allowlist as presence.
 export const localAvatarOptions = options.filter(
-  ([id]) => id === null || id === "aether" || import.meta.env?.DEV,
+  ([id]) => id === null || sharedAvatarModel(id) || import.meta.env?.DEV,
 );
+
+// The device chooses the model family. Changing gender inside the editor
+// switches the two shared rigs without forcing Explorer users into that family.
+export function modelForGender(model: LocalAvatar | null, gender?: ExplorerAppearance["gender"]) {
+  if (!sharedAvatarModel(model) || !gender) return model;
+  return gender === "female" ? "oguri" : "aether";
+}
 
 function isLocalAvatar(id: string | null): id is LocalAvatar {
   return id !== null && localAvatarOptions.some(([key]) => key === id);

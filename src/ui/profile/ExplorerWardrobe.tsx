@@ -3,7 +3,9 @@ import { CATALOG_TIERS } from "@/ui/game-ui/catalog-tiers";
 import "@/ui/game-ui/catalog-tiers.css";
 import { AppearanceStudio } from "./AppearanceStudio";
 import { AppearanceSectionIcon } from "./AppearanceSectionIcon";
-import { ExplorerLookControls } from "./ExplorerLookControls";
+import { modelForGender, selectLocalAvatar, useLocalAvatar } from "@/state/local-avatar";
+import { sharedAvatarModel } from "@/net/avatar-model";
+import { ExplorerLookControls, type LookTab } from "./ExplorerLookControls";
 import { OutfitOffer, OutfitVariants } from "./OutfitOffer";
 import { outfitPieces, wearSet, wearingSet, takeOffSet, type Outfit } from "@/identity/outfit";
 import { AppearanceEmotes } from "./AppearanceEmotes";
@@ -125,6 +127,7 @@ export function ExplorerWardrobe({
   const [previewAnimation, setPreviewAnimation] = useState<string | undefined>();
   const [category, setCategory] = useState<WardrobeItem["slot"] | "all">("all");
   const [tier, setTier] = useState("");
+  const [lookTab, setLookTab] = useState<LookTab>("body");
   const [editingHair, setEditingHair] = useState(false);
   const [closeUp, setCloseUp] = useState(false);
   const [selected, setSelected] = useState<WardrobeItem | null>(null),
@@ -143,6 +146,13 @@ export function ExplorerWardrobe({
   const restoreEquipped = () => {
     const avatar = useProfile.getState().appearanceDraft;
     equipped.current = normalizeExplorer(avatar?.explorer ?? DEFAULT_EXPLORER);
+    // Start from the active device choice. Keep a gender switch in the same
+    // draft as age and build until the server accepts Save.
+    const model = sharedAvatarModel(useLocalAvatar.getState());
+    if (model) {
+      equipped.current.gender = model === "oguri" ? "female" : "male";
+      useProfile.getState().updateAppearance("explorer", equipped.current);
+    }
     equippedHair.current = avatar?.hair ?? DEFAULT_AVATAR.hair;
     equippedExpression.current = avatar?.expression ?? DEFAULT_AVATAR.expression;
   };
@@ -172,6 +182,7 @@ export function ExplorerWardrobe({
   const leaveCategory = () => {
     clearTrial();
     setEditingHair(false);
+    setLookTab("body");
     setTier("");
     setCloseUp(false);
   };
@@ -281,6 +292,8 @@ export function ExplorerWardrobe({
     clearTrial();
   };
   const save = async () => {
+    const current = useLocalAvatar.getState();
+    const model = modelForGender(current, equipped.current.gender);
     setSaving(true);
     const error = await useProfile.getState().save({
       avatar: {
@@ -292,7 +305,10 @@ export function ExplorerWardrobe({
     });
     setSaving(false);
     if (error) setMessage(error);
-    else cancel();
+    else {
+      if (model !== current && useLocalAvatar.getState() === current) selectLocalAvatar(model);
+      cancel();
+    }
   };
   const conflict = selected
     ? WARDROBE_SLOTS.filter(
@@ -459,6 +475,7 @@ export function ExplorerWardrobe({
               avatar={draft}
               animation={previewAnimation}
               hairPreview={showHairTool}
+              bodyPreview={mode === "customize" && section === "look" && lookTab === "body"}
               focusHair={showHairTool && closeUp}
             />
           </Suspense>
@@ -605,7 +622,11 @@ export function ExplorerWardrobe({
                 }}
                 ownedHair={ownedHair}
                 ownedExpressions={catalog.filter((i) => i.slot === "expression" && owned(i))}
-                onHairPreview={setEditingHair}
+                tab={lookTab}
+                onTabChange={(tab) => {
+                  setLookTab(tab);
+                  setEditingHair(tab === "hair");
+                }}
                 onHair={(id) => {
                   const item = ownedHair.find((item) => item.id === id);
                   equipped.current = item ? previewItem(item) : hairLook(equipped.current);

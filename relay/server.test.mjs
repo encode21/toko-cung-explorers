@@ -80,18 +80,21 @@ test("broadcast reaches peers but not the sender; presence syncs and clears on l
   b.ch.close();
 });
 
-test("only the built-in Aether model may be shared through presence", () => {
+test("only the two built-in character models may be shared through presence", () => {
   assert.equal(sharedAvatarModel("aether"), "aether");
-  for (const value of [undefined, null, "oguri", "valeriy", "/assets/other.glb", ["aether"]])
+  assert.equal(sharedAvatarModel("oguri"), "oguri");
+  for (const value of [undefined, null, "oguri.glb", "valeriy", "/assets/other.glb", ["aether"]])
     assert.equal(sharedAvatarModel(value), undefined);
 });
 
-for (const [venue, mode] of [
-  ["gun", "deathmatch"],
-  ["sword", "hunt"],
+for (const [venue, mode, model] of [
+  ["gun", "deathmatch", "aether"],
+  ["sword", "hunt", "aether"],
+  ["gun", "deathmatch", "oguri"],
+  ["sword", "hunt", "oguri"],
 ]) {
-  test(`Late ${mode} joiners see Aether from World`, { timeout: 5000 }, async (t) => {
-    const channel = "models-" + venue;
+  test(`Late ${mode} joiners see ${model} from World`, { timeout: 5000 }, async (t) => {
+    const channel = "models-" + venue + "-" + model;
     const claims = (id, inside) => ({
       sub: id,
       world_realtime: true,
@@ -112,7 +115,7 @@ for (const [venue, mode] of [
         }),
       );
     const hosting = nextRoom(sender);
-    await sender.track({ avatarModel: sharedAvatarModel("aether"), pose: { id: "tab-a" } });
+    await sender.track({ avatarModel: sharedAvatarModel(model), pose: { id: "tab-a" } });
     auth = sign(claims("a", true));
     sender.refreshAuth();
     await sender.send({ type: "broadcast", event: "arena", payload: { action: "create", mode } });
@@ -130,7 +133,7 @@ for (const [venue, mode] of [
     const remote = () => peer.presenceState()[fighter.connection][0];
     assert.equal(remote().inArena, true);
     assert.equal(remote().pose, undefined);
-    assert.equal(sharedAvatarModel(remote().avatarModel), "aether");
+    assert.equal(sharedAvatarModel(remote().avatarModel), model);
 
     const changed = new Promise((resolve) => peer.on("presence", { event: "sync" }, resolve));
     await sender.track({ avatarModel: sharedAvatarModel(null) });

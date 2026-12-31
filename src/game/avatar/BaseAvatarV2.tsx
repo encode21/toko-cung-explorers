@@ -1,6 +1,6 @@
 /** @jsxImportSource @/game/jsx */
 import type { LocalAvatar } from "@/state/local-avatar";
-import { aetherAssetUrl } from "./aether-hair";
+import { sharedAssetUrl } from "./aether-hair";
 import { loungeClip } from "./lounge-clip";
 import { onLounger } from "../seribu/sunbeds";
 import { createRidePose } from "./ride-pose";
@@ -131,7 +131,9 @@ const LocalAvatarTrial = lazy(() => import("./LocalAvatarTrial"));
 /** Controller-independent feet-origin renderer. Never scales the canonical player root. */
 export function BaseAvatarV2(props: AvatarV2Props) {
   const trialKey =
-    props.localTrial === "aether" ? aetherAssetUrl(props.avatar?.hair) : props.localTrial;
+    props.localTrial && props.localTrial !== "valeriy"
+      ? sharedAssetUrl(props.localTrial, props.avatar?.hair)
+      : props.localTrial;
   const regular =
     props.playerAvatar && !props.character && !props.modelUrl ? (
       <ExplorerAvatar {...props} />

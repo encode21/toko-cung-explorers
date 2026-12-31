@@ -1,13 +1,14 @@
 import { Color, Mesh, MeshBasicMaterial, type Object3D, Vector2 } from "three";
 import { HAIR_GRADIENTS, SALON_STYLES } from "../../identity/avatar.ts";
+import { sharedAvatarModel } from "../../net/avatar-model.ts";
 import type { LocalAvatar } from "../../state/local-avatar.ts";
 
 const illuga = "salon-illuga";
 const natural = SALON_STYLES.find((style) => style.id === illuga)?.colors?.["hair"] ?? "#a6a3a4";
 const silver = new Color(natural);
 
-export function previewAetherHair(model: LocalAvatar | null, hair?: string) {
-  return model === "aether" && hair === illuga;
+export function usesIlluga(model: LocalAvatar | null, hair?: string) {
+  return !!sharedAvatarModel(model) && hair === illuga;
 }
 
 // World, FPS and dungeon share the same trusted URLs, including remote profiles.
@@ -16,6 +17,14 @@ export function aetherAssetUrl(hair?: string) {
   return hair === illuga
     ? "/assets/characters/aether-illuga-v1.glb"
     : "/assets/characters/aether-v1.glb";
+}
+
+export function sharedAssetUrl(model: LocalAvatar, hair?: string) {
+  if (model === "oguri")
+    return hair === illuga
+      ? "/assets/characters/oguri-illuga-v1.glb"
+      : "/assets/characters/oguri-v1.glb";
+  return aetherAssetUrl(hair);
 }
 
 function tint(hex: string) {

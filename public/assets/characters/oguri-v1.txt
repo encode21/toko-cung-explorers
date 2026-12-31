@@ -1,0 +1,10 @@
+(Umamusume) Oguri Cap Anime by symbol aughhhh
+https://sketchfab.com/yabadiba
+https://sketchfab.com/3d-models/umamusume-oguri-cap-anime-9a0be3afd69b40099129093a394a8015
+Creative Commons Attribution 4.0 International (CC BY 4.0)
+https://creativecommons.org/licenses/by/4.0/
+
+Adapted from the provided model for Toko Cung World. The game rig preserves
+the original meshes, textures and joints, fixes zero-weight indices and adds
+52 animation clips including locomotion, jumps and mounted poses. The game
+adjusts character height, age and build independently for each wearer.

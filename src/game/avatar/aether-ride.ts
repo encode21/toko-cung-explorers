@@ -101,12 +101,17 @@ export function createAetherRide(scene: Object3D) {
     o.parent!.getWorldQuaternion(parent);
     o.quaternion.premultiply(change.multiply(parent).premultiply(parent.invert()));
   }
+  let seatOffset = 0;
   // Two rigid segments. The pole fixes the bending plane even at a straight elbow.
   function reach(upper: Object3D, lower: Object3D, tip: Object3D, weight: number) {
     if (weight <= 0) return;
     upper.getWorldPosition(a);
     lower.getWorldPosition(b);
     tip.getWorldPosition(c);
+    // Steering, door and foot targets are in metres relative to the seat.
+    // Undo the visual height and pelvis correction exactly once.
+    target.y -= seatOffset;
+    target.sub(scene.position).divideScalar(scene.scale.x);
     scene.localToWorld(target).lerp(c, 1 - weight);
     pole.transformDirection(scene.matrixWorld);
     const l = a.distanceTo(b),
@@ -134,8 +139,15 @@ export function createAetherRide(scene: Object3D) {
     hips.position.copy(savedPosition);
     applied = false;
   }
-  function apply(seat: VehicleSeatDefinition, pose?: CarBoardingPose, driver = true, bike = false) {
+  function apply(
+    seat: VehicleSeatDefinition,
+    pose?: CarBoardingPose,
+    driver = true,
+    bike = false,
+    offset = 0,
+  ) {
     if (applied) return;
+    seatOffset = offset;
     for (const k of keys) k.read();
     savedPosition.copy(hips.position);
     applied = true;

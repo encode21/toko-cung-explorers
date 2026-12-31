@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { test } from "node:test";
-import { aetherAssetUrl, previewAetherHair } from "../src/game/avatar/aether-hair.ts";
+import { aetherAssetUrl, sharedAssetUrl, usesIlluga } from "../src/game/avatar/aether-hair.ts";
 
-test("the shared game offers only Aether, keeps the choice on this device and restores Bawaan", async () => {
+test("the shared game offers Aether and Oguri, keeps the choice on this device and restores Bawaan", async () => {
   const key = "toko-cung-local-avatar";
   const saved = new Map([[key, "oguri"]]);
   const location = new URL("https://example.invalid/world?karakter=valeriy&oguri=1&world=1");
@@ -19,19 +19,25 @@ test("the shared game offers only Aether, keeps the choice on this device and re
     },
   };
   try {
-    const { localAvatarOptions, useLocalAvatar, selectLocalAvatar } =
+    const { localAvatarOptions, useLocalAvatar, selectLocalAvatar, modelForGender } =
       await import("../src/state/local-avatar.ts");
     assert.deepEqual(localAvatarOptions, [
       [null, "Bawaan"],
       ["aether", "Aether"],
+      ["oguri", "Oguri Cap"],
     ]);
-    assert.equal(useLocalAvatar.getState(), null);
+    assert.equal(useLocalAvatar.getState(), "oguri");
     selectLocalAvatar("valeriy");
-    assert.equal(useLocalAvatar.getState(), null);
+    assert.equal(useLocalAvatar.getState(), "oguri");
+    assert.equal(modelForGender(null, "female"), null);
+    assert.equal(modelForGender("aether", "female"), "oguri");
+    assert.equal(modelForGender("oguri", "male"), "aether");
     selectLocalAvatar("aether");
     assert.equal(useLocalAvatar.getState(), "aether");
     assert.equal(saved.get(key), "aether");
     assert.equal(location.search, "?world=1");
+    selectLocalAvatar("oguri");
+    assert.equal(saved.get(key), "oguri");
     selectLocalAvatar(null);
     assert.equal(useLocalAvatar.getState(), null);
     assert.equal(saved.has(key), false);
@@ -40,10 +46,11 @@ test("the shared game offers only Aether, keeps the choice on this device and re
   }
 });
 
-test("only Illuga on Aether selects the alternate built-in rig", () => {
-  assert.equal(previewAetherHair("aether", "salon-illuga"), true);
-  for (const model of [null, "oguri", "valeriy"])
-    assert.equal(previewAetherHair(model, "salon-illuga"), false);
+test("only Illuga on Aether or Oguri selects the alternate built-in rig", () => {
+  assert.equal(usesIlluga("aether", "salon-illuga"), true);
+  assert.equal(usesIlluga("oguri", "salon-illuga"), true);
+  assert.equal(sharedAssetUrl("oguri", "salon-illuga"), "/assets/characters/oguri-illuga-v1.glb");
+  for (const model of [null, "valeriy"]) assert.equal(usesIlluga(model, "salon-illuga"), false);
   for (const hair of [
     undefined,
     "short",
@@ -51,7 +58,8 @@ test("only Illuga on Aether selects the alternate built-in rig", () => {
     "salon-illuga.glb",
     "https://example.invalid",
   ]) {
-    assert.equal(previewAetherHair("aether", hair), false);
+    assert.equal(usesIlluga("aether", hair), false);
+    assert.equal(sharedAssetUrl("oguri", hair), "/assets/characters/oguri-v1.glb");
     assert.equal(aetherAssetUrl(hair), "/assets/characters/aether-v1.glb");
   }
   assert.equal(aetherAssetUrl("salon-illuga"), "/assets/characters/aether-illuga-v1.glb");

@@ -40,7 +40,11 @@ function useKit(outfit = 0, avatarModel?: ArenaModel) {
   const { nodes: gear } = useGear(outfit);
   const kit = useMemo(() => {
     const [cloth, trim, glove] =
-      avatarModel === "aether" ? (["#352d2a", "#f3c769", "#422b20"] as const) : fieldColors(outfit);
+      avatarModel === "aether"
+        ? (["#352d2a", "#f3c769", "#422b20"] as const)
+        : avatarModel === "oguri"
+          ? (["#303963", "#e8c86e", "#f0eef8"] as const)
+          : fieldColors(outfit);
     const paint: Record<string, string> = { Cloth: cloth, Trim: trim, Glove: glove };
     const mine = new Map<string, MeshStandardMaterial>();
     const get = (name: string) => {

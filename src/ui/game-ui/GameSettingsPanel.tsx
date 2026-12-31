@@ -2,6 +2,7 @@ import { useRef, useState } from "react";
 import { useAudioSettings } from "@/game/audio/audio-manager";
 import { useMusic } from "@/game/audio/music-store";
 import { useProfile } from "@/identity/profile-store";
+import { sharedAvatarModel } from "@/net/avatar-model";
 import { useNet } from "@/net/net-store";
 import { connectionId } from "@/net/channel-store";
 import { useBlade } from "@/game/arena/blade";
@@ -194,13 +195,13 @@ function SoundSettings() {
 
 function AvatarSettings({ arena }: { arena: boolean }) {
   const selected = useLocalAvatar();
-  const active = arena && selected !== "aether" ? null : selected;
+  const active = arena ? (sharedAvatarModel(selected) ?? null) : selected;
   return (
     <section className="settings-card" aria-label="Karakter pemain">
       <h3 className="settings-card-title">Karakter pemain</h3>
       <div className="settings-quality settings-avatar" role="group" aria-label="Pilih karakter">
         {localAvatarOptions
-          .filter(([value]) => !arena || value === "aether" || value === null)
+          .filter(([value]) => !arena || sharedAvatarModel(value) || value === null)
           .map(([value, label]) => (
             <button
               key={label}
@@ -214,8 +215,9 @@ function AvatarSettings({ arena }: { arena: boolean }) {
           ))}
       </div>
       <p className="settings-note">
-        Pemain lain bisa melihat Aether di World, FPS, dan Dungeon. Pilihan tersimpan di perangkat
-        ini.
+        Pilihan tersimpan di perangkat ini dan terlihat di World, FPS, dan Dungeon. Atur usia dan
+        bentuk tubuh di Penampilan → Tubuh. Pada Aether dan Oguri Cap, pilihan Pria atau Perempuan
+        juga mengganti karakter.
       </p>
     </section>
   );

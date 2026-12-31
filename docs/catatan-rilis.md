@@ -2,9 +2,18 @@
 
 ## 31 Desember 2026
 
+### Oguri Cap dan Aether
+
+- Game-New: Kamu bisa memilih Oguri Cap di Pengaturan dan memperlihatkannya kepada pemain lain di World, FPS, dan Dungeon.
+- Game-Fix: Tinggi Aether dan Oguri Cap kini setara saat berdiri dengan gaya asli, dan keduanya mengikuti pilihan usia serta bentuk tubuh.
+
+Buka **Pengaturan → Karakter pemain** dan pilih **Aether** atau **Oguri Cap**. Pilihan ini tersimpan di perangkatmu. Pilih **Bawaan** untuk kembali ke karakter awal.
+
+Saat memakai salah satu dari keduanya, buka **Penampilan → Tubuh**. Pilih **Pria** untuk Aether atau **Perempuan** untuk Oguri Cap. Coba usia **Anak-anak** atau **Dewasa**, pilih bentuk tubuh, lalu tekan **Simpan**.
+
 ### Rambut Illuga
 
-- Game-New: Rambut Illuga kini tersedia di Toko untuk karakter bawaan dan Aether.
+- Game-New: Rambut Illuga kini tersedia di Toko untuk karakter bawaan, Aether, dan Oguri Cap.
 
 Buka **Toko → Gaya rambut** dan pilih **Epik**. Coba Illuga untuk melihat poni perak dan ujung kastanye sebelum membeli seharga Rp320.000 dari Kas atau tabungan modal. Setelah membeli, pilih **Pakai**, lalu buka **Sesuaikan → Simpan**. Kamu bisa memakainya lagi dari **Lemari → Gaya rambut**.
 

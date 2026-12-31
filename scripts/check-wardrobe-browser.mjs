@@ -146,12 +146,88 @@ async function checkOutfitOffers(width, height, forest = false) {
   await page.close();
 }
 
-async function checkSalon(width, height, id = "salon-sun", aether = false) {
+async function checkSharedBodies() {
+  const page = await browser.newPage({ viewport: { width: 844, height: 390 }, hasTouch: true });
+  page.on("pageerror", (e) => errors.push(e.message));
+  const button = (name) => page.getByRole("button", { name, exact: true });
+  const choice = () => page.evaluate(() => localStorage.getItem("toko-cung-local-avatar"));
+  const draft = () => page.evaluate(() => window.profile.getState().appearanceDraft.explorer);
+  const shot = async (name) => {
+    await page.waitForTimeout(380);
+    await page.screenshot({ path: `${output}/body-${name}.png` });
+  };
+  await page.goto(server.resolvedUrls.local[0]);
+  await page.waitForFunction(() => !!window.hud);
+  await page.evaluate(() => window.hud.getState().setSheet("settings"));
+  const options = page.getByRole("group", { name: "Pilih karakter" });
+  for (const [name, value] of [
+    ["Oguri Cap", "oguri"],
+    ["Bawaan", null],
+    ["Aether", "aether"],
+  ]) {
+    await options.getByRole("button", { name }).click();
+    assert.equal(await choice(), value);
+  }
+  await shot("settings");
+  await page.reload();
+  const aether = page.waitForResponse("**/assets/characters/aether-v1.glb");
+  await button("Buka profil dan progression").click();
+  await button("Penampilan").click();
+  await button("Penampilan").click();
+  assert.ok((await aether).ok());
+  await page.waitForTimeout(750);
+  await shot("aether");
+  const oguri = page.waitForResponse("**/assets/characters/oguri-v1.glb");
+  await button("Perempuan").click();
+  assert.ok((await oguri).ok());
+  await page.waitForTimeout(950);
+  assert.equal((await draft()).gender, "female");
+  await shot("oguri");
+  await button("Anak-anak").click();
+  for (const [label, build] of [
+    ["Sedang", "regular"],
+    ["Kurus", "slim"],
+    ["Berotot", "muscular"],
+    ["Gemuk", "heavy"],
+  ]) {
+    await button(label).click();
+    assert.equal((await draft()).build, build);
+    assert.equal((await draft()).age, "child");
+    await shot("oguri-child-" + build);
+  }
+  assert.equal(await choice(), "aether", "Preview must not change the saved character");
+  await button("Reset penampilan").click();
+  await button("Iya").click();
+  assert.equal((await draft()).gender, "male");
+  assert.equal((await draft()).age, "adult");
+  await button("Perempuan").click();
+  await button("Anak-anak").click();
+  await button("Gemuk").click();
+  await button("Simpan").click();
+  await page.waitForFunction(() => localStorage.getItem("toko-cung-local-avatar") === "oguri");
+  await page.reload();
+  await button("Buka profil dan progression").click();
+  await button("Penampilan").click();
+  await button("Penampilan").click();
+  const stored = await draft();
+  assert.deepEqual([stored.gender, stored.age, stored.build], ["female", "child", "heavy"]);
+  await button("Pria").click();
+  await button("Dewasa").click();
+  await button("Berotot").click();
+  await shot("aether-muscular");
+  await button("Simpan").click();
+  await page.waitForFunction(() => localStorage.getItem("toko-cung-local-avatar") === "aether");
+  await page.close();
+}
+async function checkSalon(width, height, id = "salon-sun", model = null) {
   const page = await browser.newPage({ viewport: { width, height }, hasTouch: true });
   page.on("pageerror", (e) => errors.push(e.message));
-  if (aether)
-    await page.addInitScript(() => localStorage.setItem("toko-cung-local-avatar", "aether"));
-  const prefix = id === "salon-illuga" ? (aether ? "illuga-aether" : "illuga-explorer") : "salon";
+  if (model)
+    await page.addInitScript(
+      (value) => localStorage.setItem("toko-cung-local-avatar", value),
+      model,
+    );
+  const prefix = id === "salon-illuga" ? "illuga-" + (model ?? "explorer") : "salon";
   await page.goto(server.resolvedUrls.local[0]);
   const button = (name) => page.getByRole("button", { name, exact: true });
   const draft = () => page.evaluate(() => window.profile.getState().appearanceDraft);
@@ -201,7 +277,7 @@ async function checkSalon(width, height, id = "salon-sun", aether = false) {
     assert.equal(await page.locator(".appearance-stage header p").innerText(), item.description);
   };
   // The full HUD often exceeds the browser's resource timing buffer.
-  const asset = aether ? "aether-illuga-v1.glb" : "illuga-hair-v1.webp";
+  const asset = model ? model + "-illuga-v1.glb" : "illuga-hair-v1.webp";
   const loaded =
     id === "salon-illuga" ? page.waitForResponse("**/assets/characters/" + asset) : null;
   await select(style.id);
@@ -302,11 +378,13 @@ async function checkSalon(width, height, id = "salon-sun", aether = false) {
   await page.close();
 }
 try {
+  await checkSharedBodies();
   await checkOutfitOffers(740, 360, true);
   await checkOutfitOffers(667, 375);
   await checkOutfitOffers(844, 390);
   await checkOutfitOffers(1024, 768);
-  await checkSalon(844, 390, "salon-illuga", true);
+  await checkSalon(844, 390, "salon-illuga", "aether");
+  await checkSalon(844, 390, "salon-illuga", "oguri");
   await checkSalon(844, 390, "salon-illuga");
   await checkSalon(844, 390);
   await checkSalon(1024, 768);
