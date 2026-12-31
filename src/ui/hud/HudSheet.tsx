@@ -1,4 +1,5 @@
 import { CommunityPanel } from "./community/CommunityPanel";
+import { Endgame } from "./adventure/Endgame";
 import { Passport } from "./adventure/Passport";
 import { PhotoAlbum } from "./adventure/PhotoAlbum";
 import { Racing } from "./adventure/Racing";
@@ -94,6 +95,7 @@ export function HudSheetHost() {
   if (sheet === "tackle-shop") return <TackleShop />;
   if (sheet === "welcome") return null;
   if (sheet === "passport" || sheet === "levels") return <Passport levels={sheet === "levels"} />;
+  if (sheet === "endgame") return <Endgame />;
   if (sheet === "album") return <PhotoAlbum />;
   if (sheet === "community") return <CommunityPanel />;
   if (sheet === "racing") return <Racing />;

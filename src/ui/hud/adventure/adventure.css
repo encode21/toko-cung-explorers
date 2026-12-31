@@ -281,11 +281,51 @@
   width: 24px;
 }
 
+/* Endgame */
+.game-panel.adventure-endgame > .game-panel-header {
+  background: #7a5aa8;
+}
+.adventure-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 10px;
+  margin: 10px 0;
+}
+.adventure-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px;
+  border-radius: 17px;
+  background: #fbf4e9;
+}
+.adventure-card[data-done="true"],
+.adventure-endgame .adventure-row[data-ready="true"] {
+  background: #edf4df;
+}
+.adventure-card h3 {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.adventure-card > .game-button {
+  margin-top: auto;
+}
+.adventure-meter .adventure-line {
+  font-size: 12px;
+}
+.adventure-meter strong {
+  white-space: nowrap;
+}
+.adventure-endgame .adventure-body > .adventure-action {
+  margin-top: 10px;
+}
+
 /* Circuit */
-.game-panel.adventure-racing > .game-scroll {
+.game-panel:is(.adventure-racing, .adventure-endgame) > .game-scroll {
   flex: 1 1 auto;
 }
-.adventure-racing .adventure-body {
+:is(.adventure-racing, .adventure-endgame) .adventure-body {
   min-height: 0;
 }
 .game-panel.adventure-racing > .game-panel-header {

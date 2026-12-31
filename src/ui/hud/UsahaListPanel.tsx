@@ -7,6 +7,7 @@ import {
   MapPin,
   Navigation,
   Store,
+  Trophy,
 } from "lucide-react";
 import { boatCommand, fleetCommand, useFleet } from "@/game/fleet/store";
 import { ojekCommand, useOjek } from "@/game/ojek/store";
@@ -201,6 +202,19 @@ export function UsahaListPanel() {
             </div>
           </article>
         </div>
+        <button
+          type="button"
+          className="warung-secondary usaha-endgame"
+          data-usaha-row="endgame"
+          onClick={() => setSheet("endgame")}
+        >
+          <Trophy aria-hidden />
+          <span>
+            Perjalanan Juragan
+            <small>Puncak usaha, reputasi, mastery, dan legacy</small>
+          </span>
+          <ChevronRight size={20} aria-hidden />
+        </button>
         <div className="usaha-links">
           {(
             [

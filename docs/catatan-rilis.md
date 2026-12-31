@@ -2,6 +2,16 @@
 
 ## 31 Desember 2026
 
+### Perjalanan Juragan
+
+- Game-New: Panel **Perjalanan Juragan** menampilkan puncak usaha, reputasi, mastery, penemuan, dan pencapaian jangka panjangmu.
+- Game-New: Gelar Juragan Mampang kini terbuka setelah 3 puncak dari lima bidang usaha dan level 5.
+- Game-Fix: Halaman Tetangga sebelah di Buku Mbah kini bisa diselesaikan sendirian di warung yang selalu buka.
+
+Buka **Handphone → Usaha → Perjalanan Juragan**. Pilih bidang yang kamu suka: Retail, Transportasi, Logistik, Maritim, atau Pertanian. Medali Emas di setiap mastery membuka lencana yang bisa kamu pamerkan di atas avatar. Panen mulai dihitung sejak pembaruan ini.
+
+Untuk Tetangga sebelah, buka **Komunitas** di Warungku dan pilih warung paling atas yang bertanda Online.
+
 ### Genangan hujan
 
 - Game-New: Genangan hujan di gang Kampung, Bundaran HI, dan Bromo kini memantulkan pemandangan di sekitarnya.

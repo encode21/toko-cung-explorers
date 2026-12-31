@@ -94,6 +94,7 @@
   margin: 7px 0 0;
 }
 .usaha-jobs p,
+.usaha-endgame small,
 .usaha-links small {
   display: block;
   max-width: 100%;
@@ -156,9 +157,9 @@
 .usaha-links {
   grid-template-columns: repeat(2, minmax(0, 1fr));
 }
+.usaha-home .usaha-endgame,
 .usaha-links button {
   width: 100%;
-  height: 100%;
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) auto;
   align-items: center;
@@ -172,6 +173,7 @@
   border-color: #eea457;
   background: #fff7e9;
 }
+.usaha-endgame svg:first-child,
 .usaha-links svg:first-child {
   width: 52px;
   height: 52px;
@@ -225,8 +227,18 @@
   .usaha-actions button {
     font-size: 13px;
   }
+  .usaha-endgame svg:first-child,
   .usaha-links svg:first-child {
     width: 40px;
     height: 40px;
   }
+}
+
+.usaha-links button {
+  height: 100%;
+}
+.usaha-endgame svg:first-child {
+  padding: 11px;
+  background: #ffdc88;
+  color: #895716;
 }
