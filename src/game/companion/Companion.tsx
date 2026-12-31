@@ -14,7 +14,9 @@ import { OptionalAsset } from "@/game/engine/OptionalAsset";
 import { createFollower, follow, type Follower } from "@/game/pets/model";
 import { localOnFoot } from "@/game/pets/on-foot";
 import { prologRoute } from "@/game/prolog/guidance";
-import { usePulang } from "@/game/prolog/pulang/steps";
+import { beforePath } from "@/game/prolog/guest";
+import { benniSpot, usePulang, v2 } from "@/game/prolog/pulang/steps";
+import { useHome } from "@/game/home/store";
 import { useProlog } from "@/game/prolog/store";
 import { useTownEvents } from "@/game/town-events/store";
 import { NpcLabel } from "@/game/world/NpcLabel";
@@ -104,8 +106,15 @@ function Friend() {
     if (!player.current?.parent) player.current = scene.getObjectByName("Player") ?? null;
     const owner = player.current;
     const game = useGame.getState();
+    const prolog = v2();
+    // The homecoming is the player's alone: he introduces himself on the teras.
+    const absent = !!prolog && (useHome.getState().inside || beforePath(prolog));
     g.visible =
-      !!owner && !game.pendingTeleport && !usePulang.getState().sleepMotion && localOnFoot();
+      !!owner &&
+      !absent &&
+      !game.pendingTeleport &&
+      !usePulang.getState().sleepMotion &&
+      localOnFoot();
     if (!owner || !g.visible) {
       body.current = null;
       if (say) setSay(null);
@@ -116,7 +125,12 @@ function Friend() {
     const feet: [number, number, number] = [world.x, world.y - 0.83, world.z];
     const yaw = owner.getObjectByName("CharacterVisual")?.parent?.rotation.y ?? game.playerYaw;
     const f = (body.current ??= createFollower(feet, yaw, 0, 1.4));
-    follow(f, feet, yaw, delta, 1.4);
+    const waiting = benniSpot();
+    if (waiting) {
+      // Restart the trail from here, so he walks over once the talk is done.
+      Object.assign(f, createFollower(feet, yaw, 0, 1.4), { position: waiting });
+      side.current = ahead.current = 0;
+    } else follow(f, feet, yaw, delta, 1.4);
 
     // Walk beside the trail, not on it: straight behind, he would hide the player from the camera.
     const sin = Math.sin(f.yaw),
@@ -143,6 +157,7 @@ function Friend() {
       s.z = feet[2];
       s.wait = 0.25;
       const busy =
+        !!waiting ||
         talking ||
         gameUiBlocked() ||
         !!useHud.getState().sheet ||
@@ -163,9 +178,11 @@ function Friend() {
     if (say && (say.left -= delta) <= 0) setSay(null);
     if (nudge && (nudged.current -= delta) <= 0) setNudge(false);
 
-    side.current += (s.room - side.current) * Math.min(1, delta * 5);
+    side.current += waiting ? 0 : (s.room - side.current) * Math.min(1, delta * 5);
     // At rest he steps up level with the player, so both stay in view and his bubble is near the middle.
-    ahead.current += ((f.speed < 0.2 ? 1.2 : 0) - ahead.current) * Math.min(1, delta * 3);
+    ahead.current += waiting
+      ? 0
+      : ((f.speed < 0.2 ? 1.2 : 0) - ahead.current) * Math.min(1, delta * 3);
     const { x: fromX, z: fromZ } = g.position;
     g.position.set(
       f.position[0] + cos * side.current + sin * ahead.current,
@@ -177,7 +194,7 @@ function Friend() {
     if (model.current) model.current.visible = camera.position.distanceTo(g.position) > 2.6;
     speed.current = delta > 0 && step < 1 ? step / delta : 0;
     const still = f.speed < 0.2 && speed.current < 0.3;
-    animation.current = say && still ? "Talk" : undefined;
+    animation.current = waiting ? "Wave" : say && still ? "Talk" : undefined;
     // Standing still he looks at the player, and towards the goal while giving directions.
     const look = say?.at ?? feet;
     const face = still ? Math.atan2(look[0]! - g.position.x, look[2]! - g.position.z) : f.yaw;

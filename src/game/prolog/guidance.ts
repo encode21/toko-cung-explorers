@@ -12,7 +12,7 @@ import { useMobility } from "@/game/mobility/store";
 import { bikeModel } from "@/game/vehicles/model";
 import { ojekTarget, useOjek } from "@/game/ojek/store";
 import { prologCommand, useProlog } from "./store";
-import { needsHome, prologHomeDestination, usePulang } from "./pulang/steps";
+import { benniSpot, needsHome, prologHomeDestination, usePulang } from "./pulang/steps";
 
 export function nearPrologKoko() {
   const d = useProlog.getState().data;
@@ -130,6 +130,9 @@ export function prologRoute(): WaypointId | null {
       return "prolog-home-window";
     case "box":
       return "prolog-home-box";
+    case "path":
+      if (inside) return "prolog-home-exit";
+      return benniSpot() ? "prolog-home-benni" : null;
     case "gang": {
       if (inside) return "prolog-home-exit";
       if (!inOwnGang()) return "prolog-gate";

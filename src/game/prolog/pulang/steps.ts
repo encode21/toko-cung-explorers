@@ -10,6 +10,7 @@ import {
   housePose,
   ownPorchWarung,
   usesPrologHomeFacade,
+  type GangData,
 } from "@/game/gang/model";
 import { useGang, leaveGang } from "@/game/gang/store";
 import { useEnergy, energyCommand } from "@/game/energy/store";
@@ -50,6 +51,7 @@ export const usePulang = create<{
   talk: Neighbor | null;
   talked: Neighbor[];
   box: boolean;
+  benni: boolean;
   koko: boolean;
   /** Perjalanan Juragan has been opened and closed: show the closing summary. */
   toured: boolean;
@@ -62,6 +64,7 @@ export const usePulang = create<{
   talk: null,
   talked: [],
   box: false,
+  benni: false,
   koko: false,
   toured: false,
   sleepBed: null,
@@ -80,13 +83,21 @@ export function neighborSpot(who: Neighbor): [number, number, number] | null {
   const d = v2(),
     g = useGang.getState().data;
   if (!d?.home || !g || g.gang !== g.home.gang) return null;
-  const p = housePose(g.home.number, g.layout),
-    [across, forward] = d.home[who];
+  return beforeHouse(g, d.home[who]);
+}
+function beforeHouse(g: GangData, [across, forward]: [number, number]): [number, number, number] {
+  const p = housePose(g.home.number, g.layout);
   return [
     g.layout.origin[0] + p.x + Math.sin(p.yaw) * forward,
     0,
     g.layout.origin[2] + p.z - Math.sin(p.yaw) * across,
   ];
+}
+/** Benni waits in front of the teras until he has asked for the starting path. Null anywhere else: then he asks right away. */
+export function benniSpot(): [number, number, number] | null {
+  const { data: g, inside } = useGang.getState();
+  if (v2()?.step !== "path" || useHome.getState().inside) return null;
+  return g && inside === g.gang && g.gang === g.home.gang ? beforeHouse(g, [0.8, 10.6]) : null;
 }
 /** Own house's front door in the current gang (null when visiting another gang). */
 export function porch(): [number, number, number] | null {
@@ -235,13 +246,13 @@ export function prologHomeActions(): ContextAction[] {
     step = d?.version === 2 && !d.completedAt ? d.step : null,
     busy = s.busy || !!s.retry;
   const actions: ContextAction[] = [];
-  const add = (id: string, label: string, title: string, execute: () => unknown, distance = 0) =>
+  const add = (id: string, label: string, title: string, execute: () => unknown, priority = 0) =>
     actions.push({
       id: `pulang:${id}`,
       label,
       title,
-      priority: 0,
-      distance,
+      priority,
+      distance: 0,
       busy,
       error: s.error,
       execute,
@@ -300,6 +311,10 @@ export function prologHomeActions(): ContextAction[] {
     return actions;
   }
   if (useGang.getState().inside === null) return actions;
+  const benni = benniSpot();
+  if (benni && Math.hypot(pos[0] - benni[0], pos[2] - benni[2]) < 3)
+    // Stepping out lands on the door ring: talking comes before going back in.
+    add("benni", t["talk"]!, t["path_by"]!, () => usePulang.setState({ benni: true }), -1);
   // Rumah shares the warung's front ring when both entrances lead through the same door.
   if (step === "gang")
     for (const who of ["romlah", "kosim"] as const) {
@@ -360,6 +375,17 @@ export function prologHomeDestination(id: string): MapDestination | undefined {
         position: [x, 0, z],
       };
     }
+  }
+  if (id === "prolog-home-benni") {
+    const position = benniSpot();
+    if (position)
+      return {
+        id,
+        label: d.text["path_by"]!,
+        detail: d.text["path_role"]!,
+        icon: "quest",
+        position,
+      };
   }
   if (id === "prolog-home-romlah" || id === "prolog-home-kosim") {
     const who = id === "prolog-home-romlah" ? "romlah" : "kosim";

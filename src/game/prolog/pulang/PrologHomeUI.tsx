@@ -223,6 +223,7 @@ export function PrologHomeUI() {
   const tasks: Record<string, [string, string]> = {
     window: [t["window"]!, t["window_hint"]!],
     box: [t["box"]!, windowOpen ? t["window_open"]! : ""],
+    path: inside ? [t["gang"]!, ""] : [`${t["talk"]}: ${t["path_by"]}`, t["path_role"]!],
     gang: inside
       ? [t["gang"]!, ""]
       : [

@@ -1,4 +1,6 @@
 import { useEffect, useState } from "react";
+import { useGang } from "@/game/gang/store";
+import { useHome } from "@/game/home/store";
 import { startWarungService, useWarung } from "@/game/warung/store";
 import { useGame } from "@/state/game-store";
 import { useGameUi } from "@/state/game-ui-store";
@@ -22,7 +24,7 @@ import {
 import { PrologTaskPanel } from "./PrologTaskPanel";
 import { prologCommand, retryProlog, useProlog } from "./store";
 import { PrologHomeUI } from "./pulang/PrologHomeUI";
-import { isHomeStep } from "./pulang/steps";
+import { benniSpot, isHomeStep, usePulang } from "./pulang/steps";
 import "./prolog.css";
 
 function PrologError({ onRetry }: { onRetry?: (() => void) | undefined }) {
@@ -113,14 +115,20 @@ export function PrologUI() {
   const open = useHud((s) => s.prologOpen);
   const nearKoko = useGame(() => d?.step === "meet" && open && nearPrologKoko());
   const guidanceMuted = useGame((s) => s.guidanceMuted);
+  const atHome = useHome((s) => s.inside);
+  useGang((s) => s.inside);
+  const asked = usePulang((s) => s.benni);
   if (!d || d.completedAt || !playing) return null;
   if (isHomeStep(d)) return <PrologHomeUI />;
+  const waits = d.version === 2 && d.step === "path" && (atHome || !!benniSpot());
+  if (waits && (atHome || !asked)) return <PrologHomeUI />;
   const t = d.text,
     disabled = busy || !!retry;
   if (sheet) return null;
-  const showPresentation = open || presenting;
+  const showPresentation = open || presenting || waits;
   const close = () => {
     useProlog.setState({ presenting: false });
+    usePulang.setState({ benni: false });
     useHud.getState().setPrologOpen(false);
   };
   if (d.step === "reveal" && showPresentation) return <Reveal />;

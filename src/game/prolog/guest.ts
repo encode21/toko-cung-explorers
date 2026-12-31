@@ -4,7 +4,7 @@ import type { PrologData, PrologStep } from "./types";
 const KEY = "tc:guest-prolog-done";
 const BEFORE_PATH: Record<number, PrologStep[]> = {
   1: ["meet", "book", "reveal", "map"],
-  2: ["wake", "window", "box"],
+  2: ["wake", "window", "box", "phone"],
 };
 export const beforePath = (d: Pick<PrologData, "version" | "step">) =>
   !!BEFORE_PATH[d.version]?.includes(d.step);

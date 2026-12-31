@@ -99,6 +99,7 @@ export type WaypointId =
   | "prolog-home-box"
   | "prolog-home-exit"
   | "prolog-home-shop"
+  | "prolog-home-benni"
   | "prolog-home-romlah"
   | "prolog-home-kosim"
   | "prolog-home-door"

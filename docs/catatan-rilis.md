@@ -12,6 +12,7 @@
 - Game-New: Peta besar kini menunjukkan garis arah dan pin tujuanmu saat jalan kaki, di kota dan di kampung.
 - Game-New: Energi terlihat saat memancing, lengkap dengan angka yang berkurang tiap lempar kail.
 - Game-New: Saat kelelahan, tepi layar meredup dan ada ajakan pulang dengan petunjuk sampai pintu rumah.
+- Game-Fix: Di awal cerita kamu sendirian di rumah Mbah. Benni menunggu di teras, memperkenalkan diri, lalu menemanimu berkeliling.
 - Game-Fix: Tombol **Hentikan** petunjuk jalan kini bertulisan jelas.
 - Game-Fix: Petunjuk jalan kini hilang sendiri begitu kamu sampai di tempat yang kamu pilih.
 - Game-Fix: Tamu kini bisa menekan **Daftar akun** di Buku Mbah untuk melanjutkan halamannya.

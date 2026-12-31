@@ -33,7 +33,7 @@ export function GangPrologNpcs() {
   );
   useGang((s) => s.data);
   if (!step || !["gang", "reveal", "map", "koko", "path", "goal"].includes(step)) return null;
-  const who: Neighbor[] = step === "gang" ? ["romlah", "kosim"] : ["romlah"];
+  const who: Neighbor[] = step === "gang" || step === "path" ? ["romlah", "kosim"] : ["romlah"];
   return (
     <>
       {who.map((n) => {

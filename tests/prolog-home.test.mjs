@@ -272,8 +272,10 @@ test("prolog keeps the door closed until the Keluar rumah step", async () => {
   }
   assert.equal(trips, 0);
 
-  s.useProlog.setState({ data: { ...prolog, step: "gang" } });
-  assert.equal(model.canLeaveHome(s.useProlog.getState().data), true);
+  for (const step of ["path", "gang"]) {
+    s.useProlog.setState({ data: { ...prolog, step } });
+    assert.equal(model.canLeaveHome(s.useProlog.getState().data), true, step);
+  }
   const door = steps.prologHomeActions().find(({ id }) => id === "pulang:door");
   assert.equal(door.homeDoor, "exit");
   await door.execute();
@@ -334,8 +336,8 @@ const V2_STEPS = [
   "wake",
   "window",
   "box",
-  "path",
   "phone",
+  "path",
   "gang",
   "reveal",
   "map",
@@ -536,6 +538,9 @@ test("prolog routes start on new legs, stay stopped after a poll and preserve ot
   }));
   const home = load("../src/game/prolog/pulang/steps.ts", {
     create,
+    useGame,
+    useWarung: create(() => ({ inside: null })),
+    useUsaha: create(() => ({ inside: null })),
     useHome,
     useGang,
     useProlog,
@@ -570,6 +575,31 @@ test("prolog routes start on new legs, stay stopped after a poll and preserve ot
   await Promise.resolve();
   assert.equal(waypoint(), "prolog-home-box");
   assert.equal(useGame.getState().guidanceMuted, false);
+
+  // Benni asks for the starting path in front of the teras, not in the room.
+  useProlog.setState((s) => ({ data: { ...s.data, text: { talk: "Ngobrol", path_by: "Benni" } } }));
+  setStep("path");
+  await Promise.resolve();
+  assert.equal(home.benniSpot(), null);
+  assert.equal(waypoint(), "prolog-home-exit");
+  useHome.setState({ inside: false });
+  useGang.setState({ inside: 1 });
+  await Promise.resolve();
+  assert.equal(waypoint(), "prolog-home-benni");
+  const benni = home.benniSpot();
+  assert.deepEqual(guide.prologDestination(waypoint()).position, benni);
+  useGame.setState({ playerPos: benni });
+  home
+    .prologHomeActions()
+    .find((a) => a.id === "pulang:benni")
+    .execute();
+  assert.equal(home.usePulang.getState().benni, true);
+  // Out in the city there is no teras to wait at: he asks on the spot.
+  useGang.setState({ inside: null });
+  assert.equal(home.benniSpot(), null);
+  await Promise.resolve();
+  assert.equal(waypoint(), null);
+  useHome.setState({ inside: true });
 
   useGame.getState().setWaypoint("venue-park");
   setStep("gang");

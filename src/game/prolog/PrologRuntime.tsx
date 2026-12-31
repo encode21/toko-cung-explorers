@@ -46,7 +46,7 @@ export function PrologRuntime() {
     hud.setPrologOpen(version === 2 && (step === "wake" || step === "phone"));
     if (step === "map") markMapAnnouncementSeen(useProfile.getState().profile?.id);
     if (step === "book" || step === "finish") hud.setSheet("kulakan-book");
-    // At home the choice follows Buku Mbah: it waits for the book to be closed.
+    // In v2 the choice waits for the talk with Benni on the teras.
     else if (step === "reveal" || step === "map" || (step === "path" && version === 1))
       hud.setSheet(null);
   }, [step, version]);
