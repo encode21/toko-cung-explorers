@@ -219,11 +219,6 @@
   text-shadow: none;
   -webkit-text-stroke: 0;
 }
-.game-ui .warung-counter-hud .warung-toolbar-button[aria-pressed="true"] {
-  background: #fff0ce40;
-  outline: 2px solid #ffe1a3;
-  outline-offset: 2px;
-}
 .game-ui .warung-counter-hud .warung-toolbar-button:disabled {
   opacity: 0.65;
   cursor: not-allowed;

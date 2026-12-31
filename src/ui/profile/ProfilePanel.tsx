@@ -1,11 +1,10 @@
 import { lazy, Suspense, useEffect, useState } from "react";
-import { Award, Camera, Gift, House, Pencil, Radio, Shirt, Star, Trophy } from "lucide-react";
+import { Award, Camera, Gift, House, Pencil, Shirt, Star, Trophy } from "lucide-react";
 import { useBossStamps } from "@/game/arena/blade";
 import { useGameCore } from "@/game/core/store";
 import { nextLevel } from "@/game/core/types";
 import { useProfile, type PlayerProfile } from "@/identity/profile-store";
 import { ROLES, roleById } from "@/identity/roles";
-import { leaveChannel, useChannels } from "@/net/channel-store";
 import { worldRequest } from "@/services/world/client";
 import { useGame } from "@/state/game-store";
 import { useHud } from "@/state/hud-store";
@@ -162,8 +161,6 @@ export function ProfilePanel() {
   const error = useProfile((s) => s.error);
   const load = useProfile((s) => s.load);
   const setSheet = useHud((s) => s.setSheet);
-  const channel = useChannels((s) => s.lease?.channel);
-  const channelBusy = useChannels((s) => s.busy);
   const bosses = useBossStamps();
   const [mode, setMode] = useState<"profile" | "designer">("profile");
   const [tab, setTab] = useState<"home" | "achievements">("home");
@@ -369,24 +366,6 @@ export function ProfilePanel() {
                   </div>
                 )}
               </dl>
-              {channel && (
-                <button
-                  type="button"
-                  className="profile-channel"
-                  disabled={channelBusy}
-                  onClick={() => {
-                    setSheet(null);
-                    void leaveChannel();
-                  }}
-                >
-                  <Radio aria-hidden />
-                  <span>
-                    <strong>Ganti channel</strong>
-                    <small>{channel.replaceAll("-", " ")}</small>
-                  </span>
-                  <span>Ganti ›</span>
-                </button>
-              )}
             </>
           ) : (
             <section className="profile-achievements" aria-label="Pencapaian pemain">

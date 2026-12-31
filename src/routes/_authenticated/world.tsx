@@ -6,7 +6,7 @@ import { dungeonCommand, useDungeon } from "@/game/dungeon/store";
 import { useWorldViewport } from "@/hooks/use-world-viewport";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { useGLTF } from "@react-three/drei";
 import { EXPLORER_URL } from "@/game/avatar/explorer-rig";
 import { ENTRY_FILES, LOBBY_VEHICLES, useVehicleWarmup } from "@/game/assets/cars/vehicle-warmup";
@@ -16,6 +16,7 @@ import { TravelLoader } from "@/ui/hud/TravelLoader";
 import { useNet } from "@/net/net-store";
 import { useProfile } from "@/identity/profile-store";
 import { useSession, logoutAccount } from "@/auth/useSession";
+import { busiestChannel } from "@/net/busiest-channel";
 import { useChannels, renewIfDue, leaveChannel, joinChannel } from "@/net/channel-store";
 import { pageMeta } from "@/lib/site-meta";
 import { WorldLobby } from "@/ui/entry/WorldLobby";
@@ -31,7 +32,7 @@ export const Route = createFileRoute("/_authenticated/world")({
   head: () => ({
     meta: pageMeta({
       title: "Toko Cung World — Pilih Petualanganmu",
-      description: "Pilih channel dan mulai hidup di Mampang bareng tetangga.",
+      description: "Mulai hidup di Mampang bareng tetangga.",
       path: "/world",
     }),
   }),
@@ -91,24 +92,22 @@ function WorldPage() {
   }, [profile?.id, studioSplashActive]);
   const portrait = useGameUi((s) => s.portrait);
   const channels = useChannels((s) => s.channels);
+  const listing = useChannels((s) => s.listing);
+  const channelError = useChannels((s) => s.error);
   const resuming = useDungeon((s) => s.busy);
-  const guest = !!session.user?.guest;
   const inLobby = !studioSplashActive && !!profile && !lease;
   useEffect(() => {
     if (portrait) trackFunnel("rotate");
     else if (inLobby && !uprightPhone()) trackFunnel("lobby");
   }, [portrait, inLobby]);
-  // Guests go straight in once; leaving the city afterwards still shows the channel list.
-  const guestEntered = useRef(false);
+  // Straight into the busiest channel. After an error the lobby's next refresh clears it and tries again.
   useEffect(() => {
-    if (guestEntered.current || !guest || !inLobby || portrait || uprightPhone()) return;
-    // Read live: the dungeon resume above starts in this same commit.
-    if (joining || resuming || useDungeon.getState().busy) return;
-    const open = channels.find((c) => c.occupied < c.capacity);
-    if (!open) return;
-    guestEntered.current = true;
-    void joinChannel(open.id);
-  }, [guest, inLobby, portrait, joining, resuming, channels]);
+    if (!inLobby || portrait || uprightPhone() || loggingOut || channelError || listing) return;
+    // Read live: the dungeon resume and the lobby's channel list start in this same commit.
+    if (joining || resuming || useDungeon.getState().busy || useChannels.getState().listing) return;
+    const channel = busiestChannel(channels);
+    if (channel) void joinChannel(channel.id);
+  }, [inLobby, portrait, loggingOut, channelError, listing, joining, resuming, channels]);
   useEffect(() => {
     if (profile) useNet.getState().setName(profile.displayName);
   }, [profile]);
@@ -205,22 +204,13 @@ function WorldPage() {
                 )}
                 {(slow || connectionError) && (
                   <div className="entry-start-actions">
-                    {connectionError && (
-                      <ActionButton
-                        showIcon={false}
-                        busy={joining}
-                        busyLabel="Menghubungkan…"
-                        onClick={() => void joinChannel(lease.channel)}
-                      >
-                        Coba lagi
-                      </ActionButton>
-                    )}
                     <ActionButton
                       showIcon={false}
-                      className="adventure-secondary entry-title-guest"
-                      onClick={() => void leaveChannel()}
+                      busy={joining}
+                      busyLabel="Menghubungkan…"
+                      onClick={() => void joinChannel(lease.channel)}
                     >
-                      Kembali ke channel
+                      Coba lagi
                     </ActionButton>
                   </div>
                 )}

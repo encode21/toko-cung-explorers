@@ -2,6 +2,16 @@
 
 ## 31 Desember 2026
 
+### Hadiah misi di dalam warung dan langsung masuk dunia
+
+- Game-New: Pemain baru melihat popup **Misi tercapai!** begitu misinya selesai, juga saat sedang di warung. Ambil hadiahnya di situ, lalu lanjut ke misi berikutnya.
+- Game-New: Kamu langsung masuk ke dunia yang paling ramai dan masih punya tempat. Tidak perlu memilih channel lagi.
+- Game-New: Pak Sultan datang dengan van mewah putih. Bang Ojol, Kang Palak, dan Pak RT Kosim punya motor dan pakaian masing-masing.
+- Game-Fix: Tamu kini bisa menekan **Daftar akun** di Buku Mbah untuk melanjutkan halamannya.
+- Game-Fix: Tombol **Keliling warung** kini bernama **Berhenti melayani** dan tidak lagi tampak terpilih.
+
+Popup menunggu sampai pesanan yang sedang kamu siapkan selesai. Tekan **Nanti** kalau belum mau mengambil hadiahnya. Hadiahnya tetap bisa diambil dari halaman misi, Warungku, atau Buku Mbah.
+
 ### Prolog lebih jelas dan warung lebih mudah dipahami
 
 - Game-New: Kiriman kulakan pertamamu tiba dalam 15 detik, dan truknya sudah terlihat di depan warung.

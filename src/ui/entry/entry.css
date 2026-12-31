@@ -1,7 +1,7 @@
 /* Entry / lobby — Play Together (style-game.md): cream panels, cyan CTA, orange selected.
    Bounded to one world-viewport; lists scroll inside panels; primary actions stay pinned. */
 
-.game-ui :is(.entry-shell, .lobby-shell) {
+.game-ui .entry-shell {
   --world-panel: #ffffff;
   --world-panel-foreground: #79584d;
   --world-muted: #8b7665;
@@ -18,13 +18,13 @@
   color: var(--entry-ink);
 }
 
-.game-ui :is(.entry-shell, .lobby-shell) .adventure-shade {
+.game-ui .entry-shell .adventure-shade {
   background:
     linear-gradient(90deg, #f7f0e6f0 0%, #f7f0e6b8 42%, #f7f0e666 100%),
     linear-gradient(0deg, #efe4d6e6, transparent 52%);
 }
 
-.game-ui :is(.entry-shell, .lobby-shell) .adventure-header {
+.game-ui .entry-shell .adventure-header {
   border-bottom: 1px solid #e6dacb99;
   background: #fffffff2;
   padding: 6px var(--game-edge-right) 6px var(--game-edge-left);
@@ -32,18 +32,18 @@
   min-height: 44px;
 }
 
-.game-ui :is(.entry-shell, .lobby-shell) .adventure-eyebrow {
+.game-ui .entry-shell .adventure-eyebrow {
   color: #39bedc;
   font-size: 10px;
   font-weight: 800;
   letter-spacing: 0.14em;
 }
 
-.game-ui :is(.entry-shell, .lobby-shell) .adventure-footer {
+.game-ui .entry-shell .adventure-footer {
   display: none;
 }
 
-.game-ui :is(.entry-shell, .lobby-shell) .adventure-button {
+.game-ui .entry-shell .adventure-button {
   min-height: 44px;
   border: 2px solid #ffffffcc;
   border-radius: 12px;
@@ -53,33 +53,33 @@
   box-shadow: 0 3px 0 #1c6f8640;
 }
 
-.game-ui :is(.entry-shell, .lobby-shell) .adventure-button:hover:not(:disabled) {
+.game-ui .entry-shell .adventure-button:hover:not(:disabled) {
   filter: brightness(1.04);
   transform: translateY(-1px);
 }
 
-.game-ui :is(.entry-shell, .lobby-shell) .adventure-secondary {
+.game-ui .entry-shell .adventure-secondary {
   background: #f2e7db;
   color: #79584d;
   border-color: #e6dacb;
   box-shadow: 0 3px 0 #b3a28b40;
 }
 
-.game-ui :is(.entry-shell, .lobby-shell) input {
+.game-ui .entry-shell input {
   border: 2px solid #e6dacb;
   background: #fff;
   color: #79584d;
   border-radius: 12px;
 }
 
-.game-ui :is(.entry-shell, .lobby-shell) input:focus {
+.game-ui .entry-shell input:focus {
   outline: 2px solid #39bedc;
   outline-offset: 1px;
   border-color: #39bedc;
 }
 
-.game-ui :is(.entry-shell, .lobby-shell) a:focus-visible,
-.game-ui :is(.entry-shell, .lobby-shell) button:focus-visible {
+.game-ui .entry-shell a:focus-visible,
+.game-ui .entry-shell button:focus-visible {
   outline: 2px solid #39bedc;
   outline-offset: 2px;
 }
@@ -122,420 +122,6 @@
 }
 
 .world-viewport[data-keyboard="true"] .entry-shell .adventure-header {
-  display: none;
-}
-
-/* ——— Lobby ——— */
-.game-ui .lobby-shell {
-  height: 100%;
-  min-height: 0;
-}
-
-.game-ui .lobby-shell .adventure-header {
-  display: none;
-}
-
-.game-ui .lobby-shell .adventure-content {
-  display: flex;
-  flex: 1;
-  min-height: 0;
-  align-items: stretch;
-  justify-content: center;
-  overflow: hidden;
-  padding: max(10px, env(safe-area-inset-top, 0px)) max(12px, env(safe-area-inset-right, 0px))
-    max(10px, env(safe-area-inset-bottom, 0px)) max(12px, env(safe-area-inset-left, 0px));
-}
-
-.lobby-stage {
-  display: flex;
-  width: min(560px, 100%);
-  max-height: none;
-  min-height: 0;
-  height: 100%;
-  flex: 1;
-  flex-direction: column;
-  align-items: stretch;
-  justify-content: stretch;
-  gap: 12px;
-}
-
-.lobby-card {
-  --world-panel: #ffffff;
-  --world-panel-foreground: #79584d;
-  --world-muted: #8b7665;
-  --world-outline: #e6dacb;
-  display: flex;
-  width: 100%;
-  min-width: 0;
-  min-height: 0;
-  flex: 1;
-  flex-direction: column;
-  overflow: hidden;
-  border: 3px solid #ffffffdb;
-  border-radius: 24px;
-  background: #fff;
-  color: #79584d;
-  box-shadow:
-    0 8px 0 #b3a28b33,
-    0 20px 50px #07153033;
-}
-
-.lobby-alerts {
-  display: flex;
-  flex-shrink: 0;
-  flex-direction: column;
-  gap: 6px;
-  margin-bottom: 8px;
-}
-
-.lobby-channels-body {
-  display: flex;
-  min-height: 0;
-  flex: 1;
-  flex-direction: column;
-  padding: 12px 14px 8px;
-  background: #fff;
-}
-
-.lobby-channels-body .channel-selector {
-  display: flex;
-  min-height: 0;
-  flex: 1;
-  flex-direction: column;
-  gap: 0;
-}
-
-.channel-heading {
-  flex-shrink: 0;
-  margin-bottom: 10px;
-}
-
-.game-ui .lobby-shell .channel-selector h2 {
-  margin: 0;
-  color: #79584d;
-  font-size: clamp(18px, 3vw, 22px);
-  font-weight: 850;
-  line-height: 1.15;
-}
-
-.game-ui .lobby-shell .channel-lede {
-  margin: 3px 0 0;
-  color: #8b7665;
-  font-size: 12px;
-  line-height: 1.35;
-}
-
-.game-ui .lobby-shell .channel-list {
-  display: flex;
-  min-height: 0;
-  flex: 1;
-  flex-direction: column;
-  gap: 8px;
-  margin: 0 0 10px;
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  scrollbar-width: thin;
-}
-
-.game-ui .lobby-shell .channel-list > button {
-  position: relative;
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  width: 100%;
-  min-height: 64px;
-  padding: 10px 12px;
-  border: 2px solid #d8e8ee;
-  border-radius: 16px;
-  background: #f7fbfd;
-  color: #79584d;
-  text-align: left;
-  box-shadow: 0 3px 0 #d8e8ee;
-  cursor: pointer;
-  transition:
-    transform 120ms ease,
-    background 120ms ease,
-    border-color 120ms ease;
-}
-
-.game-ui .lobby-shell .channel-list > button:hover:not(:disabled) {
-  background: #eef8fb;
-  border-color: #9fd8e4;
-}
-
-.game-ui .lobby-shell .channel-list > button.is-selected {
-  border-color: #ffa415;
-  background: #fff0ce;
-  box-shadow: 0 3px 0 #e09a2a66;
-}
-
-.game-ui .lobby-shell .channel-list > button:active:not(:disabled) {
-  transform: scale(0.985);
-}
-
-.game-ui .lobby-shell .channel-list > button:disabled,
-.game-ui .lobby-shell .channel-list > button[data-full] {
-  opacity: 0.55;
-  cursor: default;
-}
-
-.channel-icon {
-  display: grid;
-  width: 40px;
-  height: 40px;
-  flex-shrink: 0;
-  place-items: center;
-  border-radius: 12px;
-  background: #dff3f8;
-  color: #3a8ea5;
-}
-
-.channel-list > button.is-selected .channel-icon {
-  background: #ffe08a;
-  color: #9a5c12;
-}
-
-.channel-icon svg {
-  width: 20px;
-  height: 20px;
-}
-
-.game-ui .lobby-shell .channel-list strong {
-  font-size: 14px;
-  font-weight: 850;
-  letter-spacing: 0.02em;
-  text-transform: uppercase;
-}
-
-.game-ui .lobby-shell .channel-list .channel-meta {
-  display: block;
-  color: #5f7d86;
-  font-size: 11px;
-  line-height: 1.3;
-}
-
-.channel-fill {
-  display: block;
-  width: 100%;
-  height: 4px;
-  margin-top: 5px;
-  overflow: hidden;
-  border-radius: 999px;
-  background: #d8e8ee;
-}
-
-.channel-list > button.is-selected .channel-fill {
-  background: #f0d6a0;
-}
-
-.channel-fill > span {
-  display: block;
-  height: 100%;
-  border-radius: inherit;
-  background: #39bedc;
-}
-
-.channel-list > button.is-selected .channel-fill > span {
-  background: #ffa415;
-}
-
-.channel-count {
-  display: inline-flex;
-  flex-shrink: 0;
-  align-items: center;
-  gap: 4px;
-  min-width: 52px;
-  justify-content: flex-end;
-  color: #5f7d86;
-  font-size: 13px;
-  font-weight: 800;
-  font-variant-numeric: tabular-nums;
-}
-
-.channel-count svg {
-  width: 15px;
-  height: 15px;
-}
-
-.channel-list > button.is-selected .channel-count {
-  color: #9a5c12;
-}
-
-.lobby-card .channel-error {
-  flex-shrink: 0;
-  margin: 0 0 8px;
-  padding: 8px 10px;
-  border-radius: 10px;
-  background: #fbe4d8;
-  color: #98573a;
-  font-size: 11px;
-  font-weight: 700;
-}
-
-.lobby-channels-body .channel-actions {
-  display: flex;
-  flex-shrink: 0;
-  align-items: stretch;
-  gap: 8px;
-}
-
-.lobby-channels-body .channel-actions > *:first-child {
-  flex: 1;
-  min-width: 0;
-}
-
-.lobby-channels-body .channel-actions > *:first-child > .adventure-button {
-  width: 100%;
-}
-
-.channel-refresh {
-  display: grid;
-  width: 48px;
-  min-width: 48px;
-  min-height: 44px;
-  flex-shrink: 0;
-  place-items: center;
-  border: 2px solid #e6dacb;
-  border-radius: 12px;
-  background: #f2e7db;
-  color: #79584d;
-  box-shadow: 0 3px 0 #b3a28b40;
-  cursor: pointer;
-}
-
-.channel-refresh:hover:not(:disabled) {
-  filter: brightness(1.03);
-  transform: translateY(-1px);
-}
-
-.channel-refresh:active:not(:disabled) {
-  transform: translateY(1px);
-  box-shadow: 0 1px 0 #b3a28b40;
-}
-
-.channel-refresh:disabled {
-  opacity: 0.55;
-  cursor: default;
-}
-
-.channel-refresh:focus-visible {
-  outline: 2px solid #39bedc;
-  outline-offset: 2px;
-}
-
-.lobby-side-actions {
-  display: flex;
-  flex-shrink: 0;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-}
-
-.lobby-circle-button {
-  display: grid;
-  width: 44px;
-  height: 44px;
-  min-height: 44px;
-  flex-shrink: 0;
-  place-items: center;
-  padding: 0;
-  border: 2px solid #fffaf0;
-  border-radius: 50%;
-  background: #fbf4e9;
-  color: #397780;
-  box-shadow: 0 3px 0 #79584d40;
-  cursor: pointer;
-  touch-action: manipulation;
-  -webkit-tap-highlight-color: transparent;
-  text-decoration: none;
-}
-
-.lobby-circle-button svg {
-  width: 22px;
-  height: 22px;
-}
-
-.lobby-circle-home {
-  background: #e8f6fb;
-  color: #397780;
-}
-
-.lobby-circle-signout {
-  border-color: #fffaf0;
-  background: #e85d4c;
-  color: #fffef8;
-  box-shadow: 0 3px 0 #b33a2e80;
-}
-
-.lobby-circle-button:hover:not(:disabled) {
-  filter: brightness(1.06);
-}
-
-.lobby-circle-button:active:not(:disabled) {
-  transform: translateY(2px);
-  box-shadow: 0 1px 0 #79584d40;
-}
-
-.lobby-circle-button:disabled {
-  opacity: 0.55;
-  cursor: default;
-}
-
-.lobby-circle-button:focus-visible {
-  outline: 3px solid #40c0e5;
-  outline-offset: 2px;
-}
-
-@media (max-height: 500px) {
-  .game-ui .lobby-shell .adventure-content {
-    padding-block: 20px;
-  }
-
-  .lobby-card {
-    border-radius: 18px;
-  }
-
-  .lobby-channels-body {
-    padding: 8px 10px 6px;
-  }
-
-  .channel-heading {
-    margin-bottom: 6px;
-  }
-
-  .game-ui .lobby-shell .channel-lede {
-    display: none;
-  }
-
-  .game-ui .lobby-shell .channel-list {
-    gap: 6px;
-    margin-bottom: 8px;
-  }
-
-  .game-ui .lobby-shell .channel-list > button {
-    min-height: 52px;
-    padding: 6px 10px;
-    gap: 8px;
-    border-radius: 14px;
-  }
-
-  .channel-icon {
-    width: 34px;
-    height: 34px;
-  }
-
-  .channel-fill {
-    display: none;
-  }
-}
-
-@media (max-height: 360px) {
-  .lobby-stage {
-    gap: 8px;
-  }
-}
-
-.world-viewport[data-keyboard="true"] .lobby-shell .channel-lede {
   display: none;
 }
 

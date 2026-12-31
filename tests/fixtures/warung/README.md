@@ -54,7 +54,7 @@ a browser. `--build-check` checks the module graph without opening a server.
 - `empty`: empty stock, followed by the normal empty-stock visitor flow.
 - `closed` / `sealed`: shop unavailable because of hours or unpaid rent.
 - `walk`: arrive at the owner's entrance, start service with **Mulai melayani**, and return
-  to walking with **Keliling warung**.
+  to walking with **Berhenti melayani**.
 - `visitor` / `worker`: another owner's shop. Use **Belanja** / **Part-time** in the
   real HUD. Worker customers use the real queue generator.
 - `community`: standalone Komunitas panel with synthetic neighboring warungs, offline

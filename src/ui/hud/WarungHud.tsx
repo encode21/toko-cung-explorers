@@ -1298,7 +1298,13 @@ export function WarungHud() {
     >
       <HudMenuArtwork kind="warung-work" />
       <span className="mmo-side-label">
-        {own ? (onShift ? "Keliling warung" : "Mulai melayani") : onShift ? "Selesai" : "Part-time"}
+        {own
+          ? onShift
+            ? "Berhenti melayani"
+            : "Mulai melayani"
+          : onShift
+            ? "Selesai"
+            : "Part-time"}
       </span>
     </button>
   );

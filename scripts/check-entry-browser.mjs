@@ -149,7 +149,7 @@ const checkTitleStatus = async (page, status) => {
     `${status}: missing title artwork`,
   );
   assert.equal(
-    await page.locator(".adventure-panel, .lobby-card, .game-loading-panel").count(),
+    await page.locator(".adventure-panel, .game-loading-panel").count(),
     0,
     `${status}: legacy loading card remains`,
   );

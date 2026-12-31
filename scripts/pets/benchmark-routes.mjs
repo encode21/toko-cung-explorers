@@ -152,7 +152,7 @@ try {
       if (await page.locator(".studio-splash").count()) await page.keyboard.press("Escape");
       await page.locator(".studio-splash").waitFor({ state: "hidden" });
       assert.equal(new URL(page.url()).pathname, path);
-      if (path === "/world") await page.getByRole("button", { name: "Masuk Dunia" }).waitFor();
+      if (path === "/world") await page.getByText("Memasuki dunia…").waitFor();
       const stats = await page.evaluate(() => {
         const entries = performance.getEntriesByType("resource");
         const js = entries.filter((e) => e.name.endsWith(".js"));

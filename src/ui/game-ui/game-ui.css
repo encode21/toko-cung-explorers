@@ -765,10 +765,6 @@
 .game-ui .adventure-content button {
   min-height: 44px;
 }
-.game-ui .adventure-content .channel-list > button {
-  padding: 8px 10px;
-  gap: 8px;
-}
 .game-loading {
   position: absolute;
   inset: 0;

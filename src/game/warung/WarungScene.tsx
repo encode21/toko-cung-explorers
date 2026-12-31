@@ -9,6 +9,8 @@ import type { Group, Mesh } from "three";
 import { StyledBatch } from "@/game/assets/StyledBatch";
 import type { AssetPart, Finish, Shape } from "@/game/assets/parts";
 import { ExplorerAvatar } from "@/game/avatar/ExplorerAvatar";
+import { GlbCar } from "@/game/assets/cars/GlbCar";
+import { DisplayVehicle } from "@/game/garasi/DisplayVehicle";
 import { customerAppearance } from "./customer-appearance";
 import { removeWarungCustomerPosition, setWarungCustomerPosition } from "./customer-positions";
 import { NaturalTrees } from "@/game/world/NaturalTrees";
@@ -162,208 +164,29 @@ const EVENT_EMOJI: Record<WarungEventKind, string> = {
   sultan: "💎",
 };
 
-/** Iconic 3D props worn/carried by story visitors: Ojol helmet+box, Pak RT peci+clipboard, Preman shades+bandana, Sultan suit+tie. */
-function VisitorProps({ kind }: { kind: WarungEventKind | undefined }) {
-  if (kind === "ojol") {
-    return (
-      <group name="OjolProps">
-        {/* Green ojol helmet + dark visor */}
-        <mesh position={[0, 1.58, 0]}>
-          <sphereGeometry args={[0.25, 12, 10, 0, Math.PI * 2, 0, Math.PI * 0.62]} />
-          <meshStandardMaterial color="#16a34a" roughness={0.35} />
-        </mesh>
-        <mesh position={[0, 1.54, 0.19]}>
-          <boxGeometry args={[0.3, 0.08, 0.08]} />
-          <meshStandardMaterial color="#1e293b" roughness={0.2} metalness={0.3} />
-        </mesh>
-        {/* Green ojol jacket vest overlay */}
-        <mesh position={[0, 1.06, 0]}>
-          <boxGeometry args={[0.42, 0.44, 0.25]} />
-          <meshStandardMaterial color="#15803d" roughness={0.75} />
-        </mesh>
-        {/* Green delivery thermal bag on back */}
-        <mesh position={[0, 1.08, -0.25]}>
-          <boxGeometry args={[0.36, 0.36, 0.24]} />
-          <meshStandardMaterial color="#22c55e" roughness={0.6} />
-        </mesh>
-        <mesh position={[0, 1.12, -0.375]}>
-          <boxGeometry args={[0.24, 0.08, 0.02]} />
-          <meshStandardMaterial color="#f8fafc" roughness={0.5} />
-        </mesh>
-      </group>
-    );
-  }
-  if (kind === "iuran") {
-    return (
-      <group name="PakRtProps">
-        {/* Black peci cap */}
-        <mesh position={[0, 1.66, 0]}>
-          <cylinderGeometry args={[0.17, 0.18, 0.12, 12]} />
-          <meshStandardMaterial color="#1c1917" roughness={0.85} />
-        </mesh>
-        {/* Clipboard with paper in hand */}
-        <mesh position={[0.26, 1.02, 0.18]} rotation={[0.35, -0.25, 0]}>
-          <boxGeometry args={[0.2, 0.26, 0.025]} />
-          <meshStandardMaterial color="#9a6432" roughness={0.8} />
-        </mesh>
-        <mesh position={[0.26, 1.03, 0.195]} rotation={[0.35, -0.25, 0]}>
-          <boxGeometry args={[0.16, 0.2, 0.01]} />
-          <meshStandardMaterial color="#fffbeb" roughness={0.9} />
-        </mesh>
-      </group>
-    );
-  }
-  if (kind === "palak") {
-    return (
-      <group name="PremanProps">
-        {/* Red headband */}
-        <mesh position={[0, 1.56, 0]}>
-          <cylinderGeometry args={[0.225, 0.225, 0.07, 12]} />
-          <meshStandardMaterial color="#dc2626" roughness={0.7} />
-        </mesh>
-        {/* Dark sunglasses */}
-        <mesh position={[0, 1.48, 0.2]}>
-          <boxGeometry args={[0.28, 0.075, 0.05]} />
-          <meshStandardMaterial color="#0f172a" roughness={0.15} metalness={0.4} />
-        </mesh>
-      </group>
-    );
-  }
-  if (kind === "sultan") {
-    return (
-      <group name="SultanProps">
-        {/* Luxury black suit + gold tie */}
-        <mesh position={[0, 1.06, 0]}>
-          <boxGeometry args={[0.43, 0.46, 0.26]} />
-          <meshStandardMaterial color="#18181b" roughness={0.45} />
-        </mesh>
-        <mesh position={[0, 1.08, 0.138]}>
-          <boxGeometry args={[0.07, 0.34, 0.02]} />
-          <meshStandardMaterial color="#facc15" roughness={0.25} metalness={0.6} />
-        </mesh>
-        {/* Gold-rimmed shades */}
-        <mesh position={[0, 1.48, 0.2]}>
-          <boxGeometry args={[0.28, 0.075, 0.05]} />
-          <meshStandardMaterial color="#1e1b4b" roughness={0.15} metalness={0.5} />
-        </mesh>
-      </group>
-    );
-  }
-  return null;
-}
+/** The visitor's ride, parked outside for as long as they are here: the same models as in the showroom. */
+const VISITOR_MOTOR = {
+  ojol: { model: "scooter", color: "#15803d" },
+  iuran: { model: "motorcycle", color: "#2563eb" },
+  palak: { model: "sport-bike", color: "#b3262b" },
+} as const;
+type VisitorRide = "sultan" | keyof typeof VISITOR_MOTOR;
 
-/** Parked vehicle outside on the warung street when Ojol, Pak RT, Preman, or Sultan visits. */
-function ParkedVehicle({ kind }: { kind: WarungEventKind }) {
-  if (kind === "sultan") {
-    // Luxury White Alphard MPV parked right in front of the warung!
+function ParkedVehicle({ kind }: { kind: VisitorRide }) {
+  if (kind === "sultan")
     return (
-      <group position={[2.2, 0, 6.25]} rotation={[0, -Math.PI / 2, 0]} name="SultanAlphard">
-        {/* Lower chassis */}
-        <mesh position={[0, 0.62, 0]}>
-          <boxGeometry args={[1.65, 0.68, 3.65]} />
-          <meshStandardMaterial color="#f8fafc" roughness={0.2} metalness={0.25} />
-        </mesh>
-        {/* Tall boxy Alphard cabin */}
-        <mesh position={[0, 1.28, -0.18]}>
-          <boxGeometry args={[1.56, 0.72, 2.75]} />
-          <meshStandardMaterial color="#ffffff" roughness={0.18} metalness={0.2} />
-        </mesh>
-        {/* Tinted wrap-around windows */}
-        <mesh position={[0, 1.28, -0.18]}>
-          <boxGeometry args={[1.59, 0.44, 2.48]} />
-          <meshStandardMaterial color="#0f172a" roughness={0.12} metalness={0.6} />
-        </mesh>
-        <mesh position={[0, 1.28, 1.2]}>
-          <boxGeometry args={[1.42, 0.46, 0.06]} />
-          <meshStandardMaterial color="#0f172a" roughness={0.12} metalness={0.6} />
-        </mesh>
-        {/* Signature wide chrome Alphard front grille */}
-        <mesh position={[0, 0.58, 1.84]}>
-          <boxGeometry args={[1.08, 0.48, 0.06]} />
-          <meshStandardMaterial color="#e2e8f0" roughness={0.15} metalness={0.85} />
-        </mesh>
-        {/* LED Headlights */}
-        <mesh position={[-0.62, 0.74, 1.84]}>
-          <boxGeometry args={[0.3, 0.12, 0.05]} />
-          <meshStandardMaterial color="#fef08a" emissive="#fef08a" emissiveIntensity={0.6} />
-        </mesh>
-        <mesh position={[0.62, 0.74, 1.84]}>
-          <boxGeometry args={[0.3, 0.12, 0.05]} />
-          <meshStandardMaterial color="#fef08a" emissive="#fef08a" emissiveIntensity={0.6} />
-        </mesh>
-        {/* 4 wheels with silver alloy rims */}
-        {[
-          [-0.82, 0.3, 1.15],
-          [0.82, 0.3, 1.15],
-          [-0.82, 0.3, -1.15],
-          [0.82, 0.3, -1.15],
-        ].map(([wx, wy, wz], idx) => (
-          <group key={idx} position={[wx!, wy!, wz!]} rotation={[0, 0, Math.PI / 2]}>
-            <mesh>
-              <cylinderGeometry args={[0.3, 0.3, 0.2, 12]} />
-              <meshStandardMaterial color="#18181b" roughness={0.85} />
-            </mesh>
-            <mesh>
-              <cylinderGeometry args={[0.17, 0.17, 0.22, 10]} />
-              <meshStandardMaterial color="#cbd5e1" roughness={0.25} metalness={0.8} />
-            </mesh>
-          </group>
-        ))}
+      <group position={[2.9, 0, 6.5]} rotation={[0, -Math.PI / 2, 0]} name="SultanAlphard">
+        <Suspense fallback={null}>
+          <GlbCar model="luxury-van" color="#f4f5f6" lite />
+        </Suspense>
       </group>
     );
-  }
-
-  // Motorbikes for Ojol (green + delivery box), Pak RT (classic blue + basket), Preman (red-black sport).
-  const bodyColor = kind === "ojol" ? "#16a34a" : kind === "iuran" ? "#2563eb" : "#dc2626";
-  const yaw = kind === "palak" ? -1.15 : -1.45;
+  const { model, color } = VISITOR_MOTOR[kind];
   return (
-    <group position={[2.6, 0, 5.65]} rotation={[0, yaw, 0]} name={`ParkedMotor-${kind}`}>
-      {/* Wheels */}
-      <mesh position={[0, 0.26, 0.56]} rotation={[0, 0, Math.PI / 2]}>
-        <cylinderGeometry args={[0.26, 0.26, 0.14, 12]} />
-        <meshStandardMaterial color="#18181b" roughness={0.85} />
-      </mesh>
-      <mesh position={[0, 0.26, -0.56]} rotation={[0, 0, Math.PI / 2]}>
-        <cylinderGeometry args={[0.26, 0.26, 0.14, 12]} />
-        <meshStandardMaterial color="#18181b" roughness={0.85} />
-      </mesh>
-      {/* Scooter/bike body */}
-      <mesh position={[0, 0.54, -0.05]}>
-        <boxGeometry args={[0.36, 0.34, 1.15]} />
-        <meshStandardMaterial color={bodyColor} roughness={0.4} metalness={0.2} />
-      </mesh>
-      {/* Seat */}
-      <mesh position={[0, 0.74, -0.18]}>
-        <boxGeometry args={[0.32, 0.12, 0.62]} />
-        <meshStandardMaterial color="#1c1917" roughness={0.85} />
-      </mesh>
-      {/* Front steering column + handlebar + headlight */}
-      <mesh position={[0, 0.88, 0.42]} rotation={[-0.22, 0, 0]}>
-        <boxGeometry args={[0.16, 0.52, 0.18]} />
-        <meshStandardMaterial color={bodyColor} roughness={0.4} />
-      </mesh>
-      <mesh position={[0, 1.08, 0.38]}>
-        <boxGeometry args={[0.66, 0.06, 0.07]} />
-        <meshStandardMaterial color="#334155" roughness={0.5} />
-      </mesh>
-      <mesh position={[0, 0.96, 0.52]}>
-        <boxGeometry args={[0.16, 0.12, 0.06]} />
-        <meshStandardMaterial color="#fef08a" emissive="#fef08a" emissiveIntensity={0.5} />
-      </mesh>
-      {/* Ojol rear green delivery box */}
-      {kind === "ojol" && (
-        <mesh position={[0, 0.98, -0.56]}>
-          <boxGeometry args={[0.44, 0.4, 0.42]} />
-          <meshStandardMaterial color="#22c55e" roughness={0.55} />
-        </mesh>
-      )}
-      {/* Pak RT front basket */}
-      {kind === "iuran" && (
-        <mesh position={[0, 0.84, 0.6]}>
-          <boxGeometry args={[0.3, 0.24, 0.24]} />
-          <meshStandardMaterial color="#94a3b8" roughness={0.6} metalness={0.4} />
-        </mesh>
-      )}
+    <group position={[2.6, 0, 5.9]} rotation={[0, -1.35, 0]} name={`ParkedMotor-${kind}`}>
+      <Suspense fallback={null}>
+        <DisplayVehicle model={model} color={color} setup={undefined} />
+      </Suspense>
     </group>
   );
 }
@@ -372,9 +195,9 @@ function CustomerActor({ customer, slotIndex }: { customer: WarungCustomer; slot
   const ref = useRef<Group>(null);
   // Annoyed after a 2nd wrong bag: the smile drops and they do an angry gesture.
   const avatar = useMemo(() => {
-    const a = customerAppearance(customer.avatar);
+    const a = customerAppearance(customer.avatar, customer.eventKind);
     return customer.annoyed ? { ...a, expression: "calm" as const } : a;
-  }, [customer.avatar, customer.annoyed]);
+  }, [customer.avatar, customer.eventKind, customer.annoyed]);
   const anchorPoint = useMemo(() => new THREE.Vector3(), []);
   const anchorPosition = useMemo<[number, number, number]>(() => [0, 0, 0], []);
   useEffect(() => () => removeWarungCustomerPosition(customer.id), [customer.id]);
@@ -469,7 +292,6 @@ function CustomerActor({ customer, slotIndex }: { customer: WarungCustomer; slot
           groundToWorld
         />
       </Suspense>
-      <VisitorProps kind={customer.eventKind} />
       <CustomerBubble emoji={emoji} name={customer.name} />
     </group>
   );
@@ -479,13 +301,9 @@ function Customers() {
   const customers = useWarung((s) => s.customers);
   if (!customers.length) return null;
   let activeSlot = 0;
-  const vehicleKind = customers.find(
-    (c) =>
-      c.eventKind === "ojol" ||
-      c.eventKind === "iuran" ||
-      c.eventKind === "palak" ||
-      c.eventKind === "sultan",
-  )?.eventKind;
+  const vehicleKind = customers
+    .map((c) => c.eventKind)
+    .find((kind): kind is VisitorRide => !!kind && kind !== "ngutang");
   return (
     <>
       {vehicleKind && <ParkedVehicle kind={vehicleKind} />}
@@ -556,23 +374,25 @@ export function WarungScene() {
         </mesh>
         <>
           {w.deliveryTrips?.length ? (
-            w.deliveryTrips.filter((t) => !t.channel || t.channel === channel).map((trip) => (
-              <DeliveryTruck
-                key={trip.id}
-                card={w}
-                depth={7}
-                roadZ={10.2}
-                journey={{
-                  trip,
-                  area: "interior",
-                  layout: useGang.getState().data?.layout ?? {
-                    origin: [6000, 0, 3000],
-                    house_spacing: 24,
-                    house_offset: 18,
-                  },
-                }}
-              />
-            ))
+            w.deliveryTrips
+              .filter((t) => !t.channel || t.channel === channel)
+              .map((trip) => (
+                <DeliveryTruck
+                  key={trip.id}
+                  card={w}
+                  depth={7}
+                  roadZ={10.2}
+                  journey={{
+                    trip,
+                    area: "interior",
+                    layout: useGang.getState().data?.layout ?? {
+                      origin: [6000, 0, 3000],
+                      house_spacing: 24,
+                      house_offset: 18,
+                    },
+                  }}
+                />
+              ))
           ) : (
             <DeliveryTruck card={w} depth={7} roadZ={10.2} />
           )}

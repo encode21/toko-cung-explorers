@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { useNavigate } from "@tanstack/react-router";
 import { Check, ChevronLeft, ChevronRight, LockKeyhole, RefreshCw, Star } from "lucide-react";
 import { useAccount } from "@/auth/useSession";
 import { retryStory, storyCommand, useStory } from "@/game/story/store";
@@ -127,6 +128,7 @@ function BookChapter({
 }) {
   const [index, setIndex] = useState(Math.min(section.page, section.pageCount - 1));
   const [direction, setDirection] = useState("forward");
+  const navigate = useNavigate();
   const claimed = index < section.page;
   const page = index === section.page ? section.current : section.pages?.[index];
   const state = storyPageState(data, section.current);
@@ -228,16 +230,26 @@ function BookChapter({
                       {action.label}
                     </button>
                   )}
-                  <button
-                    type="button"
-                    className="kulakan-claim"
-                    disabled={disabled || data.guest || state !== "ready"}
-                    onClick={() =>
-                      void storyCommand("claim-page", { section: section.id, page: section.page })
-                    }
-                  >
-                    Ambil hadiah <Check size={16} aria-hidden />
-                  </button>
+                  {data.guest ? (
+                    <button
+                      type="button"
+                      className="kulakan-claim"
+                      onClick={() => void navigate({ to: "/auth", search: { mode: "register" } })}
+                    >
+                      Daftar akun
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      className="kulakan-claim"
+                      disabled={disabled || state !== "ready"}
+                      onClick={() =>
+                        void storyCommand("claim-page", { section: section.id, page: section.page })
+                      }
+                    >
+                      Ambil hadiah <Check size={16} aria-hidden />
+                    </button>
+                  )}
                 </div>
                 {action && <small className="kulakan-action-help">{action.help}</small>}
               </>

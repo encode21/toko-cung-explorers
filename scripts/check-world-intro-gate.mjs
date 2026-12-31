@@ -35,16 +35,14 @@ try {
   const errors = [];
   page.on("pageerror", (e) => errors.push(e.message));
   await page.goto("http://127.0.0.1:4245/world");
-  await page.getByRole("heading", { name: "Lobby", exact: true }).waitFor();
+  // Nobody picks a channel: a full one is skipped and the city opens by itself.
+  await page.getByText("Game canvas", { exact: true }).waitFor();
   assert.equal(await page.locator("video").count(), 0);
   assert.equal(await page.evaluate(() => window.resumeCalls), 1);
-  assert.equal(await page.evaluate(() => window.gameMounts ?? 0), 0);
   // The prolog needs intro_seen_at, so entry must save it without any click.
   await page.waitForFunction(() => window.introState().seenAt && !window.introState().pending);
   assert.equal(await page.evaluate(() => window.introCalls), 1);
-  assert.equal(await page.evaluate(() => window.joined), undefined);
-  await page.getByRole("button", { name: "Masuk channel" }).click();
-  await page.getByText("Game canvas", { exact: true }).waitFor();
+  assert.deepEqual(await page.evaluate(() => window.joined), ["CHANNEL-02"]);
   await page.evaluate(() => window.expireSession());
   await page.getByRole("heading", { name: "Masuk lagi", exact: true }).waitFor();
   // A guest on an upright phone plays at once in a sideways frame, and turning the phone keeps the visit.
@@ -81,9 +79,9 @@ try {
     });
     assert.deepEqual(await frame.evaluate(() => window.joined), ["CHANNEL-02"]);
     await frame.evaluate(() => window.leaveCity());
-    await world.getByRole("heading", { name: "Lobby", exact: true }).waitFor();
-    await phone.waitForTimeout(300);
-    assert.equal(await frame.evaluate(() => window.joined.length), 1);
+    // Losing the channel brings the player straight back.
+    await frame.waitForFunction(() => window.joined.length === 2);
+    await world.getByText("Game canvas", { exact: true }).waitFor();
   }
   // Turning a phone upright in the middle of a landscape visit still asks to turn it back.
   const turnedBack = await browser.newPage({
@@ -97,7 +95,7 @@ try {
   await turnedBack.getByRole("dialog", { name: "Putar perangkat" }).waitFor();
   assert.deepEqual(errors, []);
   console.log(
-    "PASS actual /world entry: lobby opens without intro, intro is marked seen, dungeon resumes, game mounts, guests enter by themselves, upright phones play sideways",
+    "PASS actual /world entry: the channel is joined without a list or intro, intro is marked seen, dungeon resumes, game mounts, a lost channel is rejoined, upright phones play sideways",
   );
 } finally {
   await Promise.all([browser.close(), safari.close()]);

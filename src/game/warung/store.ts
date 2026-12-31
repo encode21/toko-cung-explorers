@@ -1135,7 +1135,7 @@ const EMPTY_LINES = [
 
 const EVENT_AVATAR: Record<WarungEventKind, string> = {
   ngutang: "npc-shopper-2",
-  iuran: "npc-pedestrian-2",
+  iuran: "npc-owner", // The same Pak RT Kosim as in the gang.
   ojol: "npc-courier",
   palak: "npc-pedestrian-1",
   sultan: "npc-shopper-3",

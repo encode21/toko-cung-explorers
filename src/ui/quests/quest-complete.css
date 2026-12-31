@@ -82,6 +82,23 @@
   filter: drop-shadow(0 3px 0 #cba2483d);
 }
 
+.newcomer-reward {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+/* Short phones: the reward and both buttons fit without scrolling. */
+@media (max-height: 500px) {
+  .newcomer-reward-star {
+    width: 72px;
+    height: 72px;
+  }
+  .newcomer-reward-star > svg:first-child {
+    width: 52px;
+    height: 52px;
+  }
+}
+
 .quest-complete-sparkle {
   position: absolute;
   top: 3px;

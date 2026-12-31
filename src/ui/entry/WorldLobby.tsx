@@ -1,12 +1,11 @@
-import { Link } from "@tanstack/react-router";
 import { useEffect } from "react";
-import { Home, LogOut } from "lucide-react";
 import { useProfile } from "@/identity/profile-store";
-import { ChannelSelector } from "@/ui/ChannelSelector";
-import { AdventureShell } from "@/ui/adventure/AdventureShell";
+import { busiestChannel } from "@/net/busiest-channel";
+import { listChannels, useChannels } from "@/net/channel-store";
 import { ActionButton } from "@/ui/adventure/ActionButton";
 import { EntryTitleScreen } from "./EntryTitleScreen";
 
+/** Waiting room: world.tsx joins the busiest channel by itself, so there is nothing to choose here. */
 export function WorldLobby({
   loggingOut,
   exitError,
@@ -19,10 +18,35 @@ export function WorldLobby({
   const profile = useProfile((s) => s.profile);
   const profileError = useProfile((s) => s.error);
   const profileLoading = useProfile((s) => s.loading);
+  const channels = useChannels((s) => s.channels);
+  const listing = useChannels((s) => s.listing);
+  const channelError = useChannels((s) => s.error);
 
   useEffect(() => {
     if (!profile && !profileLoading && !profileError) void useProfile.getState().load();
   }, [profile, profileLoading, profileError]);
+
+  const ready = !!profile;
+  useEffect(() => {
+    if (!ready) return;
+    // Recover from a stuck listing lock left by dungeon resume / handoff races.
+    useChannels.setState({ listing: false });
+    void listChannels();
+    const timer = setInterval(() => void listChannels(), 15000);
+    return () => clearInterval(timer);
+  }, [ready]);
+
+  const signOut = (
+    <ActionButton
+      showIcon={false}
+      busy={loggingOut}
+      busyLabel="Keluar…"
+      className="adventure-secondary entry-title-guest"
+      onClick={onSignOut}
+    >
+      Keluar akun
+    </ActionButton>
+  );
 
   if (!profile) {
     return (
@@ -40,59 +64,32 @@ export function WorldLobby({
             >
               Muat ulang profil
             </ActionButton>
-            <ActionButton
-              showIcon={false}
-              busy={loggingOut}
-              busyLabel="Keluar…"
-              className="adventure-secondary entry-title-guest"
-              onClick={onSignOut}
-            >
-              Keluar akun
-            </ActionButton>
+            {signOut}
           </div>
         )}
       </EntryTitleScreen>
     );
   }
 
+  const full = !listing && channels.length > 0 && !busiestChannel(channels);
+  const error =
+    exitError || channelError || (full ? "Dunia sedang penuh. Kami coba lagi sebentar." : "");
   return (
-    <AdventureShell chapter="Lobby" embedded className="lobby-shell">
-      <div className="lobby-stage">
-        <section className="lobby-card" aria-label="Lobby dunia">
-          <div className="lobby-channels-body">
-            {(profileError || exitError) && (
-              <div className="lobby-alerts">
-                {profileError && (
-                  <p role="alert" className="channel-error">
-                    {profileError}
-                  </p>
-                )}
-                {exitError && (
-                  <p role="alert" className="channel-error">
-                    {exitError}
-                  </p>
-                )}
-              </div>
-            )}
-            <ChannelSelector />
-          </div>
-        </section>
-
-        <nav className="lobby-side-actions" aria-label="Aksi lobby">
-          <Link to="/" className="lobby-circle-button lobby-circle-home" aria-label="Menu utama">
-            <Home aria-hidden />
-          </Link>
-          <button
-            type="button"
-            className="lobby-circle-button lobby-circle-signout"
-            aria-label={loggingOut ? "Keluar…" : "Keluar akun"}
+    <EntryTitleScreen embedded status={error ? undefined : "Memasuki dunia…"} error={error}>
+      {error && (
+        <div className="entry-start-actions">
+          <ActionButton
+            showIcon={false}
+            busy={listing}
+            busyLabel="Menghubungkan…"
             disabled={loggingOut}
-            onClick={() => onSignOut()}
+            onClick={() => void listChannels()}
           >
-            <LogOut aria-hidden />
-          </button>
-        </nav>
-      </div>
-    </AdventureShell>
+            Coba lagi
+          </ActionButton>
+          {signOut}
+        </div>
+      )}
+    </EntryTitleScreen>
   );
 }

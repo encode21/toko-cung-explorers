@@ -4,6 +4,8 @@ export const useChannels = create(() => ({
   playing: false,
   sceneReady: false,
   busy: false,
+  listing: false,
+  error: "",
   channels: [
     { id: "CHANNEL-01", occupied: 25, capacity: 25 },
     { id: "CHANNEL-02", occupied: 0, capacity: 25 },

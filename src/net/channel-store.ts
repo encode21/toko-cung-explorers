@@ -135,20 +135,23 @@ async function refreshChannel(current: ChannelLease, ticket: number): Promise<bo
   }
 }
 export async function leaveChannel() {
-  generation++;
+  const ticket = ++generation;
   useChannels.setState({
     lease: null,
-    busy: false,
+    // The city is entered again by itself: a late "leave" must not end that new connection.
+    busy: true,
     playing: false,
     sceneReady: false,
     listing: false,
   });
   useNet.setState({ connected: false, connectionError: "" });
-  await realtime.removeAllChannels();
   try {
+    await realtime.removeAllChannels();
     await worldRequest("leave", { connectionId });
   } catch {
     /* Lease expires automatically. */
+  } finally {
+    if (ticket === generation) useChannels.setState({ busy: false });
   }
 }
 export function clearChannels() {
