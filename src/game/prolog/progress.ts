@@ -14,8 +14,8 @@ const PROLOG_STEPS: Partial<Record<number, readonly PrologStep[]>> = {
     "map",
     "koko",
     "goal",
-    "return",
-    "sleep",
+    "usaha",
+    "juragan",
   ],
 };
 

@@ -96,7 +96,6 @@ export type WaypointId =
   | "prolog-ojek"
   | "prolog-home-window"
   | "prolog-home-box"
-  | "prolog-home-bed"
   | "prolog-home-exit"
   | "prolog-home-shop"
   | "prolog-home-romlah"

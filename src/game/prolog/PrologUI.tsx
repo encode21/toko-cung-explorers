@@ -1,17 +1,24 @@
 import { useEffect, useState } from "react";
-import { useWarung } from "@/game/warung/store";
+import { startWarungService, useWarung } from "@/game/warung/store";
 import { useGame } from "@/state/game-store";
 import { useGameUi } from "@/state/game-ui-store";
 import { useHud } from "@/state/hud-store";
 import { useChannels } from "@/net/channel-store";
-import { COMPANION_LOOK, NPC_AVATARS } from "@/identity/characters";
-import { DEFAULT_AVATAR } from "@/identity/avatar";
+import { COMPANION_LOOK } from "@/identity/characters";
+import { npcAppearance } from "@/ui/dialogue/npc-appearance";
 import { NpcDialogueShell } from "@/ui/dialogue/NpcDialogueShell";
 import { GameModal, useGamePanelLock } from "@/ui/game-ui/GamePanel";
 import { QuestTrackerButton } from "@/ui/hud/QuestTrackerCard";
+import { useDeliveryStatus } from "@/ui/hud/use-delivery-status";
 import { CityMap } from "@/ui/minimap/CityMap";
 import { startPrologCamera, stopPrologCamera } from "./camera";
-import { goToPrologWarung, nearPrologKoko, prologRoute, showPrologGuidance } from "./guidance";
+import {
+  goToPrologRestock,
+  goToPrologWarung,
+  nearPrologKoko,
+  prologRoute,
+  showPrologGuidance,
+} from "./guidance";
 import { PrologTaskPanel } from "./PrologTaskPanel";
 import { prologCommand, retryProlog, useProlog } from "./store";
 import { PrologHomeUI } from "./pulang/PrologHomeUI";
@@ -97,6 +104,9 @@ function Reveal() {
 export function PrologUI() {
   const { data: d, busy, retry, presenting } = useProlog();
   const serving = useWarung((s) => !!s.inside && s.serviceView);
+  const inShop = useWarung((s) => !!s.inside);
+  const emptyRack = useWarung((s) => !s.data?.warung?.stock.some((line) => line.qty > 0));
+  const delivery = useDeliveryStatus();
   const traveling = useGameUi((s) => s.traveling);
   const playing = useChannels((s) => s.playing);
   const sheet = useHud((s) => s.sheet);
@@ -144,7 +154,7 @@ export function PrologUI() {
       <NpcDialogueShell
         name={t["path_by"] ?? t["koko"]!}
         role={t["path_role"] ?? t["role"]}
-        avatar={t["path_by"] ? COMPANION_LOOK : (NPC_AVATARS["npc_daily_cung"] ?? DEFAULT_AVATAR)}
+        avatar={t["path_by"] ? COMPANION_LOOK : npcAppearance("npc_daily_cung")}
         onClose={close}
         busy={busy}
         footer={
@@ -175,11 +185,16 @@ export function PrologUI() {
   else if (d.step === "meet") titleKey = "meet";
   else if (d.step === "map" || d.step === "reveal") titleKey = "map";
   else if (d.step === "path") titleKey = t["path_by"] ? "path_by" : "koko";
-  const title = t[titleKey]!;
+  // Buyers only come once the ordered goods are on the rack, so ask for patience first.
+  const waiting =
+    d.step === "goal" && d.goal.kind === "serve" && !d.goal.done && emptyRack && delivery.active;
+  const title = waiting ? "Tunggu kiriman sampai" : t[titleKey]!;
   const showLegacyGoalControls = d.version === 1;
   const showGuide = open && guidanceMuted && !!prologRoute();
+  // The restock button itself leads to the kiosk.
+  const showGoalGuide = showGuide && d.goal.kind !== "restock";
   const hasActions =
-    d.step === "goal" ||
+    (d.step === "goal" && !(waiting && inShop)) ||
     (d.step === "meet" && (showGuide || nearKoko)) ||
     d.step === "book" ||
     d.step === "finish";
@@ -220,20 +235,22 @@ export function PrologUI() {
                   </QuestTrackerButton>
                 ) : (
                   <>
-                    {showGuide && (
+                    {showGoalGuide && (
                       <QuestTrackerButton onClick={showPrologGuidance}>
                         {t["guide"]}
                       </QuestTrackerButton>
                     )}
                     <QuestTrackerButton
-                      variant={showGuide ? "secondary" : "primary"}
+                      variant={showGoalGuide ? "secondary" : "primary"}
                       disabled={traveling}
                       onClick={() => {
-                        if (d.goal.kind === "serve") void goToPrologWarung();
+                        if (d.goal.kind === "serve" && inShop) startWarungService();
+                        else if (d.goal.kind === "serve") void goToPrologWarung();
+                        else if (d.goal.kind === "restock") goToPrologRestock();
                         else useHud.getState().setSheet(d.path === "jalanan" ? "ojek" : "warung");
                       }}
                     >
-                      {t[d.goal.kind]}
+                      {waiting ? "Tunggu di warungku" : t[d.goal.kind]}
                     </QuestTrackerButton>
                     {showLegacyGoalControls && (
                       <QuestTrackerButton
@@ -260,7 +277,16 @@ export function PrologUI() {
     >
       {d.step === "goal" && (
         <>
-          {t[`${d.goal.kind}_help`] && <p>{t[`${d.goal.kind}_help`]}</p>}
+          {waiting ? (
+            <p>
+              {delivery.left > 0
+                ? `Barang masuk rak ± ${delivery.countdown} lagi. `
+                : "Truk sedang menurunkan barang. "}
+              Pembeli datang setelah rak terisi.
+            </p>
+          ) : (
+            t[`${d.goal.kind}_help`] && <p>{t[`${d.goal.kind}_help`]}</p>
+          )}
           {showLegacyGoalControls && (
             <progress
               className="quest-tracker-progress"

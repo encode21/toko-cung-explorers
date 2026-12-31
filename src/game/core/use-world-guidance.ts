@@ -71,7 +71,6 @@ export function useWorldGuidanceTarget(questOnly = false): GuidanceTarget | null
   const inHome = useHome((s) => s.inside);
   // The active waypoint ID survives loading or rearranging the house.
   useHomeDesign((s) => (inHome && waypoint?.startsWith("prolog-home-") ? s.level : null));
-  useHomeDesign((s) => (inHome && waypoint === "prolog-home-bed" ? s.placements : null));
   const showroomFromMountain = useGame(
     (s) => s.waypoint === SHOWROOM_WAYPOINT && isMountainPosition(s.playerPos[0], s.playerPos[2]),
   );

@@ -7,7 +7,7 @@ import { useHomeDesign } from "./design-store";
 import { deviceOn, deviceDistance, homeDistance, homeInteractions } from "./interaction-layout";
 import { togglePower, useHome } from "./store";
 
-const PROLOG_HOME_PRIORITY_STEPS = new Set(["window", "box", "sleep"]);
+const PROLOG_HOME_PRIORITY_STEPS = new Set(["window", "box"]);
 
 /** The television can also be used independently of the sofa, even on a separate storey. */
 export function homeContextActions(): ContextAction[] {

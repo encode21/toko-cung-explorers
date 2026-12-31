@@ -5,7 +5,7 @@ import { useGame } from "@/state/game-store";
 import { useGameUi } from "@/state/game-ui-store";
 import { useHud } from "@/state/hud-store";
 import { useChannels } from "@/net/channel-store";
-import { useWarung } from "@/game/warung/store";
+import { enterWarung, openKiosk, useWarung } from "@/game/warung/store";
 import { enterGang, useGang } from "@/game/gang/store";
 import { leaveHome, useHome } from "@/game/home/store";
 import { useMobility } from "@/game/mobility/store";
@@ -130,8 +130,6 @@ export function prologRoute(): WaypointId | null {
       return "prolog-home-window";
     case "box":
       return "prolog-home-box";
-    case "sleep":
-      return "prolog-home-bed";
     case "gang": {
       if (inside) return "prolog-home-exit";
       if (!inOwnGang()) return "prolog-gate";
@@ -143,8 +141,6 @@ export function prologRoute(): WaypointId | null {
     case "koko":
     case "meet":
       return inside ? "prolog-home-exit" : "prolog-koko";
-    case "return":
-      return inside ? null : homeApproach();
     case "goal": {
       if (d.goal.done || d.goal.kind === "open") return null;
       if (inside) return "prolog-home-exit";
@@ -215,9 +211,21 @@ export function showPrologGuidance() {
   useGame.getState().setWaypoint(route);
 }
 
+/** Kulakan happens at the Toko Cung kiosk: open it when standing there, otherwise walk the player over. */
+export function goToPrologRestock() {
+  const { inside, playerPos: p } = useGame.getState();
+  if (inside && Math.hypot(p[0] - KIOSK.position[0], p[2] - KIOSK.position[2]) <= KIOSK.radius + 1)
+    return openKiosk();
+  useHud.getState().setPrologOpen(false);
+  showPrologGuidance();
+}
+
 export function goToPrologWarung() {
   if (useGameUi.getState().traveling || useWarung.getState().inside) return;
   if (useHome.getState().inside) return leaveHome();
   if (prologWarungLocation() === "city") return showPrologGuidance();
+  const shop = useGang.getState().data?.houses.find((house) => house.mine)?.warung;
+  // Already in the own gang: the next tap goes inside instead of reloading the gang.
+  if (shop && inOwnGang()) return enterWarung(shop.id);
   return enterGang();
 }

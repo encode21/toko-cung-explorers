@@ -341,8 +341,8 @@ const V2_STEPS = [
   "map",
   "koko",
   "goal",
-  "return",
-  "sleep",
+  "usaha",
+  "juragan",
 ];
 test("every prolog v2 step has a client trigger", () => {
   const src = [
@@ -362,26 +362,30 @@ test("every prolog v2 step has a client trigger", () => {
 test("room tasks outside the Rumah lead home instead of asking for a missing jendela", () => {
   const useHome = create(() => ({ inside: false }));
   const s = load("../src/game/prolog/pulang/steps.ts", { create, useHome, Set, Math });
-  for (const step of ["window", "box", "sleep"]) assert.equal(s.needsHome(step), true, step);
-  for (const step of ["wake", "phone", "gang", "koko", "return"])
+  for (const step of ["window", "box"]) assert.equal(s.needsHome(step), true, step);
+  for (const step of ["wake", "phone", "gang", "koko", "usaha", "juragan"])
     assert.equal(s.needsHome(step), false, step);
   useHome.setState({ inside: true });
   assert.equal(s.needsHome("window"), false);
 });
 
-test("the sleep action starts climbing and waits for a held pose before the summary", () => {
+test("the sleep action starts climbing and waits for a held pose", () => {
   const [x, y, z] = model.homeWorld(bedSpot);
   const start = { x, y, z: z + model.HOME_BED.halfDepth + 0.65 };
   const useHome = create(() => ({ inside: true, leaving: false }));
   const useGame = create(() => ({ playerPos: [start.x, start.y, start.z] }));
   const useProlog = create(() => ({
-    data: { version: 2, step: "sleep", completedAt: null, text: { sleep: "Tidur" } },
+    data: { version: 2, step: "juragan", completedAt: null, text: {} },
   }));
+  const useEnergy = create(() => ({ enabled: true, nap: null, sleepChoice: false }));
+  const useWarung = create(() => ({ data: null }));
   const s = load("../src/game/prolog/pulang/steps.ts", {
     create,
     useGame,
     useHome,
     useProlog,
+    useEnergy,
+    useWarung,
     ...model,
   });
   const actions = s.prologHomeActions();
@@ -404,7 +408,7 @@ test("the sleep action starts climbing and waits for a held pose before the summ
   assert.equal(motion.update(0).ready, false, "no frame time elapses while the page is hidden");
   assert.equal(motion.update(0.95).ready, true);
 
-  s.endPrologSleep();
+  s.endHomeSleep();
   assert.equal(s.usePulang.getState().sleepMotion, null);
   assert.equal(s.usePulang.getState().sleeping, false);
 });
@@ -454,8 +458,6 @@ test("ordinary sleep uses one action, waits for the pose, and cancels safely", (
   actions[0].execute();
   assert.equal(s.usePulang.getState().sleepMotion, "climbing");
   assert.equal(useEnergy.getState().sleepChoice, false);
-  s.endPrologSleep();
-  assert.equal(s.usePulang.getState().sleepMotion, "climbing");
   s.usePulang.setState({ sleepMotion: "lying" });
   s.completeHomeSleepMotion();
   assert.equal(useEnergy.getState().sleepChoice, true);
@@ -590,7 +592,7 @@ test("prolog routes start on new legs, stay stopped after a poll and preserve ot
   assert.deepEqual(shop, door, "warung and home share the same entrance");
 
   useGang.setState({ inside: 2 });
-  setStep("return");
+  setStep("goal");
   await Promise.resolve();
   assert.equal(waypoint(), "prolog-gate");
   assert.equal(guide.prologDestination("prolog-home-door"), undefined);
@@ -613,8 +615,11 @@ test("restock guidance switches between the Grosir entrance and the actual kiosk
   const useProlog = create(() => ({
     data: { version: 2, step: "goal", completedAt: null, goal: { kind: "restock", done: false } },
   }));
+  let opened = 0;
   const guide = load("../src/game/prolog/guidance.ts", {
     KIOSK,
+    openKiosk: () => opened++,
+    useHud: create(() => ({ setPrologOpen: () => {} })),
     needsHome: () => false,
     queueMicrotask,
     useGame,
@@ -637,6 +642,14 @@ test("restock guidance switches between the Grosir entrance and the actual kiosk
   assert.equal(kiosk.position, KIOSK.position);
   assert.equal(kiosk.interior, true);
 
+  assert.equal(opened, 0);
+  useGame.setState({ playerPos: [0, 0, 9] });
+  guide.goToPrologRestock();
+  assert.equal(opened, 0, "far from the kiosk the button only shows the way");
+  useGame.setState({ playerPos: [2, 0, 1] });
+  guide.goToPrologRestock();
+  assert.equal(opened, 1);
+
   useGame.setState({ guidanceMuted: true, playerPos: [2, 0, 1] });
   useProlog.setState((state) => ({ data: { ...state.data } }));
   await Promise.resolve();
@@ -656,8 +669,11 @@ test("serve travel goes to the own warung porch and preserves city shop guidance
   const useGameUi = create(() => ({ traveling: false }));
   const useWarung = create(() => ({ inside: null, data: null, lots: [] }));
   const useHome = create(() => ({ inside: false }));
-  const homeShop = { lot: null };
-  const useGang = create(() => ({ data: { houses: [{ mine: true, warung: homeShop }] } }));
+  const homeShop = { id: 7, lot: null };
+  const useGang = create(() => ({
+    inside: null,
+    data: { gang: 1, home: { gang: 1 }, houses: [{ mine: true, warung: homeShop }] },
+  }));
   const trips = [];
   const guide = load("../src/game/prolog/guidance.ts", {
     useGame,
@@ -673,6 +689,7 @@ test("serve travel goes to the own warung porch and preserves city shop guidance
       trips.push(args);
       useGameUi.setState({ traveling: true });
     },
+    enterWarung: (id) => trips.push(`shop:${id}`),
     leaveHome: () => trips.push("home"),
   });
   await guide.goToPrologWarung();
@@ -680,6 +697,9 @@ test("serve travel goes to the own warung porch and preserves city shop guidance
   assert.deepEqual(trips, [[]], "use the default own-porch arrival and ignore a double tap");
 
   useGameUi.setState({ traveling: false });
+  useGang.setState({ inside: 1 });
+  await guide.goToPrologWarung();
+  assert.equal(trips.pop(), "shop:7", "inside the own gang the button enters the shop, no respawn");
   homeShop.lot = 0;
   await guide.goToPrologWarung();
   assert.equal(useGame.getState().waypoint, "prolog-serve");
@@ -751,12 +771,14 @@ test("standing near the wardrobe offers Pakaian context action and opens appeara
   assert.equal(homeActions.homeContextActions().length, 0);
 });
 
-test("moved furniture offers live actions and the sleep marker only at its new floor", () => {
+test("moved furniture offers live actions only at its new floor", () => {
   const useHome = create(() => ({ inside: true, leaving: false, tvOn: false }));
   const useGame = create(() => ({ playerPos: model.homeWorld(bedSpot) }));
   const useProlog = create(() => ({
-    data: { version: 2, step: "sleep", completedAt: null, text: { sleep: "Tidur" } },
+    data: { version: 2, step: "juragan", completedAt: null, text: {} },
   }));
+  const useEnergy = create(() => ({ enabled: true, nap: null, sleepChoice: false }));
+  const useWarung = create(() => ({ data: null }));
   const useHud = create((set) => ({ sheet: null, setSheet: (sheet) => set({ sheet }) }));
   const useHomeDesign = create(() => ({
     ...starter,
@@ -767,7 +789,8 @@ test("moved furniture offers live actions and the sleep marker only at its new f
         : p,
     ),
   }));
-  const ctx = { create, useGame, useHome, useHud, useProlog, useHomeDesign, ...model };
+  const shared = { useEnergy, useWarung };
+  const ctx = { create, useGame, useHome, useHud, useProlog, useHomeDesign, ...shared, ...model };
   const steps = load("../src/game/prolog/pulang/steps.ts", ctx);
   const actions = load("../src/game/home/context-action.ts", {
     ...ctx,
@@ -778,14 +801,12 @@ test("moved furniture offers live actions and the sleep marker only at its new f
   const stand = (x, floor = y) => useGame.setState({ playerPos: [ox + x, floor + 0.83, oz - 6] });
   const bed = () => steps.prologHomeActions().find((action) => action.id === "pulang:bed");
   assert.equal(bed(), undefined, "the old bed must have no action");
-  const marker = steps.prologHomeDestination("prolog-home-bed");
-  assert.deepEqual([...marker.position], [ox - 5 + 1.55, y, oz - 6]);
   stand(-3.45, 0);
   assert.equal(bed(), undefined);
   stand(-3.45);
   bed().execute();
   assert.equal(steps.usePulang.getState().sleepMotion, "climbing");
-  steps.endPrologSleep();
+  steps.endHomeSleep();
 
   stand(0.8, 0);
   assert.equal(actions.homeContextActions().length, 0);

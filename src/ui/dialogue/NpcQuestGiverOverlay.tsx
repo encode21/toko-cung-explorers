@@ -14,7 +14,6 @@ import {
   loadTownEvents,
   useTownEvents,
 } from "@/game/town-events/store";
-import { NPC_AVATARS } from "@/identity/characters";
 import { NpcDialogueShell } from "./NpcDialogueShell";
 import { npcAppearance } from "./npc-appearance";
 
@@ -59,7 +58,7 @@ export function NpcQuestGiverOverlay() {
     <NpcDialogueShell
       name={giver.name}
       role={giver.role}
-      avatar={NPC_AVATARS[id as QuestGiverId] ?? npcAppearance(id)}
+      avatar={npcAppearance(id)}
       busy={busy}
       onClose={closeQuestGiverDialogue}
       footer={

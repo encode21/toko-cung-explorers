@@ -30,21 +30,14 @@ const HOME_STEPS = new Set<PrologStep>([
   "phone",
   "gang",
   "koko",
-  "return",
-  "sleep",
+  "usaha",
+  "juragan",
 ]);
 export const isHomeStep = (d: PrologData) => d.version === 2 && HOME_STEPS.has(d.step);
 /** Before leaving the Rumah, a resumed session respawns inside it. */
-export const IN_ROOM_STEPS = new Set<PrologStep>([
-  "wake",
-  "window",
-  "box",
-  "path",
-  "phone",
-  "sleep",
-]);
-/** Jendela, kardus and kasur exist only in the Rumah: outside it (door, city gate fallback) the step leads home first. */
-const ROOM_TASKS = new Set<PrologStep>(["window", "box", "sleep"]);
+export const IN_ROOM_STEPS = new Set<PrologStep>(["wake", "window", "box", "path", "phone"]);
+/** Jendela and kardus exist only in the Rumah: outside it (door, city gate fallback) the step leads home first. */
+const ROOM_TASKS = new Set<PrologStep>(["window", "box"]);
 export const needsHome = (step: PrologStep) => ROOM_TASKS.has(step) && !useHome.getState().inside;
 
 export type Neighbor = "romlah" | "kosim";
@@ -52,12 +45,14 @@ export const NEIGHBOR_AVATAR: Record<Neighbor, string> = {
   romlah: "npc-shopper-1",
   kosim: "npc-owner",
 };
-type SleepMode = "prolog" | "regular" | "resort";
+type SleepMode = "regular" | "resort";
 export const usePulang = create<{
   talk: Neighbor | null;
   talked: Neighbor[];
   box: boolean;
   koko: boolean;
+  /** Perjalanan Juragan has been opened and closed: show the closing summary. */
+  toured: boolean;
   sleepBed: BedPose | null;
   sleepMode: SleepMode | null;
   sleepMotion: "climbing" | "lying" | null;
@@ -68,6 +63,7 @@ export const usePulang = create<{
   talked: [],
   box: false,
   koko: false,
+  toured: false,
   sleepBed: null,
   sleepMode: null,
   sleepMotion: null,
@@ -127,10 +123,6 @@ export function endHomeSleep() {
     usePulang.setState({ sleepBed: null, sleepMode: null, sleepMotion: null, sleeping: false });
   if (sleepMode === "regular" && useEnergy.getState().sleepChoice)
     useEnergy.setState({ sleepChoice: false });
-}
-
-export function endPrologSleep() {
-  if (usePulang.getState().sleepMode === "prolog") endHomeSleep();
 }
 
 /** The resort is a rest pose only. Only regular home sleep can change energy or advance the day. */
@@ -278,24 +270,20 @@ export function prologHomeActions(): ContextAction[] {
     }
     if (step === "box" && nearHomeSpot(pos, HOME_SPOTS.box))
       add("box", "Buka", t["box_title"] || "Barang Mbah", () => usePulang.setState({ box: true }));
-    const target = nearbyBed(design, pos, step === "sleep");
+    const target = nearbyBed(design, pos);
     if (!home.guest && !home.leaving && target) {
-      if (step === "sleep")
-        add("bed", t["sleep"]!, t["place"]!, () => startBedSleep("prolog", target.bed));
-      else {
-        const { enabled, nap } = useEnergy.getState();
-        const shopOpen = useWarung.getState().data?.warung?.isOpen;
-        if (!nap && !usePulang.getState().fading && (enabled || !shopOpen)) {
-          actions.push({
-            id: "pulang:bed",
-            label: "Tidur",
-            title: target.bed.label,
-            priority: 0,
-            distance: target.distance,
-            busy: false,
-            execute: () => startBedSleep("regular", target.bed),
-          });
-        }
+      const { enabled, nap } = useEnergy.getState();
+      const shopOpen = useWarung.getState().data?.warung?.isOpen;
+      if (!nap && !usePulang.getState().fading && (enabled || !shopOpen)) {
+        actions.push({
+          id: "pulang:bed",
+          label: "Tidur",
+          title: target.bed.label,
+          priority: 0,
+          distance: target.distance,
+          busy: false,
+          execute: () => startBedSleep("regular", target.bed),
+        });
       }
     }
     if (canLeaveHome(d) && !home.leaving && nearHomeSpot(pos, room.door))
@@ -325,12 +313,7 @@ export function prologHomeActions(): ContextAction[] {
 export function prologHomeDestination(id: string): MapDestination | undefined {
   const d = useProlog.getState().data;
   if (!d || d.completedAt) return;
-  if (
-    id === "prolog-home-window" ||
-    id === "prolog-home-box" ||
-    id === "prolog-home-bed" ||
-    id === "prolog-home-exit"
-  ) {
+  if (id === "prolog-home-window" || id === "prolog-home-box" || id === "prolog-home-exit") {
     if (!useHome.getState().inside) return;
     const design = useHomeDesign.getState();
     const room = homeRoom(design.level);
@@ -341,7 +324,6 @@ export function prologHomeDestination(id: string): MapDestination | undefined {
     const markers = {
       "prolog-home-window": [ground(room.window), "window", "window_hint", "Jendela"],
       "prolog-home-box": [ground(HOME_SPOTS.box), "box", "box_title", "Kardus"],
-      "prolog-home-bed": [homeInteractions(design).bed.access[0]!, "sleep", "sleep_hint", "Kasur"],
       "prolog-home-exit": [ground(room.door), "leave_home", "gang", "Keluar rumah"],
     } as const;
     const [position, label, hint, fallback] = markers[id];

@@ -17,8 +17,16 @@ useWarung.subscribe((state, previous) => {
     (s) => before.has(s.id) && !now.has(s.id) && Date.parse(s.etaAt!) <= Date.now(),
   );
   if (arrived) game.setToast("🚚 Truk sudah sampai. Barang kulakan sudah di etalase warungmu.");
-  else if ([...now].some((id) => !before.has(id)))
-    game.setToast("🚚 Truk berangkat. Sambil nunggu, buka ikon truk untuk ide jalan-jalan.");
+  else {
+    const sent = state.data?.shipments?.find((s) => now.has(s.id) && !before.has(s.id));
+    if (!sent) return;
+    // The very first order lands in 15 s: its truck is already unloading at the warung.
+    game.setToast(
+      Date.parse(sent.etaAt!) - Date.now() <= 20_000
+        ? "🚚 Truk sudah di depan warungmu. Yuk lihat barangnya diturunkan!"
+        : "🚚 Truk berangkat. Sambil nunggu, buka ikon truk untuk ide jalan-jalan.",
+    );
+  }
 });
 
 /** Shared display state; DeliveryPrompt remains responsible for arrival polling. */

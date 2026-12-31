@@ -2,6 +2,21 @@
 
 ## 31 Desember 2026
 
+### Prolog lebih jelas dan warung lebih mudah dipahami
+
+- Game-New: Kiriman kulakan pertamamu tiba dalam 15 detik, dan truknya sudah terlihat di depan warung.
+- Game-New: Prolog kini ditutup dengan membuka menu Usaha dan halaman Perjalanan Juragan.
+- Game-New: Tamu yang memilih **Lanjut bermain** bisa mendaftar kapan saja lewat tombol **Daftar** di kiri atas.
+- Game-New: Panduan punya bagian baru, **Tentang Toko Cung World**.
+- Game-New: Kartu **Warung sedang tutup** menunjukkan kapan warungmu buka lagi.
+- Game-Fix: Ajakan **Belanja ke Toko Cung** kini muncul setiap kali rak kosong atau hampir kosong.
+- Game-Fix: Tombol **Masuk warung** di HP langsung membawamu ke dalam warung.
+- Game-Fix: Tombol kulakan di prolog kini mengarah ke kiosk Grosir di Toko Cung.
+- Game-Fix: Petunjuk prolog tidak lagi menutupi kartu petunjuk jalan.
+- Game-Fix: Wajah warga di percakapan prolog kini sama dengan karakternya.
+
+Saat warung tutup, tekan **Buka 24 jam** kalau mau langsung melayani. Listrik jadi lebih mahal, dan jam buka bisa kamu atur lagi di **Atur warung**.
+
 ### Benni menemani pemain baru
 
 - Game-New: Benni, teman kecilmu, ikut berjalan di sampingmu selama prolog dan tahap Pendatang.

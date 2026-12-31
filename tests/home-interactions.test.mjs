@@ -237,7 +237,6 @@ test("all 34 shop beds support sleep and a clear exit at every orientation on bo
         const bed = homeInteractions(layout).beds[1];
         const start = standing(bed.access[0]);
         assert.equal(nearbyBed(layout, start)?.bed, bed, item.id);
-        assert.equal(nearbyBed(layout, start, true), undefined);
         const motion = createHomeBedMotion(point(start), bed);
         const pose = motion.update(10);
         assert.ok(pose.ready && pose.lying);

@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { trackFunnel } from "@/lib/funnel";
 import { fullscreenLandscape, uprightPhone } from "@/lib/landscape";
 import { loginAsGuest, useSession } from "@/auth/useSession";
+import { SITE } from "@/lib/site-meta";
 import { EntryTitleScreen } from "./EntryTitleScreen";
 import { PwaInstallCard } from "./PwaInstallCard";
 
@@ -45,6 +46,10 @@ export function LandingScreen() {
     >
       {!preparing && (
         <>
+          <p className="entry-title-tagline">
+            <strong>{SITE.tagline}</strong>
+            Bangun gurita bisnis dari nol di Mampang, lalu nikmati hasilnya.
+          </p>
           <PwaInstallCard />
           <div className="entry-start-actions" aria-label="Mulai bermain">
             {user ? (

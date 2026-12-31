@@ -3,7 +3,6 @@ import { LoaderCircle, Star } from "lucide-react";
 import { closeQuestGiverDialogue, useQuestGiverDialogue } from "@/game/daily/quest-giver-dialogue";
 import { dailyCommand, dailyGiver, nearDailyGiver, useDaily } from "@/game/daily/store";
 import { useHud } from "@/state/hud-store";
-import { NPC_AVATARS } from "@/identity/characters";
 import { NpcDialogueShell } from "./NpcDialogueShell";
 import { npcAppearance } from "./npc-appearance";
 
@@ -40,7 +39,7 @@ export function QuestGiverDialogueOverlay() {
           ? "Makasih banyak hari ini. Besok ada misi baru lagi."
           : "Misi hari ini sudah jalan. Semangat ya!";
 
-  const avatar = NPC_AVATARS[giver.id] ?? npcAppearance(giver.id);
+  const avatar = npcAppearance(giver.id);
 
   const accept = async () => {
     if (busy) return;

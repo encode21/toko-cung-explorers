@@ -7,8 +7,9 @@ export const SITE = {
   locale: "id_ID",
   lang: "id",
   themeColor: "#c41e3a",
+  tagline: "Build Your Empire, Live Your Life",
   description:
-    "Narik ojol, kulakan di Toko Cung, lalu buka warung pertamamu. Ajak teman keliling Jakarta atau langsung main sebagai tamu!",
+    "Build Your Empire, Live Your Life. Bangun gurita bisnis dari nol di Mampang, lalu nikmati hasilnya: balapan, wisata, dan rumah impian. Langsung main sebagai tamu!",
   ogImage: "/og-image.jpg?v=mampang-1",
   ogImageAlt:
     "Toko Cung World — pengendara skuter dan penjaga warung melambaikan tangan di jalan dengan latar Monas.",

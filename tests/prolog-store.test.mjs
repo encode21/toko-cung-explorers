@@ -126,7 +126,7 @@ test("book explains daily gate before missing shop, incomplete goal, or complete
 });
 
 test("signup invitation waits for confirmed completion and respects dismissal per account", async () => {
-  let snapshot = { ...data, guest: true, step: "sleep" };
+  let snapshot = { ...data, guest: true, step: "juragan" };
   const s = setup(async () => snapshot);
   await s.prologCommand("state");
   assert.equal(s.useProlog.getState().registrationPrompt, false);
@@ -145,10 +145,10 @@ test("the funnel gets the path, first goal and finish once, and a guest's finish
   let step = "goal";
   const s = setup(async () => ({ ...data, step }));
   await s.prologCommand("choose-path", { path: "dagang" });
-  step = "sleep";
+  step = "juragan";
   await s.prologCommand("advance", { step: "goal" });
   step = "done";
-  await s.prologCommand("advance", { step: "sleep" });
+  await s.prologCommand("advance", { step: "juragan" });
   await s.prologCommand("state");
   assert.deepEqual(s.funnel, ["path", "first_goal", "prolog_done", "remember-guest"]);
 });

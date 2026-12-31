@@ -52,7 +52,7 @@ function setup({ prolog = null, dungeonSpawn = null, gangOk = true, walkingCheck
     isMountainPosition: (x) => x > 400,
     useDungeon: { getState: () => ({ spawn: dungeonSpawn }) },
     useProlog: { getState: () => ({ data: prolog }) },
-    IN_ROOM_STEPS: new Set(["wake", "window", "box", "path", "phone", "sleep"]),
+    IN_ROOM_STEPS: new Set(["wake", "window", "box", "path", "phone"]),
   });
   // JSON round-trip: arrays built inside the vm realm fail deepEqual on prototype.
   return {

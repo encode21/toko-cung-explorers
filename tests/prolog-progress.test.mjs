@@ -22,8 +22,8 @@ test("Pulang progress follows the current server step on fresh and resumed sessi
     "map",
     "koko",
     "goal",
-    "return",
-    "sleep",
+    "usaha",
+    "juragan",
   ];
   steps.forEach((step, completed) =>
     assert.deepEqual(prologProgress(state(2, step)), {

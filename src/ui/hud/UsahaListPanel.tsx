@@ -19,6 +19,7 @@ import { useWarung } from "@/game/warung/store";
 import { useWorldMissions } from "@/game/world-missions/store";
 import type { WaypointId } from "@/game/navigation/map-destinations";
 import { useGame } from "@/state/game-store";
+import { useProlog } from "@/game/prolog/store";
 import { useHud } from "@/state/hud-store";
 import { KasMoneyIcon } from "@/ui/game-ui/KasMoneyIcon";
 import { PhoneBusinessArtwork } from "./PhoneBusinessArtwork";
@@ -145,6 +146,7 @@ export function UsahaListPanel() {
     if (hasWarung && properties.some(usahaOpen)) void usahaCommand("read");
   }, [hasWarung]);
 
+  const prologNext = useProlog((s) => s.data?.step === "juragan");
   const setSheet = useHud.getState().setSheet;
   const job = ojek?.job ?? ojek?.order;
   const trip = boat?.trip;
@@ -160,6 +162,7 @@ export function UsahaListPanel() {
             type="button"
             className="warung-secondary usaha-endgame"
             data-usaha-row="endgame"
+            data-prolog-next={prologNext || undefined}
             onClick={() => setSheet("endgame")}
           >
             <Trophy aria-hidden />

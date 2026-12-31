@@ -36,7 +36,8 @@ function setup(request) {
   const useMobility = create(() => ({ vehicles: [] }));
   const exports = {};
   let id = 0,
-    entered = 0;
+    entered = 0,
+    shopEntry = null;
   let now = Date.now();
   vm.runInNewContext(compiled, {
     exports,
@@ -71,8 +72,10 @@ function setup(request) {
     vehicleFor: (vs, id) => vs.find((v) => v.occupants.some((s) => s.connectionId === id)),
     miniParticipant: () => false,
     isMountainPosition: () => false,
-    enterWarung: () => {
+    enterWarung: (...args) => {
       entered++;
+      shopEntry = args;
+      return true;
     },
     openWarungPanel: () => {},
     WARUNG_LOTS: [],
@@ -87,6 +90,7 @@ function setup(request) {
     useHome,
     useProlog,
     entered: () => entered,
+    shopEntry: () => shopEntry,
     advance: (ms) => {
       now += ms;
     },
@@ -142,6 +146,17 @@ test("the phone's Masuk warung leaves the home room, but not during the opening 
   assert.equal(s.useGame.getState().sitting, false);
   assert.equal(s.useGang.getState().inside, 1);
   assert.deepEqual([...s.useGame.getState().pendingTeleport], [5990, 0.83, 3010]);
+});
+test("Masuk warung on the own terrace shop goes straight inside and returns to the porch", async () => {
+  const s = setup(async () => data);
+  s.useGang.setState({ data });
+  s.useGame.setState({ setSitting: () => {} });
+  s.useHome.setState({ inside: true });
+  await s.enterOwnShop(9);
+  assert.equal(s.useHome.getState().inside, false);
+  assert.equal(s.entered(), 1);
+  assert.deepEqual([...s.shopEntry()[1]], [5990, 0.83, 3010]);
+  assert.equal(s.useGame.getState().pendingTeleport, null, "no stop in front of the door");
 });
 test("ambiguous decoration retries the same request before allowing another write", async () => {
   const calls = [];
@@ -211,7 +226,12 @@ test("privacy uncertainty retries the original value and UUID", async () => {
 test("a driver crosses both portals with an active passenger and preserves the seat", () => {
   const s = setup(async () => data);
   s.useGang.setState({ data: { ...data, home: { gang: 1 } } });
-  const party = { occupants: [{ seat: 0, status: "active" }, { seat: 1, status: "active" }] };
+  const party = {
+    occupants: [
+      { seat: 0, status: "active" },
+      { seat: 1, status: "active" },
+    ],
+  };
   const pose = (x, z) => ({ x, y: 0, z, yaw: Math.PI, speed: 5 });
   assert.equal(s.driveThroughGate(party, pose(-36, 13)), null);
   assert.equal(s.driveThroughGate(party, pose(-26, 10)), null);
@@ -226,7 +246,10 @@ test("a driver crosses both portals with an active passenger and preserves the s
 
 test("the portal loads the passenger pickup gang, even when the driver lives elsewhere", async () => {
   const calls = [];
-  const s = setup(async (_, request) => { calls.push(request); return { ...data, gang: request.gang }; });
+  const s = setup(async (_, request) => {
+    calls.push(request);
+    return { ...data, gang: request.gang };
+  });
   s.useGang.setState({ data });
   const v = { occupants: [{ seat: 0, status: "active" }] };
   const p = { x: -36, y: 0, z: 14, yaw: 0, speed: 5 };
@@ -240,7 +263,12 @@ test("the portal loads the passenger pickup gang, even when the driver lives els
 
 test("passenger follows the bike gang and a late gang response cannot undo returning to city", async () => {
   let resolveGang;
-  const s = setup(async () => new Promise((resolve) => { resolveGang = resolve; }));
+  const s = setup(
+    async () =>
+      new Promise((resolve) => {
+        resolveGang = resolve;
+      }),
+  );
   const v = { id: "bike", occupants: [{ connectionId: "me", seat: 1, status: "active" }] };
   s.useMobility.setState({ vehicles: [v] });
   s.useGang.setState({ data });
@@ -257,7 +285,12 @@ test("passenger follows the bike gang and a late gang response cannot undo retur
 
 test("a late gang entry cannot pull the player back after leaving for the city", async () => {
   let resolve;
-  const s = setup(() => new Promise((done) => { resolve = done; }));
+  const s = setup(
+    () =>
+      new Promise((done) => {
+        resolve = done;
+      }),
+  );
   s.useGang.setState({ data, inside: 1 });
   const pending = s.enterGang(undefined, { gang: 2 });
   s.leaveGang();

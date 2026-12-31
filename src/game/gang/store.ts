@@ -390,6 +390,21 @@ export async function visitGangShop(warungId: number) {
   if (useGang.getState().data) await enterGang(warungId);
   else await enterWarung(warungId);
 }
+/** "Masuk warung" on the own shop: straight inside, coming back out on its porch. */
+export async function enterOwnShop(warungId: number) {
+  const gang = useGang.getState();
+  if (!gang.data) return void (await enterWarung(warungId));
+  if (useHome.getState().inside || gang.inside !== gang.data.home.gang) {
+    if (!(await enterGang(warungId))) return;
+    const porch = useGame.getState().pendingTeleport;
+    if (!porch) return;
+    // enterWarung refuses to start during another teleport; the porch becomes the way back out.
+    useGame.setState({ pendingTeleport: null });
+    if (!(await enterWarung(warungId, porch))) useGame.setState({ pendingTeleport: porch });
+    return;
+  }
+  await enterWarung(warungId);
+}
 export function openHomeShop() {
   useWarung.setState({ openLot: null });
   openWarungPanel("home");

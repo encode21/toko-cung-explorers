@@ -13,7 +13,7 @@ import {
   Star,
   UsersRound,
 } from "lucide-react";
-import { visitGangShop } from "@/game/gang/store";
+import { enterOwnShop } from "@/game/gang/store";
 import {
   renovationMinutesLeft,
   REVIEW_TEXT,
@@ -124,7 +124,7 @@ function WarungOverview({ snapshot, warung, onStock, onOperations }: OverviewPro
               disabled={busy}
               onClick={() => {
                 useHud.getState().setSheet(null);
-                if (!inside) void visitGangShop(warung.id);
+                if (!inside) void enterOwnShop(warung.id);
               }}
             >
               {inside ? (serving ? "Kembali melayani" : "Kembali ke warung") : "Masuk warung"}

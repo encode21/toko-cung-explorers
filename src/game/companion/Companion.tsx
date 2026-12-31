@@ -49,8 +49,8 @@ function currentGoal(): Goal | null {
     return {
       key: id,
       at: place.position,
-      far: `Kita ke ${place.label}, yuk. Ikuti panah, aku temani!`,
-      near: `Ini dia, ${place.label}! Ketuk tombol yang muncul.`,
+      far: `Tujuan kita: ${place.label}. Ikuti panah, aku temani!`,
+      near: "Sudah sampai! Ketuk tombol yang muncul.",
     };
   const say = (key: string, text: string) => ({ key, at: null, far: text, near: text });
   if (inProlog)

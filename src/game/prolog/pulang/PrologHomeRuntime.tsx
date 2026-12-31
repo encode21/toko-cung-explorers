@@ -3,9 +3,10 @@ import { useChannels } from "@/net/channel-store";
 import { useGame } from "@/state/game-store";
 import { enterGang, useGang } from "@/game/gang/store";
 import { enterHome, useHome } from "@/game/home/store";
+import { useHud } from "@/state/hud-store";
 import { useProlog } from "../store";
 import "./pulang.css";
-import { IN_ROOM_STEPS, advance, endPrologSleep, leaveThroughMouth, usePulang } from "./steps";
+import { IN_ROOM_STEPS, advance, leaveThroughMouth, usePulang } from "./steps";
 
 /** Resume placement, gang-mouth trigger and "masuk rumah" completion for prolog v2. */
 export function PrologHomeRuntime() {
@@ -44,14 +45,24 @@ export function PrologHomeRuntime() {
           void leaveThroughMouth();
         wasInGang = inGang;
       }
-      if (d.step === "return" && useHome.getState().inside) void advance("return");
+      const { sheet } = useHud.getState();
+      if (
+        d.step === "usaha" &&
+        !useProlog.getState().error &&
+        (sheet === "usaha" || sheet === "endgame")
+      )
+        void advance("usaha");
     }, 250);
     return () => window.clearInterval(timer);
   }, [active]);
   useEffect(() => {
-    if (!active || step !== "sleep" || !inside) endPrologSleep();
-    return endPrologSleep;
-  }, [active, step, inside]);
+    usePulang.setState({ toured: false });
+    if (!active || step !== "juragan") return;
+    return useHud.subscribe((hud, previous) => {
+      if (previous.sheet === "endgame" && hud.sheet !== "endgame")
+        usePulang.setState({ toured: true });
+    });
+  }, [active, step]);
   const fading = usePulang((s) => s.fading);
   return fading ? <div className="pulang-fade" aria-hidden /> : null;
 }

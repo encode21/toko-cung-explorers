@@ -1088,3 +1088,13 @@
 .game-ui .warung-bubble-complaint { white-space: pre-line; }
 
 .game-ui .warung-counter-hud .warung-guard-dialogue { width: clamp(160px, 24vw, 240px); }
+
+/* Closed shop: stands out from the everyday cards above the dock. */
+.game-ui .warung-counter-hud .warung-hud-dock > .warung-closed-card {
+  border: 2px solid #7a6bb0;
+  background: #f3efff;
+  margin-bottom: 6px;
+}
+.game-ui .warung-counter-hud .warung-hud-dock > .warung-closed-card strong {
+  font-size: 15px;
+}

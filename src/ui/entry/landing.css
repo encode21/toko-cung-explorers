@@ -99,6 +99,31 @@
     0 6px 16px #102b3a40;
 }
 
+.game-ui .entry-title-shell .entry-title-tagline {
+  margin: 0 0 12px;
+  color: #ffffff;
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1.35;
+  text-align: center;
+  padding: 8px 12px;
+  border-radius: 12px;
+  background: #102b3ad9;
+}
+
+.entry-title-tagline strong {
+  display: block;
+  font-size: 18px;
+  font-weight: 900;
+}
+
+/* Landscape phones: no room, it would cover the logo. */
+@media (max-height: 420px) {
+  .entry-title-tagline {
+    display: none;
+  }
+}
+
 /* Persetujuan S&K di bawah tombol; latar gelap tipis agar terbaca di atas ilustrasi. */
 .game-ui .entry-title-shell .entry-title-legal {
   margin: 12px auto 0;

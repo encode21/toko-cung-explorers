@@ -15,8 +15,8 @@ export type PrologStep =
   | "phone"
   | "gang"
   | "koko"
-  | "return"
-  | "sleep";
+  | "usaha"
+  | "juragan";
 export interface PrologData {
   enabled: true;
   version: number;

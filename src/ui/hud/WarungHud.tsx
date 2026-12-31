@@ -43,6 +43,7 @@ import {
   workOrder,
   type ServePayment,
   type WarungCustomer,
+  warungCommand,
 } from "@/game/warung/store";
 import {
   CUSTOMER_WALK_MS,
@@ -1260,9 +1261,27 @@ export function WarungHud() {
   const incoming = own && !hasStock && delivery.active;
   const showIncoming = incoming && !hasCustomerCard;
   const showRestocked = own && restocked && hasStock && !onShift && serviceAvailable;
-  const showEmptyCta = own && onShift && !hasStock && !incoming && !hasCustomerCard;
+  // Also off shift and at night: an empty shop always needs a trip to Grosir first.
+  const showEmptyCta =
+    own && !!myStock && !hasStock && !incoming && !hasCustomerCard && closedReason !== "damaged";
+  // Every shelf nearly empty and nobody being served: same prompt, softer words.
+  const alerts = stockAlerts(myStock ?? [], maxStock);
+  const showLowCta =
+    own &&
+    hasStock &&
+    !onShift &&
+    !showProlog &&
+    !delivery.active &&
+    !showRestocked &&
+    !closedReason &&
+    alerts.empty.length + alerts.low.length === myStock?.length;
+  // Shut by the clock: say so in the open, a dimmed "Mulai melayani" reads as a bug.
+  const myShop = own && closedReason === "closed" ? useWarung.getState().data?.warung : null;
+  const minutesToOpen = myShop ? Math.ceil(((myShop.openHour - gameHour + 24) % 24) * 2) : 0;
+  const overslept = !!myShop?.lateUntil && Date.parse(myShop.lateUntil) > Date.now();
   const showShop = !own && shopping && !serviceView;
-  const hasDock = showShop || showEmptyCta || showIncoming || showRestocked;
+  const hasDock =
+    !!myShop || showShop || showEmptyCta || showLowCta || showIncoming || showRestocked;
   const shiftButton = (own || inside.hiring) && (
     <button
       type="button"
@@ -1496,14 +1515,55 @@ export function WarungHud() {
         )}
       {hasDock && (
         <div className="warung-hud-dock pointer-events-auto">
-          {showEmptyCta && (
-            <section className="warung-arrived warung-arrived-empty" aria-label="Rak kosong">
+          {myShop && (
+            <section className="warung-arrived warung-closed-card" aria-label="Warung sedang tutup">
               <div className="warung-arrived-copy">
-                <strong>Stok habis</strong>
-                <span>Isi rak dulu sebelum melayani pembeli.</span>
+                <strong>🌙 Warung sedang tutup</strong>
+                <span>
+                  {overslept
+                    ? "Kamu kesiangan, jadi buka telat. "
+                    : `Buka lagi jam ${String(myShop.openHour).padStart(2, "0")}.00, ± ${minutesToOpen} menit lagi. `}
+                  Pembeli baru datang saat warung buka.
+                </span>
+              </div>
+              {!overslept && (
+                <button
+                  type="button"
+                  className="warung-cta"
+                  disabled={busy}
+                  title="Tagihan listrik naik. Jam buka bisa diatur lagi di Atur warung."
+                  onClick={() =>
+                    void warungCommand("hours", {
+                      openHour: myShop.openHour,
+                      closeHour: myShop.openHour, // same hour = open around the clock
+                    }).then(
+                      (s) =>
+                        s &&
+                        useGame
+                          .getState()
+                          .setToast(
+                            "Warung buka 24 jam. Listrik naik, atur jamnya lagi di Atur warung.",
+                          ),
+                    )
+                  }
+                >
+                  Buka 24 jam
+                </button>
+              )}
+            </section>
+          )}
+          {(showEmptyCta || showLowCta) && (
+            <section className="warung-arrived warung-arrived-empty" aria-label="Belanja stok">
+              <div className="warung-arrived-copy">
+                <strong>{showLowCta ? "Stok menipis" : "Stok habis"}</strong>
+                <span>
+                  {showLowCta
+                    ? "Isi lagi rakmu sebelum pembeli berikutnya datang."
+                    : "Rakmu kosong. Belanja dulu supaya bisa melayani pembeli."}
+                </span>
               </div>
               <button type="button" className="warung-cta" onClick={exitWarungToTokoCung}>
-                <ShoppingBag size={19} aria-hidden /> Grosir
+                <ShoppingBag size={19} aria-hidden /> Belanja ke Toko Cung
               </button>
             </section>
           )}

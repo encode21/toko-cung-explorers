@@ -6,6 +6,7 @@ import * as jsx from "react/jsx-runtime";
 import { NPC_CONFIG } from "../src/game/npc/population.ts";
 import { STORIES, storyChapter } from "../src/game/npc/stories.ts";
 import { NPC_AVATARS, npcExplorerLook } from "../src/identity/characters.ts";
+import { QUEST_GIVERS } from "../src/game/npc/quest-marker.ts";
 import { npcAppearance } from "../src/ui/dialogue/npc-appearance.ts";
 
 // Inspect the actual portrait element without starting WebGL or the game network.
@@ -52,4 +53,15 @@ test("shopkeepers use the Explorer rig and equipped collectibles keep their own 
   assert.equal(player.type, "base");
   assert.equal(player.props.character, "koko-cung");
   assert.equal(player.props.playerAvatar, true);
+});
+
+test("prolog neighbours and quest givers never fall back to the box model", () => {
+  const steps = readFileSync(
+    new URL("../src/game/prolog/pulang/steps.ts", import.meta.url),
+    "utf8",
+  );
+  const neighbours = steps.match(/NEIGHBOR_AVATAR[^{]*\{([^}]*)\}/)[1].match(/npc-[\w-]+/g);
+  assert.equal(neighbours.length, 2);
+  for (const id of [...neighbours, "npc_daily_cung", ...Object.keys(QUEST_GIVERS)])
+    assert.equal(portrait({ avatar: npcAppearance(id) }).type, "explorer", id);
 });

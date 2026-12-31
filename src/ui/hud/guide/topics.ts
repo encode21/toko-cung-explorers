@@ -10,6 +10,30 @@ export interface GuideTopic {
 /** Button names follow the owning HUD components; prices are confirmed in the purchase panel. */
 export const GUIDE_TOPICS: GuideTopic[] = [
   {
+    id: "tentang",
+    title: "Tentang Toko Cung World",
+    summary: "Build Your Empire, Live Your Life.",
+    steps: [
+      {
+        text: "Build Your Empire, Live Your Life! Kamu mulai dari nol di Mampang, Jakarta Selatan, membangun gurita bisnis, lalu menikmati hasilnya lewat gaya hidup dan jalan-jalan.",
+      },
+      {
+        text: "Ada empat hal yang bisa kamu lakukan: bangun usaha, jelajahi Mampang sampai laut dan gunung, nikmati mobil, balapan, rumah, dan hobi, lalu main bareng pemain lain.",
+      },
+      {
+        text: "Putarannya begini: cari uang dari warung, ojek, atau mancing. Bangun usahamu. Rekrut karyawan supaya jalan sendiri. Perluas jaringan bisnismu. Nikmati hasilnya, lalu ulangi dengan skala lebih besar.",
+      },
+      {
+        text: "Perjalananmu ada lima babak: Pendatang, Pemilik Usaha, Pengusaha, Juragan, sampai Penikmat Hidup. Babakmu sekarang terlihat di menu Usaha.",
+        action: { sheet: "usaha" },
+      },
+      {
+        text: "Mau tahu puncaknya? Buka Perjalanan Juragan untuk melihat koleksi usaha, reputasi, keahlian, penjelajahan, dan pencapaianmu. Tidak ada yang buru-buru, jalani dengan caramu.",
+        action: { sheet: "endgame" },
+      },
+    ],
+  },
+  {
     id: "warung-buka",
     title: "Warung: buka warung",
     summary: "Mulai jualan dari teras rumahmu.",

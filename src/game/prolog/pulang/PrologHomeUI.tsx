@@ -1,5 +1,4 @@
-import { NPC_AVATARS } from "@/identity/characters";
-import { DEFAULT_AVATAR } from "@/identity/avatar";
+import { npcAppearance } from "@/ui/dialogue/npc-appearance";
 import { useHud } from "@/state/hud-store";
 import { useGame } from "@/state/game-store";
 import { NpcDialogueShell } from "@/ui/dialogue/NpcDialogueShell";
@@ -9,7 +8,7 @@ import { useHome } from "@/game/home/store";
 import { prologRoute, showPrologGuidance } from "../guidance";
 import { PrologTaskPanel } from "../PrologTaskPanel";
 import { retryProlog, prologCommand, useProlog } from "../store";
-import { NEIGHBOR_AVATAR, advance, endPrologSleep, needsHome, usePulang } from "./steps";
+import { NEIGHBOR_AVATAR, advance, needsHome, usePulang } from "./steps";
 import "@/ui/hud/delivery-details.css";
 import "@/ui/quests/quest-complete.css";
 import "./pulang.css";
@@ -53,7 +52,7 @@ export function PrologHomeUI() {
       <NpcDialogueShell
         name={t[who]!}
         role={t[`${who}_role`]}
-        avatar={NPC_AVATARS[NEIGHBOR_AVATAR[who]] ?? DEFAULT_AVATAR}
+        avatar={npcAppearance(NEIGHBOR_AVATAR[who])}
         onClose={() => usePulang.setState({ talk: null, talked: [...new Set([...p.talked, who])] })}
         footer={
           <div className="quest-tracker">
@@ -116,7 +115,7 @@ export function PrologHomeUI() {
       <NpcDialogueShell
         name={t["koko"]!}
         role={t["role"]}
-        avatar={NPC_AVATARS["npc_daily_cung"] ?? DEFAULT_AVATAR}
+        avatar={npcAppearance("npc_daily_cung")}
         onClose={() => usePulang.setState({ koko: false })}
         busy={busy}
         footer={
@@ -139,7 +138,7 @@ export function PrologHomeUI() {
         <PulangError />
       </NpcDialogueShell>
     );
-  if (d.step === "sleep" && p.sleepMode === "prolog" && p.sleeping) {
+  if (d.step === "juragan" && p.toured && !sheet) {
     const s = d.summary;
     return (
       <GameModal
@@ -147,14 +146,14 @@ export function PrologHomeUI() {
         className="quest-complete-modal pulang-summary-modal"
         bodyClassName="quest-complete-body"
         onClose={() => {
-          if (!busy) endPrologSleep();
+          if (!busy) usePulang.setState({ toured: false });
         }}
         footer={
           <button
             type="button"
             className="quest-complete-confirm"
             disabled={disabled}
-            onClick={() => void advance("sleep")}
+            onClick={() => void advance("juragan")}
           >
             Selesaikan Prolog
           </button>
@@ -231,8 +230,8 @@ export function PrologHomeUI() {
           p.talked.length < 2 ? t["etalase"]! : t["mouth_hint"]!,
         ],
     koko: [t["koko_goal"]!, t["near_koko"]!],
-    return: [t["return"]!, t["return_hint"]!],
-    sleep: [t["sleep"]!, t["sleep_hint"]!],
+    usaha: [t["usaha"]!, t["usaha_hint"]!],
+    juragan: [t["juragan"]!, t["juragan_hint"]!],
   };
   const task = tasks[d.step];
   if (!task) return null;
@@ -245,8 +244,16 @@ export function PrologHomeUI() {
       title={title}
       open={open}
       footer={
-        showGuide && (
-          <QuestTrackerButton onClick={showPrologGuidance}>{t["guide"]}</QuestTrackerButton>
+        d.step === "usaha" || d.step === "juragan" ? (
+          <QuestTrackerButton
+            onClick={() => useHud.getState().setSheet(d.step === "usaha" ? "usaha" : "endgame")}
+          >
+            {title}
+          </QuestTrackerButton>
+        ) : (
+          showGuide && (
+            <QuestTrackerButton onClick={showPrologGuidance}>{t["guide"]}</QuestTrackerButton>
+          )
         )
       }
     >

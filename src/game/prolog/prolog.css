@@ -178,6 +178,38 @@
   border-left: 1px solid #e0cdb1;
   background: #fff8eb;
 }
+/* The modern HUD puts the icons in a row under the goal card: open below that row, never over it. */
+.mmo-hud[data-modern] :is(.prolog-task-tooltip, .prolog-task-panel):not([data-prolog-warung]) {
+  --prolog-task-left: var(--hud-left);
+  --prolog-task-top: calc(var(--hud-left-row) + var(--hud-art) + 27px);
+}
+.mmo-hud[data-modern] .prolog-task-tooltip:not([data-prolog-warung]) {
+  top: var(--prolog-task-top);
+  transform: none;
+}
+.mmo-hud[data-modern] .prolog-task-tooltip:not([data-prolog-warung])::before {
+  top: -4px;
+  left: calc(var(--hud-slot) / 2 - 3px);
+  transform: rotate(135deg);
+}
+/* Touch screens need the space below for the joystick: open beside the icons instead. */
+.mmo-hud[data-modern][data-touch="true"] .prolog-task-panel:not([data-prolog-warung]) {
+  --prolog-task-left: calc(var(--hud-left) + 3 * var(--hud-slot) + 6px);
+  --prolog-task-top: var(--hud-left-row);
+  max-width: 270px;
+  max-height: calc(100% - var(--prolog-task-top) - var(--dock-clearance, 44px) - 12px);
+}
+/* Short screens scroll the text; the button stays in view. */
+.mmo-hud[data-modern][data-touch="true"] .prolog-task-content > .prolog-actions {
+  position: sticky;
+  bottom: 0;
+  background: #fff;
+}
+/* The delivery truck adds a fourth icon to the row. */
+.mmo-hud[data-modern][data-touch="true"]:has(.mmo-delivery-shortcut)
+  .prolog-task-panel:not([data-prolog-warung]) {
+  --prolog-task-left: calc(var(--hud-left) + 4 * var(--hud-slot) + 6px);
+}
 .prolog-reveal {
   position: absolute;
   inset: 0;

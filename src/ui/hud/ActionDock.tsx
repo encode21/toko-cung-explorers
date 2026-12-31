@@ -75,6 +75,9 @@ export function ActionDock({
   const missionsDot = useWorldMissions((s) => missionsReady(s.board));
   const sheet = useHud((s) => s.sheet);
   const accountId = useAccount((s) => s.user?.id ?? null);
+  // A guest who chose "Lanjut bermain" can still sign up later.
+  const guest = useAccount((s) => !!s.user?.guest);
+  const canRegister = useProlog((s) => guest && !!s.data?.completedAt);
   const hintId = useId();
   const fishing = useFishing((s) => s.open);
   const harvesting = useEasyJobs((s) => !!s.harvest);
@@ -131,6 +134,20 @@ export function ActionDock({
               <PrologShortcut />
               {!sheet && !walkingMap && <StopGuidanceButton />}
             </>
+          )}
+          {side === "left" && canRegister && !dungeon && (
+            <button
+              type="button"
+              data-hud-control
+              data-side-action="register"
+              aria-label="Daftar akun"
+              aria-haspopup="dialog"
+              onClick={() => useProlog.setState({ registrationPrompt: true })}
+              className="mmo-side-button"
+            >
+              <PhoneAppArtwork kind="profile" />
+              <span className="mmo-side-label">Daftar</span>
+            </button>
           )}
           {(side === "right" ? right : MENUS.left)
             .filter(

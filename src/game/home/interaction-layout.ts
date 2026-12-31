@@ -202,10 +202,10 @@ export function homeInteractions(state: Layout) {
 
 export type BedPose = ReturnType<typeof homeInteractions>["bed"];
 
-export function nearbyBed(layout: Layout, pos: readonly number[], prolog = false) {
-  const { beds, bed } = homeInteractions(layout);
+export function nearbyBed(layout: Layout, pos: readonly number[]) {
+  const { beds } = homeInteractions(layout);
   let closest: { bed: BedPose; distance: number } | undefined;
-  for (const candidate of prolog ? [bed] : beds) {
+  for (const candidate of beds) {
     const distance = homeDistance(pos, candidate.position, layout.level);
     if (distance <= 2.2 && (!closest || distance < closest.distance))
       closest = { bed: candidate, distance };
