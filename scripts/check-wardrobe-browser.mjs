@@ -170,13 +170,19 @@ async function checkSharedBodies() {
   }
   await shot("settings");
   await page.reload();
-  const aether = page.waitForResponse("**/assets/characters/aether-v1.glb");
+  const aether = page.waitForResponse("**/assets/characters/aether-valeriy-v1.glb");
   await button("Buka profil dan progression").click();
   await button("Penampilan").click();
   await button("Penampilan").click();
   assert.ok((await aether).ok());
   await page.waitForTimeout(750);
   await shot("aether");
+  await button("Rambut").click();
+  await button("Valeriy").click();
+  await button("Perbesar gaya rambut").click();
+  await shot("valeriy");
+  await button("Lihat seluruh tubuh").click();
+  await button("Tubuh").click();
   const oguri = page.waitForResponse("**/assets/characters/oguri-v1.glb");
   await button("Perempuan").click();
   assert.ok((await oguri).ok());
@@ -346,6 +352,14 @@ async function checkSalon(width, height, id = "salon-sun", model = null) {
   assert.equal((await draft()).hair, style.id);
   await button("Penampilan").click();
   await button("Rambut").click();
+  if (model === "aether") {
+    await button("Valeriy").click();
+    assert.equal((await draft()).hair, "short");
+    assert.equal(await button("Pendek").count(), 0);
+  } else {
+    assert.equal(await button("Valeriy").count(), 0);
+    assert.equal(await button("Pendek").count(), 1);
+  }
   await button("Kuncir").click();
   await button(style.label).click();
   assert.equal((await draft()).hair, style.id);

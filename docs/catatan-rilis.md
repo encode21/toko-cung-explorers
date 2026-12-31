@@ -2,6 +2,13 @@
 
 ## 31 Desember 2026
 
+### Rambut bawaan Aether
+
+- Game-New: Aether kini memakai rambut Valeriy secara gratis.
+- Game-Fix: Saat memakai Illuga, tinggi Aether dan Oguri Cap kini lebih serasi untuk anak-anak maupun dewasa.
+
+Jika Aether sedang memakai Illuga, rambutmu tetap terpasang. Untuk kembali ke rambut bawaan, buka **Penampilan → Rambut**, pilih **Valeriy** lalu tekan **Simpan**. Illuga tetap ada di koleksimu. Rambut bawaan Oguri Cap dan karakter Bawaan tetap sama.
+
 ### Oguri Cap dan Aether
 
 - Game-New: Kamu bisa memilih Oguri Cap di Pengaturan dan memperlihatkannya kepada pemain lain di World, FPS, dan Dungeon.

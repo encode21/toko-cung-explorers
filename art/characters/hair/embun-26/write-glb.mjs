@@ -1,5 +1,5 @@
 // Aether rig adapter. Positions and joint origins use the source mesh bind space.
-// Input joint 0 is Head, joint 1 is bones[0], etc. Output shares Aether's one skin.
+// Input joint 0 is Head, joint 1 is bones[0], etc., final joint is Neck. Output shares Aether's one skin.
 import { readFileSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import assert from "node:assert/strict";
@@ -224,7 +224,9 @@ function extendSkeleton({ doc, array, views, accessor }, skin, bones) {
       clip.channels.push({ sampler, target: { node, path: "rotation" } });
     });
   }
-  return [headJoint, ...bones.map((_, i) => first + i)];
+  const neck = skin.joints.indexOf(doc.nodes.findIndex((n) => n.name === "mixamorig:Neck_05"));
+  assert(neck >= 0);
+  return [headJoint, ...bones.map((_, i) => first + i), neck];
 }
 
 export function writeGLB(sourcePath, outPath, hair) {
@@ -243,7 +245,7 @@ export function writeGLB(sourcePath, outPath, hair) {
       indices.every((i) => Number.isInteger(i) && i >= 0 && i < count),
   );
   assert(joints.length === count * 4 && weights.length === count * 4);
-  assert(joints.every((j) => Number.isInteger(j) && j >= 0 && j <= bones.length));
+  assert(joints.every((j) => Number.isInteger(j) && j >= 0 && j <= bones.length + 1));
   assert([position, normal, uv, weights].every((a) => a.every(Number.isFinite)));
   assert(
     bones.every((b) =>
@@ -269,7 +271,7 @@ export function writeGLB(sourcePath, outPath, hair) {
       jointData[i + k] = w[k] ? remap[joints[i + k]] : 0;
     }
   }
-  const name = "Embun26_Hair";
+  const name = hair.name ?? "Embun26_Hair";
   const source =
     doc.images.push({
       name,
@@ -311,7 +313,9 @@ export function writeGLB(sourcePath, outPath, hair) {
     }) - 1;
   const hairNode = doc.nodes.push({ name, mesh, skin: node.skin }) - 1;
   doc.scenes[doc.scene ?? 0].nodes.push(hairNode);
+  if (hair.credit) doc.asset.extras.hairSource = hair.credit;
   doc.asset.extras.adaptation +=
+    hair.adaptation ??
     " Embun 2.6: original parametric haircut and original hand-directed vector color atlas. The new haircut with secondary motion replaces the original hair geometry. Original irises retained.";
   glb.save(outPath);
 }

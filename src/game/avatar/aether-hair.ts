@@ -11,12 +11,18 @@ export function usesIlluga(model: LocalAvatar | null, hair?: string) {
   return !!sharedAvatarModel(model) && hair === illuga;
 }
 
+// On Aether the free short slot restores Valeriy without a paid item or a new profile ID.
+// The preview must still use Explorer for other salon cuts that have no Aether fit.
+export function usesValeriyStarter(model: LocalAvatar | null, hair: string) {
+  return model === "aether" && (hair === "short" || hair === "cap");
+}
+
 // World, FPS and dungeon share the same trusted URLs, including remote profiles.
 // Never construct a model URL from a player's style or accept one from presence.
 export function aetherAssetUrl(hair?: string) {
   return hair === illuga
     ? "/assets/characters/aether-illuga-v1.glb"
-    : "/assets/characters/aether-v1.glb";
+    : "/assets/characters/aether-valeriy-v1.glb";
 }
 
 export function sharedAssetUrl(model: LocalAvatar, hair?: string) {

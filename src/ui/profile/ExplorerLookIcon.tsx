@@ -45,6 +45,8 @@ export function ExplorerLookIcon({
     );
   }
   const hairPaths: Record<string, string> = {
+    valeriy:
+      "M40 9Q58 6 64 23Q67 30 73 31Q70 33 66 32Q68 39 75 42Q69 44 64 41Q65 50 59 57Q60 46 56 41Q53 44 49 46Q53 39 46 28Q47 45 34 48Q36 45 36 42Q32 41 29 36Q26 45 20 48L21 55Q15 50 16 41Q11 45 5 44Q11 40 13 32L8 34Q15 28 17 20Q25 5 40 9Z",
     short: "M17 39Q12 13 39 12Q68 12 64 39L58 29 47 31 39 25 29 32 21 30Z",
     spiky:
       "M15 39L10 25 23 26 20 12 32 20 39 6 46 20 59 12 57 27 69 26 63 40 54 28 42 31 30 27 22 34Z",
@@ -98,7 +100,11 @@ export function ExplorerLookIcon({
         <ellipse cx="64" cy="43" rx="4" ry="6" />
       </g>
       {kind === "hair" ? (
-        <path d={hairPaths[id] ?? hairPaths["short"]} fill={hair} fillRule="evenodd" />
+        <path
+          d={hairPaths[id] ?? hairPaths["short"]}
+          fill={id === "valeriy" ? "#505162" : hair}
+          fillRule="evenodd"
+        />
       ) : (
         <g fill="#493b32" stroke="#493b32" strokeLinecap="round">
           {id === "calm" ? (

@@ -5,12 +5,11 @@ import { AnimationMixer, Box3, MeshBasicMaterial, Vector3 } from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { clone } from "three/addons/utils/SkeletonUtils.js";
 import { createTrialProportions, trialScale } from "../src/game/avatar/trial-proportions.ts";
+import { sharedAssetUrl } from "../src/game/avatar/aether-hair.ts";
 import { EXPLORER_AGES, EXPLORER_BUILDS } from "../src/identity/explorer.ts";
 
-async function load(name) {
-  const bytes = await readFile(
-    new URL("../public/assets/characters/" + name + "-v1.glb", import.meta.url),
-  );
+async function load(id, hair) {
+  const bytes = await readFile(new URL("../public" + sharedAssetUrl(id, hair), import.meta.url));
   return new GLTFLoader()
     .register(() => ({ name: "SkipImages", loadMaterial: async () => new MeshBasicMaterial() }))
     .parseAsync(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.length), "");
@@ -59,7 +58,7 @@ function measure(actor) {
 
 for (const id of ["aether", "oguri"]) {
   const normal = await load(id);
-  const styled = await load(id + "-illuga");
+  const styled = await load(id, "salon-illuga");
   test(
     id + " fits the same adult and child heights, with stable feet and four distinct builds",
     () => {
@@ -80,7 +79,7 @@ for (const id of ["aether", "oguri"]) {
           // never resize the underlying body to compensate for a shorter tuft.
           for (const key of ["head", "shoulder", "waist"])
             assert.ok(Math.abs(a[key] - b[key]) < 0.0001, key);
-          assert.ok(Math.abs(b.height - a.height) < 0.05);
+          assert.ok(Math.abs(b.height - a.height) < 0.009);
           sizes[build] = a;
         }
         assert.ok(sizes.slim.waist < 0.92 * sizes.regular.waist);

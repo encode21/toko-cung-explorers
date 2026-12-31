@@ -1,7 +1,12 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { test } from "node:test";
-import { aetherAssetUrl, sharedAssetUrl, usesIlluga } from "../src/game/avatar/aether-hair.ts";
+import {
+  aetherAssetUrl,
+  sharedAssetUrl,
+  usesIlluga,
+  usesValeriyStarter,
+} from "../src/game/avatar/aether-hair.ts";
 
 test("the shared game offers Aether and Oguri, keeps the choice on this device and restores Bawaan", async () => {
   const key = "toko-cung-local-avatar";
@@ -60,7 +65,13 @@ test("only Illuga on Aether or Oguri selects the alternate built-in rig", () => 
   ]) {
     assert.equal(usesIlluga("aether", hair), false);
     assert.equal(sharedAssetUrl("oguri", hair), "/assets/characters/oguri-v1.glb");
-    assert.equal(aetherAssetUrl(hair), "/assets/characters/aether-v1.glb");
+    assert.equal(aetherAssetUrl(hair), "/assets/characters/aether-valeriy-v1.glb");
+  }
+  for (const model of [null, "oguri", "valeriy", "aether"]) {
+    assert.equal(usesValeriyStarter(model, "short"), model === "aether");
+    assert.equal(usesValeriyStarter(model, "cap"), model === "aether");
+    assert.equal(usesValeriyStarter(model, "salon-illuga"), false);
+    assert.equal(usesValeriyStarter(model, "salon-ivy"), false);
   }
   assert.equal(aetherAssetUrl("salon-illuga"), "/assets/characters/aether-illuga-v1.glb");
 });
@@ -99,21 +110,27 @@ test("both Aether variants keep embedded textures, all actions and ride sockets"
     variant.animations.map((a) => a.name),
     base.animations.map((a) => a.name),
   );
-  const hair = variant.nodes.find((node) => node.name === "Illuga_Hair");
-  assert.ok(!variant.meshes.some((mesh) => mesh.name.startsWith("Aether_Hair")));
-  const [primitive] = variant.meshes[hair.mesh].primitives;
-  const material = variant.materials[primitive.material];
-  assert.ok(material.extensions.KHR_materials_unlit);
-  assert.ok(material.pbrMetallicRoughness.baseColorTexture);
-  const joints = variant.skins[hair.skin].joints.filter((i) =>
-    variant.nodes[i].name.startsWith("Illuga_Hair"),
-  );
-  assert.equal(joints.length, 15);
-  for (const clip of variant.animations) {
-    const animated = new Set(clip.channels.map((channel) => channel.target.node));
-    assert.ok(
-      joints.every((i) => animated.has(i)),
-      clip.name,
-    );
+  assert.ok(base.nodes.some((node) => node.name === "Valeriy_Hair"));
+  assert.ok(!base.nodes.some((node) => node.name === "Illuga_Hair"));
+  assert.ok(!variant.nodes.some((node) => node.name === "Valeriy_Hair"));
+  for (const [doc, name, jointCount] of [
+    [base, "Valeriy_Hair", 14],
+    [variant, "Illuga_Hair", 15],
+  ]) {
+    const hair = doc.nodes.find((node) => node.name === name);
+    assert.ok(!doc.meshes.some((mesh) => mesh.name.startsWith("Aether_Hair")));
+    const [primitive] = doc.meshes[hair.mesh].primitives;
+    const material = doc.materials[primitive.material];
+    assert.ok(material.extensions.KHR_materials_unlit);
+    assert.ok(material.pbrMetallicRoughness.baseColorTexture);
+    const joints = doc.skins[hair.skin].joints.filter((i) => doc.nodes[i].name.startsWith(name));
+    assert.equal(joints.length, jointCount);
+    for (const clip of doc.animations) {
+      const animated = new Set(clip.channels.map((channel) => channel.target.node));
+      assert.ok(
+        joints.every((i) => animated.has(i)),
+        name + " " + clip.name,
+      );
+    }
   }
 });

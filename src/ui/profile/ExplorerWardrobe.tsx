@@ -3,6 +3,7 @@ import { CATALOG_TIERS } from "@/ui/game-ui/catalog-tiers";
 import "@/ui/game-ui/catalog-tiers.css";
 import { AppearanceStudio } from "./AppearanceStudio";
 import { AppearanceSectionIcon } from "./AppearanceSectionIcon";
+import { usesValeriyStarter } from "@/game/avatar/aether-hair";
 import { modelForGender, selectLocalAvatar, useLocalAvatar } from "@/state/local-avatar";
 import { sharedAvatarModel } from "@/net/avatar-model";
 import { ExplorerLookControls, type LookTab } from "./ExplorerLookControls";
@@ -115,6 +116,7 @@ export function ExplorerWardrobe({
   onBack: () => void;
   initialSection?: "look" | "closet" | "shop";
 }) {
+  const selection = useLocalAvatar();
   const profile = useProfile((s) => s.profile),
     draft = useProfile((s) => s.appearanceDraft),
     store = useWardrobe();
@@ -164,6 +166,7 @@ export function ExplorerWardrobe({
   }, []);
   if (!profile || !draft) return null;
   const appearance = normalizeExplorer(draft.explorer ?? DEFAULT_EXPLORER);
+  const fittingModel = modelForGender(selection, appearance.gender);
   const set = (
     a: ExplorerAppearance,
     hair = equippedHair.current,
@@ -345,7 +348,11 @@ export function ExplorerWardrobe({
   const hairCatalog = category === "hair" && (mode === "shop" || section === "closet");
   const hairSelected = selected?.slot === "hair";
   const showHairTool =
-    hairCatalog || hairSelected || (editingHair && draft.hair === "salon-illuga");
+    hairCatalog ||
+    hairSelected ||
+    (editingHair &&
+      (draft.hair === "salon-illuga" ||
+        (lookTab === "hair" && usesValeriyStarter(fittingModel, draft.hair))));
   const ownedHair = catalog.filter((item) => item.slot === "hair" && owned(item));
   const originalHairColor = ownedHair.find((item) => item.id === draft.hair)?.colors?.["hair"];
   const cards = (
@@ -620,6 +627,7 @@ export function ExplorerWardrobe({
                   equipped.current = next;
                   set(next);
                 }}
+                valeriyStarter={fittingModel === "aether"}
                 ownedHair={ownedHair}
                 ownedExpressions={catalog.filter((i) => i.slot === "expression" && owned(i))}
                 tab={lookTab}

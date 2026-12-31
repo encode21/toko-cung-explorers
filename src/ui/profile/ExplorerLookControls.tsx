@@ -21,6 +21,7 @@ export function ExplorerLookControls({
   tab,
   onTabChange,
   onExpression,
+  valeriyStarter,
   ownedHair,
   ownedExpressions,
   children,
@@ -32,6 +33,7 @@ export function ExplorerLookControls({
   onTabChange: (value: LookTab) => void;
   onHair: (id: AvatarConfig["hair"]) => void;
   onExpression: (id: AvatarConfig["expression"]) => void;
+  valeriyStarter: boolean;
   ownedHair: WardrobeItem[];
   ownedExpressions: WardrobeItem[];
   children: ReactNode;
@@ -110,8 +112,10 @@ export function ExplorerLookControls({
               <LookChoice
                 label="Gaya rambut"
                 value={avatar.hair === "cap" ? "short" : avatar.hair}
-                options={HAIR_STYLES.filter((item) => item.id !== "cap")}
-                art={(id) => icon("hair", id)}
+                options={HAIR_STYLES.filter((item) => item.id !== "cap").map((item) =>
+                  item.id === "short" && valeriyStarter ? { ...item, label: "Valeriy" } : item,
+                )}
+                art={(id) => icon("hair", id === "short" && valeriyStarter ? "valeriy" : id)}
                 onChange={onHair}
               />
               <p>Memilih rambut melepas topi. Pakai kembali topimu lewat Lemari.</p>

@@ -67,6 +67,7 @@ const close = (a, b) => assert.ok(a.distanceTo(b) < 1e-5, `${a.toArray()} != ${b
 function testCombat(title, check) {
   for (const [model, age, build, hair] of [
     ["aether", "adult", "regular", "short"],
+    ["aether", "child", "slim", "short"],
     ["aether", "adult", "regular", "salon-illuga"],
     ["aether", "child", "heavy", "salon-illuga"],
     ["oguri", "adult", "muscular", "short"],

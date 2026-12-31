@@ -4,9 +4,9 @@ import type { LocalAvatar } from "../../state/local-avatar.ts";
 
 type Look = Pick<ExplorerAppearance, "age" | "build">;
 
-// Standing idle at 0.20 s, sole to highest point (Aether's tuft and Oguri's
+// Standing idle at 0.20 s, sole to highest point (Valeriy's crown and Oguri's
 // ears). Keep the same skeleton height when the player changes hairstyles.
-const adultScale = { aether: 1, oguri: 1.8471 / 1.7376, valeriy: 0.9 };
+const adultScale = { aether: 1.8471 / 1.80596, oguri: 1.8471 / 1.7376, valeriy: 0.9 };
 
 export function trialScale(id: LocalAvatar, look?: Look) {
   // Match the visual age ratio on the Explorer rig. The physics root stays at 1.
@@ -91,9 +91,9 @@ export function createTrialProportions(scene: Object3D, id: LocalAvatar) {
     base: rig.boneInverses,
     fitted: rig.boneInverses,
   }));
-  // Oguri's ears sit closer to the head pivot than Aether's forelock.
+  // The crown and the ears have different distances to their head pivots.
   // Match the same standing height after enlarging the child's head.
-  const childHead = oguri ? 1.167 : 1.16;
+  const childHead = oguri ? 1.167 : 1.1773;
   let previous = builds.regular;
   let scale = adultScale[id];
   function restore() {

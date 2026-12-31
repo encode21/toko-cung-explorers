@@ -449,6 +449,24 @@ export const ASSET_CREDITS: readonly { group: string; items: readonly Credit[] }
         "https://sketchfab.com/3d-models/aether-genshin-impact-ec9e6296f4e74cac9698d7a201b15314",
       ],
       [
+        "(Genshin Impact) Valeriy Default",
+        "tofubowl aughhhh",
+        "BY",
+        "https://sketchfab.com/3d-models/genshin-impact-valeriy-default-cc54a28cca5e42fbbf57ce11f1b728ca",
+      ],
+      [
+        "(Umamusume) Oguri Cap Anime",
+        "symbol aughhhh",
+        "BY",
+        "https://sketchfab.com/3d-models/umamusume-oguri-cap-anime-9a0be3afd69b40099129093a394a8015",
+      ],
+      [
+        "Illuga (Rigged)",
+        "Aether36",
+        "BY",
+        "https://sketchfab.com/3d-models/illuga-rigged-7ab108c46ce5429a87ca69b45dad559f",
+      ],
+      [
         "Genderuwo",
         "alterego.visual",
         "BY",
