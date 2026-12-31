@@ -8,6 +8,13 @@ test("guidance to a chosen place ends on arrival, tasks end with their own step"
   assert(!hasArrived("venue-fishing", pier, [-560, 1.03, -66]));
   assert(!hasArrived("lrt-blok-m", [0, 0, 0], [0, 9, 0]), "Passing above on the LRT");
   assert(!hasArrived(null, pier, pier));
-  for (const id of ["prolog-koko", "ojek-dropoff", "delivery-target", "warung-debt-3", "convoy-1"])
+  for (const id of [
+    "prolog-koko",
+    "home-rest",
+    "ojek-dropoff",
+    "delivery-target",
+    "warung-debt-3",
+    "convoy-1",
+  ])
     assert(!hasArrived(id, pier, pier), id);
 });

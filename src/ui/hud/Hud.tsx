@@ -46,6 +46,8 @@ import { DailyRecapCard } from "./DailyRecapCard";
 import { PrologRuntime } from "@/game/prolog/PrologRuntime";
 import { JourneyRuntime } from "@/game/journey/JourneyRuntime";
 import { RewardNotice } from "./RewardNotice";
+import { RestInvite, TiredEffect } from "./TiredNotice";
+import { useHudClear } from "./use-hud-clear";
 import { NewcomerReward } from "@/ui/quests/NewcomerReward";
 import { StoryRuntime } from "@/game/story/StoryRuntime";
 import { DailyRuntime } from "@/game/daily/DailyRuntime";
@@ -135,6 +137,7 @@ export function Hud() {
   }, [overlay, talking, setSheet]);
 
   const fishing = useFishing((s) => s.open);
+  const clear = useHudClear();
   const preview = useCinemaIntro((s) => s.active);
   const playing = overlay === "none" && !talking;
 
@@ -164,6 +167,7 @@ export function Hud() {
         data-modern={modern || undefined}
         data-dungeon={dungeon || undefined}
       >
+        <TiredEffect />
         {!visiting && !inWarung && <FishingHud />}
         <AmbientMusic />
         <VenueHud />
@@ -303,6 +307,9 @@ export function Hud() {
             )}
             <Toast />
             <RewardNotice visible={playing && !dungeon && !servicing} />
+            <RestInvite
+              visible={playing && clear && !inWarung && !sheet && !dungeon && !servicing}
+            />
             <GameUpdateNotice visible={playing && !sheet && !servicing} />
           </div>
         )}

@@ -438,13 +438,33 @@
     font-weight: 700;
   }
 }
+@media (max-height: 500px) {
+  .walking-destination > span span {
+    display: none;
+  }
+}
 .walking-stop {
-  display: grid;
-  place-items: center;
-  width: 44px;
-  height: 44px;
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  flex: none;
+  height: 26px;
+  margin: 0 5px 0 8px;
+  padding: 0 9px 0 6px;
+  border-radius: 999px;
+  background: #d9573c;
+  color: #fff;
+  font-size: 0.87em;
+  font-weight: 800;
   pointer-events: auto;
   cursor: pointer;
+}
+/* The pill is slim; the touch area stays 44px. */
+.walking-stop::after {
+  content: "";
+  position: absolute;
+  inset: -9px -4px;
 }
 
 /* The same primary action as F. Keep a second slot clear when another interaction wins. */

@@ -14,6 +14,9 @@ import { FISH_MEDALS, rareOdds } from "@/game/fishing/model";
 import { fightMs, flightMs } from "@/game/fishing/float";
 import { TimingRing } from "./TimingRing";
 import { FishIcon } from "./FishIcon";
+import { EnergyBar } from "./EnergyBar";
+import { RestInvite } from "./TiredNotice";
+import { useEnergy } from "@/game/energy/store";
 import { useFishingPhase } from "@/game/fishing/use-fishing-phase";
 import { useFishingPose } from "@/net/local-pose";
 import { useHud } from "@/state/hud-store";
@@ -35,6 +38,7 @@ export function FishingHud() {
     blocked = useGameUi((s) => s.panels > 0 || s.portrait);
   const carrying = useFishingPose((s) => s.rod?.mode === "carry");
   const holding = useFishingPose((s) => !!s.trophy);
+  const energy = useEnergy((s) => s.enabled);
   const lastBite = useRef("");
   useEffect(() => {
     if (!state.open) return;
@@ -165,6 +169,12 @@ export function FishingHud() {
           action="Tarik"
         />
       )}
+      {energy && (
+        <div className="fish-energy">
+          <EnergyBar />
+        </div>
+      )}
+      <RestInvite />
       <div className="fish-tools">
         <GameIconButton
           label="Pengaturan memancing"

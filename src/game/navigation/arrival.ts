@@ -1,7 +1,7 @@
 /** On foot this is inside the destination ring; on a dock or pavement it cannot be missed. */
 const RADIUS = 3;
-// These end with their own step, not by being near: a handover, a passenger, a debt, a prolog task.
-const OWN_ENDING = /^(prolog|convoy|ojek|delivery|kulakan|festival|warung)-/;
+// These end with their own step, not by being near: a handover, a passenger, a debt, going in to sleep.
+const OWN_ENDING = /^(prolog|convoy|ojek|home|delivery|kulakan|festival|warung)-/;
 
 /** A chosen place needs no arrows once the player stands there. */
 export function hasArrived(

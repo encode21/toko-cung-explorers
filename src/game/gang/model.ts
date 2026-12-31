@@ -196,6 +196,7 @@ export function gangExitGuide(cityWaypoint: boolean, layout: GangData["layout"] 
 export const waypointAfterGang = <T extends string>(waypoint: T | null): T | null =>
   waypoint?.startsWith("warung-debt-") ||
   waypoint === SHOWROOM_WAYPOINT ||
+  waypoint === "home-rest" ||
   waypoint === "delivery-target"
     ? waypoint
     : null;

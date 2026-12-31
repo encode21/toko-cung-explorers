@@ -46,6 +46,7 @@ const mocks = {
   "@/state/mission-focus": { useMissionFocus: store(() => ({ source: null })) },
   "@/game/daily/use-daily-target": { useDailyTarget: () => null },
   "@/game/prolog/guidance": { prologDestination: () => undefined },
+  "@/game/prolog/pulang/steps": { porch: () => null },
   react: {
     useEffect: () => {},
     useCallback: (fn) => fn,

@@ -18,6 +18,7 @@ import { DUNGEON_ENABLED } from "@/game/dungeon/availability";
 import { useOjek } from "@/game/ojek/store";
 import { useGang } from "@/game/gang/store";
 import { useHome } from "@/game/home/store";
+import { porch } from "@/game/prolog/pulang/steps";
 import { useHomeDesign } from "@/game/home/design-store";
 import { useMobility } from "@/game/mobility/store";
 import { deliveryGuide, useDeliveryWaypoint } from "@/game/delivery/guide";
@@ -149,7 +150,8 @@ export function useWorldGuidanceTarget(questOnly = false): GuidanceTarget | null
     (waypoint === "festival-kades" ||
       waypoint === "ojek-pickup" ||
       waypoint === "ojek-dropoff" ||
-      waypoint === "gang-kebun")
+      waypoint === "gang-kebun" ||
+      (waypoint === "home-rest" && porch()))
   )
     return exploreWaypointTarget(waypoint);
   if (inGang) return gangExitGuide(!!exploreWaypointTarget(waypoint), gangLayout) ?? townEvent;

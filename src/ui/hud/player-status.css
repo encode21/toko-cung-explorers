@@ -180,6 +180,7 @@
 
 /* Energy sits in the card, right under the EXP bar. */
 .mmo-energy {
+  position: relative;
   display: flex;
   align-items: center;
   gap: 4px;
@@ -202,6 +203,7 @@
   background: #dfd6c5;
 }
 .mmo-energy-track > span {
+  transition: width 0.6s ease-out;
   display: block;
   height: 100%;
   border-radius: 999px;

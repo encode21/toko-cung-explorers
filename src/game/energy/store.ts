@@ -2,10 +2,10 @@ import { create } from "zustand";
 import { createId } from "@/lib/id";
 import { worldRequest, WorldApiError } from "@/services/world/client";
 import { useGame } from "@/state/game-store";
-import { parseEnergy, type Energy, type Nap } from "./model";
+import { askRest, parseEnergy, type Energy, type Nap } from "./model";
 
 export const useEnergy = create<
-  Energy & { enabled: boolean; sleepChoice: boolean; nap: Nap | null }
+  Energy & { enabled: boolean; sleepChoice: boolean; nap: Nap | null; rest: boolean }
 >(() => ({
   value: 100,
   max: 100,
@@ -13,20 +13,23 @@ export const useEnergy = create<
   enabled: false,
   sleepChoice: false,
   nap: null,
+  rest: false,
 }));
 export function clearEnergy() {
-  useEnergy.setState({ value: 100, max: 100, tired: false, enabled: false, nap: null });
+  useEnergy.setState({
+    value: 100,
+    max: 100,
+    tired: false,
+    enabled: false,
+    nap: null,
+    rest: false,
+  });
 }
-/** Picks `energy` off any response; announces the first time the player turns tired. */
+/** Picks `energy` off any response; asks the player to rest each time they reach a worse stage. */
 export function takeEnergy(response: unknown) {
   const e = parseEnergy(response);
   if (!e) return;
-  const was = useEnergy.getState().tired;
-  useEnergy.setState({ ...e, enabled: true });
-  if (e.tired && !was)
-    useGame
-      .getState()
-      .setToast("Badan mulai capek… jalan jadi pelan. Tidur di rumah biar segar lagi.");
+  useEnergy.setState((before) => ({ ...e, enabled: true, rest: askRest(before, e) }));
 }
 /** Resolves false only when blocked (409, toasted); a missing endpoint or enabled:false hides the bar and allows. */
 export async function energyCommand(
@@ -34,11 +37,14 @@ export async function energyCommand(
   extra: { kind?: "job_kuli" | "job_petik" | "job_jual" } = {},
 ) {
   try {
-    const r = await worldRequest<{ enabled?: boolean; energy?: Energy; nap?: Nap | null }>("energy", {
-      action,
-      requestId: createId(),
-      ...extra,
-    });
+    const r = await worldRequest<{ enabled?: boolean; energy?: Energy; nap?: Nap | null }>(
+      "energy",
+      {
+        action,
+        requestId: createId(),
+        ...extra,
+      },
+    );
     if (r.enabled === false) clearEnergy();
     else {
       takeEnergy(r);

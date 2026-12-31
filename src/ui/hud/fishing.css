@@ -436,3 +436,21 @@
     }
   }
 }
+.fish-energy {
+  position: absolute;
+  top: var(--game-edge-top);
+  left: var(--game-edge-left);
+  width: min(190px, 22%);
+  padding: 10px 14px;
+  border-radius: 22px;
+  background: #113748c9;
+  color: #fff;
+}
+.mmo-hud .fish-energy .mmo-energy {
+  margin: 0;
+  color: inherit;
+  font-size: 13px;
+}
+.fish-energy .mmo-energy-track {
+  height: 8px;
+}

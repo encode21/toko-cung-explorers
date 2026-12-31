@@ -222,8 +222,11 @@ export async function enterGang(
     }
     useHud.getState().setSheet(null);
     useGame.setState({
-      // A parcel waiting at the own warung stays guided after crossing over.
-      waypoint: useGame.getState().waypoint === "delivery-target" ? "delivery-target" : null,
+      // A parcel waiting at the own warung, or the bed at home, stays guided after crossing over.
+      waypoint:
+        (["delivery-target", "home-rest"] as const).find(
+          (id) => id === useGame.getState().waypoint,
+        ) ?? null,
       pendingTeleport: houseFront(data.arrival, data.layout),
     });
     committed = true;

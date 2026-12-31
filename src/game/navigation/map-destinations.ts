@@ -7,6 +7,7 @@ import { SPEEDBOAT_DOCKS } from "@/game/seribu/speedboat-docks";
 import { useCommunity } from "@/game/social/community";
 import { KADES_LOCAL } from "@/game/npc/quest-marker";
 import { prologDestination } from "@/game/prolog/guidance";
+import { porch } from "@/game/prolog/pulang/steps";
 import { useGang, cityShopTarget } from "@/game/gang/store";
 import { gangText, homeAddress } from "@/game/gang/model";
 import { shopPosition } from "@/game/kebun/model";
@@ -117,6 +118,7 @@ export type WaypointId =
   | "usaha-warteg"
   | "usaha-kos"
   | "gang-gate"
+  | "home-rest"
   | "gang-kebun"
   | "gang-city-shop"
   | "delivery-target";
@@ -410,6 +412,20 @@ export function mapDestination(id: string | null | undefined): MapDestination | 
       position: [x, 0, z],
       marker: [x, z],
     };
+  }
+  if (id === "home-rest") {
+    // City: the kampung gate. Inside the own kampung: the front door.
+    const door = useGang.getState().inside ? porch() : null;
+    const gate = mapDestination("gang-gate");
+    return (
+      gate && {
+        ...gate,
+        id,
+        label: "Rumah",
+        detail: "Tidur di kasurmu supaya energi pulih.",
+        ...(door && { position: [door[0], 0, door[2]], marker: [door[0], door[2]] }),
+      }
+    );
   }
   if (gang && id === "gang-gate")
     return {

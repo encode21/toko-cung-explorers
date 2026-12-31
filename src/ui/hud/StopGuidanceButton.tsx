@@ -49,7 +49,11 @@ export function StopGuidanceButton({
       }}
       aria-label="Hentikan petunjuk"
     >
-      {compact || walkingMap ? (
+      {walkingMap ? (
+        <>
+          <X size={16} aria-hidden /> Hentikan
+        </>
+      ) : compact ? (
         <X size={18} />
       ) : (
         <>

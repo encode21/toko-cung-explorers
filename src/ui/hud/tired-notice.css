@@ -1,0 +1,130 @@
+.tired-effect {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: radial-gradient(ellipse 75% 70% at center, transparent 48%, #1a0d2ee0 112%);
+  animation: tired-blink 5s ease-in-out infinite;
+}
+.tired-effect[data-band="critical"] {
+  background: radial-gradient(ellipse 68% 58% at center, transparent 38%, #24081cf2 108%);
+  animation-duration: 3s;
+}
+@keyframes tired-blink {
+  0%,
+  100% {
+    opacity: 0.65;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+.rest-invite.game-light-card {
+  position: relative;
+  z-index: 34;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+  max-width: min(
+    400px,
+    calc(100% - 2 * var(--side-menu-width, 72px) - var(--game-edge-left) - var(--game-edge-right))
+  );
+  padding: 5px 6px 5px 10px;
+  border: 2px solid #fff;
+  border-radius: 18px;
+  box-shadow: 0 3px 0 #79584d38;
+  font-size: 12px;
+  line-height: 1.3;
+  pointer-events: auto;
+}
+.fish-focus .rest-invite.game-light-card {
+  position: absolute;
+  top: calc(var(--game-edge-top) + 52px);
+  left: var(--game-edge-left);
+  max-width: min(400px, 56%);
+}
+.rest-invite > svg {
+  width: 26px;
+  height: 26px;
+  flex: none;
+}
+.rest-invite p {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+}
+.rest-invite p > * {
+  display: block;
+}
+.rest-invite strong {
+  color: #573e34;
+  font-size: 13px;
+}
+.rest-invite .game-button {
+  min-height: 44px;
+  flex: none;
+}
+.rest-invite.game-light-card .game-icon-button {
+  flex: none;
+  margin-left: -4px;
+  border: 0;
+  background: transparent;
+  color: #79584d;
+  box-shadow: none;
+}
+/* Between the side menus of a phone. */
+@media (max-height: 500px) {
+  .hud-notifications .rest-invite.game-light-card {
+    left: -4%;
+    max-width: 34%;
+  }
+  .hud-notifications .rest-invite > svg {
+    display: none;
+  }
+}
+.energy-drop {
+  position: absolute;
+  right: 0;
+  top: 0;
+  color: #ffd23e;
+  font-size: 18px;
+  font-weight: 900;
+  text-shadow: 0 1px 3px #000c;
+  pointer-events: none;
+  animation: energy-drop 1.6s ease-out both;
+}
+@keyframes energy-drop {
+  0% {
+    opacity: 0;
+    transform: translateY(6px) scale(0.6);
+  }
+  20% {
+    opacity: 1;
+    transform: translateY(14px) scale(1.25);
+  }
+  65% {
+    opacity: 1;
+    transform: translateY(20px);
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(34px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tired-effect {
+    animation: none;
+  }
+  .energy-drop {
+    animation-name: energy-drop-fade;
+  }
+}
+@keyframes energy-drop-fade {
+  0%,
+  80% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}

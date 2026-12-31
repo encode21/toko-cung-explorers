@@ -1,5 +1,6 @@
 import { useFishing, type Action, type Pull } from "./state";
-import { takeEnergy } from "@/game/energy/store";
+import { takeEnergy, useEnergy } from "@/game/energy/store";
+import { energyBand } from "@/game/energy/model";
 import { worldRequest } from "@/services/world/client";
 import { useProfile } from "@/identity/profile-store";
 import { useChannels, connectionId } from "@/net/channel-store";
@@ -90,11 +91,14 @@ async function request(action: Action, castId: string, pull?: Pull) {
       pending: null,
     });
   } catch (e) {
-    if (ticket === generation)
-      useFishing.setState({
-        busy: false,
-        error: e instanceof Error ? e.message : "Koneksi terputus. Coba lagi.",
-      });
+    if (ticket !== generation) return;
+    // Too tired to cast: repeat the way home, even if it was dismissed before.
+    if (action === "cast" && energyBand(useEnergy.getState()) === "critical")
+      useEnergy.setState({ rest: true });
+    useFishing.setState({
+      busy: false,
+      error: e instanceof Error ? e.message : "Koneksi terputus. Coba lagi.",
+    });
   }
 }
 export async function openFishing() {
