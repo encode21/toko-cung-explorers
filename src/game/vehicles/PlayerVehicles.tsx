@@ -32,7 +32,14 @@ import {
   type RapierRigidBody,
 } from "@react-three/rapier";
 import { Quaternion, type Group } from "three";
-import { bikeFall, bikeLandings, fallenBikeRoll, THROW_SPEED } from "./bike-fall";
+import {
+  bikeFall,
+  bikeLandings,
+  fallenBikeRoll,
+  LOW_SIDE_SECONDS,
+  lowSide,
+  THROW_SPEED,
+} from "./bike-fall";
 import {
   contactMotion,
   crashExchange,
@@ -73,6 +80,7 @@ import { queueSocialHit, setRemoteSocialAnim } from "@/game/social/social-action
 import {
   advanceRide,
   bikeModel,
+  bikeGrip,
   motorcycleTurn,
   rideCurvature,
   rideSteering,
@@ -83,6 +91,7 @@ import {
   type RidePose,
   type RideVehicle,
 } from "./model";
+import { wetness } from "../time/atmosphere";
 import {
   vehicleEngineOn,
   ownVehicle,
@@ -150,6 +159,13 @@ function roadPitch(p: RidePose, run: number) {
 /** No door or recovery exit over open air beyond the edge of a raised road. */
 function exitFloor(p: RidePose, x: number, z: number) {
   return roadHeight(x, z, p.y) ?? (p.y > 0.3 ? null : p.y);
+}
+
+/** Heights already follow the road, so a sloping shoulder must not count as a wall beside the door. */
+function standsInTheWay(c: { parent(): { userData?: unknown } | null }) {
+  const data = c.parent()?.userData as
+    { playerConnection?: string; rampDeck?: boolean } | undefined;
+  return !data?.rampDeck && data?.playerConnection !== connectionId;
 }
 
 function setRideSolid(rb: RapierRigidBody, solid: boolean) {
@@ -225,6 +241,8 @@ function ParkedVehicle({
   const offStreet = useRef(false);
   const steering = useRef(0);
   const lean = useRef(0);
+  /** Seconds the tyres have been sliding hard. */
+  const slideTime = useRef(0);
   const fallenFrom = useRef<number | undefined>(undefined);
   const remoteBrake = useRef(0);
   const gearbox = useRef<RideGearbox | undefined>(undefined);
@@ -445,7 +463,15 @@ function ParkedVehicle({
       if (nos && throttle >= 0) nitro = Math.min(1, boostLeft / 180);
       const flying = explorer && hops.current.air > 0;
       if (bikeModel(v.model) && !stopping && !flying)
-        corner = motorcycleTurn(v.model, p.speed, steering.current, lean.current, dt);
+        corner = motorcycleTurn(
+          v.model,
+          p.speed,
+          steering.current,
+          lean.current,
+          dt,
+          bikeGrip(wetness.value),
+          braking,
+        );
       const shove = shoves.get(v.id);
       if (shove) {
         shoves.delete(v.id);
@@ -457,6 +483,7 @@ function ParkedVehicle({
           throttle,
           steer: flying ? 0 : steering.current,
           bikeSlip: corner?.slip ?? 0,
+          grip: bikeGrip(wetness.value),
           brake: stopping || braking,
         },
         dt * crashTimeScale(clock.elapsedTime - recoilAt.current),
@@ -564,6 +591,44 @@ function ParkedVehicle({
             );
           },
         );
+      const throwRiders = (speed: number) => {
+        const capsule = new rapier.Capsule(0.42, 0.32);
+        const passenger =
+          v.occupants.some((s) => s.status === "active" && s.seat === 1) ||
+          useOjek.getState().picked !== null;
+        const clearLanding = (x: number, z: number) => {
+          const floor = exitFloor(p, x, z);
+          if (floor === null || Math.abs(floor + 0.83 - p.y) > 2 || tooDeep(x, z)) return null;
+          const d = Math.hypot(x - p.x, z - p.z);
+          const obstacle = world.castShape(
+            { x: p.x, y: p.y + 0.93, z: p.z },
+            rotation,
+            { x: (x - p.x) / d, y: (floor - p.y) / d, z: (z - p.z) / d },
+            capsule,
+            0.03,
+            d,
+            true,
+            rapier.QueryFilterFlags.EXCLUDE_SENSORS,
+            undefined,
+            undefined,
+            rb,
+            (c) => {
+              const data = c.parent()?.userData as
+                { playerConnection?: string; rampDeck?: boolean } | undefined;
+              return (
+                !data?.rampDeck &&
+                !v.occupants.some((s) => s.connectionId === data?.playerConnection)
+              );
+            },
+          );
+          return obstacle ? null : floor + 0.83;
+        };
+        const exits = bikeLandings(p, passenger, clearLanding, speed);
+        if (exits) {
+          startBikeFall(v, p, speed, exits);
+          fall = bikeFall(v, mobilityNow());
+        }
+      };
       const hit = distance > 0.0001 ? sweep(dx, dz, distance) : null;
       const touring = tourRegion(p.x,p.z) || entry(p.x,p.z);
       const allowed = touring
@@ -789,44 +854,7 @@ function ParkedVehicle({
             ...blow.struck,
           });
         if (patrol) publishImpact(v, 0, at, [], undefined, undefined, patrol);
-        if (bike && ejectSpeed >= THROW_SPEED && !transitioning) {
-          const capsule = new rapier.Capsule(0.42, 0.32);
-          const passenger =
-            v.occupants.some((s) => s.status === "active" && s.seat === 1) ||
-            useOjek.getState().picked !== null;
-          const clearLanding = (x: number, z: number) => {
-            const floor = exitFloor(p, x, z);
-            if (floor === null || Math.abs(floor + 0.83 - p.y) > 2 || tooDeep(x, z)) return null;
-            const d = Math.hypot(x - p.x, z - p.z);
-            const obstacle = world.castShape(
-              { x: p.x, y: p.y + 0.93, z: p.z },
-              rotation,
-              { x: (x - p.x) / d, y: (floor - p.y) / d, z: (z - p.z) / d },
-              capsule,
-              0.03,
-              d,
-              true,
-              rapier.QueryFilterFlags.EXCLUDE_SENSORS,
-              undefined,
-              undefined,
-              rb,
-              (c) => {
-                const data = c.parent()?.userData as
-                  { playerConnection?: string; rampDeck?: boolean } | undefined;
-                return (
-                  !data?.rampDeck &&
-                  !v.occupants.some((s) => s.connectionId === data?.playerConnection)
-                );
-              },
-            );
-            return obstacle ? null : floor + 0.83;
-          };
-          const exits = bikeLandings(p, passenger, clearLanding, ejectSpeed);
-          if (exits) {
-            startBikeFall(v, p, ejectSpeed, exits);
-            fall = bikeFall(v, mobilityNow());
-          }
-        }
+        if (bike && ejectSpeed >= THROW_SPEED && !transitioning) throwRiders(ejectSpeed);
         // A real impact may have shortened the step or deflected it sideways.
         if (explorer) {
           rocks = rockContact(explorer, p);
@@ -835,7 +863,16 @@ function ParkedVehicle({
           if (p.y > ground) rocks = null;
           else hops.current = { vy: 0, air: 0 };
         }
-      } else Object.assign(p, next);
+      } else {
+        Object.assign(p, next);
+        slideTime.current = transitioning
+          ? 0
+          : lowSide(slideTime.current, corner?.slip ?? 0, p.speed, dt);
+        if (slideTime.current >= LOW_SIDE_SECONDS) {
+          slideTime.current = 0;
+          throwRiders(p.speed);
+        }
+      }
       if (explorer && !touring && needsRecovery(trail.current, p, hops.current, dt)) {
         const safe = recoverOnRoad(trail.current.road ?? p, v, (candidate) => {
           if (
@@ -1079,7 +1116,15 @@ function ParkedVehicle({
     const reduced = reducedMotion();
     if (!driving || fall || airborne || rocks || p.speed <= 0) corner = undefined;
     else if (!local && bikeModel(v.model))
-      corner = motorcycleTurn(v.model, p.speed, steer, lean.current, dt);
+      corner = motorcycleTurn(
+        v.model,
+        p.speed,
+        steer,
+        lean.current,
+        dt,
+        bikeGrip(wetness.value),
+        braking,
+      );
     lean.current = corner?.lean ?? 0;
     const leaning = bikeModel(v.model)
       ? motorcycleVisual(v.model, reduced ? 0 : lean.current, wheelbase)
@@ -1095,7 +1140,10 @@ function ParkedVehicle({
       ...(rocks ? { lift: 0, roll: rocks.roll, wheelOffsets: rocks.wheelOffsets } : {}),
       pitch,
       steeringInput: steer,
-      steer: Math.atan(steer * maxCurve * wheelbase),
+      // A sliding front tyre goes light: the bars turn into the slide and shake.
+      steer:
+        Math.atan(steer * maxCurve * wheelbase) -
+        (reduced ? 0 : (corner?.slip ?? 0) * (0.16 + 0.05 * Math.sin(clock.elapsedTime * 46))),
       braking,
       nitro: p.speed >= 0 ? nitro : 0,
       slip:
@@ -1119,13 +1167,13 @@ function ParkedVehicle({
       halfLength: bounds.half[2],
       engineOn,
     });
-    vehicleAccess.set(v.id, (seat) => {
+    vehicleAccess.set(v.id, (seat, side = 1) => {
       const door = VEHICLE_DEFINITIONS[v.model].seats[seat]?.door;
       if (!door) return null;
       const point = {
-        x: p.x + door[0] * Math.cos(p.yaw) + door[2] * Math.sin(p.yaw),
+        x: p.x + side * door[0] * Math.cos(p.yaw) + door[2] * Math.sin(p.yaw),
         y: door[1],
-        z: p.z - door[0] * Math.sin(p.yaw) + door[2] * Math.cos(p.yaw),
+        z: p.z - side * door[0] * Math.sin(p.yaw) + door[2] * Math.cos(p.yaw),
       };
       const floor = exitFloor(p, point.x, point.z);
       if (floor === null) return null;
@@ -1138,9 +1186,7 @@ function ParkedVehicle({
         undefined,
         undefined,
         rb,
-        (c) =>
-          (c.parent()?.userData as { playerConnection?: string })?.playerConnection !==
-          connectionId,
+        standsInTheWay,
       );
       if (blocked || tooDeep(point.x, point.z)) return null;
       return [point.x, point.y, point.z];
@@ -1170,9 +1216,7 @@ function ParkedVehicle({
           undefined,
           undefined,
           undefined,
-          (collider) =>
-            (collider.parent()?.userData as { playerConnection?: string })?.playerConnection !==
-            connectionId,
+          standsInTheWay,
         )
       );
     });
@@ -1199,6 +1243,7 @@ function ParkedVehicle({
           undefined,
           undefined,
           rb,
+          standsInTheWay,
         );
         if (!blocked && !tooDeep(x, z)) return [x, candidate.y, z] as [number, number, number];
       }

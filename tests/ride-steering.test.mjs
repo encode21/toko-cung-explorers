@@ -3,6 +3,7 @@ import { rideEngineParams } from "../src/game/audio/ride-engine-params.ts";
 import assert from "node:assert/strict";
 import {
   advanceRide,
+  bikeGrip,
   motorcycleTurn,
   rideCurvature,
   rideSteering,
@@ -38,7 +39,7 @@ test("Trail MX reaches the grip limit in a mountain bend with throttle and steer
     assert.equal(ride(50, 0.5, hz).slip, 0);
     const lock = ride(50, 1, hz);
     const analog = ride(50, 0.9, hz);
-    assert(lock.degrees > 28 && lock.degrees < 38);
+    assert(lock.degrees > 38 && lock.degrees < 50);
     assert(analog.slip > 0 && analog.slip < lock.slip && lock.slip < 1);
     assert(analog.yaw < -0.48);
     assert.equal(ride(50, -1, hz).degrees, -lock.degrees);
@@ -49,7 +50,7 @@ test("deep lean progressively widens a motorcycle turn without adding speed", ()
   for (const model of Object.keys(MOTORCYCLES)) {
     const turn = (speed, steer) => motorcycleTurn(model, speed, steer, 0, 1);
     assert.equal(turn(5, 1).slip, 0);
-    assert.equal(turn(25, 0.5).slip, 0);
+    assert.equal(turn(25, 0.35).slip, 0);
     const { lean, slip } = turn(25, 1);
     assert(slip > turn(18, 1).slip && slip <= 1);
     assert.equal(turn(25, -1).slip, -slip);
@@ -64,6 +65,28 @@ test("deep lean progressively widens a motorcycle turn without adding speed", ()
     assert(sliding.x > planted.x);
     assert(Math.abs(Math.hypot(sliding.x, sliding.z) - planted.speed / 30) < 1e-9);
   }
+});
+
+test("a wet road costs motorcycles grip in corners and under braking, but never a car", () => {
+  assert.equal(bikeGrip(0), 1);
+  const wet = bikeGrip(1);
+  assert(wet < bikeGrip(0.4) && wet > 0.5);
+  for (const model of Object.keys(MOTORCYCLES)) {
+    const turn = (speed, steer, grip, braking) =>
+      motorcycleTurn(model, speed, steer, 0, 1, grip, braking);
+    const dry = turn(14, 0.6, 1),
+      soaked = turn(14, 0.6, wet);
+    assert.equal(soaked.lean, dry.lean);
+    assert(soaked.slip > dry.slip + 0.2, model);
+    assert(turn(14, 0.4, wet, true).slip > turn(14, 0.4, wet).slip, model);
+    assert.equal(turn(14, 0.1, wet).slip, 0, "gentle riding stays planted");
+    assert.equal(turn(20, 0, wet, true).slip, 0, "upright braking stays straight");
+  }
+  const start = { x: 0, y: 0, z: 0, yaw: 0, speed: 20 };
+  const stop = (grip, bike) =>
+    advanceRide(start, { throttle: 0, steer: 0, brake: true, grip }, 1 / 30, false, bike).speed;
+  assert(stop(wet, true) > stop(1, true));
+  assert.equal(stop(wet, false), stop(1, false));
 });
 
 test("bike steering keeps parking lock but cushions corrections and short taps at speed", () => {

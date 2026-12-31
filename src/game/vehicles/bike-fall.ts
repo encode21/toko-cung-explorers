@@ -2,6 +2,11 @@ import type { RidePose, RideVehicle } from "./model";
 import { isMotorcycle } from "./motorcycles.ts";
 
 export const THROW_SPEED = 7;
+/** Holding a hard slide this long puts the bike on its side. */
+export const LOW_SIDE_SECONDS = 1;
+/** Time spent in a hard slide. Easing off wins it back twice as fast. */
+export const lowSide = (held: number, slip: number, speed: number, dt: number) =>
+  speed >= THROW_SPEED && Math.abs(slip) > 0.8 ? held + dt : Math.max(0, held - 2 * dt);
 type Point = [number, number, number];
 export type BikeFall = {
   id: string;

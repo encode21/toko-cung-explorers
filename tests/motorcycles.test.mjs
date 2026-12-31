@@ -28,10 +28,10 @@ test("the Panigale banks progressively, unwinds through centre and stays upright
     return roll;
   };
   const fast = hold(55, 1);
-  assert(fast > Math.PI / 4 && fast < (50 * Math.PI) / 180);
+  assert(fast > Math.PI / 4 && fast < (56 * Math.PI) / 180);
   assert.equal(hold(55, -1), -fast);
-  assert(hold(4, 1) < 0.1 && hold(15, 1) < fast);
-  assert(hold(55, 0.25) < fast / 2);
+  assert(hold(4, 1) < 0.5 && hold(15, 1) < fast);
+  assert(hold(55, 0.05) < fast / 2 && hold(55, 0.25) < fast);
   assert(Math.abs(hold(55, 1, 30) - fast) < 1e-6);
   assert(step(55, -1, fast) > 0);
   let roll = fast;

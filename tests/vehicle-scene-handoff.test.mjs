@@ -9,6 +9,7 @@ import * as toll from "../src/game/bromo/toll.ts";
 import * as track from "../src/game/bromo/track.ts";
 import { rideSpeedLimit, vehiclePerformance } from "../src/game/vehicles/performance.ts";
 import { motorcycleVisual } from "../src/game/vehicles/visual.ts";
+import { wetness } from "../src/game/time/atmosphere.ts";
 import {
   createGearbox,
   rideEngineKind,
@@ -136,6 +137,7 @@ function setup(inside, world = { castShape: () => null, intersectionWithShape: (
     emitSurfaceSplash: () => effects.push("splash"),
     rockContact,
     bromoWarning,
+    wetness,
     inMandalika,
     onCircuitLand,
     ...toll,
@@ -1647,4 +1649,52 @@ test("only the filming driver gets assisted input and brake or steer restores co
     assert.equal(panorama.usePanorama.getState().shot, null);
     scene.unmount();
   }
+});
+
+test("a bike against a guardrail on sloping ground can be boarded from its free side", async (t) => {
+  await rapier.init();
+  const world = new rapier.World({ x: 0, y: -9.81, z: 0 });
+  t.after(() => world.free());
+  const add = (desc, userData) =>
+    world.createCollider(
+      desc,
+      world.createRigidBody(rapier.RigidBodyDesc.fixed().setUserData(userData)),
+    );
+  // The shoulder rises above the road height used for the boarding point.
+  add(rapier.ColliderDesc.cuboid(6, 0.3, 6).setTranslation(0, 0.1, 0), { rampDeck: true });
+  add(rapier.ColliderDesc.cuboid(0.1, 0.6, 6).setTranslation(0.85, 0.6, 0));
+  world.step();
+  const s = setup(null, world);
+  const pose = { x: 0, y: 0, z: 0, yaw: 0, speed: 0 };
+  const v = { ...driver(pose, "cung-eclipse"), occupants: [] };
+  const scene = s.mount(v);
+  scene.frame(0.05);
+  const access = s.vehicleAccess.get(v.id);
+  assert.equal(access(0), null, "the rail covers the usual side");
+  const free = access(0, -1);
+  assert(free[0] < -0.5);
+  assert.equal(s.vehicleWalkClear.get(v.id)([-1.6, 0.93, free[2]], free), true);
+  scene.unmount();
+});
+
+test("a motorcycle falls only after a hard slide is held on a wet road", (t) => {
+  t.after(() => (wetness.value = 0));
+  const ride = (wet, steer, seconds) => {
+    wetness.value = wet;
+    const s = setup(null);
+    const v = driver({ ...city, speed: 14 }, "motorcycle");
+    const scene = s.mount(v);
+    s.useVehicleInput.setState({ throttle: 0.5, steer });
+    let fell = false;
+    for (let i = 0; i < seconds * 30 && !fell; i++) {
+      scene.frame(1 / 30);
+      fell = s.effects.some((e) => e.ejected && e.exits[0]);
+    }
+    scene.unmount();
+    return fell;
+  };
+  assert.equal(ride(1, 1, 0.7), false, "a short slide can be saved");
+  assert.equal(ride(1, 1, 2), true);
+  assert.equal(ride(0, 1, 2), false, "the same corner holds on a dry road");
+  assert.equal(ride(1, 0.3, 2), false, "gentle riding stays up in the rain");
 });

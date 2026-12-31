@@ -2,6 +2,22 @@
 
 ## 31 Desember 2026
 
+### Berkendara motor
+
+- Game-New: Jalan basah kini licin untuk semua motor, di jalur touring maupun area lain.
+- Game-Fix: Motor lebih rebah saat menikung, dan setang bergetar saat ban kehilangan cengkeraman.
+- Game-New: Motor bisa jatuh kalau ban terus selip berat selama sekitar satu detik.
+- Game-Fix: Motor yang rebah di dekat pagar atau tanah miring kini bisa dinaiki dari sisi yang lapang.
+
+Saat hujan, kurangi kecepatan sebelum tikungan dan hindari mengerem sambil rebah. Motor melebar ke luar tikungan saat ban selip. Luruskan setang untuk mendapatkan cengkeraman lagi. Jalan tetap licin sampai mengering setelah hujan.
+
+### Pemandangan touring
+
+- Game-Fix: Jalur touring kini punya aspal dan tanah bertekstur, pijar lampu malam, serta warna yang lebih hidup.
+- Game-New: Situ Patenggang memantulkan perahu, pohon, dan langit.
+
+Pijar lampu dan warna baru tampil pada kualitas grafis Sedang dan Tinggi. Pantulan danau hanya tampil pada kualitas Tinggi.
+
 ### Gerakan karakter
 
 - Game-Fix: Langkah karakter kini lebih halus saat berhenti sebentar, jalan lagi, atau berganti dari jalan ke lari.

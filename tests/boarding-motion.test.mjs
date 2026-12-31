@@ -144,6 +144,19 @@ test("riders step up from either side without a door and return along the same a
   }
 });
 
+test("a rider mounting from the far side mirrors the usual approach", () => {
+  const usual = ride("cung-eclipse", 0, "entering");
+  const far = structuredClone(usual);
+  const t = far.occupants[0].transition;
+  t.from = t.to = [2 * pose.x - t.to[0], t.to[1], t.to[2]];
+  for (let ms = 0; ms <= 2000; ms += 100) {
+    const a = rideSeatPose(usual, pose, "me", ms);
+    const b = rideSeatPose(far, pose, "me", ms);
+    assert(Math.abs(a.x - pose.x + (b.x - pose.x)) < 1e-8);
+    assert(Math.abs(a.ry - pose.yaw + (b.ry - pose.yaw)) < 1e-8);
+  }
+});
+
 test("seated riders leave the current camera untouched", () => {
   for (const car of [ride("motorcycle", 0, "seated"), ride("sedan", 0, "seated")]) {
     const view = shot(car);

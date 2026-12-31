@@ -13,7 +13,7 @@ for (let i = 0; i < pixels.length; i++) {
   seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
   pixels[i] = seed >>> 24;
 }
-const hollows = new T.DataTexture(pixels, size, size, T.RedFormat);
+export const hollows = new T.DataTexture(pixels, size, size, T.RedFormat);
 hollows.wrapS = hollows.wrapT = T.RepeatWrapping;
 hollows.minFilter = hollows.magFilter = T.LinearFilter;
 hollows.needsUpdate = true;
