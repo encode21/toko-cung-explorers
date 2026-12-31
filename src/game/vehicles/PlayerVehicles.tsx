@@ -36,7 +36,6 @@ import {
   bikeFall,
   bikeLandings,
   fallenBikeRoll,
-  LOW_SIDE_SECONDS,
   lowSide,
   THROW_SPEED,
 } from "./bike-fall";
@@ -241,8 +240,8 @@ function ParkedVehicle({
   const offStreet = useRef(false);
   const steering = useRef(0);
   const lean = useRef(0);
-  /** Seconds the tyres have been sliding hard. */
-  const slideTime = useRef(0);
+  /** 0..1 progress of an overloaded tyre towards a fall. */
+  const letGo = useRef(0);
   const fallenFrom = useRef<number | undefined>(undefined);
   const remoteBrake = useRef(0);
   const gearbox = useRef<RideGearbox | undefined>(undefined);
@@ -471,6 +470,7 @@ function ParkedVehicle({
           dt,
           bikeGrip(wetness.value),
           braking,
+          throttle,
         );
       const shove = shoves.get(v.id);
       if (shove) {
@@ -865,11 +865,11 @@ function ParkedVehicle({
         }
       } else {
         Object.assign(p, next);
-        slideTime.current = transitioning
+        letGo.current = transitioning
           ? 0
-          : lowSide(slideTime.current, corner?.slip ?? 0, p.speed, dt);
-        if (slideTime.current >= LOW_SIDE_SECONDS) {
-          slideTime.current = 0;
+          : lowSide(letGo.current, corner?.load ?? 0, p.speed, dt);
+        if (letGo.current >= 1) {
+          letGo.current = 0;
           throwRiders(p.speed);
         }
       }

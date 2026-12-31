@@ -288,21 +288,25 @@ export function motorcycleTurn(
   dt: number,
   grip = 1,
   braking = false,
+  throttle = 0,
 ) {
-  if (speed <= 0) return { lean: 0, slip: 0 };
+  if (speed <= 0) return { lean: 0, slip: 0, load: 0 };
   const racing = model === "cung-eclipse";
   const limit = ((racing ? 56 : model === "sport-bike" ? 48 : 44) * Math.PI) / 180;
   // The angle that balances cornering force against gravity, easing into the limit of the bike.
-  const balance = Math.atan((speed * speed * rideCurvature(steer, speed, true, racing)) / 9.81);
+  const cornering = (speed * speed * rideCurvature(steer, speed, true, racing)) / 9.81;
+  const balance = Math.atan(cornering);
   const target = limit * Math.tanh(balance / limit);
   const lean = previous + (target - previous) * (1 - Math.exp(-13 * dt));
-  // On a dry road only the last part of the lean range breaks traction. Unwinding restores it smoothly.
-  // Braking shares the same tyre contact, so a braked bike lets go at a shallower angle.
-  const load = Math.abs(lean) / (limit * grip) + (braking ? ease(4, 16, speed) * 0.16 : 0);
+  // One tyre contact carries cornering plus braking or drive: the traction circle, in g. Bikes here
+  // corner about twice as hard as real ones, so grip, braking and drive share that scale.
+  // Above 1 the tyres are asked for more than they hold. Upright braking and drive never reach it.
+  const hold = racing ? 3.1 : model === "sport-bike" ? 2.3 : 2.25;
+  const load = Math.hypot(cornering / grip, braking ? 2 : Math.max(0, throttle)) / hold;
   const slip = lean
-    ? Math.sign(lean) * ease(0.84, 0.97 + 0.9 * (1 - grip), load) * ease(0.1, 0.25, Math.abs(lean))
+    ? Math.sign(lean) * ease(0.75, 1.35, load) * ease(0.1, 0.25, Math.abs(lean))
     : 0;
-  return { lean, slip };
+  return { lean, slip, load };
 }
 
 /** A shared 0..1 tire load for sound, rubber marks and smoke. */

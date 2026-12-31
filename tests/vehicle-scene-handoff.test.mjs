@@ -834,7 +834,11 @@ test("Semanggi: ride through all ramps and both roads with real Rapier railings 
           const [tx, tz] = points[Math.min(index + lookAhead, points.length - 1)];
           const turn = Math.atan2(tx - p.x, tz - p.z) - p.yaw;
           s.useVehicleInput.setState({
-            throttle: Math.min(1, speed / top),
+            // Full gas at full lock throws a motorcycle, so its rider rolls off in the bends.
+            throttle:
+              kind === "motorcycle" && Math.abs(Math.sin(turn)) > 0.06
+                ? 0.3
+                : Math.min(1, speed / top),
             steer: -Math.atan2(Math.sin(turn), Math.cos(turn)) / 0.12,
           });
           scene.frame(0.05);
@@ -1677,14 +1681,14 @@ test("a bike against a guardrail on sloping ground can be boarded from its free 
   scene.unmount();
 });
 
-test("a motorcycle falls only after a hard slide is held on a wet road", (t) => {
+test("a motorcycle falls when its tyres stay overloaded, sooner in the rain", (t) => {
   t.after(() => (wetness.value = 0));
-  const ride = (wet, steer, seconds) => {
+  const ride = (wet, steer, seconds, speed = 14, input = { throttle: 0.5 }) => {
     wetness.value = wet;
     const s = setup(null);
-    const v = driver({ ...city, speed: 14 }, "motorcycle");
+    const v = driver({ ...city, speed }, "motorcycle");
     const scene = s.mount(v);
-    s.useVehicleInput.setState({ throttle: 0.5, steer });
+    s.useVehicleInput.setState({ ...input, steer });
     let fell = false;
     for (let i = 0; i < seconds * 30 && !fell; i++) {
       scene.frame(1 / 30);
@@ -1693,8 +1697,12 @@ test("a motorcycle falls only after a hard slide is held on a wet road", (t) => 
     scene.unmount();
     return fell;
   };
-  assert.equal(ride(1, 1, 0.7), false, "a short slide can be saved");
+  assert.equal(ride(1, 1, 0.4), false, "a short slide can be saved");
   assert.equal(ride(1, 1, 2), true);
   assert.equal(ride(0, 1, 2), false, "the same corner holds on a dry road");
+  assert.equal(ride(0, 1, 2, 24, { throttle: 1 }), true, "too fast on full gas, dry");
+  assert.equal(ride(0, 1, 2, 24, { throttle: 0, brake: true }), true, "hard braking at full lean");
+  assert.equal(ride(0, 0, 2, 24, { throttle: 0, brake: true }), false, "upright braking");
+  assert.equal(ride(0, 0.5, 2, 24, { throttle: 1 }), false, "a normal bend at speed");
   assert.equal(ride(1, 0.3, 2), false, "gentle riding stays up in the rain");
 });

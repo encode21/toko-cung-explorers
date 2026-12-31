@@ -1,4 +1,5 @@
 import { test } from "node:test";
+import { lowSide } from "../src/game/vehicles/bike-fall.ts";
 import { rideEngineParams } from "../src/game/audio/ride-engine-params.ts";
 import assert from "node:assert/strict";
 import {
@@ -74,8 +75,8 @@ test("a wet road costs motorcycles grip in corners and under braking, but never 
   for (const model of Object.keys(MOTORCYCLES)) {
     const turn = (speed, steer, grip, braking) =>
       motorcycleTurn(model, speed, steer, 0, 1, grip, braking);
-    const dry = turn(14, 0.6, 1),
-      soaked = turn(14, 0.6, wet);
+    const dry = turn(14, 0.9, 1),
+      soaked = turn(14, 0.9, wet);
     assert.equal(soaked.lean, dry.lean);
     assert(soaked.slip > dry.slip + 0.2, model);
     assert(turn(14, 0.4, wet, true).slip > turn(14, 0.4, wet).slip, model);
@@ -87,6 +88,27 @@ test("a wet road costs motorcycles grip in corners and under braking, but never 
     advanceRide(start, { throttle: 0, steer: 0, brake: true, grip }, 1 / 30, false, bike).speed;
   assert(stop(wet, true) > stop(1, true));
   assert.equal(stop(wet, false), stop(1, false));
+});
+
+test("tyres let go from cornering plus gas or brake, never upright or in gentle bends", () => {
+  for (const model of Object.keys(MOTORCYCLES)) {
+    const load = (speed, steer, braking, throttle, grip = 1) =>
+      motorcycleTurn(model, speed, steer, 0, 1, grip, braking, throttle).load;
+    const coasting = load(24, 1, false, 0);
+    assert(load(24, 1, false, 1) > coasting && load(24, 1, true, 0) > load(24, 1, false, 1));
+    for (const grip of [1, bikeGrip(1)]) {
+      assert(load(28, 0, true, 0, grip) < 1, "upright braking");
+      assert(load(28, 0, false, 1, grip) < 1, "upright gas");
+      assert(load(22, 0.3, false, 1, grip) < 1, "gentle bend");
+    }
+    assert(load(24, 1, false, 1) > 1 && load(24, 1, true, 0) > 1, model);
+  }
+  // A larger overload falls sooner, every fall leaves time to react, and easing off recovers.
+  assert.equal(lowSide(0, 0.99, 20, 0.1), 0);
+  assert(lowSide(0, 1.3, 20, 0.1) > lowSide(0, 1.1, 20, 0.1));
+  assert(lowSide(0, 9, 20, 0.39) < 1);
+  assert.equal(lowSide(0.9, 0.5, 20, 0.5), 0);
+  assert.equal(lowSide(0, 9, 3, 1), 0, "walking pace");
 });
 
 test("bike steering keeps parking lock but cushions corrections and short taps at speed", () => {

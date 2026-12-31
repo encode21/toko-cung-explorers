@@ -2,11 +2,12 @@ import type { RidePose, RideVehicle } from "./model";
 import { isMotorcycle } from "./motorcycles.ts";
 
 export const THROW_SPEED = 7;
-/** Holding a hard slide this long puts the bike on its side. */
-export const LOW_SIDE_SECONDS = 1;
-/** Time spent in a hard slide. Easing off wins it back twice as fast. */
-export const lowSide = (held: number, slip: number, speed: number, dt: number) =>
-  speed >= THROW_SPEED && Math.abs(slip) > 0.8 ? held + dt : Math.max(0, held - 2 * dt);
+/** How close an overloaded tyre is to letting go: the bike falls at 1. A larger overload gets there
+ *  sooner, but never within 0.4 s, and easing off wins the grip back in at most half a second. */
+export const lowSide = (held: number, load: number, speed: number, dt: number) =>
+  speed >= THROW_SPEED && load > 1
+    ? held + Math.min(2.5, (load - 1) * 7) * dt
+    : Math.max(0, held - 2 * dt);
 type Point = [number, number, number];
 export type BikeFall = {
   id: string;

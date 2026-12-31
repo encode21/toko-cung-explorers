@@ -2,12 +2,6 @@
 
 ## 31 Desember 2026
 
-### Kamera foto
-
-- Game-New: Foto dan video selfie kini punya latar blur seperti mode potret.
-
-Buka **Handphone → Kamera**. Pada **Selfie**, karaktermu tetap tajam dan latar di belakangnya melembut. Pada **Kamera Belakang**, arahkan objek yang dekat ke tengah bingkai untuk melembutkan latarnya. Pemandangan jauh tetap tajam.
-
 ### Alun-Alun Malang
 
 - Game-New: Air mancur bertingkat kini menghiasi tengah taman, dengan pancuran air dan lampu yang menyala saat senja.
@@ -19,10 +13,10 @@ Masuk lewat tulisan **Alun-Alun Malang** dan ikuti jalur batu menuju kolam. Pada
 
 - Game-New: Jalan basah kini licin untuk semua motor, di jalur touring maupun area lain.
 - Game-Fix: Motor lebih rebah saat menikung, dan setang bergetar saat ban kehilangan cengkeraman.
-- Game-New: Motor bisa jatuh kalau ban terus selip berat selama sekitar satu detik.
+- Game-New: Motor bisa jatuh di jalan kering maupun basah kalau menikung terlalu kencang, atau mengerem dan menarik gas penuh saat rebah.
 - Game-Fix: Motor yang rebah di dekat pagar atau tanah miring kini bisa dinaiki dari sisi yang lapang.
 
-Saat hujan, kurangi kecepatan sebelum tikungan dan hindari mengerem sambil rebah. Motor melebar ke luar tikungan saat ban selip. Luruskan setang untuk mendapatkan cengkeraman lagi. Jalan tetap licin sampai mengering setelah hujan.
+Kurangi kecepatan sebelum tikungan, terutama saat hujan. Hindari mengerem kuat atau menarik gas penuh sambil rebah. Setang yang bergetar adalah tanda ban hampir lepas. Motor melebar ke luar tikungan saat ban selip. Luruskan setang untuk mendapatkan cengkeraman lagi. Jalan tetap licin sampai mengering setelah hujan.
 
 ### Pemandangan touring
 
