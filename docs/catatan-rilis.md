@@ -61,6 +61,7 @@ Masuk lewat tulisan **Alun-Alun Malang** dan ikuti jalur batu menuju kolam. Pada
 - Game-New: Motor bisa jatuh di jalan kering maupun basah kalau menikung terlalu kencang, atau mengerem dan menarik gas penuh saat rebah.
 - Game-Fix: Motor yang rebah di dekat pagar atau tanah miring kini bisa dinaiki dari sisi yang lapang.
 - Game-Fix: Tangan pengendara kini menggenggam setang, dan penumpang Ducati serta Trail MX ikut bergerak saat motor rebah.
+- Game-Fix: Penumpang motor kini memegang badan pengendara.
 
 Ducati rebah paling dalam dengan badan pengendara turun ke sisi dalam. Trail MX lincah dengan pengendara tetap tegak, sedangkan Vespa dan PCX lebih santai. Saat pelan, motor berbelok dengan setang dan hampir tidak miring.
 

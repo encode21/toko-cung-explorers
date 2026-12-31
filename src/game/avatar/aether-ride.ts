@@ -178,6 +178,8 @@ export function createAetherRide(scene: Object3D) {
         0.02 * smoothstep(clearance, 0.35, 0.47);
     hp.y = lerp(hp.y, contact, seated);
     hp.z = lerp(hp.z, bike && driver && !seat.lean ? -0.112 : -0.027, seated);
+    // Slide up the saddle to put both arms around the rider's waist.
+    if (bike && !driver) hp.z += 0.1 * (seat.hold ?? 0) * seated;
     if (pose && bike) {
       // Reduce the arc for Aether's longer legs. The near boot stays below
       // the hips as the other clears the saddle. Dismount uses the same path.
@@ -209,7 +211,7 @@ export function createAetherRide(scene: Object3D) {
       roll(neck, -sway * 0.4 - seat.bank * 0.15);
       roll(head, -sway * 0.6 - seat.bank * 0.3);
     }
-    if (seat.lean) {
+    if (seat.lean && driver) {
       // Let the cape hang from the shoulders despite the forward lean.
       cloth.q.premultiply(rotation.setFromEuler(euler.set(-0.55 * lean * seated, 0, 0)));
       braid.q.premultiply(rotation.setFromEuler(euler.set(0.32 * lean * seated, 0, 0)));
@@ -226,7 +228,7 @@ export function createAetherRide(scene: Object3D) {
           : smoothstep(progress, outer ? 0.52 : 0.38, outer ? 0.78 : 0.68)
         : 1;
       if (tuck > 0) {
-        const peg = bike && !!seat.lean;
+        const peg = bike && driver && !!seat.lean;
         // The foot coordinate is a floor/peg target. Offset to the ankles,
         // spreading each boot to its own side of the tank.
         const low = clamp((0.44 - drop) / 0.32, 0, 1);
@@ -262,6 +264,13 @@ export function createAetherRide(scene: Object3D) {
         reach(arm.o, elbow.o, grip, weight);
       } else if (!driver && sit > 0) {
         target.set(sign * (bike ? 0.215 : 0.117), bike ? 0.57 : 0.59, bike ? 0.235 : 0.224);
+        if (bike && seat.hold) {
+          const side = seat.grips[slot];
+          if (pose?.bikeGrips) aux.fromArray(pose.bikeGrips[slot]);
+          else aux.set(side[0] - x, side[1] - y + 0.36, side[2] - z);
+          aux.x -= sign * 0.03;
+          target.lerp(aux, seat.hold);
+        }
         pole.set(sign * 0.51, -0.96, -0.88);
         reach(arm.o, elbow.o, grip, seated);
       }

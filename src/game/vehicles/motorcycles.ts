@@ -63,14 +63,15 @@ export function motorcycleDefinition(model: MotorcycleModel): VehicleDefinition 
           ],
         },
         {
+          lean: 0.55,
           sway: 0.1,
           cushion: [0, 1.14, -0.77],
           door: [-1.03, 0.93, -0.77],
           doorWidth: 0.7,
           foot: [0, 0.65, -0.4],
           grips: [
-            [-0.23, 1.26, -0.38],
-            [0.23, 1.26, -0.38],
+            [-0.19, 1.06, -0.1],
+            [0.19, 1.06, -0.1],
           ],
         },
       ],
@@ -103,14 +104,15 @@ export function motorcycleDefinition(model: MotorcycleModel): VehicleDefinition 
           ],
         },
         {
+          lean: 0.1,
           sway: -0.15,
           cushion: [0, 1.067, -0.637],
           door: [-1.03, 0.93, -0.637],
           doorWidth: 0.7,
           foot: [0, 0.56, -0.44],
           grips: [
-            [-0.23, 1.29, -0.32],
-            [0.23, 1.29, -0.32],
+            [-0.19, 1.17, -0.14],
+            [0.19, 1.17, -0.14],
           ],
         },
       ],
@@ -143,15 +145,20 @@ export function motorcycleDefinition(model: MotorcycleModel): VehicleDefinition 
       doorWidth: 0.7,
       foot: [0, model === "motorcycle" ? 0.45 : seatY - 0.45, z + 0.47],
       grips:
-        model === "motorcycle" && i === 0
+        i === 1
           ? [
-              [-0.3, 1.19, 0.25],
-              [0.3, 1.19, 0.25],
+              [-0.19, seatY + 0.12, -0.16],
+              [0.19, seatY + 0.12, -0.16],
             ]
-          : [
-              [-0.22, seatY + 0.37, z + 0.22],
-              [0.22, seatY + 0.37, z + 0.22],
-            ],
+          : model === "motorcycle"
+            ? [
+                [-0.3, 1.19, 0.25],
+                [0.3, 1.19, 0.25],
+              ]
+            : [
+                [-0.22, seatY + 0.37, z + 0.22],
+                [0.22, seatY + 0.37, z + 0.22],
+              ],
     })),
   };
 }

@@ -10,6 +10,7 @@ import {
   transitionProgress,
   ease,
   doorOpening,
+  pillionHold,
   type ApproachOrigin,
   type CarBoardingPose,
 } from "./boarding.ts";
@@ -184,6 +185,7 @@ export function boardingPose(
   if (bikeModel(v.model)) {
     return {
       ...common,
+      seat: { ...common.seat, hold: pillionHold(v, s, now) },
       open: 0,
       handle: [0, 0, 0],
       bikeGrips: motorcycleGrips(door, pose, anchor, lift),

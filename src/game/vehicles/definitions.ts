@@ -46,6 +46,9 @@ export interface VehicleSeatDefinition {
   sway?: number;
   /** Live bank of the motorcycle in radians, filled in while riding. */
   bank?: number;
+  /** Bike passengers only, filled in while riding: how firmly they hold on to the rider (0-1).
+   *  Their `grips` are the rider's sides. */
+  hold?: number | undefined;
   door: Vec3;
   hinge?: Vec3;
   /** Override the vertical axis for dihedral or rear-hinged doors. */

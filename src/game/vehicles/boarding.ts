@@ -48,6 +48,13 @@ export function boardingProgress(s: RideSeat, now: number) {
   return s.transition?.phase === "exiting" ? 1 - u : u;
 }
 
+/** A bike passenger takes hold once the rider in front has sat down. Undefined for the rider. */
+export function pillionHold(v: RideVehicle, s: RideSeat, now: number) {
+  if (s.seat === 0) return;
+  const rider = v.occupants.find((o) => o.seat === 0 && o.status === "active");
+  return rider ? ease(0.6, 1, boardingProgress(rider, now)) : 0;
+}
+
 export function boardingDoor(v: RideVehicle, s: RideSeat | undefined) {
   if (!s?.transition || s.transition.phase === "seated") return;
   const seats = VEHICLE_DEFINITIONS[v.model].seats;

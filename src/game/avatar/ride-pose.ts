@@ -53,6 +53,20 @@ export function createRidePose(scene: Object3D, scale = 1) {
   /** The point of the hand that takes the grip. */
   const palm = (hand: Object3D, out: Vector3) =>
     hand.localToWorld(out.set(0, reaching ? -0.075 : 0, 0));
+  /** Where the hand goes, in avatar metres. A pillion holds the rider's sides: Explorer's short
+   *  arms take the back of them, V2's straight ones reach a little higher.
+   *  shortcut: assumes the rider wears the same rig, read the rider's own body if mixed pairs look off. */
+  const gripPoint = (seat: VehicleSeatDefinition, i: 0 | 1, pose?: CarBoardingPose) => {
+    const [x, y, z] = seat.grips[i],
+      [cx, cy, cz] = seat.cushion;
+    if (pose?.bikeGrips) target.fromArray(pose.bikeGrips[i]);
+    else target.set(x - cx, y - cy + 0.36, z - cz);
+    if (seat.hold !== undefined) {
+      if (explorer) target.z -= 0.18;
+      else target.y += 0.1;
+    }
+    return target;
+  };
   let leaning = false;
   let seatedY: number | undefined;
   let applied = false;
@@ -105,16 +119,18 @@ export function createRidePose(scene: Object3D, scale = 1) {
             .add(end.copy(origin).applyQuaternion(backRest))
             .sub(origin.applyQuaternion(back.quaternion));
         }
-        // Grip the tank with knees apart and tuck the boots back over the pegs.
+        // The rider grips the tank with knees apart and tucks the boots back over the pegs.
         for (const { bone, rest, knee, kneeRest, foot, footRest } of legs) {
           rest.copy(bone.quaternion);
           kneeRest.copy(knee.quaternion);
           footRest.copy(foot.quaternion);
-          const side = Math.sign(bone.position.x);
-          bone.rotation.set(-1.1, 0, side * (explorer ? 0.84 : 0.64));
-          knee.rotation.set(0.78, 0, side * 0.025);
-          foot.rotateX(-0.58);
-          knee.quaternion.premultiply(parent.copy(bone.quaternion).invert());
+          if (seat.hold === undefined) {
+            const side = Math.sign(bone.position.x);
+            bone.rotation.set(-1.1, 0, side * (explorer ? 0.84 : 0.64));
+            knee.rotation.set(0.78, 0, side * 0.025);
+            foot.rotateX(-0.58);
+            knee.quaternion.premultiply(parent.copy(bone.quaternion).invert());
+          }
           if (explorer) bone.quaternion.premultiply(q);
         }
         if (head) {
@@ -167,31 +183,26 @@ export function createRidePose(scene: Object3D, scale = 1) {
         head?.quaternion.premultiply(q.setFromAxisAngle(FORWARD, -roll - seat.bank * 0.45));
         swaying = true;
       }
-      // Explorer's palm closes on the bars, not the wrist. If the arms still fall short, slide up
+      // Explorer's palm closes on the bars or the rider, not the wrist. If the arms still fall short, slide up
       // the saddle until the elbows can bend.
-      if (
-        explorer &&
-        driver &&
-        back &&
-        (pose ? pose.driver && pose.bikeGrips : seat.bank !== undefined)
-      ) {
+      if (explorer && driver && back && (pose ? pose.bikeGrips : seat.bank !== undefined)) {
         reachFrom.copy(back.position);
         reaching = true;
         let slide = 0;
         for (const { upper, lower, hand } of arms) {
-          const grip = seat.grips[upper.position.x < 0 ? 0 : 1];
+          const grip = gripPoint(seat, upper.position.x < 0 ? 0 : 1);
           upper.getWorldPosition(origin);
           const arm =
             origin.distanceTo(lower.getWorldPosition(end)) + end.distanceTo(palm(hand, toward));
           const length = (arm / scene.getWorldScale(end).x) * scale * 0.97;
           scene.worldToLocal(origin).multiplyScalar(scale);
-          const x = grip[0] - seat.cushion[0] - origin.x,
-            y = grip[1] - seat.cushion[1] + 0.36 - origin.y,
-            z = grip[2] - seat.cushion[2] - origin.z;
+          const { x, y, z } = grip.sub(origin);
           slide = Math.max(slide, z - Math.sqrt(Math.max(0, length ** 2 - x * x - y * y)));
         }
         back.position.z +=
-          (Math.min(0.12, slide) * (pose ? MathUtils.smoothstep(pose.progress, 0.6, 0.95) : 1)) /
+          (Math.min(seat.hold === undefined ? 0.12 : 0.16, slide) *
+            (seat.hold ?? 1) *
+            (pose ? MathUtils.smoothstep(pose.progress, 0.6, 0.95) : 1)) /
           scale;
       }
       for (const a of arms) {
@@ -201,22 +212,18 @@ export function createRidePose(scene: Object3D, scale = 1) {
         const outer = sign === pose?.side;
         const door = pose && !pose.bikeGrips ? handWeight(pose, outer) : 0;
         const wheel = !pose
-          ? Number(driver)
+          ? Number(driver) * (seat.hold ?? 1)
           : pose.driver
             ? pose.bikeGrips
               ? MathUtils.smoothstep(pose.progress, outer ? 0.16 : 0.29, outer ? 0.4 : 0.6)
               : MathUtils.smoothstep(pose.progress, outer ? 0.88 : 0.61, outer ? 1 : 0.81)
-            : 0;
+            : pose.bikeGrips
+              ? (seat.hold ?? 0) * MathUtils.smoothstep(pose.progress, 0.72, 0.98)
+              : 0;
         const weight = Math.min(1, door + wheel);
         if (!weight) continue;
-        const grip = seat.grips[sign < 0 ? 0 : 1];
-        target.set(
-          grip[0] - seat.cushion[0],
-          grip[1] - seat.cushion[1] + 0.36,
-          grip[2] - seat.cushion[2],
-        );
-        if (pose?.bikeGrips) target.fromArray(pose.bikeGrips[sign < 0 ? 0 : 1]);
-        else if (pose && door) {
+        gripPoint(seat, sign < 0 ? 0 : 1, pose);
+        if (pose && door) {
           origin.fromArray(pose.handle);
           target.lerp(origin, door / (door + wheel));
         }

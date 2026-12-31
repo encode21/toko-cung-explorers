@@ -3,7 +3,7 @@ import { tourRegion } from "../touring/model";
 import { inBromo } from "@/game/bromo/model";
 import { useBromoTrip } from "@/game/bromo/trip";
 import { setCarIgnition, useCarControls } from "./car-controls";
-import type { ApproachOrigin } from "./boarding";
+import { pillionHold, type ApproachOrigin } from "./boarding";
 import { REVERSE_SPEED, rideSpeedLimit, vehiclePerformance } from "./performance";
 import { useWorkshop, workshopObserver, workshopStop } from "./workshop";
 import type { RideGearbox } from "../audio/ride-engine-params";
@@ -927,7 +927,11 @@ export function riderSeat(id?: string) {
   const rider = v?.occupants.find((s) => s.connectionId === id);
   const seat = v && rider ? VEHICLE_DEFINITIONS[v.model].seats[rider.seat] : undefined;
   return seat && bikeModel(v!.model)
-    ? { ...seat, bank: renderedVehicleMotion.get(v!.id)?.roll ?? 0 }
+    ? {
+        ...seat,
+        bank: renderedVehicleMotion.get(v!.id)?.roll ?? 0,
+        hold: pillionHold(v!, rider!, mobilityNow()),
+      }
     : seat;
 }
 

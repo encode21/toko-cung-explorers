@@ -17,8 +17,6 @@ import { isHandFreeJump, isJumpAnimation, jumpBlendSeconds } from "./jump-clips"
 import { mealClip } from "./meal";
 import { isRideAnimation } from "./ride-clips";
 import { carBoardingPose, riderSeat } from "../vehicles/runtime";
-import { isMotorcycle } from "../vehicles/motorcycles";
-import { VEHICLE_DEFINITIONS } from "../vehicles/definitions";
 import { sharedAssetUrl, dyeIlluga, usesIlluga } from "./aether-hair";
 import { createTrialProportions, trialScale } from "./trial-proportions";
 import { createAetherCombat } from "./aether-combat";
@@ -29,11 +27,6 @@ import { sitOnHorse } from "./saddle-pose";
 import { SoftShadow } from "./SoftShadow";
 import { isSwimAnimation } from "./swim-clips";
 
-const bikePassengerSeats = new Set(
-  Object.entries(VEHICLE_DEFINITIONS).flatMap(([model, def]) =>
-    isMotorcycle(model) ? def.seats.slice(1) : [],
-  ),
-);
 const stride = /^(Carry)?(Walk|Run)$/;
 const single = new Set([
   "Hit",
@@ -264,8 +257,7 @@ function createTrial(
       else if (phase === "RideDrive" || phase === "RideBike" || phase === "RidePassenger") {
         const seat = riderSeat(props.dancePlayerId);
         if (seat) {
-          const passenger =
-            phase === "RidePassenger" || (phase === "RideBike" && bikePassengerSeats.has(seat));
+          const passenger = phase === "RidePassenger" || seat.hold !== undefined;
           ride.apply(seat, undefined, !passenger, phase === "RideBike", seatOffset);
         }
       }

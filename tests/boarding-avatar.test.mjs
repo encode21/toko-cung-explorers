@@ -14,6 +14,7 @@ import { createRideClips } from "../src/game/avatar/ride-clips.ts";
 import { createRidePose } from "../src/game/avatar/ride-pose.ts";
 import { VEHICLE_DEFINITIONS } from "../src/game/vehicles/definitions.ts";
 import { isMotorcycle } from "../src/game/vehicles/motorcycles.ts";
+import { pillionHold } from "../src/game/vehicles/boarding.ts";
 import { boardingPose, rideAnimation } from "../src/game/vehicles/model.ts";
 
 async function load(explorer) {
@@ -113,7 +114,7 @@ for (const explorer of [true, false]) {
           return result;
         };
         const pillion = [-0.6, 0.6].map((bank) => {
-          layer.apply({ ...VEHICLE_DEFINITIONS[model].seats[1], bank });
+          layer.apply({ ...VEHICLE_DEFINITIONS[model].seats[1], bank, hold: 1 });
           scene.updateMatrixWorld(true);
           const head = at("Head").x;
           layer.restore();
@@ -135,6 +136,64 @@ for (const explorer of [true, false]) {
       }
     },
   );
+
+  test((explorer ? "Explorer" : "V2") + " pillion holds the rider without a cut", async () => {
+    const { scene, mixer, actions } = await load(explorer);
+    const scale = explorer ? EXPLORER_SCALE : 1;
+    const layer = createRidePose(scene, scale);
+    for (const model of ["motorcycle", "scooter", "sport-bike", "cung-eclipse"]) {
+      const [rider, seat] = VEHICLE_DEFINITIONS[model].seats;
+      mixer.stopAllAction();
+      actions.get("RideBike").reset().play();
+      mixer.update(0.25);
+      const hands = (...args) => {
+        if (args[0]) layer.apply(...args);
+        scene.updateMatrixWorld(true);
+        const at = ["Left", "Right"].map((side) =>
+          scene
+            .getObjectByName(side + (explorer ? "Wrist" : "Hand"))
+            .getWorldPosition(new Vector3())
+            .multiplyScalar(scale),
+        );
+        layer.restore();
+        return at;
+      };
+      const held = hands({ ...seat, bank: 0, hold: 1 });
+      for (const hand of held) {
+        // The rig's hand reaches a few centimetres past its wrist, to the back of the rider.
+        const behind = rider.cushion[2] - (seat.cushion[2] + hand.z);
+        assert(behind > 0.05 && behind < 0.42, `${model} ${behind}`);
+        assert(Math.abs(hand.x) < 0.3, `${model} ${hand.x}`);
+      }
+      const v = {
+        id: "v",
+        model,
+        pose: { x: 0, y: 0, z: 0, yaw: 0, speed: 0 },
+        occupants: [
+          { seat: 0, connectionId: "rider", status: "active" },
+          {
+            seat: 1,
+            connectionId: "pillion",
+            status: "active",
+            transition: {
+              phase: "entering",
+              startedAt: 0,
+              durationMs: 1000,
+              from: seat.door,
+              to: seat.door,
+            },
+          },
+        ],
+      };
+      const last = boardingPose(v, v.occupants[1], 999);
+      hands(last.seat, last).forEach((hand, i) =>
+        assert(hand.distanceTo(held[i]) < 0.02, `${model} cut ${hand.distanceTo(held[i])}`),
+      );
+      assert.equal(pillionHold(v, v.occupants[0], 0), undefined);
+      v.occupants.shift();
+      assert.equal(pillionHold(v, v.occupants[0], 0), 0, "nobody to hold");
+    }
+  });
 
   if (explorer)
     test("Explorer's palms close on every motorcycle's bars", async () => {
