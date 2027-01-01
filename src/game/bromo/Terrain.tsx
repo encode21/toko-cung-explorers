@@ -3,6 +3,7 @@ import { useMemo, useEffect, useLayoutEffect } from "react";
 import { useFrame } from "@react-three/fiber";
 import { RigidBody, TrimeshCollider } from "@react-three/rapier";
 import * as T from "three";
+import { DelayedBody } from "./DelayedBody";
 import { useGame } from "@/state/game-store";
 import { mountainTexture } from "../mountain/MountainTextures";
 import { elevation, pavedFrom, post, routes, type Point } from "./model";
@@ -428,6 +429,53 @@ export function Terrain() {
           />
         );
       })}
+    </>
+  );
+}
+
+// The rest of the 13.5 km map stays unloaded on the approach from Malang.
+export function NearPakisRoad() {
+  const patch = useMemo(() => ground(-8920, 1410, 92, 154, 10), []);
+  const spans = useMemo(() => {
+    const road = routes.malang;
+    const split = road.findIndex(([, z]) => z <= 2300);
+    const pieces = [];
+    for (let i = 87; i < 254;) {
+      const end = Math.min(i + 8, i < split ? split : 254);
+      const toll = i < split;
+      const geometry = ribbon(
+        road.slice(i, end + 1),
+        toll ? sections.highway : sections.malang,
+        i,
+        10,
+      );
+      pieces.push({ geometry, material: toll ? paved.toll : paved.mountain });
+      i = end;
+    }
+    return pieces;
+  }, []);
+  useEffect(
+    () => () => {
+      patch.geometry.dispose();
+      spans.forEach(({ geometry }) => geometry.dispose());
+    },
+    [patch, spans],
+  );
+  return (
+    <>
+      <mesh geometry={patch.geometry} receiveShadow>
+        <meshStandardMaterial vertexColors roughness={0.98} />
+      </mesh>
+      <DelayedBody
+        type="fixed"
+        colliders={false}
+        userData={{ rampDeck: true, mountainTrail: true }}
+      >
+        <TrimeshCollider args={[patch.positions, patch.triangles]} friction={0.92} />
+      </DelayedBody>
+      {spans.map(({ geometry, material }) => (
+        <mesh key={geometry.uuid} geometry={geometry} material={material} receiveShadow />
+      ))}
     </>
   );
 }

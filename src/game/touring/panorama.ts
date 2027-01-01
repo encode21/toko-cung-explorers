@@ -39,7 +39,7 @@ export function startShot(id: string, p: RidePose) {
   const direction = Math.sign(facing);
   const lane = (direction * ((p.x - s.a[0]) * s.dz - (p.z - s.a[2]) * s.dx)) / s.len;
   if (lane < 0 || lane > 4.25) return "Masuk lajur kiri untuk merekam panorama.";
-  const side = s.route === "main" && s.i < 515 ? -1 : 1;
+  const side = s.route === "coast" || (s.route === "main" && s.i < 515) ? -1 : 1;
   usePanorama.setState({ shot: { id, start: performance.now(), direction, side } });
   return undefined;
 }

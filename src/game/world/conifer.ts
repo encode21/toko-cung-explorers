@@ -6,7 +6,13 @@ import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 export function cutoutTexture(canvas: HTMLCanvasElement, fill: [number, number, number]) {
   const { width, height } = canvas;
   const { data } = canvas.getContext("2d")!.getImageData(0, 0, width, height);
-  for (let i = 0; i < data.length; i += 4) if (data[i + 3]! < 8) data.set([...fill, 0], i);
+  for (let i = 0; i < data.length; i += 4)
+    if (data[i + 3]! < 8) {
+      data[i] = fill[0];
+      data[i + 1] = fill[1];
+      data[i + 2] = fill[2];
+      data[i + 3] = 0;
+    }
   const map = new T.DataTexture(new Uint8Array(data.buffer), width, height);
   map.colorSpace = T.SRGBColorSpace;
   map.flipY = true;

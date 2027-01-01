@@ -68,7 +68,7 @@ export function ridgeFog(shader: WebGLProgramParametersWithUniforms) {
           vec3 graded=mix(terrain,air,clamp(.31*reach+.66*fogFactor,.0,.975));
           // Project each view ray onto the cloud top. Blend to the actual
           // surface at contact, so a tree crown can emerge above its base.
-          vec2 layer=texture2D(valleyLevel,(p.xz-vec2(-9216.,800.))/9600.).rg;
+          vec2 layer=texture2D(valleyLevel,(p.xz-vec2(-2520.,800.))/vec2(11520.,9600.)).rg;
           float level=layer.r*637.5;
           if(layer.g>.001 && p.y < level+21.){
             float down=max(.1,-delta.y);

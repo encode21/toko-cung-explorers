@@ -1,7 +1,8 @@
 /** @jsxImportSource @/game/jsx */
 import { useGLTF } from "@react-three/drei";
 import { useFrame } from "@react-three/fiber";
-import { useMemo, useRef } from "react";
+import { Suspense, useMemo, useRef, useState } from "react";
+import { CrowdAvatar } from "../npc/CrowdAvatar";
 import * as T from "three";
 import { CulledOutdoorBatch, type OutdoorPart } from "../world/OutdoorBatch";
 import { TouringTrees } from "./TouringTrees";
@@ -15,6 +16,8 @@ import { pierRows, pierX, pierY } from "./piers";
 import { LAKE_Y, launchAt } from "./patenggang";
 import { lots } from "./estate";
 import {
+  malangX,
+  malangZ,
   atStop,
   nearJunction,
   nearest,
@@ -50,7 +53,7 @@ function place(kind: Kind, p: Point, ry = 0, k = 1, color = "#ffffff") {
 for (let i = 0; i < 8; i++)
   place(
     i % 3 === 0 ? "TokoMenara" : "Toko",
-    [-6750 + i * 20, 370, 2222],
+    [malangX - 70 + i * 20, 370, malangZ + 42],
     Math.PI,
     1,
     ["#ffead9", "#fffefa", "#dbf1e9"][i % 3]!,
@@ -64,17 +67,17 @@ malangNorth.forEach(({ x, z, tower }, i) =>
     ["#f7f0d9", "#e6f3ed", "#fed2b3"][i % 3]!,
   ),
 );
-place("Jami", [-6680 + mosque[0]!, 370, 2180 + mosque[1]! - 20], Math.PI / 2);
+place("Jami", [malangX + mosque[0]!, 370, malangZ + mosque[1]! - 20], Math.PI / 2);
 for (const s of segments) {
   const { route, i, dx, dz } = s;
   if (
     route === "coast" ||
     (route === "main" && (i < 540 || i >= 970)) ||
-    (route === "pakis" && i > 336)
+    (route === "pakis" && i > 231)
   )
     continue;
   for (const side of [-1, 1]) {
-    const city = route === "town" && i > 14 && i < 91;
+    const city = route === "town" && i > 14 && i < 83;
     const distance = city ? 19 : 16;
     const p = pointAt(s, side * distance, 0.5);
     const [x, , z] = p,
@@ -146,8 +149,8 @@ for (let i = 1; i < 5; i++)
 const copses: OutdoorPart[] = [];
 const rocks: OutdoorPart[] = [];
 for (const s of segments) {
-  if (s.route !== "coast" || s.i === 504 || s.i < 275 || s.i > 1285 || s.i % 56 !== 0) continue;
-  const [x, , z] = pointAt(s, 128 + 55 * Math.sin(s.i));
+  if (s.route !== "coast" || s.i === 840 || s.i < 330 || s.i > 1040 || s.i % 56 !== 0) continue;
+  const [x, , z] = pointAt(s, -128 - 55 * Math.sin(s.i));
   for (let j = 0; j < 14; j++) {
     const h = 4 + Math.abs(Math.sin(j * 1.7 + s.i)) * 17;
     const a = x + j * 2.2,
@@ -167,7 +170,7 @@ place("PulauSitu", [lakeX! + shoreX, LAKE_Y, lakeZ! + shoreZ], 0);
 const islandShrubs: OutdoorPart[] = [];
 for (const { id, x, z, s, shape, distance } of islands) {
   place(`Pulau${id}`, [x, 28, z], 0);
-  const yaw = Math.atan2(s.dz, -s.dx);
+  const yaw = Math.atan2(-s.dz, s.dx);
   if (id === 932744422) {
     place("Pura", [x, 31.91, z], yaw + Math.PI, 1.08);
     for (let j = 18; j < distance - 23; j += 8)
@@ -202,10 +205,48 @@ for (const { id, x, z, s, shape, distance } of islands) {
 
 type Launch = T.Mesh<T.BufferGeometry, T.MeshStandardMaterial>;
 
+// Local coordinates on the benches in GEO-Kapal*. Keep the crew on the
+// moving hull, before the dequantization transform of the Blender mesh.
+function LaunchCrew({ skipper, sailing = false }: { skipper: string; sailing?: boolean }) {
+  const seat = useRef<T.Group>(null);
+  const eye = useMemo(() => new T.Vector3(), []);
+  const check = useRef(0);
+  const [near, setNear] = useState(false);
+  useFrame(({ camera, clock }) => {
+    if (clock.elapsedTime < check.current || !seat.current) return;
+    check.current = clock.elapsedTime + 0.25;
+    const distance = seat.current.getWorldPosition(eye).distanceTo(camera.position);
+    const visible = distance < (near ? 90 : 84);
+    if (near !== visible) setNear(visible);
+  });
+  return (
+    <group ref={seat} name="PatenggangCrew">
+      {near && (
+        <Suspense fallback={null}>
+          <group position={[0.4, 0.66, -2.5]}>
+            <CrowdAvatar avatarId={skipper} animation={sailing ? "RideDrive" : "Sit"} speed={0} />
+          </group>
+          {sailing && (
+            <>
+              <group position={[-0.42, 0.66, 1.4]}>
+                <CrowdAvatar avatarId="npc-visitor-window" animation="Sit" speed={0} />
+              </group>
+              <group position={[0.42, 0.66, 0.1]}>
+                <CrowdAvatar avatarId="npc-shopper-2" animation="Sit" speed={0} />
+              </group>
+            </>
+          )}
+        </Suspense>
+      )}
+    </group>
+  );
+}
+
 // Retain one draw per paint colour. Apply the glTF dequantization after
 // buoyancy so each boat rocks about its keel, not the mesh bounds centre.
 function MooredLaunches({ mesh, items }: { mesh: Launch; items: OutdoorPart[] }) {
   const [batch, attach] = useOwnedInstancedMesh();
+  const crews = useRef<(T.Group | null)[]>([]);
   const pose = useMemo(() => new T.Object3D(), []);
   const frame = useMemo(() => new T.Matrix4(), []);
   const foam = useMemo(
@@ -228,8 +269,13 @@ function MooredLaunches({ mesh, items }: { mesh: Launch; items: OutdoorPart[] })
       } = items[i]!;
       floatHull(pose, x, z, ry, tideTime.value, 9.8, 2.4, foam[i]!.s[1]);
       pose.updateMatrix();
-      frame.makeRotationY(ry).setPosition(x, y, z).multiply(pose.matrix).multiply(mesh.matrix);
-      boats.setMatrixAt(i, frame);
+      frame.makeRotationY(ry).setPosition(x, y, z).multiply(pose.matrix);
+      const crew = crews.current[i];
+      if (crew) {
+        crew.matrix.copy(frame);
+        crew.matrixWorldNeedsUpdate = true;
+      }
+      boats.setMatrixAt(i, frame.multiply(mesh.matrix));
     }
     boats.instanceMatrix.needsUpdate = true;
   });
@@ -242,6 +288,24 @@ function MooredLaunches({ mesh, items }: { mesh: Launch; items: OutdoorPart[] })
         frustumCulled={false}
         dispose={null}
       />
+      {items.map(
+        ({ p: [x, y, z] }, i) =>
+          y > 100 && (
+            <group
+              key={x + "/" + z}
+              ref={(node) => {
+                crews.current[i] = node;
+              }}
+              matrixAutoUpdate={false}
+            >
+              <LaunchCrew
+                skipper={
+                  ["npc-bang-jali", "npc-mang-udin", "npc-usep", "npc-agus"][Math.abs(x + z) % 4]!
+                }
+              />
+            </group>
+          ),
+      )}
       <HullFoam items={foam} />
     </>
   );
@@ -271,6 +335,7 @@ function LakeLaunch({ mesh }: { mesh: Launch }) {
           castShadow
           dispose={null}
         />
+        <LaunchCrew skipper="seribu-captain" sailing />
         <BowSpray length={9.8} width={2.4} />
       </group>
     </group>

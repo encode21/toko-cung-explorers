@@ -2,7 +2,17 @@
 
 ## 01 Januari 2027
 
+### Touring ke Malang dan Bromo
+
+- Game-Fix: Malang kini berada di timur Situ Patenggang, dengan Batu di barat laut Malang dan pantai di selatan.
+- Game-New: Simpang Pakis menghubungkan Malang dan Bromo lewat jalan biasa, dengan pilihan tol ke Jakarta.
+
+Dari Malang, belok kiri di Pakis ke arah Bromo. Saat pulang dari Bromo, belok kanan ke Malang lalu pilih jalur Batu atau pantai selatan untuk kembali ke Jakarta tanpa tol. Untuk lewat tol, lurus ke GT Pakis.
+
 ### Tempat istirahat touring dan Situ Patenggang
+
+- Game-Fix: Kamu bisa berenang di Situ Patenggang tanpa tiba-tiba kembali ke tempat istirahat.
+- Game-New: Ada awak di perahu yang bersandar dan penumpang di perahu yang mengelilingi danau.
 
 - Game-New: Semua bangku dari GBK, lima tempat istirahat hingga taman dan kedai Malang kini bisa diduduki berdua.
 - Game-Fix: Ketiga dermaga Situ Patenggang kini tersambung ke tepian dan bisa ditelusuri tanpa tiba-tiba kembali ke tempat istirahat.

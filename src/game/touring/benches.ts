@@ -1,11 +1,11 @@
 import type { BenchSpot } from "../world/street-props";
-import { restAreas } from "./model.ts";
+import { restAreas, malangX, malangZ } from "./model.ts";
 
 export const lookoutBenches = [-9, -15, 9, 15].map((z) => ({ x: 23.53, z }));
 export const malangParkBenches = [-1, 1].flatMap((side) => [
-  { x: side * 12, y: 0, z: 2168 },
-  { x: side * 28, y: 0, z: 2168 },
-  { x: side * 12, y: 0.035, z: 2132 },
+  { x: side * 12, y: 0, z: malangZ - 12 },
+  { x: side * 28, y: 0, z: malangZ - 12 },
+  { x: side * 12, y: 0.035, z: malangZ - 48 },
 ]);
 
 export const TOURING_BENCHES: BenchSpot[] = [
@@ -22,9 +22,9 @@ export const TOURING_BENCHES: BenchSpot[] = [
     }));
   }),
   ...malangParkBenches.map(({ x, y, z }): BenchSpot => ({
-    id: `bench-park-malang-${x}-${z}`,
+    id: `bench-park-malang-${x}-${z - malangZ + 2180}`,
     label: "Alun-alun Malang",
-    position: [x - 6680, 370 + y, z],
+    position: [x + malangX, 370 + y, z],
     yaw: 0,
     seatHeight: 0.489,
     radius: 1.5,

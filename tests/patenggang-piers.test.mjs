@@ -1,6 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { waterAt, swimPhase } from "../src/game/swimming/model.ts";
+import { LAKE_Y, launchAt } from "../src/game/touring/patenggang.ts";
 import RAPIER from "@dimforge/rapier3d-compat";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
@@ -79,6 +81,36 @@ test("all three piers support walkers past 40 m, block the sides and preserve dr
   }
   world.free();
   assert.equal(tourFootRecovery(-1976, 276.4, 8379), undefined);
-  assert.deepEqual(tourFootRecovery(-1955, 273, 8354), [-1998, 276, 8354]);
+  assert.deepEqual(tourFootRecovery(-1955, 260, 8354), [-1998, 276, 8354]);
   assert.ok(tourFootRecovery(-2062, 276.83, 8354), "opposite roadside still recovers");
+});
+
+test("leaving any pier enters the lake, without recovering to the bank or swimming on deck", () => {
+  for (const z of pierRows) {
+    const x = pierX + pierLength - 2;
+    const water = waterAt(x, z);
+    assert.ok(water && water.surface === LAKE_Y && water.depth >= 1.05);
+    assert.equal(swimPhase("dry", water, pierY, 0, true, false), "dry");
+    assert.equal(swimPhase("dry", water, LAKE_Y - 1.1, -4, false, false), "swim");
+    for (let y = pierY + 0.83; y >= water.floor; y -= 0.1)
+      assert.equal(tourFootRecovery(x, y, z), undefined);
+    for (let u = x; u <= -1870; u += 2) {
+      assert.ok(tourRegion(u, z));
+      assert.ok(waterAt(u, z));
+      assert.equal(tourFootRecovery(u, LAKE_Y - 0.1, z), undefined);
+    }
+  }
+  const shallows = waterAt(-1961, 8354);
+  assert.ok(shallows && shallows.depth < 0.72);
+  assert.equal(swimPhase("swim", shallows, shallows.floor, 0, true, false), "dry");
+  assert.equal(tourFootRecovery(-1961, shallows.floor + 0.83, 8354), undefined);
+  assert.equal(waterAt(pierX - 2, 8354), null);
+  assert.equal(waterAt(-1760, 8476), null);
+  assert.ok(waterAt(-1540, 8354));
+  assert.ok(tourRegion(-1540, 8354));
+  for (let i = 0; i < 64; i++) {
+    const { x, z } = launchAt(i);
+    assert.ok(waterAt(x, z));
+    assert.equal(tourFootRecovery(x, LAKE_Y - 0.1, z), undefined);
+  }
 });

@@ -4,6 +4,7 @@ import { farmland } from "./regions";
 import { lots } from "./estate";
 import * as T from "three";
 import { type OutdoorPart } from "../world/OutdoorBatch";
+import { terrain } from "../bromo/model";
 import { powerLine } from "../bromo/MalangRoadside";
 import { railBuilder, type Post } from "../bromo/guardrail";
 import {
@@ -21,14 +22,16 @@ import {
 function shoulder(p: Point, d: number, s: Segment): Point {
   const [x, y, z] = p;
   const n = nearest(x, z);
+  if (s.route === "pakis" && x > 7500 && Math.abs(d) > 9.5) {
+    const weight = T.MathUtils.smoothstep(x, 7500, 7630);
+    return [x, T.MathUtils.lerp(y, terrain(x - 16945, z - 5104), weight) - 0.16, z];
+  }
   const village = biome(s) === "town" || biome(s) === "village";
   if (plaza(x, z) || atStop(x, z) || nearJunction(x, z, 22) || (n && n.distance < Math.abs(d) - 1))
     return [x, (n?.y ?? y) - 0.09, z];
   const wave = Math.sin(x * 0.045) + Math.cos(z * 0.07);
   const rise = Math.max(0, Math.abs(d) - 8.8);
-  const water = d > 0 && biome(s) === "coast";
-  if (s.route === "pakis" && x < -7400)
-    return [x, y - 0.21 - Math.max(0, Math.abs(d) - 10) * Math.sign(d) * 0.15, z];
+  const water = d < 0 && biome(s) === "coast";
   const slope = water ? -0.72 : village ? 0.09 : (0.28 + 0.078 * wave) * (d < 0 ? 1.24 : 0.66);
   return [x, y + rise * slope - 0.19, z];
 }
@@ -106,7 +109,7 @@ export function landscape(group: Segment[]) {
       );
     }
     for (const side of [-1, 1]) {
-      const water = side > 0 && (style === "coast" || style === "lake");
+      const water = (side < 0 && style === "coast") || (side > 0 && style === "lake");
       const flat = atStop(s.a[0], s.a[2]) || style === "town";
       function bank(k: number, d: number) {
         const p = offset(curve[k]!, side * d);
@@ -152,7 +155,7 @@ export function landscape(group: Segment[]) {
       };
       if (
         s.a[2] >= 892 &&
-        (s.route !== "pakis" || s.a[0] > -8450) &&
+        (s.route !== "pakis" || s.a[0] < 8425) &&
         spans(0) &&
         spans(0.5) &&
         spans(1)
@@ -188,7 +191,7 @@ export function landscape(group: Segment[]) {
           }
         } else rails.rail(posts, steps / 2);
       }
-      if (s.a[2] < 897 || (s.route === "pakis" && s.a[0] < -8450) || !clear(root(8, 0))) {
+      if (s.a[2] < 897 || (s.route === "pakis" && s.a[0] > 8405) || !clear(root(8, 0))) {
         if (side < 0) last = undefined;
         continue;
       }
@@ -340,7 +343,7 @@ export function landscape(group: Segment[]) {
         }
       }
       for (const distance of [10 + rng() * 6, 20 + rng() * 10, 35 + rng() * 7]) {
-        if (s.route === "pakis" && s.a[0] < -7400 && distance > 17) continue;
+        if (s.route === "pakis" && s.a[0] > 7410 && distance > 17) continue;
         if ((field || style === "tea") && (distance > 12 || rng() < 0.8)) continue;
         const p = root(distance),
           k = 0.87 + rng() * 1.2;

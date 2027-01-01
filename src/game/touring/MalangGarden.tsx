@@ -1,4 +1,5 @@
 /** @jsxImportSource @/game/jsx */
+import { malangX, malangZ } from "./model.ts";
 import { useEffect, useMemo } from "react";
 import * as T from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
@@ -147,7 +148,7 @@ function garden(trunk: T.BufferGeometry) {
     shade.push({ p: [x, y + 0.009, z], s: [width, depth, 1], rx: -Math.PI / 2, color: "#ffffff" });
   }
   function plant(offset: number, z: number, size: number, raised = false) {
-    const x = -6680 + offset;
+    const x = malangX + offset;
     const y = raised ? 370.44 : Math.abs(offset) < 31 ? lawn : 369.99;
     const yaw = random() * 2 * Math.PI;
     const scale = new T.Vector3(
@@ -198,17 +199,28 @@ function garden(trunk: T.BufferGeometry) {
   }
   for (const side of [-1, 1]) {
     for (const x of [6, 18, 29, 40, 50, 61, 72])
-      plant(x * side, 2132 + random() * 1.4 - 0.7, 1.13 + random() * 0.6);
+      plant(x * side, malangZ - 48 + random() * 1.4 - 0.7, 1.13 + random() * 0.6);
     for (const x of [20, 29, 40, 50, 61, 72])
-      plant(x * side, x === 29 ? 2163 : 2166, 0.89 + random() * 0.27, x === 20 || x === 40);
+      plant(
+        x * side,
+        x === 29 ? malangZ - 17 : malangZ - 14,
+        0.89 + random() * 0.27,
+        x === 20 || x === 40,
+      );
     for (const x of [20, 40])
       for (let i = -2; i <= 2; i++)
-        shrub(-6680 + x * side + i * 0.58, 370.44, 2166 + Math.sin(i) * 0.16, 1.09, "#ffd355");
+        shrub(
+          malangX + x * side + i * 0.58,
+          370.44,
+          malangZ - 14 + Math.sin(i) * 0.16,
+          1.09,
+          "#ffd355",
+        );
     for (let i = 0; i < 4; i++)
       shrub(
-        -6680 + 8 * side + Math.cos(i * 1.57) * 0.36,
+        malangX + 8 * side + Math.cos(i * 1.57) * 0.36,
         370.82,
-        2197 + Math.sin(i * 1.57) * 0.32,
+        malangZ + 17 + Math.sin(i * 1.57) * 0.32,
         1.12,
         "#ff7470",
       );
@@ -216,28 +228,40 @@ function garden(trunk: T.BufferGeometry) {
     for (let i = 0; i < 34; i++) {
       const d = 4.3 + i * 0.72,
         wave = 0.41 * Math.sin(i * 0.54);
-      const x = -6680 + side * d;
+      const x = malangX + side * d;
       const flower = ["#ff807c", "#ffdb61", "#faf1ce"][Math.floor(i / 6) % 3]!;
-      shrub(x, lawn, 2130.5 + wave, 1.4 + random() * 0.43, flower);
-      shrub(x, lawn, 2164.7 - wave, 0.9 + random() * 0.39, flower);
+      shrub(x, lawn, malangZ - 49.5 + wave, 1.4 + random() * 0.43, flower);
+      shrub(x, lawn, malangZ - 15.3 - wave, 0.9 + random() * 0.39, flower);
       if (i < 14)
         for (const dir of [-1, 1])
-          shrub(-6680 + side * (29 + wave), lawn, 2148 + dir * d, 1.28 + random() * 0.4, flower);
+          shrub(
+            malangX + side * (29 + wave),
+            lawn,
+            malangZ - 32 + dir * d,
+            1.28 + random() * 0.4,
+            flower,
+          );
     }
   }
   // Low crescents follow the fountain walk, with breaks where residents cross the lawn.
   for (const side of [-1, 1]) {
-    shadow(-6680 + side * 7, lawn, 2166.4, 9.4, 1.2);
-    for (const x of [12, 28]) shadow(-6680 + side * x, 369.99, 2168, 3.2, 1.26);
-    shadow(-6680 + side * 12, lawn, 2132, 3.2, 1.26);
+    shadow(malangX + side * 7, lawn, malangZ - 13.6, 9.4, 1.2);
+    for (const x of [12, 28]) shadow(malangX + side * x, 369.99, malangZ - 12, 3.2, 1.26);
+    shadow(malangX + side * 12, lawn, malangZ - 48, 3.2, 1.26);
     for (const dir of [-1, 1]) {
       for (let i = 0; i < 13; i++) {
         const angle = 0.33 + i * 0.076;
         const radius = 8.55 + 0.15 * Math.cos(i * 1.4);
         const dz = dir * Math.sin(angle) * radius;
         if (Math.abs(dz - 5) < 0.8 || Math.abs(dz - 9) < 0.8) continue;
-        const x = -6680 + side * Math.cos(angle) * radius;
-        shrub(x, lawn, 2148 + dz, 0.87 + random() * 0.28, i % 6 < 3 ? "#ff9e66" : "#fff3a4");
+        const x = malangX + side * Math.cos(angle) * radius;
+        shrub(
+          x,
+          lawn,
+          malangZ - 32 + dz,
+          0.87 + random() * 0.28,
+          i % 6 < 3 ? "#ff9e66" : "#fff3a4",
+        );
       }
     }
   }

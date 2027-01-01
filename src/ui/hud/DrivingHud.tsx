@@ -1,4 +1,4 @@
-import { nearest, routeName, tourRegion } from "@/game/touring/model";
+import { atGate, nearest, routeName, tourRegion } from "@/game/touring/model";
 import {
   useCommunity,
   openCommunity,
@@ -109,9 +109,10 @@ export function DrivingHud({ touch }: { touch: boolean }) {
   const district = JAKARTA_DISTRICTS.find(
     (d) => x >= d.minX && x <= d.maxX && z >= d.minZ && z <= d.maxZ,
   );
-  const bromo = inBromo(x, z);
+  const pakis = atGate(x, z);
+  const bromo = !pakis && inBromo(x, z);
   const mandalika = inMandalika(x, z);
-  const tour = !bromo && !gang && !pilot && tourRegion(x,z) ? nearest(x,z)?.segment : undefined;
+  const tour = !bromo && !gang && !pilot && tourRegion(x, z) ? nearest(x, z)?.segment : undefined;
   const street = mandalika
     ? "Sirkuit Mandalika"
     : bromo
@@ -145,15 +146,17 @@ export function DrivingHud({ touch }: { touch: boolean }) {
             ? "Gunung Cung"
             : gang
               ? "Kampung"
-              : bromo
-                ? "Bromo"
-                : mandalika
-                  ? "Mandalika"
-                  : tour
-                    ? routeName(tour)
-                    : (district?.name ?? "Jakarta")}
+              : pakis
+                ? "Pakis"
+                : bromo
+                  ? "Bromo"
+                  : mandalika
+                    ? "Mandalika"
+                    : tour
+                      ? routeName(tour)
+                      : (district?.name ?? "Jakarta")}
         </strong>
-        <small>{pilot ? "Cung Air · EC 135" : tour ? "Touring" : street}</small>
+        <small>{pilot ? "Cung Air · EC 135" : pakis || tour ? "Touring" : street}</small>
       </button>
       {!pilot && mandalika && <RaceHud />}
       {!pilot && !bromo && !mandalika && (

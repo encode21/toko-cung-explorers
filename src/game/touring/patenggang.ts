@@ -1,8 +1,25 @@
-import { paths } from "./model";
+import paths from "./roads.json" with { type: "json" };
 
 export const LAKE_Y = 274.4;
 export const shoreX = 78,
   shoreZ = -168;
+
+// Keep the island, shallows and deep water on the same height profile as the terrain.
+export function lakeBed(x: number, z: number, bank: number) {
+  const island = outlineDistance(x - shoreX, z - shoreZ, paths.island);
+  return LAKE_Y + Math.max(-2.1, bank * 0.42, Math.min(2.34, (1.7 - island) * 0.32));
+}
+
+export function lakeWater(x: number, z: number) {
+  const bank = lakeDistance(x, z);
+  if (bank >= 0) return null;
+  const floor = lakeBed(x, z, bank);
+  return floor < LAKE_Y ? { surface: LAKE_Y, floor, depth: LAKE_Y - floor } : null;
+}
+
+// Cover the lake even in the 96 m streaming cells far from the touring road.
+export const lakeCell = (x: number, z: number) =>
+  x >= -2112 && x <= -1248 && z >= 7872 && z <= 8832;
 
 // Signed metres to the actual shoreline, negative over water.
 export function lakeDistance(x: number, z: number) {

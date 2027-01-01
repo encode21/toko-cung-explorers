@@ -1,13 +1,14 @@
 /** @jsxImportSource @/game/jsx */
 import { useEffect, useMemo } from "react";
-import { RigidBody, TrimeshCollider } from "@react-three/rapier";
+import { TrimeshCollider } from "@react-three/rapier";
+import { DelayedBody } from "./DelayedBody";
 import { DoubleSide } from "three";
 import { OutdoorBatch } from "../world/OutdoorBatch";
 import { RangeCull } from "../world/RangeCull";
 import { tollRails } from "./guardrail";
 
-export function TollRails() {
-  const pieces = useMemo(tollRails, []);
+export function TollRails({ section }: { section?: "junction" | "outer" }) {
+  const pieces = useMemo(() => tollRails(section), [section]);
   useEffect(() => () => pieces.forEach((p) => p.beam.dispose()), [pieces]);
   return (
     <>
@@ -25,11 +26,11 @@ export function TollRails() {
           <OutdoorBatch items={parts} shadows={false} />
         </RangeCull>
       ))}
-      <RigidBody type="fixed" colliders={false} name="Pagar Tol">
+      <DelayedBody type="fixed" colliders={false} name="Pagar Tol">
         {pieces.map(({ z, vertices, indices }) => (
           <TrimeshCollider key={z} args={[vertices, indices]} />
         ))}
-      </RigidBody>
+      </DelayedBody>
     </>
   );
 }

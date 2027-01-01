@@ -17,7 +17,7 @@ import { lookoutBenches } from "./benches";
 import { MalangPark } from "./MalangPark";
 import { malangShops } from "./malang-architecture";
 import { fadeShadow } from "./atmosphere";
-import { restAreas, type Point } from "./model";
+import { malangX, malangZ, restAreas, type Point } from "./model";
 
 function Sign({ name, p, width = 10 }: { name: string; p: Point; width?: number }) {
   return (
@@ -260,13 +260,17 @@ function Resident({ i }: { i: number }) {
     const phase = (clock.elapsedTime * 1.15 + i * 12) % 80;
     speed.current = i < 2 ? 0 : 1.15;
     if (!ref.current || i < 2) return;
-    ref.current.position.x = -6700 + (phase < 40 ? phase : 80 - phase);
+    ref.current.position.x = malangX - 20 + (phase < 40 ? phase : 80 - phase);
     ref.current.rotation.y = phase < 40 ? Math.PI / 2 : -Math.PI / 2;
   });
   return (
     <group
       ref={ref}
-      position={i < 2 ? [-6683 + i * 6, 370.27, 2207] : [-6680, 370.035, 2153 + (i % 3) * 4]}
+      position={
+        i < 2
+          ? [malangX - 3 + i * 6, 370.27, malangZ + 27]
+          : [malangX, 370.035, malangZ - 27 + (i % 3) * 4]
+      }
       rotation-y={Math.PI}
     >
       <LodAvatar
@@ -289,19 +293,42 @@ export function Malang() {
       <MalangArchitecture />
       <RigidBody type="fixed" colliders={false}>
         {malangShops.map((name, i) => (
-          <CuboidCollider key={name} position={[-6750 + i * 20, 374, 2222]} args={[9.4, 4, 6.5]} />
+          <CuboidCollider
+            key={name}
+            position={[malangX - 70 + i * 20, 374, malangZ + 42]}
+            args={[9.4, 4, 6.5]}
+          />
         ))}
-        <CuboidCollider position={[-6680, 372, 2210]} args={[9, 2, 0.15]} />
+        <CuboidCollider position={[malangX, 372, malangZ + 30]} args={[9, 2, 0.15]} />
         {[-1, 1].map((side) => (
           <group key={side}>
-            <CuboidCollider position={[-6680 + side * 3, 370.37, 2203]} args={[0.85, 0.37, 0.5]} />
-            <CuboidCollider position={[-6680 + side * 3, 370.5, 2206]} args={[1.5, 0.5, 0.4]} />
-            <CuboidCollider position={[-6680 + side * 8, 371.95, 2207]} args={[0.08, 1.95, 2.95]} />
-            {[2198, 2209].map((z) => (
-              <CuboidCollider key={z} position={[-6680 + side * 8, 372, z]} args={[0.2, 2, 0.2]} />
+            <CuboidCollider
+              position={[malangX + side * 3, 370.37, malangZ + 23]}
+              args={[0.85, 0.37, 0.5]}
+            />
+            <CuboidCollider
+              position={[malangX + side * 3, 370.5, malangZ + 26]}
+              args={[1.5, 0.5, 0.4]}
+            />
+            <CuboidCollider
+              position={[malangX + side * 8, 371.95, malangZ + 27]}
+              args={[0.08, 1.95, 2.95]}
+            />
+            {[malangZ + 18, malangZ + 29].map((z) => (
+              <CuboidCollider
+                key={z}
+                position={[malangX + side * 8, 372, z]}
+                args={[0.2, 2, 0.2]}
+              />
             ))}
-            <CuboidCollider position={[-6738 + side * 6, 372.4, 2150]} args={[0.25, 2.4, 0.25]} />
-            <CuboidCollider position={[-6738 + side * 6, 371, 2150]} args={[0.85, 1, 0.57]} />
+            <CuboidCollider
+              position={[malangX - 58 + side * 6, 372.4, malangZ - 30]}
+              args={[0.25, 2.4, 0.25]}
+            />
+            <CuboidCollider
+              position={[malangX - 58 + side * 6, 371, malangZ - 30]}
+              args={[0.85, 1, 0.57]}
+            />
           </group>
         ))}
       </RigidBody>

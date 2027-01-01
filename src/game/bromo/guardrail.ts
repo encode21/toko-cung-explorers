@@ -76,7 +76,7 @@ export function railBuilder() {
 }
 
 /** Both edges of the toll road and the mountain road up to Jemplang, in pieces the renderer can skip. */
-export function tollRails() {
+export function tollRails(section?: "junction" | "outer") {
   const road = routes.malang;
   // The car park at Jemplang is open ground.
   const end = road.findIndex(([x, z]) => Math.hypot(x + 8500, z + 1800) < 62);
@@ -90,6 +90,7 @@ export function tollRails() {
   };
   const pieces = [];
   for (let from = 0; from < end; from += 60) {
+    if (section && (from >= 60 && from < 300) !== (section === "junction")) continue;
     const to = Math.min(from + 60, end);
     const { rail, build } = railBuilder();
     for (const side of [-1, 1]) {
@@ -100,9 +101,9 @@ export function tollRails() {
           previous = path.at(-1),
           behind = last;
         last = p;
-        // Eastbound junction to Malang via the non-toll touring road.
+        // Westbound junction to Malang via the non-toll touring road.
         // The rails end right at its edges, not at the nearest road point.
-        if (p.x > -8495 && p.z < 2190 && behind && behind.z > 2170) {
+        if (p.x < -8495 && p.z < 2190 && behind && behind.z > 2170) {
           const cut = (z: number) =>
             post(T.MathUtils.lerp(behind.x, p.x, (z - behind.z) / (p.z - behind.z)), z, p.yaw, 0);
           if (behind.z > 2190) {

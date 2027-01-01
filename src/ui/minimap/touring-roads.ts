@@ -8,6 +8,8 @@ import {
   type Branch,
 } from "@/game/touring/model";
 
+import { intoMalang } from "@/game/touring/pakis";
+import { routes as bromo } from "@/game/bromo/model";
 import { islands, shoreLine, shoreX, shoreZ } from "@/game/touring/regions";
 
 const line = (route: Route, from: number, to: number) =>
@@ -28,21 +30,33 @@ export const islandPath =
     )
     .join("");
 export const coastPath =
-  "M" + shoreLine.map(([x, , z]) => x + "," + z).join("L") + "L-40000,3900V22000H40000V10000Z";
+  "M" + shoreLine.map(([x, , z]) => x + "," + z).join("L") + "L9600,9680V22000H-3600V9700Z";
 export const plots = (
   [
     ["main", 285, 525],
     ["main", 545, 780],
     ["main", 832, 1150],
-    ["high", 480, 775],
-    ["pakis", 19, 140],
-    ["town", 0, 109],
+    ["high", 761, 1034],
+    ["pakis", 17, 116],
+    ["town", 0, paths.town.length - 1],
   ] as const
 ).map(([route, a, b]) => ({ d: line(route, a, b), city: route === "town" }));
 export const panoramas = panoramaZones.map(([route, a, b, name]) => {
   const [x, , z] = paths[route][Math.round((a + b) / 2)]!;
   return { name, x, z, d: line(route, a, b + 1) };
 });
+export const pakisRoad =
+  "M" +
+  bromo.malang
+    .slice(87, 254)
+    .map(([x, z]) => x + intoMalang.x + "," + (z + intoMalang.z))
+    .join("L");
+
+export function tourPoint(x: number, z: number): [number, number] {
+  return x < -7400 && Math.abs(z - 2180) < 500 ? [x + intoMalang.x, z + intoMalang.z] : [x, z];
+}
+
+let junction: Path2D | undefined;
 let water: Path2D | undefined,
   land: Path2D | undefined,
   beds: Path2D | undefined,
@@ -72,6 +86,9 @@ export function drawTouringRoads(
         .join(""),
     )),
   );
+  ctx.strokeStyle = "#fffef5";
+  ctx.lineWidth = 6 / scale;
+  ctx.stroke((junction ??= new Path2D(pakisRoad)));
   const branch = activeBranch(route, choice);
   for (const { id, path } of lines) {
     ctx.strokeStyle = "#153746";

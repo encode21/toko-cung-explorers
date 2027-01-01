@@ -1,4 +1,5 @@
 /** @jsxImportSource @/game/jsx */
+import { malangX, malangZ } from "./model.ts";
 import { useGLTF } from "@react-three/drei";
 import { useFrame } from "@react-three/fiber";
 import { Suspense, useEffect, useMemo, useRef } from "react";
@@ -55,7 +56,7 @@ function Frontages() {
   // Leave the distant skyline to RegionalScenery. All bays remain inside its 405 m streaming range.
   useFrame(({ camera: { position: p } }) => {
     if (!group.current) return;
-    group.current.visible = Math.hypot(p.x + 6680, p.z - 2180) < 190;
+    group.current.visible = Math.hypot(p.x - malangX, p.z - malangZ) < 190;
     // Keep the instanced backboards, skip individual text and frames beyond reading distance.
     if (!group.current.visible || !signs.current) return;
     for (const sign of signs.current.children)
@@ -73,7 +74,7 @@ function Frontages() {
             <Plang
               key={text}
               text={text}
-              position={[-6750 + i * 20, 373.93, 2213.775]}
+              position={[malangX - 70 + i * 20, 373.93, malangZ + 33.775]}
               rotationY={Math.PI}
               size={0.57}
               width={7.4}
@@ -129,7 +130,7 @@ export function MalangArchitecture() {
       <OutdoorBatch items={hoses.items} geometry={hose} shadows={false} />
       <OutdoorBatch items={canopy.items} geometry={rim} />
       <OutdoorBatch items={ridges.items} shape="round" shadows={false} />
-      <mesh geometry={geometry} position={[-6680, 370, 2204]} castShadow receiveShadow>
+      <mesh geometry={geometry} position={[malangX, 370, malangZ + 24]} castShadow receiveShadow>
         <meshStandardMaterial
           color="#c25936"
           map={tiles}
@@ -143,7 +144,7 @@ export function MalangArchitecture() {
       <Suspense fallback={null}>
         <Plang
           text="Kedai Malang"
-          position={[-6680, 374.04, 2196.53]}
+          position={[malangX, 374.04, malangZ + 16.53]}
           board="#1d5145"
           width={7.1}
           size={0.77}
@@ -152,7 +153,7 @@ export function MalangArchitecture() {
         />
         <Plang
           text="Bakso & teh"
-          position={[-6683, 372.51, 2205.93]}
+          position={[malangX - 3, 372.51, malangZ + 25.93]}
           width={3.03}
           size={0.45}
           rotationY={Math.PI}
@@ -160,7 +161,7 @@ export function MalangArchitecture() {
         />
         <Plang
           text="Kopi"
-          position={[-6677, 372.51, 2205.93]}
+          position={[malangX + 3, 372.51, malangZ + 25.93]}
           board={wood}
           width={3.03}
           size={0.45}
@@ -171,7 +172,7 @@ export function MalangArchitecture() {
           <Plang
             key={side}
             text="SPBU"
-            position={[-6738, 375.16, 2150 + side * 8.54]}
+            position={[malangX - 58, 375.16, malangZ - 30 + side * 8.54]}
             size={0.53}
             width={4.18}
             board="#b52425"

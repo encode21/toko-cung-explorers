@@ -16,7 +16,9 @@ Contoh penerapan ada di [Kepulauan Seribu](kepulauan-seribu.md).
 
 ## Touring Jakarta–Malang
 
-Jalan dari Cilandak, Puncak, Ciwidey dan Situ Patenggang, cabang Batu serta pantai selatan dan Kota Malang memakai lingkungan luar Jakarta. Pakis tersambung di x −7400, z 2180. Perjalanan melalui simpang itu mempertahankan kendaraan, kamera dan kendali. Aturan Bromo berlaku setelah simpang.
+Jalan dari Cilandak, Puncak, Ciwidey dan Situ Patenggang, cabang Batu serta pantai selatan dan Kota Malang memakai lingkungan luar Jakarta. Jalan Pakis ke timur tersambung di (8450, 7284), setara dengan (−8495, 2180) di Bromo. Perjalanan melalui simpang itu mempertahankan kendaraan, kamera dan kendali. Aturan Bromo berlaku setelah simpang.
+
+Di Situ Patenggang, pemain yang terjun dari dermaga bisa berenang ke tepian dan naik lewat air dangkal. Jika jatuh menembus dasar danau, pemain kembali ke jalur kering di samping dermaga tengah (−1998, 276, 8354). Titik masuk ulang tetap mengikuti tempat istirahat terakhir.
 
 Server menyimpan `world_player_presence.tour_stop` per penumpang aktif saat kendaraan melintas. Masuk lagi, termasuk keesokan hari, memakai `scene=touring` dengan koordinat bahu parkir dari [daftar tempat istirahat](../src/game/touring/model.ts). Klien hanya menerima titik yang dikenal. Cadangan sebelum pemberhentian pertama atau saat data rusak adalah GBK di (−388, 0,83, −282). Keluar ke Jakarta atau masuk Bromo mengakhiri penyimpanan touring. Kursi dan kendaraan lama tidak dipulihkan oleh penanda ini.
 

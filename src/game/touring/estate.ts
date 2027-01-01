@@ -25,7 +25,7 @@ for (const s of segments) {
   const tea = style === "tea";
   const high = s.route === "high";
   if (style !== "village" && style !== "town" && !tea && !high) continue;
-  if (s.a[2] < 938 || (s.route === "pakis" && s.i > 338) || s.i % 2) continue;
+  if (s.a[2] < 938 || (s.route === "pakis" && s.i > 230) || s.i % 2) continue;
   for (const side of [-1, 1]) {
     const seed = ((s.i + 31) * 1777 + side * 977) % 997;
     const p = pointAt(s, side * (15.5 + (seed % 3)), 0.5);
@@ -38,8 +38,8 @@ for (const s of segments) {
     } else {
       const use = coverAt(s, side * 18);
       if (farmland(s, side * 18) || (high && (use !== 2 || s.i % 4))) continue;
-      if (s.route === "town" && s.i > 12 && s.i < 94) continue;
-      if (s.route === "pakis" && (Math.abs(x + 6796) < 30 || use !== 2)) continue;
+      if (s.route === "town" && s.i > 12 && s.i < 84) continue;
+      if (s.route === "pakis" && (Math.abs(x - 6770) < 30 || use !== 2)) continue;
       if (seed % 10 < (use === 2 ? 2 : 5)) continue;
     }
     if (
@@ -56,7 +56,6 @@ for (const s of segments) {
         : "Pondok"
       : (["Warung", "Pondok", "Kedai", "Vila", "Pondok"] as const)[seed % 5]!;
     p[1] += tea || high ? 0.94 : 0.23;
-    if (s.route === "pakis" && x < -7400) p[1] -= side * 0.97;
     lots.push({ kind, p, side, yaw: Math.atan2(s.dx, s.dz) - (side * Math.PI) / 2, segment: s });
   }
 }

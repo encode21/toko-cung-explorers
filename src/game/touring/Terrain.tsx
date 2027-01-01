@@ -4,12 +4,24 @@ import { memo, useMemo, useEffect, useLayoutEffect } from "react";
 import * as T from "three";
 import { MountainNatureBatch } from "../mountain/MountainNatureBatch";
 import type { useShrub } from "../world/BoulevardTrees";
-import { biome, nearest, paths, segments, restAreas, plaza, atStop, nearJunction } from "./model";
+import {
+  malangX,
+  malangZ,
+  biome,
+  nearest,
+  paths,
+  segments,
+  restAreas,
+  plaza,
+  atStop,
+  nearJunction,
+} from "./model";
 import { TouringTrees } from "./TouringTrees";
 import { conifer } from "../world/conifer";
 import type { OutdoorPart } from "../world/OutdoorBatch";
 import { ridgeFog } from "../time/atmosphere";
 import { fadeShadow } from "./atmosphere";
+import { terrain } from "../bromo/model";
 import { hollows } from "../bromo/sand-material";
 import { bumpGlsl } from "./surface";
 import { landUse, hamlets } from "./estate";
@@ -17,7 +29,7 @@ import { coverAt, farmland, riseAt, seaDistance } from "./regions";
 import { teaMaterial, terraceTea } from "./tea";
 import type { shoreField } from "./mirror";
 import { atLakefront, pierX, pierY, pierRows } from "./piers";
-import { LAKE_Y, lakeDistance } from "./patenggang";
+import { LAKE_Y, lakeDistance, lakeBed } from "./patenggang";
 import relief from "./relief.json";
 
 const clamp = (t: number) => Math.max(0, Math.min(1, t));
@@ -79,7 +91,7 @@ function tile(cx: number, cz: number) {
     if (!s) continue;
     const side = (x - s.a[0]) * s.dz - (z - s.a[2]) * s.dx > 0;
     const style = biome(s),
-      coast = style === "coast" && side;
+      coast = style === "coast" && !side;
     const lake = smooth((535 - Math.hypot((x + 1830) * 0.85, z - 8330)) / 190);
     const waves = Math.sin(x * 0.045) + Math.cos(z * 0.07);
     const foothills =
@@ -95,13 +107,13 @@ function tile(cx: number, cz: number) {
     const mapped = coverAt(s, signed);
     const farm = farmland(s, signed);
     const high = s.route === "high";
-    const orchard = high && s.i > 610 && s.i < 742 && side;
+    const orchard = high && s.i > 907 && s.i < 1025 && side;
     if (coast) {
       const beach = seaDistance(s.i);
       const cut = smooth((d - 10) / (beach - 10));
       const sand = 28 + (beach - d) * 0.12;
       y = mix(h - 0.26, sand, cut) + 0.38 * waves * cut;
-    } else if (high || style === "coast" || (s.route === "pakis" && x > -7400)) {
+    } else if (high || style === "coast" || (s.route === "pakis" && x < 8340)) {
       const dem = riseAt(s, signed);
       const delta = orchard ? -Math.min(27, d * 0.19) + dem * 0.25 : dem;
       const base = sum / weight + delta + (high ? 17 : 8) * foothills;
@@ -131,17 +143,24 @@ function tile(cx: number, cz: number) {
       y = mix(y, mix(bank, field, smooth((d - 12) / 36)), edge);
       if (use !== 3) shadeChance = orchard ? 0.021 : 0.087;
     }
-    const bankDistance = lake ? lakeDistance(x, z) : 90;
+    const bankDistance = lakeDistance(x, z);
     const wet = bankDistance < 0;
-    if (wet) basin[i] = 1;
-    if (lake) {
-      const bank = wet
-        ? Math.max(LAKE_Y - 2.1, LAKE_Y + bankDistance * 0.42)
-        : LAKE_Y +
-          0.2 +
-          Math.min(1, bankDistance * 0.42) +
-          Math.max(0, d - 75) * (0.14 + foothills * 0.11) * smooth(bankDistance / 90);
-      y = mix(y, bank, lake * smooth((x + 2030) / 28) * smooth((d - 20) / 16));
+    if (wet) {
+      basin[i] = 1;
+      y = lakeBed(x, z, bankDistance);
+    } else if (lake || bankDistance < 24) {
+      const bank =
+        LAKE_Y +
+        0.2 +
+        Math.min(1, bankDistance * 0.42) +
+        Math.max(0, d - 75) * (0.14 + foothills * 0.11) * smooth(bankDistance / 90);
+      y = mix(
+        y,
+        bank,
+        Math.max(lake, smooth((24 - bankDistance) / 16)) *
+          smooth((x + 2030) / 28) *
+          smooth((d - 20) / 16),
+      );
     }
     // Feather only the rotated parking footprint. Keep the opposite hillside intact.
     let gap = Infinity;
@@ -166,8 +185,11 @@ function tile(cx: number, cz: number) {
     }
     // Keep the hillside behind the northern arcade and the Jami steps. Include
     // one 4 m terrain cell beyond each footprint before blending back to the DEM.
-    const square = Math.max(Math.abs(x + 6680) - 96, Math.abs(z - 2172) - 72);
-    const forecourt = Math.max(Math.abs(x + 6790) - 28, Math.abs(z - 2147) - 24);
+    const square = Math.max(Math.abs(x - malangX) - 96, Math.abs(z - (malangZ - 8)) - 72);
+    const forecourt = Math.max(
+      Math.abs(x - (malangX - 110)) - 28,
+      Math.abs(z - (malangZ - 33)) - 24,
+    );
     const margin = Math.min(square, forecourt);
     if (margin < 24) y = mix(369.7, y, smooth(margin / 24));
     // Keep the shore path level with all three entrances and the timber above the bank.
@@ -177,6 +199,10 @@ function tile(cx: number, cz: number) {
       y = mix(y, pierY - 0.07, approach);
       if (x >= pierX && pierRows.some((row) => Math.abs(z - row) < 6))
         y = Math.min(y, pierY - 0.07);
+    }
+    if (s.route === "pakis" && x >= 7500) {
+      const bed = terrain(x - 16945, z - 5104);
+      y = mix(y, bed - 0.04 - smooth((x - 8000) / 55), smooth((x - 7500) / 130));
     }
     const stop = waterfront || margin < 4 || atStop(x, z) || nearJunction(x, z, 23);
     const random = Math.abs(Math.sin(x * 78.233 + z * 12.989) * 43758.5453) % 1;
@@ -207,7 +233,7 @@ function tile(cx: number, cz: number) {
       !wet &&
       d > 12 &&
       d < 180 &&
-      (s.route !== "pakis" || x > -7400)
+      (s.route !== "pakis" || x < 8340)
     ) {
       if (
         (coast && y > 31 && random < 0.53) ||
@@ -254,7 +280,7 @@ function tile(cx: number, cz: number) {
       !stop &&
       !plaza(x, z) &&
       z > 930 &&
-      (s.route !== "pakis" || x > -7400);
+      (s.route !== "pakis" || x < 8340);
     if (rural && farm) beds[i] = smooth((d - 11) / 9) * smooth((230 - d) / 54);
     if (
       rural &&
@@ -285,7 +311,6 @@ function tile(cx: number, cz: number) {
     }
     if (nearJunction(x, z, 23)) y = h - 0.24;
     if (z < 920) y = Math.min(y, -0.24);
-    if (s.route === "pakis" && x < -7400) y -= Math.min(32, Math.max(0, d - 8));
     p.setY(i, y);
     c.set(
       coast

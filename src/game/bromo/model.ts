@@ -98,10 +98,12 @@ export function setHeightData(data: ArrayBuffer) {
   heights = new Uint16Array(data.slice(0));
   detailCrater(heights);
   prepareNgadas(heights, nearRoad);
-  // Grade the east shoulder under the physical Pakis junction, including the terrain colliders.
-  for (let x=-8480;x<=-7400;x+=10) {
-    for (const z of [2170,2180,2190])
-      heights[((z+9900)/10)*901+(x+9900)/10] = Math.round((roadLevel(x,2180)!-.08)*50);
+  // Grade the west shoulder under the physical Pakis junction, including the terrain colliders.
+  for (let x = -9540; x <= -8490; x += 10) {
+    for (const z of [2170, 2180, 2190])
+      heights[((z + 9900) / 10) * 901 + (x + 9900) / 10] = Math.round(
+        (roadLevel(Math.min(8450, x + 16945), 7284)! - (x >= -8500 ? 0.04 : 0.18)) * 50,
+      );
   }
   // Raise a continuous shoulder on Batok, leaving the cleft and its two
   // walkable floor cells open. Both the physics mesh and the map sample this grid.
@@ -216,7 +218,8 @@ export function canExploreBromo(
 /** Only actual barriers and access rules stop the vehicle sweep. */
 export function canTraverse(x: number, z: number, vehicle: BromoVehicle) {
   if (!inBromo(x, z) || z > 3430) return false;
-  if (vehicle.personal && pakisLink(x,z)) return true;
+  if (pakisLink(x, z))
+    return !!vehicle.personal && !["truck", "viar", "bromo-jeep"].includes(vehicle.model);
   if (atPost(x, z)) return true;
   // The server keeps rental jeeps north of z = -1740 here.
   if (z > -1745 && x < -8000)

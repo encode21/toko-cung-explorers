@@ -89,9 +89,13 @@ test("private bike, family car and van footprints fit both lanes, including bend
 test("Pakis shoulder supports return trips without granting access past Jemplang", () => {
   const bin = readFileSync(new URL("../public/assets/bromo/height.bin", import.meta.url));
   setHeightData(bin.buffer.slice(bin.byteOffset, bin.byteOffset + bin.byteLength));
+  for (const z of [2171, 2177, 2180, 2183, 2189])
+    assert.ok(Math.abs(terrain(-8495, z) - roadLevel(-8495, z)) < 0.1);
   for (const model of ["motorcycle", "family-mpv"]) {
     const v = { model, personal: true };
-    for (const [x, y, z] of paths.pakis.filter((p) => p[0] < -7400)) {
+    for (const [u, y, w] of paths.pakis.filter((p) => p[0] >= 7410)) {
+      const x = u - 16945,
+        z = w - 5104;
       assert.ok(canTraverse(x, z, v));
       assert.ok(Math.abs(terrain(x, z) - y) < 0.32, `terrain at ${x}`);
     }
@@ -229,10 +233,10 @@ test("gravel follows the tyres on either loose shoulder and stays off asphalt an
 test("regional cross-sections, islets and Blender scenery align with the touring routes", async () => {
   const { seaDistance, coverAt, islands, riseAt, REGIONAL_MODEL_URL } =
     await import("../src/game/touring/regions.ts");
-  const coast = segments.filter((s) => s.route === "coast" && s.i > 164 && s.i < 1390);
+  const coast = segments.filter((s) => s.route === "coast" && s.i >= 292 && s.i <= 1064);
   assert.ok(coast.every((s) => seaDistance(s.i) > 33 && seaDistance(s.i) < 135));
   const temple = islands.find((site) => site.id === 932744422);
-  assert.ok(temple.s.i >= 406 && temple.s.i <= 535);
+  assert.ok(temple.s.i >= 791 && temple.s.i <= 905);
   for (const { x, z, shape } of islands) {
     assert.ok(shape.length >= 3);
     for (const [u, v] of shape) assert.equal(nearest(x + u, z + v), undefined);
@@ -413,7 +417,7 @@ test("the morning cloud map fixes each basin in the world and keeps travel lanes
   const map = valleyMap();
   const { width, data } = map.image;
   function cell(x, z) {
-    return 2 * (Math.floor((x + 9216) / 12) + width * Math.floor((z - 800) / 12));
+    return 2 * (Math.floor((x + 2520) / 12) + width * Math.floor((z - 800) / 12));
   }
   for (const {
     a: [x, , z],
@@ -444,4 +448,74 @@ test("the morning cloud map fixes each basin in the world and keeps travel lanes
     }
   }
   map.dispose();
+});
+
+test("Malang lies east of Situ with Batu northwest, Pakis east and the coast to the south", async () => {
+  const { shoreLine, islands } = await import("../src/game/touring/regions.ts");
+  const { stalls } = await import("../src/game/bromo/places.ts");
+  const { panoramaZones, plaza } = await import("../src/game/touring/model.ts");
+  const stop = (id) => restAreas.find((s) => s.id === id).center;
+  const [x, y, z] = stop("malang");
+  assert.ok(x > stop("lake")[0] && paths.pakis.at(-1)[0] > x);
+  assert.ok(stop("pass")[0] < x && stop("pass")[2] < z);
+  assert.ok(stop("bay")[2] > z);
+  assert.equal(y, 370);
+  assert.ok(paths.town.every((p) => p[1] === y));
+  assert.ok(!plaza(paths.town[0][0], paths.town[0][2]));
+  for (const [i, point] of shoreLine.entries()) assert.ok(point[2] > paths.coast[293 + i * 2][2]);
+  for (const site of islands) {
+    for (const [, dz] of site.shape) assert.ok(site.z + dz > site.s.a[2]);
+  }
+  for (const [route, from, to] of panoramaZones) {
+    for (const [u, , v] of paths[route].slice(from, to + 1))
+      assert.equal(nearest(u, v).segment.route, route);
+    assert.ok(paths[route][to + 1]);
+  }
+  for (const id of ["malang-bakso", "malang-kopi"]) {
+    const stall = stalls.find((s) => s.id === id);
+    assert.ok(plaza(stall.x, stall.z));
+    assert.equal(roadLevel(stall.x, stall.z), y);
+  }
+});
+
+test("the eastern grades and minimum bend radii meet the touring limits", () => {
+  for (const s of segments) {
+    if (s.route === "main") continue;
+    const limit = { high: 0.09, coast: 0.11, town: 0, pakis: 0.12 }[s.route];
+    assert.ok(Math.abs(s.a[1] - s.b[1]) <= limit * s.len);
+    const c = paths[s.route][s.i + 2];
+    if (!c) continue;
+    const dx = c[0] - s.b[0],
+      dz = c[2] - s.b[2];
+    const twiceArea = Math.abs(s.dx * dz - s.dz * dx);
+    const radius =
+      (s.len * Math.hypot(dx, dz) * Math.hypot(s.dx + dx, s.dz + dz)) / (2 * twiceArea);
+    assert.ok(radius >= (s.route === "coast" ? 60 : 34), s.route + " " + s.i);
+  }
+});
+
+test("the new branches only intersect at named junctions", () => {
+  const joints = [paths.town[0], paths.pakis[0], paths.main.at(-1)];
+  const side = (s, p) => s.dx * (p[2] - s.a[2]) - s.dz * (p[0] - s.a[0]);
+  const same = (a, b) => a[0] === b[0] && a[2] === b[2];
+  const ordered = segments
+    .slice()
+    .sort((a, b) => Math.min(a.a[0], a.b[0]) - Math.min(b.a[0], b.b[0]));
+  for (const [index, s] of ordered.entries()) {
+    for (let i = index + 1; i < ordered.length; i++) {
+      const r = ordered[i];
+      if (Math.min(r.a[0], r.b[0]) > Math.max(s.a[0], s.b[0])) break;
+      if (s.route === r.route && (s.route === "main" || Math.abs(s.i - r.i) === 1)) continue;
+      if (
+        Math.min(s.a[2], s.b[2]) > Math.max(r.a[2], r.b[2]) ||
+        Math.min(r.a[2], r.b[2]) > Math.max(s.a[2], s.b[2])
+      )
+        continue;
+      if (side(s, r.a) * side(s, r.b) > 0 || side(r, s.a) * side(r, s.b) > 0) continue;
+      assert.ok(
+        joints.some((p) => (same(s.a, p) || same(s.b, p)) && (same(r.a, p) || same(r.b, p))),
+        [s.route, s.i, r.route, r.i].join(" "),
+      );
+    }
+  }
 });

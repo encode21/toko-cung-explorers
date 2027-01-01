@@ -1,4 +1,5 @@
 /** @jsxImportSource @/game/jsx */
+import { intoBromo, translate } from "./pakis";
 import { useFrame } from "@react-three/fiber";
 import { CuboidCollider, RigidBody, type RapierRigidBody } from "@react-three/rapier";
 import { Suspense, useRef, useState, useEffect } from "react";
@@ -19,7 +20,9 @@ export function TouringCars() {
     if (clock.elapsedTime < scan.current) return;
     scan.current = clock.elapsedTime + 0.45;
     const [x, , z] = useGame.getState().playerPos;
-    const distance = (p: ReturnType<typeof carAt>) => (p ? Math.hypot(p.x - x, p.z - z) : Infinity);
+    const offset = x < -7400 ? intoBromo : { x: 0, z: 0 };
+    const distance = (p: ReturnType<typeof carAt>) =>
+      p ? Math.hypot(p.x + offset.x - x, p.z + offset.z - z) : Infinity;
     const next = slots.filter((s) => distance(carAt(s.car, s.travel)) < 355);
     const time = mobilityNow() / 1000;
     for (const car of touringFleet) {
@@ -64,6 +67,7 @@ function PassingCar({ slot }: { slot: Slot }) {
       if (ahead > 0 && Math.abs(u * dz - v * dx) < 2.25) gap = Math.min(gap, ahead);
     }
     const [x, , z] = useGame.getState().playerPos;
+    if (x < -7400) translate(p, intoBromo);
     check(x, z);
     for (const v of renderedVehicles.values()) check(v.x, v.z);
     for (const [other, v] of trafficVehicles) if (other !== id) check(v.x, v.z);

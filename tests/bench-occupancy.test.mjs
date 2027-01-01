@@ -118,9 +118,9 @@ test("the GBK–Malang route has two usable places per bench, with clear exits",
     }
     for (const x of [-6683, -6677]) {
       for (const seat of pair(`bromo-bench-malang-${x}-${side}`)) {
-        close(Math.abs(seat.position[0] - x), 0.42);
+        close(Math.abs(seat.position[0] - (x + 13330)), 0.42);
         close(Math.cos(seat.yaw), -side);
-        close(seat.standPosition[2], 2203 + side * 1.8);
+        close(seat.standPosition[2], 7823 + side * 1.8);
       }
     }
   }

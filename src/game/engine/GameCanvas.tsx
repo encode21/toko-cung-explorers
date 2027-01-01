@@ -1,4 +1,5 @@
 /** @jsxImportSource @/game/jsx */
+import { pakisOnly } from "../touring/pakis-world";
 import { TouringScene } from "../touring/TouringScene";
 import { tourRegion } from "../touring/model";
 import { TollGate } from "../bromo/TollGate";
@@ -164,6 +165,9 @@ function LocationReady({ sceneKey, vehicles }: { sceneKey: string; vehicles: boo
 const AirportScene = lazy(() => import("../airport/AirportScene"));
 const SeribuScene = lazy(() => import("../seribu/SeribuScene"));
 const MandalikaScene = lazy(() => import("../mandalika/MandalikaScene"));
+const TollCars = lazy(() =>
+  import("../bromo/TollCars").then((module) => ({ default: module.TollCars })),
+);
 const BromoScene = lazy(async () => {
   const [scene] = await Promise.all([import("../bromo/BromoScene"), loadBromo()]);
   return scene;
@@ -243,6 +247,8 @@ export function GameCanvas() {
   const seribu = place?.art === "seribu";
   const mandalika = place?.art === "mandalika";
   const bromo = place?.art === "bromo";
+  const junction = useGame(({ playerPos: [x, , z] }) => pakisOnly(x, z));
+  const tollTraffic = useGame(({ playerPos: [x, , z] }) => !pakisOnly(x, z) || x > -8900);
   const airport = place?.art === "bandara";
   const gang = place?.art === "gang";
   const gangData = useGang((s) => s.data);
@@ -256,7 +262,9 @@ export function GameCanvas() {
   // Inside a warung only the room renders: the city is skipped entirely (cheap on phones).
   const warung = place?.art === "warung";
   const usaha = place?.art === "usaha";
-  const highway = useGame((s)=>s.playerPos[2]>1270 && tourRegion(s.playerPos[0],s.playerPos[2]));
+  const highway = useGame(
+    (s) => s.playerPos[2] > 1270 && tourRegion(s.playerPos[0], s.playerPos[2]),
+  );
   const network = place?.art === "kota" || bromo;
   const city = place?.art === "kota" && !highway;
   const vehicles = network || gang || airport || mandalika;
@@ -300,7 +308,7 @@ export function GameCanvas() {
         <Suspense fallback={null}>
           {place && !loadingHome ? (
             <LocationBoundary
-              key={network ? place.revision+"/road" : place.key}
+              key={network ? place.revision + "/road" : place.key}
               sceneKey={place.key}
               waitForAssets={home || gang || !!entertainment}
             >
@@ -322,9 +330,7 @@ export function GameCanvas() {
                         <PlayerVehicles airport />
                       </>
                     ) : bromo ? (
-                      <Suspense fallback={null}>
-                        <BromoScene />
-                      </Suspense>
+                      <Suspense fallback={null}>{!junction && <BromoScene />}</Suspense>
                     ) : seribu ? (
                       <SeribuScene />
                     ) : entertainment ? (
@@ -439,6 +445,11 @@ export function GameCanvas() {
                   {(city || bromo) && (
                     <Suspense fallback={null}>
                       <ArenaGate bromo={bromo} />
+                    </Suspense>
+                  )}
+                  {bromo && tollTraffic && (
+                    <Suspense fallback={null}>
+                      <TollCars />
                     </Suspense>
                   )}
                   {network && <TouringScene />}

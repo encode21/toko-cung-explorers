@@ -297,7 +297,7 @@ Server memeriksa sesi channel, pengemudi, mobil dan posisi pada setiap pembaruan
 
 ## Touring Jakarta–Malang
 
-Motor dan mobil pribadi bisa berangkat dari GBK melalui Jl. Cilandak KKO dan terus ke Puncak, Ciwidey, serta Situ Patenggang. Pilih Batu atau pantai selatan menuju alun-alun. Di Malang, lanjut ke Pakis lewat jalan biasa dari sisi timur. Aturan tol dan akses sesudah Jemplang tetap berlaku. Jip sewaan Bromo, truk dan Viar tidak ikut jalur ini.
+Motor dan mobil pribadi bisa berangkat dari GBK melalui Jl. Cilandak KKO dan terus ke Puncak, Ciwidey, serta Situ Patenggang. Pilih Batu atau pantai selatan menuju alun-alun. Dari Malang, ikuti jalan ke timur dan belok kiri di Pakis menuju Bromo. Dari Bromo belok kanan ke Malang untuk pulang lewat Batu atau pantai selatan, atau lurus ke GT Pakis menuju Cawang. Aturan tol dan akses sesudah Jemplang tetap berlaku. Jip sewaan Bromo, truk dan Viar tidak ikut jalur ini.
 
 Di lima spot panorama, pengemudi motor dan mobil pribadi bisa menekan **Rekam panorama** dari kamera luar saat kendaraan lurus di lajur kiri dan kecepatannya maksimal 50 km/jam. Kemudi otomatis mengikuti lajur kiri dengan target hingga 36 km/jam selama 12 detik dan melambat bila ada kendaraan dekat di depan. Rem, setir, mundur, NOS, perubahan kamera, menu, hilangnya kursi pengemudi atau berpindah tab menghentikan kemudi otomatis. Anggota lain tetap mengemudi sendiri. **Simpan video** mengunduh hasil rekaman kanvas tanpa HUD dan tanpa audio jika didukung peramban.
 
@@ -361,6 +361,8 @@ npm run build
 Saat aset atau kursi berubah, jalankan juga `node --import tsx scripts/check-vehicle-fit.mjs` dan tes khusus model bersangkutan. Lihat [kode model GLB](../src/game/assets/cars/), [kontrol mobil](../src/ui/hud/CarControls.tsx), [Garasi](../src/ui/hud/GarasiPanel.tsx), dan [Bengkel](../src/ui/hud/WorkshopHud.tsx).
 
 ## Riwayat perubahan
+
+- **1 Januari 2027** — Percabangan barat Pakis menyambung dua ruas identik lewat geseran posisi tanpa rotasi pada x 7950 ke timur dan x −9095 ke barat. Persiapan medan, shader, tekstur dan collider dimulai di Malang. Efek gesekan berhenti saat laju nol agar suara mesin tetap berjalan. Cek dengan `tests/pakis-shift.test.mjs`, `tests/vehicle-scene-handoff.test.mjs`, `tests/touring.test.mjs` dan `WorldMobilityTest`. Uji fisik dua arah wajib sebelum rilis.
 
 - **1 Januari 2027** — GLB kendaraan dan gambar katalog memakai [versi aset bersama](../src/lib/asset-url.ts). Daftar awal dan parameter lama tetap berlaku. Jalur pejalan kaki ke dermaga Situ Patenggang tidak mengubah batas kendaraan. Uji lewat `tests/public-assets.test.mjs`, `tests/vehicle-warmup.test.mjs` dan `tests/touring.test.mjs`.
 

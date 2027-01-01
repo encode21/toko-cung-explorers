@@ -2,7 +2,7 @@ import { Companion } from "@/game/companion/Companion";
 import { HomeScene } from "@/game/home/HomeScene";
 import { TollPreview } from "../TollPreview";
 import { createSnapshot } from "../warung/data";
-import BromoScene from "@/game/bromo/BromoScene";
+import { BromoRoad } from "../BromoRoad";
 import { inBromo, loadBromo, elevation } from "@/game/bromo/model";
 import { TollGate } from "@/game/bromo/TollGate";
 import { useGang } from "@/game/gang/store";
@@ -304,7 +304,7 @@ function Fixture() {
         </>}
         <Suspense fallback={null}>
           <Physics key={bromo?"bromo":"main"} gravity={[0, WORLD_GRAVITY, 0]} timeStep={LOW_QUALITY ? 1 / 30 : 1 / 60}>
-            {bromo ? <><BromoScene/><PlayerVehicles bromo/></> : new URLSearchParams(location.search).has("rumah") ? <HomeScene /> : showWarung ? <WarungScene /> : showGang || gangInside ? <><GangScene />{gangLife && <WorldEntryMarkers area="gang" />}{gangDrive && <PlayerVehicles />}</> : showWorld ? (
+            {bromo ? <><BromoRoad/><PlayerVehicles bromo/></> : new URLSearchParams(location.search).has("rumah") ? <HomeScene /> : showWarung ? <WarungScene /> : showGang || gangInside ? <><GangScene />{gangLife && <WorldEntryMarkers area="gang" />}{gangDrive && <PlayerVehicles />}</> : showWorld ? (
               <>
                 <OutdoorNeighborhood />
                 <HalteJpo />

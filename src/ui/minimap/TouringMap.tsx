@@ -1,6 +1,14 @@
 import { useState } from "react";
 import { Camera, Navigation, Mountain, Waves, Trees, Landmark, Sailboat, Flag } from "lucide-react";
-import { coastPath, lakePath, islandPath, plots, panoramas } from "./touring-roads";
+import {
+  coastPath,
+  lakePath,
+  islandPath,
+  plots,
+  panoramas,
+  tourPoint,
+  pakisRoad,
+} from "./touring-roads";
 import { RegionMap } from "./RegionMap";
 import { GameButton } from "@/ui/game-ui/GamePanel";
 import { useHud } from "@/state/hud-store";
@@ -32,7 +40,9 @@ const lines = routes.map((id) => ({
 }));
 export function TouringMap({ current }: { current: string }) {
   const group = useCommunity((s) => s.inbox.touring);
-  const actual = useGame((s) => nearest(s.playerPos[0], s.playerPos[2])?.segment.route);
+  const actual = useGame(
+    (s) => nearest(...tourPoint(s.playerPos[0], s.playerPos[2]))?.segment.route,
+  );
   const branch = activeBranch(actual, group?.branch ?? "high");
   const { earned, offered } = usePlaceStamps();
   const dungeon = useDungeon((s) => !!s.data?.instance);
@@ -47,8 +57,8 @@ export function TouringMap({ current }: { current: string }) {
         className="touring-map"
         label="Touring Jakarta ke Malang"
         area={current === "touring" ? "touring" : null}
-        viewBox={[-9160, -860, 10080, 11000]}
-        project={(x, z) => [x, z]}
+        viewBox={[-2810, -860, 12000, 11000]}
+        project={tourPoint}
         places={restAreas.map((s) => {
           const Icon = icons[s.id];
           return {
@@ -90,8 +100,9 @@ export function TouringMap({ current }: { current: string }) {
               simpang Jl. Sagu, lurus ke Puncak. GBK bisa jadi titik kumpul.
             </p>
             <p>
-              Di Situ Patenggang, belok kanan lewat Batu atau lurus ke pantai selatan. Keduanya
-              bertemu di Malang.
+              Di Situ Patenggang, ambil kiri lewat Batu atau kanan lewat pantai selatan. Keduanya
+              bertemu di Malang. Ke Bromo, belok kiri di simpang Pakis. Kalau ke kanan, kamu masuk
+              GT Pakis menuju Jakarta.
             </p>
             <p>
               <Camera size={15} aria-hidden /> Ruas jingga menandai lokasi Rekam panorama. Pelankan
@@ -167,6 +178,7 @@ export function TouringMap({ current }: { current: string }) {
         <path d={lakePath} fill="#4facc1" stroke="#ddf6ed" strokeWidth="48" />
         <path d={islandPath} fill="#82a96c" />
         <path d="M-388 -282 L-158 850" stroke="#596c63" strokeWidth={58} strokeDasharray="100 60" />
+        <path d={pakisRoad} fill="none" stroke="#fffef5" strokeWidth={35} />
         {lines.map(({ id, points }) => (
           <polyline
             key={id}

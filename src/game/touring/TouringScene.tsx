@@ -4,8 +4,14 @@ import { fadeShadow, highland, lowSun } from "./atmosphere";
 import { morning } from "../time/atmosphere";
 import { sceneLighting, streetLevel } from "../time/lighting";
 import { PanoramaCapture } from "./PanoramaCapture";
-import { memo, Suspense, useEffect, useMemo } from "react";
-import { CuboidCollider, CylinderCollider, RigidBody, TrimeshCollider } from "@react-three/rapier";
+import { lazy, memo, Suspense, useEffect, useLayoutEffect, useMemo, useRef } from "react";
+import {
+  useRapier,
+  CuboidCollider,
+  CylinderCollider,
+  RigidBody,
+  TrimeshCollider,
+} from "@react-three/rapier";
 import * as T from "three";
 import { useGame } from "@/state/game-store";
 import { MountainNatureBatch } from "../mountain/MountainNatureBatch";
@@ -18,16 +24,31 @@ import type { DirectionSign } from "../world/road-signs";
 import { GravelSpray, RoadCover } from "./RoadCover";
 import { conifer } from "../world/conifer";
 import { loadBromo } from "../bromo/model";
+import { useThree } from "@react-three/fiber";
+import { remoteStates } from "@/net/net-store";
+import { intoBromo, intoMalang, translate } from "./pakis";
+import { onPakisShift, shiftNearby, nearPakis, pakisOnly } from "./pakis-world";
 import { shadeRoad } from "../bromo/sand-material";
 import { bumpGlsl } from "./surface";
 import { shoreField } from "./mirror";
 import { TouringWater } from "./TouringWater";
 import { Lens } from "./Lens";
 import { fronds } from "../bromo/fronds";
-import { biome, nearest, paths, restAreas, segments, type Segment } from "./model";
+import {
+  forkX,
+  forkZ,
+  malangX,
+  malangZ,
+  biome,
+  nearest,
+  paths,
+  restAreas,
+  segments,
+  type Segment,
+} from "./model";
 import { Terrain } from "./Terrain";
 import { bankRails, pierFloors, pierRails, pierX } from "./piers";
-import { LAKE_Y, outlineDistance, shoreX, shoreZ } from "./patenggang";
+import { LAKE_Y, lakeCell, outlineDistance, shoreX, shoreZ } from "./patenggang";
 import { RegionalScenery } from "./RegionalScenery";
 import { TouringCars } from "./TouringCars";
 import { Roadside } from "./Roadside";
@@ -45,21 +66,18 @@ const signs: DirectionSign[] = [
     z: 8478,
     yaw: Math.PI,
     postX: -6.7,
-    right: ["Batu", "Dataran tinggi"],
-    straight: ["Pantai Selatan"],
+    left: ["Batu", "Dataran tinggi"],
+    right: ["Pantai Selatan"],
   },
   {
-    x: -6618,
-    z: 2180,
+    x: forkX + 65,
+    z: forkZ,
     yaw: Math.PI / 2,
     postX: -6.7,
-    left: ["Kedai"],
-    straight: ["Pakis"],
-    right: ["Alun-alun"],
+    left: ["Jakarta lewat", "pantai selatan"],
+    right: ["Jakarta lewat Batu"],
   },
-  { x: -6715, z: 2180, yaw: Math.PI / 2, postX: -6.7, straight: ["Pakis", "Bromo"] },
-  { x: -8496, z: 2140, yaw: Math.PI, postX: -7, left: ["Kota Malang"], straight: ["Tol Jakarta"] },
-  { x: -8496, z: 2220, yaw: 0, postX: -7, right: ["Kota Malang"], straight: ["Jemplang"] },
+  { x: malangX + 49, z: malangZ, yaw: -Math.PI / 2, postX: -6.7, straight: ["Pakis", "Bromo"] },
 ];
 for (const [i, label] of [
   [35, "Cisarua"],
@@ -355,25 +373,17 @@ function Corridor({ x, z }: { x: number; z: number }) {
   const local = useMemo(() => signs.filter((s) => Math.hypot(x - s.x, z - s.z) < 520), [x, z]);
   const chunks = groups.filter((group) => group.some((s) => close(s.a[0], s.a[2], 380)));
   const coast = chunks.some((group) => group.some((s) => biome(s) === "coast"));
-  const lake = close(-2020, 8354, 650);
+  const lake = close(-2020, 8354, 650) || lakeCell(x, z);
   const field = useMemo(() => (lake || coast ? shoreField(lake) : null), [lake, coast]);
-  useEffect(() => {
-    if (x < -6650 && z < 2800)
-      void Promise.all([loadBromo(), import("../bromo/BromoScene")]).catch(() => {});
-  }, [x, z]);
   return (
     <>
-      {!!chunks.length && <Terrain x={x} z={z} shrub={plants.shrub} field={field} />}
-      {!!chunks.length && (
+      {(lake || !!chunks.length) && <Terrain x={x} z={z} shrub={plants.shrub} field={field} />}
+      {(lake || !!chunks.length) && (
         <Suspense fallback={null}>
           <Roadside x={x} z={z} />
           <RegionalScenery x={x} z={z} />
         </Suspense>
       )}
-      {!!chunks.length && <Lens />}
-      {!!chunks.length && <TouringCars />}
-      {!!chunks.length && <GravelSpray />}
-      {!!chunks.length && <Haze x={x} z={z} />}
       {chunks.map((group) => (
         <Section group={group} key={group[0]!.route + group[0]!.i} plants={plants} />
       ))}
@@ -386,20 +396,85 @@ function Corridor({ x, z }: { x: number; z: number }) {
           (stop) =>
             close(stop.center[0], stop.center[2], 280) && <RestStop key={stop.id} stop={stop} />,
         )}
-      {close(-6680, 2180, 440) && <Malang />}
+      {close(malangX, malangZ, 440) && <Malang />}
     </>
   );
 }
+const PakisJunction = lazy(async () => {
+  const [scene] = await Promise.all([import("./PakisJunction"), loadBromo()]);
+  return scene;
+});
+
 export function TouringScene() {
-  const cell = useGame(({ playerPos: [x, , z] }) =>
-    z > 510 && x < 470 && x > -8900 ? Math.round(x / 96) * 1000 + Math.round(z / 96) : null,
+  const camera = useThree((state) => state.camera);
+  const { rigidBodyStates } = useRapier();
+  const road = useRef<T.Group>(null);
+  const intersection = useRef<T.Group>(null);
+  const bromo = useGame(({ playerPos: [x] }) => x < -7400);
+  const prepare = useGame(({ playerPos: [x, , z] }) => nearPakis(x, z));
+  const full = useGame(({ playerPos: [x, , z] }) => x < -7400 && !pakisOnly(x, z));
+  const cell = useGame(({ playerPos: [x, , z] }) => {
+    if (x < -7400) {
+      if (!nearPakis(x, z) || Math.abs(z - 2180) > 490) return null;
+      x += intoMalang.x;
+      z += intoMalang.z;
+    }
+    if (z < 510 || x > 8920 || x < -2650 || z > 10000) return null;
+    return Math.round(x / 96) * 1000 + Math.round(z / 96);
+  });
+  const col = Math.floor((cell ?? 0) / 1000);
+  const x = col * 96,
+    z = ((cell ?? 0) - col * 1000) * 96;
+  const active =
+    cell !== null &&
+    (lakeCell(x, z) ||
+      groups.some((group) => group.some((s) => Math.hypot(x - s.a[0], z - s.a[2]) < 380)));
+  useLayoutEffect(
+    () =>
+      onPakisShift((delta) => {
+        translate(camera.position, delta);
+        camera.updateMatrixWorld();
+        for (const pose of remoteStates.values()) shiftNearby(pose, delta);
+        for (const ref of [road, intersection]) {
+          if (!ref.current) continue;
+          translate(ref.current.position, delta);
+          ref.current.updateMatrixWorld(true);
+        }
+        // Rapier caches the inverse parent matrix at mount.
+        rigidBodyStates.forEach((state) => {
+          if (state.rigidBody.isFixed() && state.object.parent)
+            state.invertedWorldMatrix.copy(state.object.parent.matrixWorld).invert();
+        });
+        const [u, y, v] = useGame.getState().playerPos;
+        useGame.setState({ playerPos: [u + delta.x, y, v + delta.z] });
+      }),
+    [camera, rigidBodyStates],
   );
-  if (cell === null) return null;
-  const col = Math.floor(cell / 1000);
   return (
-    <Suspense fallback={null}>
-      <PanoramaCapture />
-      <Corridor x={col * 96} z={(cell - col * 1000) * 96} />
-    </Suspense>
+    <>
+      <group ref={road} position={bromo ? [intoBromo.x, 0, intoBromo.z] : [0, 0, 0]}>
+        {active && (
+          <Suspense fallback={null}>
+            <PanoramaCapture />
+            <Corridor x={x} z={z} />
+          </Suspense>
+        )}
+      </group>
+      <group ref={intersection} position={bromo ? [0, 0, 0] : [intoMalang.x, 0, intoMalang.z]}>
+        {prepare && (
+          <Suspense fallback={null}>
+            <PakisJunction full={full} />
+          </Suspense>
+        )}
+      </group>
+      {active && (
+        <Suspense fallback={null}>
+          <Lens />
+          <TouringCars />
+          <GravelSpray />
+          <Haze x={x} z={z} />
+        </Suspense>
+      )}
+    </>
   );
 }

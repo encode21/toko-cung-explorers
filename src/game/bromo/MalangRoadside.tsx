@@ -44,7 +44,7 @@ export function powerLine(parts: OutdoorPart[], p: Post, last?: Post) {
   }
 }
 
-function layout() {
+function layout(junction: boolean) {
   const trees: OutdoorPart[] = [],
     bushes: OutdoorPart[] = [],
     ferns: OutdoorPart[] = [];
@@ -58,7 +58,7 @@ function layout() {
   const road = routes.malang;
   road.forEach(([x, z], i) => {
     // Leave the toll plaza, airport footpath and Jemplang signs open.
-    if (z > 2200 || z < -1695 || Math.abs(z - 2180) < 23) return;
+    if (z > 2200 || z < -1695 || z >= 1590 !== junction || Math.abs(z - 2180) < 23) return;
     const [a, b] = road[i + 1]!;
     const yaw = Math.atan2(a - x, b - z);
     if (i % 5 === 0) {
@@ -129,8 +129,11 @@ function layout() {
   return { trees, bushes, ferns, trunks, palms, poles, grass };
 }
 
-export function MalangRoadside() {
-  const { trees, bushes, ferns, trunks, palms, poles, grass } = useMemo(layout, []);
+export function MalangRoadside({ junction = false }: { junction?: boolean }) {
+  const { trees, bushes, ferns, trunks, palms, poles, grass } = useMemo(
+    () => layout(junction),
+    [junction],
+  );
   const blades = useMemo(grassGeometry, []);
   const shrub = useShrub();
   const { geometry, map } = useMemo(fronds, []);

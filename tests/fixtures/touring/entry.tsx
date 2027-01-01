@@ -277,7 +277,7 @@ function View() {
         );
       },
       schedule: () =>
-        useMobility.setState({ serverTime: 1800000221000, confirmedAt: performance.now() }),
+        useMobility.setState({ serverTime: 1800000263000, confirmedAt: performance.now() }),
       park: (index: number) => {
         const { spawn } = restAreas[index]!;
         useGame.setState({ playerPos: spawn });

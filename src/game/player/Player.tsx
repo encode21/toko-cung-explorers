@@ -1,3 +1,5 @@
+import { onPakisShift } from "../touring/pakis-world";
+import { translate } from "../touring/pakis";
 import { parkingCamera } from "../touring/parking";
 import { panoramaCamera, usePanorama } from "../touring/panorama";
 import { bowlingCamera } from "../entertainment/bowling";
@@ -490,6 +492,15 @@ export function Player() {
   const angling = useFishing((s) => s.open);
   const camPos = useRef(new THREE.Vector3(spawn[0], spawn[1] + 3.4, spawn[2] + CAM_DIST));
   const lookAt = useRef(new THREE.Vector3(...spawn));
+  useEffect(
+    () =>
+      onPakisShift((delta) => {
+        translate(camPos.current, delta);
+        translate(lookAt.current, delta);
+        if (rideMotion.current) translate(rideMotion.current, delta);
+      }),
+    [],
+  );
   // Reused each frame — avoid `new Vector3` / `.clone()` GC pressure on long mobile sessions.
   const scratch = useRef({
     forward: new THREE.Vector3(),
@@ -1200,7 +1211,8 @@ export function Player() {
         inSeribu(target[0], target[2]) ||
         inMandalika(target[0], target[2]) ||
         inAirport(target[0], target[2]) ||
-        tourRegion(target[0], target[2]) || inBromo(target[0], target[2]) ||
+        tourRegion(target[0], target[2]) ||
+        inBromo(target[0], target[2]) ||
         mountainTarget ||
         helipadTarget ||
         BRT_STOPS.some((s) => Math.hypot(target[0] - s.board[0], target[2] - s.board[2]) < 0.1) ||
@@ -1804,7 +1816,11 @@ export function Player() {
       }
       // Keep a current chase pose for an immediate cut back. Never sweep or shake
       // the driver's eyes through the windscreen, even during a collision.
-      if (drives && useHud.getState().sheet === "camera" && (!useHud.getState().parkingPhoto || cabin))
+      if (
+        drives &&
+        useHud.getState().sheet === "camera" &&
+        (!useHud.getState().parkingPhoto || cabin)
+      )
         useHud.getState().setSheet(null);
       if (cabin && ridingVehicle && camera instanceof THREE.PerspectiveCamera) {
         boardingCamera.reset();

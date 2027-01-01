@@ -1,3 +1,4 @@
+import { malangX, malangZ } from "./model.ts";
 import { useEffect, useMemo } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
 import * as T from "three";
@@ -107,7 +108,8 @@ export function Lens() {
     const { tier, sharp } = useRenderBudget.getState();
     const { x, z } = camera.position;
     // Ease in after Cilandak and out before Bromo, where the frame is drawn directly.
-    const strength = smoothRange(880, 1080, z) * smoothRange(-8850, -8650, x);
+    const strength =
+      smoothRange(880, 1080, z) * (x < -7400 ? 1 - smoothRange(80, 320, Math.abs(z - 2180)) : 1);
     gl.getDrawingBufferSize(size);
 
     const reflect = tier === "HIGH" && sharp && mirrorCamera(camera as T.PerspectiveCamera);
@@ -156,7 +158,7 @@ export function Lens() {
       blur.render(gl);
     }
     gl.setRenderTarget(null);
-    kit.square.value = 1 - smoothRange(85, 165, Math.hypot(x + 6680, z - 2180));
+    kit.square.value = 1 - smoothRange(85, 165, Math.hypot(x - malangX, z - malangZ));
     kit.strength.value = strength;
     grade.render(gl);
   }, 1);

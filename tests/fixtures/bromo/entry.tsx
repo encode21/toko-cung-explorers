@@ -9,7 +9,7 @@ import { createRoot } from "react-dom/client";
 import { Canvas, useFrame } from "@react-three/fiber";
 import { Environment, Lightformer } from "@react-three/drei";
 import { Physics } from "@react-three/rapier";
-import BromoScene from "@/game/bromo/BromoScene";
+import { BromoRoad } from "../BromoRoad";
 import { elevation, inBromo, loadBromo } from "@/game/bromo/model";
 import { SceneEnvironment } from "@/game/time/SceneEnvironment";
 import { Rain } from "@/game/weather/Rain";
@@ -329,7 +329,7 @@ createRoot(document.getElementById("root")!).render(
     <SkyEnvironment />
     <Suspense fallback={null}>
       <Physics paused>
-        <BromoScene />
+        <BromoRoad />
         {lookout && <Lookout />}
         <Jeep />
         <Tap />

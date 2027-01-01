@@ -1,3 +1,4 @@
+import { intoMalang, onPakis } from "./pakis";
 import { gravelLift } from "../bromo/track";
 import { VEHICLE_DEFINITIONS } from "../vehicles/definitions";
 import type { RideModel, RidePose } from "../vehicles/model";
@@ -16,7 +17,8 @@ export const shoulderDrop = (distance: number) =>
 // Test tyre centres against the rendered bend. The survey chord can cut across
 // the inside of a hairpin. Prefer the trailing tyre when both have equal grip.
 export function gravelContact(p: RidePose, model: RideModel) {
-  if (p.z < 890 || p.x > 100 || Math.abs(p.speed) < 0.1) return;
+  if (p.z < 890 || Math.abs(p.speed) < 0.1) return;
+  if (p.x < 0 && onPakis(p)) p = { ...p, x: p.x + intoMalang.x, z: p.z + intoMalang.z };
   const n = nearest(p.x, p.z);
   if (
     !n ||

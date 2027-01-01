@@ -2,6 +2,8 @@
 import { supportFoot } from "./motorcycle-fit";
 import { useHud } from "@/state/hud-store";
 import { endPanorama, followLane, usePanorama } from "../touring/panorama";
+import { onPakis, pakisApproach, localPakisPose } from "../touring/pakis";
+import { crossPakis, junction, onPakisShift, shiftNearby } from "../touring/pakis-world";
 import { entry, onTour, roadLevel, tourRegion } from "../touring/model";
 import { gravelContact } from "../touring/gravel";
 import { inMandalika, onCircuitLand } from "../mandalika/model";
@@ -230,6 +232,16 @@ function ParkedVehicle({
       : remoteVehiclePose(v),
   );
   const pose = useRef({ ...spawn.current });
+  useEffect(
+    () =>
+      onPakisShift((delta) => {
+        shiftNearby(pose.current, delta);
+        const rendered = renderedVehicles.get(v.id);
+        if (rendered) shiftNearby(rendered, delta);
+        if (visual.current) shiftNearby(visual.current.position, delta);
+      }),
+    [v.id],
+  );
   const keepModel =
     !LOW_QUALITY || v.mine || v.occupants.some((s) => s.connectionId === connectionId);
   const [nearby, setNearby] = useState(() => vehicleNearby(spawn.current, arrivalPosition(), 110));
@@ -285,6 +297,10 @@ function ParkedVehicle({
     const dt = Math.min(rawDt, 0.05),
       p = pose.current;
     const local = v.occupants.some((s) => s.seat === 0 && s.connectionId === connectionId);
+    const passenger =
+      !local && v.occupants.some((s) => s.connectionId === connectionId && s.status === "active");
+    if ((local || passenger) && onPakis(p))
+      crossPakis(world, p, passenger ? remoteVehiclePose(v) : undefined);
     if (offStreet.current && !local) Object.assign(p, remoteRideSample(v) ?? v.pose);
     if (!local && (hiddenAtWorkshop(v) || (offStreet.current && workshopExitOccupied(v, p)))) {
       offStreet.current = true;
@@ -489,6 +505,15 @@ function ParkedVehicle({
         bike,
         spec,
       );
+      if (onPakis(p) && p.x > 0 && !junction.ready && next.x > p.x) {
+        const limit = pakisApproach(p, Math.abs(next.speed), false);
+        if (limit < Math.abs(next.speed)) {
+          const fraction = Math.min((limit * dt) / (next.x - p.x), 1);
+          next.x = p.x + (next.x - p.x) * fraction;
+          next.z = p.z + (next.z - p.z) * fraction;
+          next.speed = Math.sign(next.speed) * limit;
+        }
+      }
       if (flying) {
         // Without tyre contact neither steering nor braking can redirect a jump.
         next.speed = p.speed;
@@ -783,7 +808,7 @@ function ParkedVehicle({
             Object.assign(p, glide);
           } else p.speed = 0;
           let mark;
-          if (clock.elapsedTime - scrapeAt.current >= 0.2) {
+          if (speed > 0 && clock.elapsedTime - scrapeAt.current >= 0.2) {
             scrapeAt.current = clock.elapsedTime;
             playScrapeSfx(Math.min(1, speed / 12));
             rideJolt.level = Math.max(rideJolt.level, 0.14);
@@ -936,7 +961,8 @@ function ParkedVehicle({
           recovered || (!!hit && Math.abs(previousSpeed - p.speed) > 2.5),
         );
     } else {
-      const target = remoteVehiclePose(v);
+      const raw = remoteVehiclePose(v);
+      const target = localPakisPose(raw, passenger ? p : { x: me[0], z: me[2] });
       // Keep passengers in the loaded scenery until their destination is ready.
       if (
         (target.gang ?? null) !== sceneGang.current &&
@@ -953,7 +979,7 @@ function ParkedVehicle({
       p.z += (target.z - p.z) * alpha;
       // Extrapolated network X/Z must stay on the same road as the reported height.
       p.yaw += Math.atan2(Math.sin(target.yaw - p.yaw), Math.cos(target.yaw - p.yaw)) * alpha;
-      if (visible && explorer && inBromo(p.x, p.z)) {
+      if (visible && explorer && inBromo(p.x, p.z) && !onPakis(p)) {
         rocks = rockContact(explorer, p);
         const ground = rocks?.y ?? elevation(p.x, p.z);
         const sample = remoteRideSample(v);

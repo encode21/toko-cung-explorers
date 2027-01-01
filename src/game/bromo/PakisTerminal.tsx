@@ -1,12 +1,11 @@
 /** @jsxImportSource @/game/jsx */
-import { useGame } from "@/state/game-store";
 import { ArrivalHall } from "./ArrivalHall";
 import { MALANG_ARRIVAL } from "../airport/model";
 import { LampGlow } from "../world/RoadsideProps";
 import { slabMaterial } from "../world/slab-material";
 import type { OutdoorPart } from "../world/OutdoorBatch";
 import { ground } from "./ground";
-import { useMemo } from "react";
+import { useEffect, useMemo } from "react";
 
 const z = MALANG_ARRIVAL[2];
 const x = -8510;
@@ -24,13 +23,9 @@ for (const offset of [-10, 0, 10]) {
 }
 
 export function PakisTerminal() {
-  const near = useGame((s) => Math.hypot(s.playerPos[0] - x, s.playerPos[2] - z) < 500);
   // Match the hillside's triangle split. The tiled apron ends underneath the asphalt.
-  const walk = useMemo(
-    () => (near ? ground(x - 9, z - 16, 14, 32, 1).geometry.translate(0, 0.002, 0) : null),
-    [near],
-  );
-  if (!walk) return null;
+  const walk = useMemo(() => ground(x - 9, z - 16, 14, 32, 1).geometry.translate(0, 0.002, 0), []);
+  useEffect(() => () => walk.dispose(), [walk]);
   return (
     <>
       <ArrivalHall />

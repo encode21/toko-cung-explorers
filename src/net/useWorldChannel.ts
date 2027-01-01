@@ -1,3 +1,4 @@
+import { localPakisPose } from "@/game/touring/pakis";
 import { inBromo } from "@/game/bromo/model";
 import { localLrtRider } from "@/game/world/lrt-ride";
 import { siteAt } from "@/game/venues/layout";
@@ -70,6 +71,11 @@ import { busPresence, handleBusMessage, publishBus, resetBusSync } from "@/game/
 
 /** Live binding to tab connection id (rotates on logout). Account id is profile.id. */
 export { playerId, remoteStates };
+
+function receivedPose<T extends { x: number; z: number }>(pose: T) {
+  const [x, , z] = useGame.getState().playerPos;
+  return localPakisPose(pose, { x, z });
+}
 
 // Kiosk queue changes are shared through presence right away.
 useKioskQueue.subscribe(() => {
@@ -215,7 +221,7 @@ function joinRoom(room: string) {
       const s = payload as RemoteState;
       if (validPose(s) && s.id !== playerId)
         remoteStates.set(s.id, {
-          ...s,
+          ...receivedPose(s),
           boat: validBoat(s.boat, mobilityNow()) ? s.boat : undefined,
           ...sanitizeMountainGear(s, s.x, s.z),
         });
@@ -295,7 +301,7 @@ function joinRoom(room: string) {
         if (meta?.inArena) remoteStates.delete(id);
         else if (meta?.pose && validPose(meta.pose) && !remoteStates.has(id) && id !== playerId)
           remoteStates.set(id, {
-            ...meta.pose,
+            ...receivedPose(meta.pose),
             boat: validBoat(meta.pose.boat, mobilityNow()) ? meta.pose.boat : undefined,
             ...sanitizeMountainGear(meta.pose, meta.pose.x, meta.pose.z),
           });
