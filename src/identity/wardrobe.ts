@@ -14,7 +14,18 @@ export type WardrobeTier = "common" | "uncommon" | "rare" | "epic";
 export interface WardrobeItem {
   id: string;
   slot: WardrobeSlot | "set" | "hair" | "expression";
-  collection?: "gloomy" | "oasis" | "forest";
+  collection?:
+    | "gloomy"
+    | "oasis"
+    | "forest"
+    | "basic-casual"
+    | "toko-cung-starter"
+    | "mampang-65"
+    | "senja"
+    | "midnight-comet"
+    | "bromo-sunrise";
+  /** The three preset IDs describe one suit. They aren't separately priced or owned. */
+  setOnly?: boolean;
   tier?: WardrobeTier;
   description?: string;
   label: string;
@@ -25,6 +36,19 @@ export interface WardrobeItem {
   preset?: Partial<Record<WardrobeSlot | "hair" | "expression", string>>;
 }
 export const WARDROBE = data as WardrobeItem[];
+export type GarmentSlot = "top" | "bottom" | "footwear";
+export function isSeparate(item: WardrobeItem): item is WardrobeItem & { slot: GarmentSlot } {
+  return (
+    (item.slot === "top" || item.slot === "bottom" || item.slot === "footwear") &&
+    (item.collection === "basic-casual" ||
+      item.collection === "toko-cung-starter" ||
+      item.collection === "mampang-65" ||
+      item.collection === "senja")
+  );
+}
+
+export const SEPARATE_GARMENTS = WARDROBE.filter(isSeparate);
+
 export const SLOT_LABELS: Record<WardrobeItem["slot"], string> = {
   hair: "Gaya rambut",
   top: "Atasan",
@@ -63,7 +87,8 @@ export function itemOwned(
   return (
     item.price === 0 ||
     owned.includes(item.id) ||
-    (!!item.preset &&
+    (!item.setOnly &&
+      !!item.preset &&
       Object.values(item.preset).every(
         (id) =>
           id === "none" ||

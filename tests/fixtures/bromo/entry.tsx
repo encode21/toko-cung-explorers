@@ -27,6 +27,7 @@ import { BROMO_SEATS } from "@/game/bromo/places";
 import { VehicleLightPool } from "@/game/traffic/VehicleLights";
 import { benchSitPose, PLAYER_VISUAL_DROP } from "@/game/world/street-props";
 import { Hardtop } from "@/game/bromo/Hardtop";
+import { walkingDistance } from "@/game/player/walk-camera";
 import { ExplorerAvatar } from "@/game/avatar/ExplorerAvatar";
 import { avatarFromSeed } from "@/identity/avatar";
 import { VEHICLE_DEFINITIONS, vehicleSeatAnchor } from "@/game/vehicles/definitions";
@@ -71,7 +72,7 @@ function Lookout() {
       focus.set(x, y + 1.25, z),
       back,
       pitch.current,
-      5.6,
+      walkingDistance(1),
       strength,
     );
     camera.lookAt(focus.addScaledVector(back, -peek));

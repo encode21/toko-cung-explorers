@@ -50,7 +50,7 @@ function beam(a: Point, b: Point, thickness: number, depth: number, color: strin
   );
 }
 
-const steps = 26;
+export const steps = 26;
 function stairs({ dir, z, fromX }: (typeof flights)[number]) {
   const point = (t: number, dy: number, offset = 0): Point => [
     fromX + dir * t * run,

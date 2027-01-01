@@ -5,6 +5,7 @@ import { fileURLToPath } from "node:url";
 import { chromium } from "playwright";
 import { createServer } from "vite";
 import catalog from "../src/identity/wardrobe-catalog.json" with { type: "json" };
+import { isPlayerItem } from "../src/identity/player-wardrobe.ts";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
 const output = process.env.SALON_QA_OUTPUT || "/tmp/toko-salon-qa";
@@ -62,6 +63,8 @@ try {
       punk: 31,
     };
     for (const item of styles) {
+      // The fitted cuts are rendered by check-wardrobe-browser.mjs --thumbs.
+      if (isPlayerItem(item)) continue;
       const cell = {
         hair: item.id,
         angle: views[item.id.slice(6)] ?? 13,

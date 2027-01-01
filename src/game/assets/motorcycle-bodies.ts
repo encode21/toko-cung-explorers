@@ -4,7 +4,7 @@ import { hasIntegratedBikeWheels, type MotorcycleModel } from "../vehicles/motor
 import { VEHICLE_DEFINITIONS } from "../vehicles/definitions.ts";
 import { trafficDriverParts } from "./vehicle-driver.ts";
 
-/** The Blender shell is stationary. Wheels still use the shared steering and spin pivots. */
+/** The caliper follows the fork. Only the disc, tyre, and rim roll with the hub. */
 export function motorcycleParts(
   model: MotorcycleModel | "viar",
   color: string,
@@ -82,6 +82,7 @@ export function motorcycleParts(
       p: [0.101, y + 0.05, z - 0.108],
       s: [0.046, 0.11, 0.054],
       color: "#6c7274",
+      fork: z > 0,
       shape: "bevel",
       finish: "metal",
     });

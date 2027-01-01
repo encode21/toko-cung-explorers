@@ -116,12 +116,20 @@ function strips<P>(
 
 export function craterTrail() {
   const steps: OutdoorPart[] = [];
+  const flights: {
+    bottom: [number, number, number];
+    top: [number, number, number];
+    width: number;
+    count: number;
+  }[] = [];
   const stations: { d: number; y: number }[] = [{ d: 0, y: profile[0][1] }];
   for (let i = 1; i < profile.length; i++) {
     const [a, low] = profile[i - 1]!,
       [b, high, count] = profile[i]!;
     const tread = (b - a) / count,
       rise = (high - low) / count;
+    if (high > low)
+      flights.push({ bottom: [0, low, a], top: [0, high, b], width: edge * 2, count });
     for (let j = 0; j < count; j++) {
       const top = low + rise * (j + 1),
         d = a + tread * j;
@@ -166,7 +174,7 @@ export function craterTrail() {
   // quads of the ramp so no smooth surface shows through the treads.
   const aprons = ramp.indices.slice(0, 12);
   aprons.set(ramp.indices.slice(-6), 6);
-  return { steps, rails, barriers, ramp, aprons };
+  return { steps, rails, barriers, ramp, aprons, flights };
 }
 
 // Cylinders run along local Y. Solve the two rotations in OutdoorBatch's XYZ

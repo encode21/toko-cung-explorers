@@ -83,6 +83,7 @@ export interface AvatarV2Props {
   petLook?: import("../pets/model").PetLook | undefined;
   kalderaId?: string | undefined;
   holdingFish?: () => boolean;
+  holdingParcel?: () => boolean;
   remoteGroup?: { current: T.Group | null };
   /** Apply the active stroke after the locomotion mixer writes the limb transforms. */
   sportPose?: (scene: T.Object3D) => void;
@@ -98,6 +99,7 @@ export interface AvatarV2Props {
   fallback?: boolean;
   silhouette?: boolean;
   groundToWorld?: boolean;
+  walkSurface?: { current: import("../player/stairs").WalkSurface | null };
   contactShadow?: boolean;
   previewTrail?: boolean;
   wardrobePreview?: boolean;
@@ -149,7 +151,7 @@ export function BaseAvatarV2(props: AvatarV2Props) {
           <Suspense fallback={<LoadingAsset />}>
             {props.playerAvatar && props.localTrial ? (
               <AssetBoundary key={trialKey} fallback={regular}>
-                <Suspense fallback={props.wardrobePreview ? <LoadingAsset /> : regular}>
+                <Suspense fallback={<LoadingAsset />}>
                   <LocalAvatarTrial {...props} localTrial={props.localTrial} />
                 </Suspense>
               </AssetBoundary>
@@ -172,6 +174,7 @@ function Rig({
   kalderaId,
   remoteGroup,
   holdingFish,
+  holdingParcel,
   mountainOutfit,
   selfieCamera = false,
   sportPose,
@@ -363,7 +366,7 @@ function Rig({
     const next =
       requested === "LieDown" && onLounger(world.x, world.y, world.z)
         ? rig.mixer.clipAction(loungeClip(false))
-        : (jumpWithCarryPose(rig, target, holdingFish) ??
+        : (jumpWithCarryPose(rig, target, holdingFish, holdingParcel) ??
           rig.actions.get(mealClip(target)) ??
           rig.actions.get("Idle")!);
     if (!next) return;

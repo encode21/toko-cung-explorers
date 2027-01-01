@@ -3,7 +3,6 @@ import type { ExplorerAppearance } from "../identity/explorer.ts";
 import { sharedAvatarModel } from "../net/avatar-model.ts";
 
 const options = [
-  [null, "Explorer"],
   ["aether", "Aether"],
   ["oguri", "Oguri Cap"],
   ["valeriy", "Valeriy"],
@@ -12,11 +11,10 @@ export type LocalAvatar = NonNullable<(typeof options)[number][0]>;
 
 // Settings, deep links and local storage share the same allowlist as presence.
 export const localAvatarOptions = options.filter(
-  ([id]) => id === null || sharedAvatarModel(id) || import.meta.env?.DEV,
+  ([id]) => sharedAvatarModel(id) || import.meta.env?.DEV,
 );
 
-// The device chooses the model family. Changing gender inside the editor
-// switches the two shared rigs without forcing Explorer users into that family.
+// Changing gender in the editor switches the two shared models.
 export function modelForGender(model: LocalAvatar | null, gender?: ExplorerAppearance["gender"]) {
   if (!sharedAvatarModel(model) || !gender) return model;
   return gender === "female" ? "oguri" : "aether";
@@ -35,12 +33,10 @@ function initialAvatar(): LocalAvatar | null {
   const query = new URLSearchParams(window.location.search);
   const preview = query.get("karakter");
   if (isLocalAvatar(preview)) return preview;
-  if (preview === "bawaan") return null;
   if (query.get("oguri") === "1" && isLocalAvatar("oguri")) return "oguri";
   try {
     const saved = window.localStorage.getItem(key);
     if (isLocalAvatar(saved)) return saved;
-    if (saved === "bawaan") return null;
   } catch {
     // Storage may be disabled. Live switching still works.
   }
@@ -53,17 +49,18 @@ export const useLocalAvatar = create<LocalAvatar | null>(() =>
 );
 
 // A fresh device follows the saved profile. An explicit device choice or
-// preview URL has priority, including an explicit switch back to Explorer.
+// preview URL has priority. Retired Explorer preferences fall back to the profile.
 export function syncDefaultAvatar(gender?: ExplorerAppearance["gender"]) {
   if (followProfile) useLocalAvatar.setState(gender === "female" ? "oguri" : "aether", true);
 }
 
 export function selectLocalAvatar(value: LocalAvatar | null) {
   if (typeof window === "undefined" || (value !== null && !isLocalAvatar(value))) return;
-  followProfile = false;
-  useLocalAvatar.setState(value, true);
+  followProfile = value === null;
+  useLocalAvatar.setState(value ?? "aether", true);
   try {
-    window.localStorage.setItem(key, value ?? "bawaan");
+    if (value) window.localStorage.setItem(key, value);
+    else window.localStorage.removeItem(key);
   } catch {
     // This tab keeps the choice in memory.
   }

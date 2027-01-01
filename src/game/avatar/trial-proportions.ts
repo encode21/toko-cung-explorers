@@ -1,12 +1,23 @@
-import { Matrix4, SkinnedMesh, type Object3D, type Skeleton } from "three";
+import {
+  Quaternion,
+  Vector3,
+  MathUtils,
+  Matrix4,
+  SkinnedMesh,
+  type Object3D,
+  type Skeleton,
+} from "three";
 import type { ExplorerAppearance } from "../../identity/explorer.ts";
+import { designFor } from "./collection-pattern";
 import type { LocalAvatar } from "../../state/local-avatar.ts";
 
-type Look = Pick<ExplorerAppearance, "age" | "build">;
+type Look = Pick<ExplorerAppearance, "age" | "build"> &
+  Partial<Pick<ExplorerAppearance, "bottom" | "top">>;
 
 // Standing idle at 0.20 s, sole to highest point (Valeriy's crown and Oguri's
 // ponytail). Keep the same skeleton height when the player changes hairstyles.
-const adultScale = { aether: 1.8471 / 1.80596, oguri: 1.8471 / 1.652806, valeriy: 0.9 };
+// Re-measured after shortening the neck. The floor and saddle stay fixed.
+const adultScale = { aether: 1.8471 / 1.780154, oguri: 1.8471 / 1.632878, valeriy: 0.9 };
 
 export function trialScale(id: LocalAvatar, look?: Look) {
   // Match the visual age ratio on the Explorer rig. The physics root stays at 1.
@@ -69,6 +80,10 @@ export function createTrialProportions(scene: Object3D, id: LocalAvatar) {
   const oguri = id === "oguri";
   const head = scene.getObjectByName(oguri ? "Head_0108" : "mixamorigHead_06");
   const headScale = head?.scale.clone();
+  // Shorten the span from the collar to the skull along the local neck
+  // axis. Keep the forward offset and the animated neck rotation intact.
+  const headY = head?.position.y ?? 0;
+  const shorten = oguri ? 0.02 : 0.29;
   const anchors: { node: Object3D; x: number; span: number; key: "hips" | "chest" }[] = [];
   const skeletons = new Set<Skeleton>();
   scene.traverse((node) => {
@@ -93,22 +108,88 @@ export function createTrialProportions(scene: Object3D, id: LocalAvatar) {
   }));
   // The crown and the ponytail have different distances to their head pivots.
   // Match the same standing height after enlarging the child's head.
-  const childHead = oguri ? 1.2159 : 1.1773;
+  const childHead = oguri ? 1.2132 : 1.1747;
   let previous = builds.regular;
   let scale = adultScale[id];
+  // Correct only free arms. Grip, combat and ride targets keep full control
+  // of their sockets. Restore before the next mix, including interrupted clips.
+  const arms: { side: number; node: Object3D; previous: Quaternion; active: boolean }[] = [];
+  scene.traverse((node) => {
+    if (!/^(?:mixamorig(?:Left|Right)Arm|Arm_[LR])_0\d+$/.test(node.name)) return;
+    arms.push({
+      node,
+      side: /Left|_L_/.test(node.name) ? 1 : -1,
+      previous: node.quaternion.clone(),
+      active: false,
+    });
+  });
+  const axis = new Vector3(),
+    parent = new Quaternion(),
+    turn = new Quaternion(),
+    forward = new Vector3();
+  let lastClearance: number | undefined;
+  function clearHem(look: Look | undefined, phase: string, dt?: number) {
+    if (!look || !/^(?:Idle|Walk|Run|Stroll|StopLeft|StopRight|Jump.*|Wave)$/.test(phase)) {
+      lastClearance = undefined;
+      return;
+    }
+    const wide = look.bottom === "forest-skirt";
+    const dress = wide || look.bottom === "oasis-skirt";
+    // Allow the wrists to clear loose hems without changing the grip, ride
+    // or action poses. Keep the correction symmetric in shoulder space.
+    const coat = look.top === "midnight-comet-top" || look.top === "mampang-65-top";
+    const separate = designFor(look, "top") || designFor(look, "bottom");
+    const loose = look.bottom === "gloomy-jeans" || separate;
+    if (!dress && !loose) {
+      lastClearance = undefined;
+      return;
+    }
+    const angle = wide ? (oguri ? 7 : 8) : dress ? 2.5 : coat ? 5.5 : separate ? 3.7 : 1.5;
+    const extra = look.build === "heavy" ? 3 : look.build === "slim" ? -1 : 0;
+    const weight =
+      phase === "Idle" || phase === "Wave" ? 1 : phase.startsWith("Jump") ? 0.35 : 0.66;
+    const stride = phase === "Run" && dress ? (oguri && wide ? 2.3 : 1.2) : 0;
+    const waving = phase === "Wave" && oguri && dress ? 1.4 : 0;
+    const target = MathUtils.degToRad((angle + extra) * weight + stride + waving);
+    // Follow the mixer through walk/run transitions without lagging a grip.
+    lastClearance =
+      dt !== undefined && lastClearance !== undefined
+        ? MathUtils.damp(lastClearance, target, 24, dt)
+        : target;
+    scene.updateWorldMatrix(true, false);
+    forward.set(0, 0, 1).transformDirection(scene.matrixWorld);
+    for (const arm of arms) {
+      if (!arm.node.parent || (phase === "Wave" && arm.side > 0)) continue;
+      arm.previous.copy(arm.node.quaternion);
+      arm.active = true;
+      arm.node.parent.getWorldQuaternion(parent);
+      axis.copy(forward).applyQuaternion(parent.invert());
+      arm.node.quaternion.premultiply(turn.setFromAxisAngle(axis, arm.side * lastClearance));
+    }
+  }
   function restore() {
-    if (head && headScale) head.scale.copy(headScale);
+    for (const arm of arms)
+      if (arm.active) {
+        arm.node.quaternion.copy(arm.previous);
+        arm.active = false;
+      }
+    if (head && headScale) {
+      head.scale.copy(headScale);
+      head.position.y = headY;
+    }
     for (const a of anchors) a.node.position.x = a.x;
     for (const s of skins) s.rig.boneInverses = s.base;
   }
   return {
     restore,
-    apply(look: Look | undefined, _phase: string) {
+    apply(look: Look | undefined, phase: string, dt?: number) {
       if (id === "valeriy") return;
       scale = trialScale(id, look);
       const shape = look && Object.hasOwn(builds, look.build) ? builds[look.build] : builds.regular;
-      if (head && headScale)
+      if (head && headScale) {
+        head.position.y = headY - shorten;
         head.scale.copy(headScale).multiplyScalar(look?.age === "child" ? childHead : 1);
+      }
       for (const a of anchors) a.node.position.x = a.x + (shape[a.key] - 1) * a.span;
       for (const s of skins) {
         if (shape !== previous)
@@ -116,6 +197,7 @@ export function createTrialProportions(scene: Object3D, id: LocalAvatar) {
         s.rig.boneInverses = s.fitted;
       }
       previous = shape;
+      clearHem(look, phase, dt);
     },
     seatOffset(phase: string) {
       // The existing saddle uses the unscaled clip's pelvis contact height.

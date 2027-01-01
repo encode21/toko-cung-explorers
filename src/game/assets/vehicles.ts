@@ -14,7 +14,8 @@ import { VEHICLE_DEFINITIONS, vehicleBase, type VehicleKind } from "../vehicles/
 export { VEHICLE_SIZE, type VehicleKind } from "../vehicles/definitions.ts";
 export interface VehiclePart extends AssetPart {
   wheel?: number;
-  handlebar?: boolean;
+  /** Turns with the front fork, without rolling with the tyre. */
+  fork?: boolean;
   rim?: boolean;
   door?: number;
   detail?: boolean;

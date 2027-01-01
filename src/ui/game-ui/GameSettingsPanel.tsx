@@ -201,23 +201,22 @@ function AvatarSettings({ arena }: { arena: boolean }) {
       <h3 className="settings-card-title">Karakter pemain</h3>
       <div className="settings-quality settings-avatar" role="group" aria-label="Pilih karakter">
         {localAvatarOptions
-          .filter(([value]) => !arena || sharedAvatarModel(value) || value === null)
-          .map(([value, label]) => (
+          .filter(([value]) => !arena || sharedAvatarModel(value))
+          .map(([value]) => (
             <button
-              key={label}
+              key={value}
               type="button"
               aria-pressed={active === value}
               onClick={() => selectLocalAvatar(value)}
             >
               {active === value && <span aria-hidden>✓ </span>}
-              {label}
+              {value === "oguri" ? "Wanita" : value === "aether" ? "Pria" : "Uji lokal"}
             </button>
           ))}
       </div>
       <p className="settings-note">
-        Pilihan tersimpan di perangkat ini dan terlihat di World, FPS, dan Dungeon. Atur usia dan
-        bentuk tubuh di Penampilan → Tubuh. Pada Aether dan Oguri Cap, pilihan Pria atau Perempuan
-        juga mengganti karakter.
+        Pilihan tersimpan di perangkat ini dan terlihat di World, FPS, dan Dungeon. Kamu juga bisa
+        mengganti karakter, usia, dan bentuk tubuh di Penampilan → Tubuh.
       </p>
     </section>
   );

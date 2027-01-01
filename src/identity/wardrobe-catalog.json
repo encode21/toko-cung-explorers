@@ -2107,5 +2107,155 @@
       "laces": "#f6dafa",
       "accessory": "#ffcc70"
     }
+  },
+  {
+    "id": "set-midnight-comet",
+    "slot": "set",
+    "label": "Set Midnight Comet",
+    "price": 99000,
+    "collection": "midnight-comet",
+    "tier": "epic",
+    "description": "Hoodie ungu bermotif komet, celana kargo dan sepatu bertali ungu. Dipakai satu set.",
+    "setOnly": true,
+    "preset": {
+      "top": "midnight-comet-top",
+      "bottom": "midnight-comet-bottom",
+      "footwear": "midnight-comet-footwear"
+    }
+  },
+  {
+    "id": "set-bromo-sunrise",
+    "slot": "set",
+    "label": "Set Bromo Sunrise",
+    "price": 89000,
+    "collection": "bromo-sunrise",
+    "tier": "epic",
+    "description": "Rompi bergambar gunung, syal jingga, celana kargo pendek dan bot pendakian. Dipakai satu set.",
+    "setOnly": true,
+    "preset": {
+      "top": "bromo-sunrise-top",
+      "bottom": "bromo-sunrise-bottom",
+      "footwear": "bromo-sunrise-footwear"
+    }
+  },
+  {
+    "id": "basic-casual-top",
+    "slot": "top",
+    "label": "Kaos Basic Casual",
+    "price": 12000,
+    "collection": "basic-casual",
+    "tier": "common",
+    "description": "Kaos putih longgar untuk pria dan kaos merah muda berlengan lipat untuk perempuan."
+  },
+  {
+    "id": "basic-casual-bottom",
+    "slot": "bottom",
+    "label": "Jeans Basic Casual",
+    "price": 18000,
+    "collection": "basic-casual",
+    "tier": "common",
+    "description": "Jeans biru berpotongan lurus untuk pria dan jeans biru muda berkaki lebar untuk perempuan."
+  },
+  {
+    "id": "basic-casual-footwear",
+    "slot": "footwear",
+    "label": "Sepatu Basic Casual",
+    "price": 15000,
+    "collection": "basic-casual",
+    "tier": "common",
+    "description": "Sepatu putih bertali dengan sol datar. Versi perempuan memiliki aksen merah muda di tumit."
+  },
+  {
+    "id": "toko-cung-starter-top",
+    "slot": "top",
+    "label": "Polo Toko Cung Starter",
+    "price": 19000,
+    "collection": "toko-cung-starter",
+    "tier": "uncommon",
+    "description": "Polo krem berlogo C dengan kerah merah dan dua garis di ujung lengan."
+  },
+  {
+    "id": "toko-cung-starter-bottom",
+    "slot": "bottom",
+    "label": "Bawahan Toko Cung Starter",
+    "price": 16000,
+    "collection": "toko-cung-starter",
+    "tier": "uncommon",
+    "description": "Bawahan biru tua berupa celana pendek untuk pria dan rok lipit untuk perempuan."
+  },
+  {
+    "id": "toko-cung-starter-footwear",
+    "slot": "footwear",
+    "label": "Sepatu Toko Cung Starter",
+    "price": 18000,
+    "collection": "toko-cung-starter",
+    "tier": "uncommon",
+    "description": "Sepatu krem beraksen merah dengan kaus kaki putih bergaris ganda."
+  },
+  {
+    "id": "mampang-65-top",
+    "slot": "top",
+    "label": "Jaket Mampang 65",
+    "price": 29000,
+    "collection": "mampang-65",
+    "tier": "rare",
+    "description": "Jaket varsity merah berlengan krem dengan huruf C di dada dan angka 65 di punggung."
+  },
+  {
+    "id": "mampang-65-bottom",
+    "slot": "bottom",
+    "label": "Denim Mampang 65",
+    "price": 24000,
+    "collection": "mampang-65",
+    "tier": "rare",
+    "description": "Denim gelap dengan gantungan emas. Pria memakai jeans lipat dan perempuan memakai rok."
+  },
+  {
+    "id": "mampang-65-footwear",
+    "slot": "footwear",
+    "label": "Sepatu Mampang 65",
+    "price": 22000,
+    "collection": "mampang-65",
+    "tier": "rare",
+    "description": "Sepatu merah dan krem bertali putih dengan sol karet cokelat muda."
+  },
+  {
+    "id": "senja-top",
+    "slot": "top",
+    "label": "Blus Rajut Senja",
+    "price": 29000,
+    "collection": "senja",
+    "tier": "rare",
+    "description": "Blus rajut krem berlengan panjang dengan pita cokelat di kerah."
+  },
+  {
+    "id": "senja-bottom",
+    "slot": "bottom",
+    "label": "Rok Lipit Senja",
+    "price": 24000,
+    "collection": "senja",
+    "tier": "rare",
+    "description": "Rok warna koral dengan lipit yang melebar di ujung."
+  },
+  {
+    "id": "senja-footwear",
+    "slot": "footwear",
+    "label": "Bot Kulit Senja",
+    "price": 22000,
+    "collection": "senja",
+    "tier": "rare",
+    "description": "Sepatu bot kulit cokelat bertali."
+  },
+  {
+    "id": "salon-senja",
+    "slot": "hair",
+    "label": "Rambut Pita Senja",
+    "price": 320000,
+    "collection": "senja",
+    "tier": "epic",
+    "colors": {
+      "hair": "#985952"
+    },
+    "description": "Rambut cokelat kastanye sebahu dengan pita merah mawar di kedua sisi."
   }
 ]

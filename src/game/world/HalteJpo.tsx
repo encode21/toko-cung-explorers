@@ -1,4 +1,5 @@
 /** @jsxImportSource @/game/jsx */
+import { StairFlight } from "../player/StairFlight";
 import { CuboidCollider, RigidBody } from "@react-three/rapier";
 import { Halte } from "@/game/gang/Halte";
 import { Plang } from "./Plang";
@@ -17,6 +18,7 @@ import {
   deckLen,
   railLen,
   flights,
+  steps,
   stairRise,
 } from "./shop-footbridge";
 import { LampGlow } from "./RoadsideProps";
@@ -140,7 +142,15 @@ export function HalteJpo() {
         ))}
       </RigidBody>
       {flights.map((flight) => (
-        <Stairs key={flight.dir} {...flight} />
+        <group key={flight.dir}>
+          <StairFlight
+            bottom={[flight.fromX + flight.dir * JPO.run, H - stairRise, flight.z]}
+            top={[flight.fromX, H, flight.z]}
+            width={JPO.width}
+            count={steps}
+          />
+          <Stairs {...flight} />
+        </group>
       ))}
 
       {/* Halte sign and back-wall collider (its boxes are in PARTS) */}

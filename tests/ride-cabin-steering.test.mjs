@@ -1,7 +1,15 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
-import { Group, MathUtils, PerspectiveCamera, Raycaster, Texture, Vector3 } from "three";
+import {
+  Group,
+  MathUtils,
+  PerspectiveCamera,
+  Quaternion,
+  Raycaster,
+  Texture,
+  Vector3,
+} from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
 import { CAR_ASSETS, ENGKEL_BAK, LITE_CAR_ASSETS } from "../src/game/assets/cars/car.ts";
@@ -31,12 +39,13 @@ test("motorcycle hands hold the authored grips and only the throttle wrist rotat
     hands.holdBars(grips, 0);
     assert(right.quaternion.equals(relaxed));
     for (const steer of [-0.4, 0.4]) {
-      const turned = steeringGrips(model, steer);
-      hands.holdBars(turned, 0, steer);
+      const fork = new Quaternion();
+      const turned = steeringGrips(model, steer, fork);
+      hands.holdBars(turned, 0, fork);
       assert.deepEqual(right.position.toArray(), turned[0]);
       assert.deepEqual(left.position.toArray(), turned[1]);
-      assert(Math.abs(left.quaternion.angleTo(fixed) - Math.abs(steer)) < 1e-6);
-      assert(Math.abs(right.quaternion.angleTo(relaxed) - Math.abs(steer)) < 1e-6);
+      assert(left.quaternion.angleTo(fixed.clone().premultiply(fork)) < 1e-6);
+      assert(right.quaternion.angleTo(relaxed.clone().premultiply(fork)) < 1e-6);
     }
   }
   hands.dispose();

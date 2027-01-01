@@ -1,5 +1,6 @@
 import { normalizeAvatar } from "./avatar.ts";
 import type { Outfit } from "./outfit.ts";
+import { hasSet } from "./player-wardrobe.ts";
 import { itemOwned, WARDROBE_SLOTS, type WardrobeItem } from "./wardrobe.ts";
 
 export const presetSlots = [1, 2, 3] as const;
@@ -45,7 +46,10 @@ export function writePreset(account: string, slot: PresetSlot, look: Outfit) {
 // A stored ID is not proof of ownership. Check again against the current
 // account's server snapshot, even when returning to a previously used slot.
 export function canWear(look: Outfit, catalog: readonly WardrobeItem[], owned: readonly string[]) {
+  const suit = catalog.find((item) => item.setOnly && hasSet(look.explorer, item));
   function allowed(id: string, slot: WardrobeItem["slot"]) {
+    if (suit && (slot === "top" || slot === "bottom" || slot === "footwear"))
+      return owned.includes(suit.id);
     const item = catalog.find((i) => i.id === id && i.slot === slot);
     return !!item && itemOwned(item, owned, catalog);
   }

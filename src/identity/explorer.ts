@@ -1,17 +1,28 @@
-import { WARDROBE, WARDROBE_SLOTS, CROWN_HATS, type WardrobeSlot } from "./wardrobe.ts";
-/** Public, free Explorer starter collection. Never grants roles or collectible ownership. */
+import {
+  WARDROBE,
+  WARDROBE_SLOTS,
+  CROWN_HATS,
+  SEPARATE_GARMENTS,
+  isSeparate,
+  type WardrobeSlot,
+} from "./wardrobe.ts";
+const fullSuits = WARDROBE.flatMap((item) => (item.setOnly && item.preset ? [item.preset] : []));
+// Mesh IDs available on the original Explorer rig. New garments bind to Aether and Oguri.
 export const EXPLORER_ITEMS = Object.fromEntries(
   WARDROBE_SLOTS.map((slot) => [
     slot,
     [
-      ...WARDROBE.filter((i) => i.slot === slot).map((i) => ({ id: i.id, label: i.label })),
+      ...WARDROBE.filter((i) => i.slot === slot && !isSeparate(i)).map((i) => ({
+        id: i.id,
+        label: i.label,
+      })),
       ...(["top", "bottom", "footwear"].includes(slot) ? [] : [{ id: "none", label: "Tanpa" }]),
     ],
   ]),
 ) as Record<WardrobeSlot, { id: string; label: string }[]>;
 export const EXPLORER_GENDERS = [
   { id: "male", label: "Pria" },
-  { id: "female", label: "Perempuan" },
+  { id: "female", label: "Wanita" },
 ] as const;
 export const EXPLORER_AGES = [
   { id: "child", label: "Anak-anak" },
@@ -80,6 +91,16 @@ export function normalizeExplorer(raw: unknown): ExplorerAppearance {
   for (const slot of Object.keys(EXPLORER_ITEMS) as ExplorerSlot[]) {
     const id = r[slot];
     if (EXPLORER_ITEMS[slot].some((item) => item.id === id)) Object.assign(result, { [slot]: id });
+  }
+  for (const item of SEPARATE_GARMENTS) {
+    if (r[item.slot] === item.id) result[item.slot] = item.id;
+  }
+  // Set-only components have no individual catalog entries. Accept them only as a unit.
+  for (const preset of fullSuits) {
+    if (Object.entries(preset).every(([slot, id]) => r[slot] === id)) {
+      Object.assign(result, preset);
+      break;
+    }
   }
   for (const [key, options] of [
     ["gender", EXPLORER_GENDERS],

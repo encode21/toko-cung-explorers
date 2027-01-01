@@ -235,13 +235,12 @@ export function createExplorerRig(source: T.Object3D, clips: T.AnimationClip[]) 
   const prepared =
     source.getObjectByName("Explorer")?.userData["avatarVisual"] === "social-avatar-v3-full-body";
   const scene = prepared ? cloneSkeleton(source) : template(source).clone(true);
-  // Rigid V2/V3 sources predate the extra cuts. Keep their base garments
-  // visible when comparing a new profile on those rigs.
-  const legacyCuts =
-    scene.getObjectByName("Body")?.userData["wardrobeVersion"] === 4 ? null : new Set<string>();
+  // Even V4 predates Aether/Oguri-only garments. Keep the base mesh for
+  // missing cuts on this rig without changing the player's saved outfit.
+  const availableCuts = new Set<string>();
   const materials = new Map<string, T.MeshStandardMaterial>();
   scene.traverse((o) => {
-    if (legacyCuts && o.userData["wardrobeId"]) legacyCuts.add(o.userData["wardrobeId"]);
+    if (o.userData["wardrobeId"]) availableCuts.add(o.userData["wardrobeId"]);
     if (!(o instanceof T.Mesh)) return;
     o.material = avatarMaterial(materials, o);
     o.castShadow = o.userData["hairFlow"] !== "wisps" && !o.userData["effect"];
@@ -267,10 +266,8 @@ export function createExplorerRig(source: T.Object3D, clips: T.AnimationClip[]) 
   ) {
     removeMascot?.();
     const config = normalizeExplorer(raw);
-    if (legacyCuts) {
-      for (const slot of ["top", "bottom", "footwear"] as const)
-        if (!legacyCuts.has(config[slot])) config[slot] = DEFAULT_EXPLORER[slot];
-    }
+    for (const slot of ["top", "bottom", "footwear"] as const)
+      if (!availableCuts.has(config[slot])) config[slot] = DEFAULT_EXPLORER[slot];
     for (const [name, material] of materials) {
       material.userData["originalColor"] ??= material.color.getHex();
       material.color.set(

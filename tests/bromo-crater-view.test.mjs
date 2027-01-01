@@ -8,6 +8,7 @@ import {
   craterPitch,
   createCraterGaze,
 } from "../src/game/bromo/crater-view.ts";
+import { walkingDistance } from "../src/game/player/walk-camera.ts";
 import { vent } from "../src/game/bromo/crater-relief.ts";
 import { setHeightData, terrain } from "../src/game/bromo/model.ts";
 
@@ -20,7 +21,8 @@ function view(x, z, drag, zoom = 1) {
   const back = new Vector3(x - vent.x, 0, z - vent.z).normalize();
   const pivot = new Vector3(x, terrain(x, z) + 0.83 + 0.42, z);
   const camera = new PerspectiveCamera(58, 16 / 9, 0.1, 28500);
-  const advance = craterOrbit(camera.position, pivot, back, pitch, zoom * 5.6, weight);
+  const distance = walkingDistance(zoom);
+  const advance = craterOrbit(camera.position, pivot, back, pitch, distance, weight);
   assert.ok(camera.position.clone().sub(pivot).dot(back) > 0, "camera crosses the player");
   camera.lookAt(pivot.addScaledVector(back, -advance));
   if (pitch < 0) camera.rotateX(-pitch);

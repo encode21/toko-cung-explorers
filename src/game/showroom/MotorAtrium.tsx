@@ -1,4 +1,5 @@
 /** @jsxImportSource @/game/jsx */
+import { LoftFlight } from "../player/StairFlight";
 import { Suspense } from "react";
 import { Text } from "@react-three/drei";
 import { ConvexHullCollider, CuboidCollider, RigidBody } from "@react-three/rapier";
@@ -204,6 +205,7 @@ export function MotorAtrium() {
   const catalog = useHud((s) => s.sheet === "showroom");
   return (
     <group name="MotorAtrium">
+      <LoftFlight ramp={ramp} count={steps} />
       <OutdoorBatch items={solids} shadows={false} />
       <OutdoorBatch items={panels} shadows={false} />
       <OutdoorBatch items={lights} material={led} shadows={false} />

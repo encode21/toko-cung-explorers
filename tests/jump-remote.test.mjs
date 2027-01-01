@@ -33,6 +33,7 @@ function harness() {
     remoteStates = new Map();
   let localAnim,
     socialAnim,
+    parcel = false,
     rod = null,
     trophy = null;
   const mobility = { carries: [] };
@@ -45,6 +46,7 @@ function harness() {
     "@/net/net-store": { useNet: (select) => select(net) },
     "@/net/local-pose": {
       getLocalNetAnim: () => localAnim,
+      getLocalParcel: () => parcel,
       getLocalRod: () => rod,
       getLocalTrophy: () => trophy,
     },
@@ -108,6 +110,9 @@ function harness() {
     mobility,
     setAnim: (anim) => {
       localAnim = anim;
+    },
+    setParcel: (value) => {
+      parcel = value;
     },
     setFishing: (nextRod, nextFish = null) => {
       rod = nextRod;
@@ -304,4 +309,32 @@ test("rod, fishing phases and repeated fish displays reach spectators even witho
   h.setFishing(null);
   tick();
   assert.equal(h.sent.at(-1).payload.trophy, null);
+});
+
+test("parcel reaches spectators on pickup, jump and release", () => {
+  const h = harness();
+  h.exports.RemotePlayers();
+  const scene = new THREE.Scene();
+  let elapsedTime = 0;
+  const tick = () => {
+    elapsedTime += 1 / 60;
+    h.frames[0]({ scene, clock: { elapsedTime } }, 1 / 60);
+  };
+  h.setParcel(true);
+  for (const phase of [
+    "CarryBox",
+    "JumpAnticipation",
+    "Jump",
+    "JumpFall",
+    "JumpLand",
+    "CarryBox",
+  ]) {
+    h.setAnim(phase);
+    tick();
+    assert.equal(h.sent.at(-1).payload.parcel, true);
+    assert.equal(h.sent.at(-1).payload.anim, phase);
+  }
+  h.setParcel(false);
+  tick();
+  assert.equal(h.sent.at(-1).payload.parcel, false);
 });

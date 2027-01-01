@@ -1,3 +1,6 @@
+import { isCat } from "./catCoats";
+import { besideOwner, escort, type EscortGround } from "./escort";
+import { escortGround } from "./escort-ground";
 import { riding, localOnFoot } from "./on-foot";
 import { mountLook, mountType, usePetRide, wingedMount, usesJumpPose, petFlight } from "./ride";
 import { remoteJetSki } from "../seribu/jet-ski-ride";
@@ -23,12 +26,9 @@ import {
   adultSizes,
   createFollower,
   decodePet,
-  follow,
   followStop,
   isPetLook,
-  largeAdult,
   petLook,
-  stageFor,
   strayPosition,
   strayTarget,
   type Follower,
@@ -47,7 +47,6 @@ type Cat = {
   radius: number;
   body: Follower;
   look: PetLook;
-  stop: number;
 };
 
 const world = new Vector3();
@@ -66,6 +65,7 @@ function follower(
   look: PetLook,
   feet: Point,
   yaw: number,
+  ground: EscortGround,
   ahead = 0,
   spot?: Point,
 ) {
@@ -75,7 +75,14 @@ function follower(
     const appearance = decodePet(look);
     const { kind, stage } = appearance;
     const stop = followStop(kind, stage);
-    const body = cat?.body ?? createFollower(spot ?? feet, yaw, ahead, stop);
+    const body =
+      cat &&
+      ((cat.appearance.kind === kind && cat.appearance.stage === stage) ||
+        (isCat(cat.appearance.kind) && isCat(kind)))
+        ? cat.body
+        : isCat(kind) || stage === 4
+          ? createFollower(spot ?? feet, yaw, ahead, stop)
+          : besideOwner(feet, yaw, stop, ground, ahead);
     if (!cat && spot) body.position = spot;
     // Conservative culling bounds include the longest tails, wings and raised heads.
     const radius =
@@ -84,7 +91,6 @@ function follower(
       look,
       appearance,
       body,
-      stop,
       radius: kind === "naga_merah" && stage === 3 ? radius * adultSizes.naga_merah.scale : radius,
       seen: true,
       inRange: false,
@@ -111,6 +117,7 @@ function find(found: Map<string, Object3D>, scene: Object3D, id: string) {
 export function Pets() {
   const root = useRef<Group>(null);
   const physics = useRapier();
+  const ground = useMemo(() => escortGround(physics), [physics]);
   const layer = useThree((s) => s.scene);
   const effects = useMemo(
     () => createCelestialScene(layer, createCelestialWorld(physics)),
@@ -225,27 +232,26 @@ export function Pets() {
       const home = useHome.getState();
       if (pet.adopted) {
         if (home.inside ? !home.guest : out && localOnFoot()) {
-          // Greet from the side so a large pet doesn't hide the player.
-          // Angle the phoenix away from the camera to keep its long tail in frame.
-          // A teleport places the pet beside the owner, a quarter turn from
-          // the normal greeting. Use the destination yaw even during recentering.
-          let greeting = yaw;
-          let resetYaw = yaw;
-          if (
-            !pet.egg &&
-            stageFor(pet.bond) === 3 &&
-            (pet.kind === "kirana" || largeAdult(pet.kind, 3))
-          ) {
-            resetYaw = player.userData["orbitYaw"]?.current ?? yaw;
-            greeting = resetYaw + (pet.kind === "feniks" ? 0.7 * Math.PI : Math.PI / 2);
-          }
-          own = follower(cats.current, "own", petLook(pet), feet, greeting, home.inside ? 2 : 4);
-          follow(own.body, feet, resetYaw, delta, own.stop);
+          // On arrival use the view direction to clear the camera. Once moving,
+          // the companion follows actual footsteps, independent of camera orbit.
+          const orbit = player.userData["orbitYaw"]?.current;
+          const heading =
+            !pet.egg && !isCat(pet.kind) && typeof orbit === "number" ? orbit + Math.PI : yaw;
+          own = follower(
+            cats.current,
+            "own",
+            petLook(pet),
+            feet,
+            heading,
+            ground,
+            home.inside ? 2 : 4,
+          );
+          escort(own.body, feet, heading, delta, own.appearance.kind, own.appearance.stage, ground);
           if (!home.inside) walkPet(own.body.speed * delta);
         }
       } else if (inOwnGang() && !home.inside) {
         const spot = strayPosition(useGang.getState().data!, pet.spot);
-        own = follower(cats.current, "own", 1, feet, 0, 0, spot);
+        own = follower(cats.current, "own", 1, feet, 0, ground, 0, spot);
         const { body } = own;
         const goal = strayTarget(pet.trust, spot, feet);
         const dx = goal[0] - body.position[0],
@@ -296,8 +302,16 @@ export function Pets() {
       const owner = find(found.current, scene, id);
       if (!owner?.visible || riding(id) || remoteJetSki(s) !== null) continue;
       owner.position.toArray(feet);
-      const cat = follower(cats.current, id, s.pet, feet, owner.rotation.y);
-      follow(cat.body, feet, owner.rotation.y, delta, cat.stop);
+      const cat = follower(cats.current, id, s.pet, feet, owner.rotation.y, ground);
+      escort(
+        cat.body,
+        feet,
+        owner.rotation.y,
+        delta,
+        cat.appearance.kind,
+        cat.appearance.stage,
+        ground,
+      );
       draw(cat, owner, false);
     }
     const mounts = celestialMounts.get(scene);

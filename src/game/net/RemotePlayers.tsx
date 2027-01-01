@@ -77,6 +77,7 @@ import * as THREE from "three";
 import { useNet, type RemoteState, type RosterEntry } from "@/net/net-store";
 import {
   getLocalNetAnim,
+  getLocalParcel,
   getLocalRod,
   getLocalTrophy,
   localBoat,
@@ -85,6 +86,7 @@ import {
 } from "@/net/local-pose";
 import { visibleRod, type RodPose } from "@/game/fishing/display";
 import { RodDisplay } from "@/game/fishing/RodDisplay";
+import { HeldCarton } from "@/game/avatar/HeldCarton";
 import { HeldFish } from "@/game/fishing/HeldFish";
 import {
   getActiveChannel,
@@ -177,6 +179,7 @@ function RemoteAvatar({
   const aim = useRef<SelfieAim | null>(null);
   const [selfie, setSelfie] = useState(false);
   const [rod, setRod] = useState<RodPose | null>(null);
+  const [parcel, setParcel] = useState(false);
   const [ski, setSki] = useState<SkiIndex | null>(null);
   const [petMount, setPetMount] = useState<number | null>(null);
   const heldByGorilla = isGorillaCarry(petMount);
@@ -209,6 +212,9 @@ function RemoteAvatar({
     }
     const lrt = !!parseLrtRider(pose?.seatId);
     if (lrt !== onLrt) setOnLrt(lrt);
+    const showParcel =
+      pose?.parcel === true && !riding && !pose.trophy && !pose.rod && !pose.summitBoard;
+    if (showParcel !== parcel) setParcel(showParcel);
     const nextRod =
       riding || pose?.trophy || pose?.seatId || aim.current || pose?.summitBoard || pose?.boat
         ? null
@@ -307,6 +313,7 @@ function RemoteAvatar({
               speed={gait}
               animation={poseAnim}
               holdingFish={() => !!remoteStates.get(id)?.trophy}
+              holdingParcel={() => parcel || !!remoteStates.get(id)?.summitBoard}
               selfieCamera={selfie}
               groundToWorld
             />
@@ -315,6 +322,7 @@ function RemoteAvatar({
         {selfie && <SelfieStick aim={aim} side={side ?? 0} />}
         <MountainSummitBoard remoteId={id} />
         <HeldFish remoteId={id} />
+        {parcel && !carried && !driving && !racing && <HeldCarton animation={poseAnim} />}
         {rod && !carried && !driving && !racing && <RodDisplay {...rod} />}
         <group ref={mountLabels} position-y={mounted ? 1.1 : petMount ? 1.15 : 0}>
           <PlayerNameBadge
@@ -382,7 +390,13 @@ function MotionClip({
       ride ||
       driving ||
       carried ||
-      (netAnim === "CarryBox" && !!(remoteStates.get(id)?.rod || remoteStates.get(id)?.trophy)) ||
+      (netAnim === "CarryBox" &&
+        !!(
+          remoteStates.get(id)?.rod ||
+          remoteStates.get(id)?.trophy ||
+          remoteStates.get(id)?.parcel ||
+          remoteStates.get(id)?.summitBoard
+        )) ||
       isJumpAnimation(netAnim) ||
       isSwimAnimation(netAnim) ||
       isFlightAnimation(netAnim)
@@ -632,10 +646,11 @@ export function RemotePlayers() {
       pet: localPet,
       petFlying: localPetFlying,
       trophy: getLocalTrophy(),
+      parcel: getLocalParcel(),
       rod: getLocalRod(),
       selfie: localSelfie(),
     };
-    const gearKey = `${gear.mountainOutfit ?? ""}:${gear.summitBoard}:${gear.gangId ?? ""}:${gear.pet ?? ""}:${gear.petFlying ?? ""}:${gear.trophy?.proof ?? ""}`;
+    const gearKey = `${gear.mountainOutfit ?? ""}:${gear.summitBoard}:${gear.gangId ?? ""}:${gear.pet ?? ""}:${gear.petFlying ?? ""}:${gear.trophy?.proof ?? ""}:${gear.parcel}`;
     // Carry/strike changes ride the state broadcast. Avoid a full roster sync per tug.
     const gestureChanged =
       gear.rod?.mode !== lastRod.current?.mode || gear.trophy?.show !== lastShow.current;

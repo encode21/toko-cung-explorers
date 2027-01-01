@@ -1,5 +1,99 @@
 # Catatan rilis Toko Cung World
 
+## 1 Januari 2027
+
+### Koleksi Senja
+
+- Game-New: Blus Rajut Senja, Rok Lipit Senja, Bot Kulit Senja dan Rambut Pita Senja bisa dibeli satuan di Toko.
+- Game-Fix: Leher karakter pria dan wanita kini lebih pendek tanpa mengubah tinggi berdiri.
+
+Buka Penampilan → Toko lalu pilih Atasan, Bawahan, Alas kaki atau Gaya rambut. Padukan pilihanmu dengan koleksi yang sudah ada dan tekan Simpan. Pita merah mawar tetap sama saat kamu mengganti warna rambut.
+
+### Koleksi pakaian baru
+
+- Game-New: Midnight Comet dan Bromo Sunrise kini tersedia sebagai set lengkap di Toko.
+- Game-New: Kamu bisa memadukan atasan, bawahan dan alas kaki dari Basic Casual, Toko Cung Starter dan Mampang 65.
+- Game-Fix: Lengan dan kaki pada kelima koleksi baru kini lebih longgar. Lipatan di siku, lutut dan ujung celana mengikuti gerakan karakter.
+
+Buka Penampilan lalu pilih Toko. Coba pakaian di kategori Atasan, Bawahan atau Alas kaki, atau pilih Set outfit untuk memakai satu set lengkap. Setiap pembelian berlaku untuk karakter pria dan wanita. Pakaian yang sudah dibeli bisa dipakai lagi lewat Lemari.
+
+### Bentuk tubuh dan pakaian
+
+- Game-Fix: Karakter pria dan wanita kini punya proporsi tubuh baru yang mengikuti pilihan usia dan bentuk tubuh.
+- Game-Fix: Bahu pakaian kini mengikuti garis tubuh dan rok serta kaus kaki mengikuti gerakan kaki.
+
+Buka Penampilan → Tubuh untuk memilih karakter. Pilih pakaian dan putar karakter untuk melihatnya dari berbagai sisi sebelum menyimpan.
+
+### Cahaya karakter
+
+- Game-Fix: Wajah dan tubuh karakter pria dan wanita kini terlihat lebih alami saat siang dan malam.
+
+Cahaya lembut dari samping memperjelas wajah. Saat malam, tepi rambut dan bahu tetap terlihat meski kamu memakai pakaian gelap.
+
+### Kamera dan tangan karakter
+
+- Game-Fix: Kamera lebih dekat saat berjalan di luar ruangan dan saat menunggangi pet di darat maupun di udara.
+- Game-Fix: Karakter pria kini tampil tanpa sarung tangan dan warna tangannya mengikuti warna kulit pilihanmu.
+
+Di ponsel, renggangkan dua jari di sisi kanan layar untuk mendekatkan kamera atau rapatkan untuk melihat area yang lebih luas.
+
+### Jalan dan lari
+
+- Game-Fix: Kedua karakter berjalan lebih santai, mengangkat tumit lebih tinggi saat berlari, dan berhenti melangkah saat tertahan tembok.
+
+Gerakkan stik sedikit untuk mengambil langkah pendek. Tambah dorongan untuk memperpanjang langkah dan beralih ke lari tanpa mengulang langkah pertama.
+
+### Lompatan karakter
+
+- Game-Fix: Kedua karakter langsung melompat saat tombol ditekan dan bisa terus berlari saat mendarat.
+- Game-Fix: Tangan tetap memegang ikan dan barang bawaan selama melompat.
+
+Tahan arah lari saat melompat untuk langsung melanjutkan langkah. Lepaskan arah untuk mendarat di tempat.
+
+### Penampilan karakter
+
+- Game-Fix: Di Toko dan Sesuaikan, karakter tetap terlihat di kiri saat kamu memilih item dan membaca detail di kanan.
+- Game-New: Gradasi warna kartu menunjukkan tingkat kelangkaan pakaian tanpa bintang.
+- Game-Fix: Ikon kategori kini satu warna dan panah kembali ke awal hanya muncul di ujung daftar.
+- Game-Fix: Karakter tetap bisa diputar dengan geser setelah tombol reset kamera dihapus.
+- Game-Fix: Konfirmasi pembelian pakaian kini menampilkan item dan sisa saldo seperti di toko perabot rumah.
+- Game-Fix: Warna kulit kedua karakter kini mengikuti pilihanmu dari wajah hingga kaki.
+- Game-Fix: Toko dan Lemari hanya menampilkan item yang cocok dengan karakter baru.
+- Game-New: Kamu bisa memadukan sayap dan gaya rambut favorit dengan set Gloomy Teenager, Oasis Fantasi, atau Anak Hutan.
+
+Buka Pakaian, lalu pilih Sesuaikan → Penampilan → Warna untuk mencoba warna kulit. Pilih set dan sayap di Lemari, lalu tekan Simpan. Semua kategori Toko tetap ada, termasuk yang masih kosong.
+
+### Tampilan karakter wanita
+
+- Game-Fix: Karakter wanita kini tampil tanpa ekor, dengan kuncir perak dan pita emas sebahu.
+
+Saat kamu memilih karakter perempuan, kuncir bawaan terlihat lebih pendek. Karakter juga tetap tanpa ekor saat memakai rambut Illuga atau Pirang Pendek.
+
+### Naik dan turun tangga
+
+- Game-Fix: Karakter kini naik dan turun tangga lebih mulus tanpa berulang kali terlihat melompat dan mendarat.
+- Game-New: Kaki kedua karakter menapak di anak tangga dan menyesuaikan kemiringan jalan.
+
+Dekati tangga dengan berjalan untuk menapaki satu anak tangga setiap langkah. Saat berlari, kakimu melangkah lebih cepat. Kepala mengikuti arah tangga dan kain belakang kostum bawaan ikut berayun. Kamu tetap bisa melompat dengan tombol lompat.
+
+### Langkah karakter
+
+- Game-Fix: Kedua karakter kini berlari lebih mulus dan berhenti lebih ringan.
+
+Geser joystick sedikit untuk melangkah pendek. Saat berlari, badan lebih condong ke depan dan lengan mengayun lebih jauh ke belakang dengan siku tetap dekat badan. Setelah berlari 10 meter berturut-turut, karakter menahan langkah sebentar saat berhenti. Kalau hanya berlari sebentar, karakter langsung kembali berdiri. Kamu bisa langsung bergerak atau melompat lagi.
+
+### Jalan bersama pet
+
+- Game-Fix: Pet selain kucing kini berjalan di sampingmu dan sesekali sedikit mendahului agar pandanganmu lebih leluasa.
+
+Dekati pet yang ingin kamu rawat atau tunggangi. Ia akan berhenti dan menunggumu. Saat jalan menyempit, pet bisa mengikuti dari belakang sebentar lalu kembali ke samping ketika ada ruang. Oyen, Persia, Kucing dan Nila tetap mengikuti seperti biasa.
+
+### Kemudi motor
+
+- Game-Fix: Sokbreker, spakbor dan kaliper rem depan kini ikut berbelok bersama setang dan ban di semua motor, termasuk Viar.
+
+Saat motor berbelok, lihat dari depan atau samping. Spakbor tetap sejajar dengan ban dan kaliper tetap menjepit cakram saat roda berputar.
+
 ## 31 Desember 2026
 
 ### Posisi berkendara di motor

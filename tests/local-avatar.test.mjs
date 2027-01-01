@@ -8,7 +8,7 @@ import {
   usesValeriyStarter,
 } from "../src/game/avatar/aether-hair.ts";
 
-test("the shared game offers Aether and Oguri, keeps the choice on this device and restores Explorer", async () => {
+test("the shared game offers only Aether and Oguri and keeps the choice on this device", async () => {
   const key = "toko-cung-local-avatar";
   const saved = new Map([[key, "oguri"]]);
   const location = new URL("https://example.invalid/world?karakter=valeriy&oguri=1&world=1");
@@ -27,7 +27,6 @@ test("the shared game offers Aether and Oguri, keeps the choice on this device a
     const { localAvatarOptions, useLocalAvatar, selectLocalAvatar, modelForGender } =
       await import("../src/state/local-avatar.ts");
     assert.deepEqual(localAvatarOptions, [
-      [null, "Explorer"],
       ["aether", "Aether"],
       ["oguri", "Oguri Cap"],
     ]);
@@ -44,23 +43,22 @@ test("the shared game offers Aether and Oguri, keeps the choice on this device a
     selectLocalAvatar("oguri");
     assert.equal(saved.get(key), "oguri");
     selectLocalAvatar(null);
-    assert.equal(useLocalAvatar.getState(), null);
-    assert.equal(saved.get(key), "bawaan");
+    assert.equal(useLocalAvatar.getState(), "aether");
+    assert.equal(saved.has(key), false);
   } finally {
     delete globalThis.window;
   }
 });
 
-test("only the two fitted cuts select alternate rigs on Aether and Oguri", () => {
+test("only fitted cuts select alternate rigs on both shared models", () => {
   assert.equal(usesFittedHair("aether", "salon-illuga"), true);
   assert.equal(usesFittedHair("oguri", "salon-illuga"), true);
-  assert.equal(sharedAssetUrl("oguri", "salon-illuga"), "/assets/characters/oguri-illuga-v2.glb");
+  assert.equal(sharedAssetUrl("oguri", "salon-illuga"), "/assets/characters/oguri-illuga-v3.glb");
   for (const model of [null, "valeriy"]) assert.equal(usesFittedHair(model, "salon-illuga"), false);
   for (const model of ["aether", "oguri", null, "valeriy"]) {
-    assert.equal(
-      usesFittedHair(model, "salon-aether-short"),
-      model === "oguri" || model === "aether",
-    );
+    for (const hair of ["salon-aether-short", "salon-senja"]) {
+      assert.equal(usesFittedHair(model, hair), model === "oguri" || model === "aether");
+    }
   }
   assert.equal(
     sharedAssetUrl("aether", "salon-aether-short"),
@@ -68,9 +66,13 @@ test("only the two fitted cuts select alternate rigs on Aether and Oguri", () =>
   );
   assert.equal(
     sharedAssetUrl("oguri", "salon-aether-short"),
-    "/assets/characters/oguri-aether-short-v1.glb",
+    "/assets/characters/oguri-aether-short-v2.glb",
   );
+  for (const model of ["aether", "oguri"]) {
+    assert.equal(sharedAssetUrl(model, "salon-senja"), `/assets/characters/${model}-senja-v1.glb`);
+  }
   for (const hair of [
+    "salon-senja.glb",
     "salon-aether-short.glb",
     "__proto__",
     "constructor",
@@ -81,13 +83,14 @@ test("only the two fitted cuts select alternate rigs on Aether and Oguri", () =>
     "https://example.invalid",
   ]) {
     assert.equal(usesFittedHair("aether", hair), false);
-    assert.equal(sharedAssetUrl("oguri", hair), "/assets/characters/oguri-v2.glb");
+    assert.equal(sharedAssetUrl("oguri", hair), "/assets/characters/oguri-v3.glb");
     assert.equal(aetherAssetUrl(hair), "/assets/characters/aether-valeriy-v1.glb");
   }
   for (const model of [null, "oguri", "valeriy", "aether"]) {
     assert.equal(usesValeriyStarter(model, "short"), model === "aether");
     assert.equal(usesValeriyStarter(model, "cap"), model === "aether");
     assert.equal(usesValeriyStarter(model, "salon-illuga"), false);
+    assert.equal(usesValeriyStarter(model, "salon-senja"), false);
     assert.equal(usesValeriyStarter(model, "salon-ivy"), false);
   }
   assert.equal(aetherAssetUrl("salon-illuga"), "/assets/characters/aether-illuga-v1.glb");
@@ -124,6 +127,11 @@ test("all Aether variants keep embedded textures, all actions and ride sockets",
   const base = await readAether();
   const variant = await readAether("salon-illuga");
   const cropped = await readAether("salon-aether-short");
+  const senja = await readAether("salon-senja");
+  assert.deepEqual(
+    senja.animations.map((c) => c.name),
+    base.animations.map((c) => c.name),
+  );
   assert.deepEqual(
     cropped.animations.map((c) => c.name),
     base.animations.map((c) => c.name),
@@ -143,6 +151,7 @@ test("all Aether variants keep embedded textures, all actions and ride sockets",
     [base, "Valeriy_Hair", 14],
     [variant, "Illuga_Hair", 15],
     [cropped, "AetherShort_Hair", 11],
+    [senja, "Senja_Hair", 17],
   ]) {
     const hair = doc.nodes.find((node) => node.name === name);
     assert.ok(!doc.meshes.some((mesh) => mesh.name.startsWith("Aether_Hair")));
@@ -178,12 +187,13 @@ test("a new device follows the profile until the player chooses a model explicit
     syncDefaultAvatar("female");
     assert.equal(useLocalAvatar.getState(), "oguri");
     assert.equal(saved.size, 0);
-    selectLocalAvatar(null);
+    selectLocalAvatar("oguri");
     syncDefaultAvatar("male");
-    assert.equal(useLocalAvatar.getState(), null);
+    assert.equal(useLocalAvatar.getState(), "oguri");
+    saved.set("toko-cung-local-avatar", "bawaan");
     const reloaded = await import("../src/state/local-avatar.ts?restore-explorer");
     reloaded.syncDefaultAvatar("female");
-    assert.equal(reloaded.useLocalAvatar.getState(), null);
+    assert.equal(reloaded.useLocalAvatar.getState(), "oguri");
   } finally {
     delete globalThis.window;
   }

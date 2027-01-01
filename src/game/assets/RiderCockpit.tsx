@@ -1,8 +1,8 @@
 /** @jsxImportSource @/game/jsx */
 import { useFrame } from "@react-three/fiber";
 import { useEffect, useMemo, useRef } from "react";
-import { motorcycleFit, steeringGrips } from "../vehicles/motorcycle-fit";
-import { CanvasTexture, LinearFilter, SRGBColorSpace, type Group } from "three";
+import { frontAxle, steeringGrips } from "../vehicles/motorcycle-fit";
+import { Quaternion, CanvasTexture, LinearFilter, SRGBColorSpace, type Group } from "three";
 import { RIDE_REDLINE } from "../audio/ride-engine-params";
 import { VEHICLE_DEFINITIONS } from "../vehicles/definitions";
 import type { MotorcycleModel } from "../vehicles/motorcycles";
@@ -66,16 +66,19 @@ export function RiderCockpit({
   const hands = useDriverHands(0, jacket);
   const twist = useRef(0);
   const cluster = useRef<Group>(null);
-  const pivot = motorcycleFit[model].pivot;
+  const [, hy, hz] = frontAxle(model);
+  const fork = useMemo(() => new Quaternion(), []);
   const display = useMemo(bikeDisplay, []);
   useEffect(() => () => display.texture.dispose(), [display]);
   useFrame((_, dt) => {
     const gas = Math.max(0, useVehicleInput.getState().throttle);
     twist.current += (gas - twist.current) * (1 - Math.exp(-14 * dt));
-    hands.holdBars(steeringGrips(model, steering.steer), twist.current, steering.steer);
-    if (cluster.current)
-      cluster.current.rotation.y =
-        model === "motorcycle" || model === "sport-bike" ? -steering.steer : 0;
+    const grips = steeringGrips(model, steering.steer, fork);
+    hands.holdBars(grips, twist.current, fork);
+    if (cluster.current) {
+      if (model === "motorcycle" || model === "sport-bike") cluster.current.quaternion.copy(fork);
+      else cluster.current.quaternion.identity();
+    }
     display.update();
   });
 
@@ -91,8 +94,8 @@ export function RiderCockpit({
   return (
     <>
       <primitive object={hands.root} dispose={null} />
-      <group position-z={pivot} ref={cluster}>
-        <mesh position={[0, y, z - pivot]} rotation={[pitch, Math.PI, 0, "YXZ"]}>
+      <group position={[0, hy, hz]} ref={cluster}>
+        <mesh position={[0, y - hy, z - hz]} rotation={[pitch, Math.PI, 0, "YXZ"]}>
           <planeGeometry args={[width, height]} />
           <meshBasicMaterial
             map={display.texture}

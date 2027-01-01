@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { Check } from "lucide-react";
-import { HAIR_STYLES, EXPRESSIONS, type AvatarConfig } from "@/identity/avatar";
+import type { AvatarConfig } from "@/identity/avatar";
 import {
   EXPLORER_GENDERS,
   EXPLORER_AGES,
@@ -11,7 +11,7 @@ import type { WardrobeItem } from "@/identity/wardrobe";
 import { CATALOG_TIERS } from "@/ui/game-ui/catalog-tiers";
 import { ExplorerLookIcon } from "./ExplorerLookIcon";
 
-export type LookTab = "body" | "hair" | "face" | "colors";
+export type LookTab = "body" | "hair" | "colors";
 
 export function ExplorerLookControls({
   avatar,
@@ -20,10 +20,8 @@ export function ExplorerLookControls({
   onHair,
   tab,
   onTabChange,
-  onExpression,
   valeriyStarter,
   ownedHair,
-  ownedExpressions,
   children,
 }: {
   avatar: AvatarConfig;
@@ -32,10 +30,8 @@ export function ExplorerLookControls({
   tab: LookTab;
   onTabChange: (value: LookTab) => void;
   onHair: (id: AvatarConfig["hair"]) => void;
-  onExpression: (id: AvatarConfig["expression"]) => void;
   valeriyStarter: boolean;
   ownedHair: WardrobeItem[];
-  ownedExpressions: WardrobeItem[];
   children: ReactNode;
 }) {
   const icon = (kind: typeof tab, id: string) => (
@@ -43,7 +39,7 @@ export function ExplorerLookControls({
       kind={kind}
       id={id}
       skin={appearance.colors.skin}
-      hair={appearance.colors.hair}
+      hair={valeriyStarter ? "#54403c" : "#d8d8e9"}
     />
   );
   return (
@@ -53,7 +49,6 @@ export function ExplorerLookControls({
           [
             ["body", "Tubuh"],
             ["hair", "Rambut"],
-            ["face", "Wajah"],
             ["colors", "Warna"],
           ] as const
         ).map(([id, label]) => (
@@ -63,10 +58,13 @@ export function ExplorerLookControls({
             aria-pressed={tab === id}
             onClick={(event) => {
               onTabChange(id);
-              event.currentTarget.closest(".appearance-options")?.scrollTo({ top: 0 });
+              event.currentTarget
+                .closest(".wardrobe-look")
+                ?.querySelector(".explorer-look-controls")
+                ?.scrollTo({ top: 0 });
             }}
           >
-            {icon(id, id === "body" ? "regular" : id === "hair" ? "buns" : "smile")}
+            {icon(id, id === "body" ? "regular" : valeriyStarter ? "valeriy" : "oguri")}
             <span>{label}</span>
           </button>
         ))}
@@ -99,47 +97,16 @@ export function ExplorerLookControls({
             </>
           )}
           {tab === "hair" && (
-            <>
-              {ownedHair.length > 0 && (
-                <LookChoice
-                  label="Koleksi dari Toko"
-                  value={avatar.hair}
-                  options={ownedHair}
-                  art={(id) => <img src={`/assets/wardrobe/${id}.png`} alt="" loading="lazy" />}
-                  onChange={(id) => onHair(id as AvatarConfig["hair"])}
-                />
-              )}
-              <LookChoice
-                label="Gaya rambut"
-                value={avatar.hair === "cap" ? "short" : avatar.hair}
-                options={HAIR_STYLES.filter((item) => item.id !== "cap").map((item) =>
-                  item.id === "short" && valeriyStarter ? { ...item, label: "Valeriy" } : item,
-                )}
-                art={(id) => icon("hair", id === "short" && valeriyStarter ? "valeriy" : id)}
-                onChange={onHair}
-              />
-              <p>Memilih rambut melepas topi. Pakai kembali topimu lewat Lemari.</p>
-            </>
-          )}
-          {tab === "face" && (
             <LookChoice
-              label="Ekspresi wajah"
-              value={avatar.expression}
-              options={[
-                ...EXPRESSIONS,
-                ...ownedExpressions.map((item) => ({
-                  id: item.id as AvatarConfig["expression"],
-                  label: item.label,
-                })),
-              ]}
-              art={(id) =>
-                id.startsWith("face-") ? (
-                  <img src={`/assets/wardrobe/${id}.png`} alt="" />
-                ) : (
-                  icon("face", id)
-                )
-              }
-              onChange={onExpression}
+              label="Gaya rambut"
+              value={avatar.hair}
+              options={[{ id: "short", label: "Bawaan" }, ...ownedHair]}
+              art={(id) => {
+                const icon =
+                  id === "short" ? (valeriyStarter ? "starter-aether" : "starter-oguri") : id;
+                return <img src={"/assets/wardrobe/" + icon + ".png"} alt="" />;
+              }}
+              onChange={(id) => onHair(id as AvatarConfig["hair"])}
             />
           )}
         </div>

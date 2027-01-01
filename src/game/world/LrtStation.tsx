@@ -1,4 +1,5 @@
 /** @jsxImportSource @/game/jsx */
+import { StairFlight } from "../player/StairFlight";
 import { fixedCityBounds } from "./visual-matrices";
 import { useCityBody } from "./CityColliders";
 import { useRef } from "react";
@@ -39,29 +40,39 @@ function Flight({
   half,
   from,
   to,
+  steps,
 }: {
   x: number;
   half: number;
   from: [y: number, z: number];
   to: [y: number, z: number];
+  steps: number;
 }) {
   const rise = to[0] - from[0],
     run = to[1] - from[1],
     length = Math.hypot(rise, run) / 2;
   return (
-    <group
-      position={[x, (from[0] + to[0]) / 2, (from[1] + to[1]) / 2]}
-      rotation-x={-Math.atan2(rise, Math.abs(run)) * Math.sign(run)}
-    >
-      <CuboidCollider args={[half + 0.1, 0.1, length + 0.02]} position={[0, -0.1, 0]} />
-      {[-1, 1].map((side) => (
-        <CuboidCollider
-          key={side}
-          args={[0.05, 0.6, length]}
-          position={[side * (half + 0.08), 0.6, 0]}
-        />
-      ))}
-    </group>
+    <>
+      <StairFlight
+        bottom={[x, from[0], from[1]]}
+        top={[x, to[0], to[1]]}
+        width={half * 2}
+        count={steps}
+      />
+      <group
+        position={[x, (from[0] + to[0]) / 2, (from[1] + to[1]) / 2]}
+        rotation-x={-Math.atan2(rise, Math.abs(run)) * Math.sign(run)}
+      >
+        <CuboidCollider args={[half + 0.1, 0.1, length + 0.02]} position={[0, -0.1, 0]} />
+        {[-1, 1].map((side) => (
+          <CuboidCollider
+            key={side}
+            args={[0.05, 0.6, length]}
+            position={[side * (half + 0.08), 0.6, 0]}
+          />
+        ))}
+      </group>
+    </>
   );
 }
 
@@ -99,7 +110,7 @@ function Colliders({ plan }: { plan: LrtStationPlan }) {
           <Box a={[-1.2, C, s * 4.55]} b={[1.2, C + 2, s * 4.65]} />
           <Box a={[s * 5.75, C, -3.45]} b={[s * 6.3, C + 1.7, -1.95]} />
           <Box a={[s * 5.75, C, 1.95]} b={[s * 6.3, C + 1.7, 3.45]} />
-          <Flight x={0} half={1.02} from={[C, s * 13.5]} to={[P, s * 5.5]} />
+          <Flight steps={30} x={0} half={1.02} from={[C, s * 13.5]} to={[P, s * 5.5]} />
           {/* Platform: two strips beside the stairwells, doors shut off the track.
               The wall is taller than the doors so the follow camera stays on the platform. */}
           <Box a={[s * 1.15, P - 0.4, -30]} b={[s * 3.25, P, 30]} />
@@ -125,6 +136,7 @@ function Colliders({ plan }: { plan: LrtStationPlan }) {
           <Box a={[side * x - 1.05, 0, -dir * 3.6]} b={[side * x + 1.05, 12, -dir * 1.57]} />
           <Flight
             x={side * x}
+            steps={46}
             half={LRT.stairHalf}
             from={[0.085, dir * 14.5]}
             to={[C, dir * 1.5]}
@@ -156,6 +168,7 @@ function Colliders({ plan }: { plan: LrtStationPlan }) {
             />
           ))}
           <Flight
+            steps={14}
             x={LRT_LINK.x}
             half={0.92}
             from={[LRT_LINK.deck, LRT_LINK.to]}

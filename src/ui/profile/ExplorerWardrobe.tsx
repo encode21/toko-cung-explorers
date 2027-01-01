@@ -1,13 +1,14 @@
-import { isFittedCut } from "@/game/avatar/aether-hair";
 import { WardrobeCategories } from "./WardrobeCategories";
 import { categoryMatches, type WardrobeCategory } from "./wardrobe-category";
 import {
-  sharedLook,
-  hasTrialOutfit,
-  restoreCostume,
-  dressStarter,
-  starterGarments,
-} from "@/identity/shared-look";
+  changePiece,
+  changeSet,
+  hasSet,
+  isPlayerItem,
+  isSeparate,
+  playerLook,
+  playerOutfit,
+} from "@/identity/player-wardrobe";
 import {
   canWear,
   presetSlots,
@@ -18,27 +19,19 @@ import {
 import { PurchaseAmount } from "@/ui/game-ui/PurchaseAmount";
 import { CATALOG_TIERS } from "@/ui/game-ui/catalog-tiers";
 import "@/ui/game-ui/catalog-tiers.css";
+import { StudioDetail } from "./StudioDetail";
 import { AppearanceStudio } from "./AppearanceStudio";
 import { AppearanceSectionIcon } from "./AppearanceSectionIcon";
 import { modelForGender, selectLocalAvatar, useLocalAvatar } from "@/state/local-avatar";
 import { sharedAvatarModel } from "@/net/avatar-model";
 import { ExplorerLookControls, type LookTab } from "./ExplorerLookControls";
-import { OutfitOffer, OutfitVariants } from "./OutfitOffer";
-import { outfitPieces, wearSet, wearingSet, takeOffSet, type Outfit } from "@/identity/outfit";
+import type { Outfit } from "@/identity/outfit";
 import { AppearanceEmotes } from "./AppearanceEmotes";
-import { GameModal } from "@/ui/game-ui/GamePanel";
+import { PurchaseConfirmation } from "@/ui/hud/PurchaseConfirmation";
 import { KasMoneyIcon } from "@/ui/game-ui/KasMoneyIcon";
 import { HudBalance } from "@/ui/hud/HudBalance";
 import { rupiah } from "@/game/warung/model";
-import {
-  Check,
-  SlidersHorizontal,
-  ShoppingBag,
-  Sparkles,
-  Droplet,
-  ZoomIn,
-  ZoomOut,
-} from "lucide-react";
+import { Check, Orbit, SlidersHorizontal, ShoppingBag, ZoomIn, ZoomOut } from "lucide-react";
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { useProfile } from "@/identity/profile-store";
 import { useWardrobe } from "@/identity/wardrobe-store";
@@ -48,71 +41,31 @@ import {
   normalizeExplorer,
   type ExplorerAppearance,
 } from "@/identity/explorer";
-import {
-  CROWN_HATS,
-  WARDROBE,
-  itemOwned,
-  type WardrobeItem,
-  type WardrobeSlot,
-} from "@/identity/wardrobe";
-import {
-  DEFAULT_AVATAR,
-  HAIR_COLORS,
-  HAIR_GRADIENTS,
-  SKIN_TONES,
-  OUTFIT_COLORS,
-  type HairStyle,
-  type Expression,
-} from "@/identity/avatar";
+import { WARDROBE, itemOwned, type WardrobeItem } from "@/identity/wardrobe";
+import { DEFAULT_AVATAR, SKIN_TONES, type HairStyle } from "@/identity/avatar";
 import { Button } from "@/components/ui/button";
 const AvatarPreview = lazy(() => import("@/game/avatar/AvatarPreview"));
-const colorLabels = {
-  skin: "Warna kulit",
-  hair: "Warna rambut",
-  jacket: "Warna atasan",
-  trim: "Aksen atasan",
-  pants: "Warna bawahan",
-  hem: "Aksen bawahan",
-  shoes: "Warna alas kaki",
-  laces: "Tali & detail sepatu",
-  accessory: "Ornamen & perhiasan",
-  backpack: "Tas & sayap",
-  glow: "Warna jejak",
-};
-function hairLook(appearance: ExplorerAppearance, dye?: string): ExplorerAppearance {
+const skinTones = [
+  "#ffe9d5",
+  ...SKIN_TONES.slice(0, 3),
+  DEFAULT_EXPLORER.colors.skin,
+  ...SKIN_TONES.slice(3),
+  "#603b2b",
+];
+
+function withHair(look: ExplorerAppearance, item?: WardrobeItem): ExplorerAppearance {
   return {
-    ...appearance,
-    headwear: CROWN_HATS.includes(appearance.headwear) ? "none" : appearance.headwear,
-    colors: dye ? { ...appearance.colors, hair: dye } : appearance.colors,
+    ...look,
+    colors: { ...look.colors, hair: item?.colors?.["hair"] ?? DEFAULT_EXPLORER.colors.hair },
   };
 }
-function tryItem(
-  appearance: ExplorerAppearance,
-  hair: HairStyle,
-  item: WardrobeItem,
-): ExplorerAppearance {
-  if (item.slot === "hair") {
-    return hairLook(appearance, item.id === hair ? undefined : item.colors?.["hair"]);
-  }
-  if (item.slot === "expression" || item.slot === "set") return appearance;
-  return equipExplorer(appearance, item.slot, item.id);
-}
+
 function KasPrice({ amount }: { amount: number }) {
   return (
     <span className="appearance-kas-price">
       <KasMoneyIcon />
       <span>{rupiah(amount)}</span>
     </span>
-  );
-}
-
-function HairTier({ item }: { item: WardrobeItem }) {
-  return (
-    item.tier && (
-      <span className="appearance-hair-tier" data-tier={item.tier}>
-        {CATALOG_TIERS[item.tier]}
-      </span>
-    )
   );
 }
 
@@ -138,9 +91,7 @@ export function ExplorerWardrobe({
   const [presets] = useState(() => readPresets(profile?.id ?? "", profile?.wardrobePresets));
   const [active, setActive] = useState<PresetSlot>(presets.active);
   const unsaved = useRef<typeof presets.slots>({});
-  const [tier, setTier] = useState("");
   const [lookTab, setLookTab] = useState<LookTab>("body");
-  const [editingHair, setEditingHair] = useState(false);
   const [closeUp, setCloseUp] = useState(false);
   const [selected, setSelected] = useState<WardrobeItem | null>(null),
     [confirm, setConfirm] = useState<{
@@ -150,23 +101,25 @@ export function ExplorerWardrobe({
     } | null>(null),
     [message, setMessage] = useState(""),
     [saving, setSaving] = useState(false);
-  const [part, setPart] = useState<string>();
-  const previousSet = useRef<{ id: string; look: Outfit } | null>(null),
-    equippedExpression = useRef<Expression>(DEFAULT_AVATAR.expression),
-    equippedHair = useRef<HairStyle>(DEFAULT_AVATAR.hair),
-    equipped = useRef<ExplorerAppearance>(DEFAULT_EXPLORER);
+  const beforeSet = useRef<Pick<ExplorerAppearance, "top" | "bottom" | "footwear"> | undefined>(
+    undefined,
+  );
+  const equippedHair = useRef<HairStyle>(DEFAULT_AVATAR.hair);
+  const equipped = useRef<ExplorerAppearance>(DEFAULT_EXPLORER);
   const restoreEquipped = () => {
     const avatar = useProfile.getState().appearanceDraft;
     // Start from the active device choice. Keep a gender switch in the same
     // draft as age and build until the server accepts Save.
     const model = sharedAvatarModel(useLocalAvatar.getState());
-    equipped.current = normalizeExplorer(model ? sharedLook(avatar?.explorer) : avatar?.explorer);
-    if (model) {
-      equipped.current.gender = model === "oguri" ? "female" : "male";
-      useProfile.getState().updateAppearance("explorer", equipped.current);
-    }
-    equippedHair.current = avatar?.hair ?? DEFAULT_AVATAR.hair;
-    equippedExpression.current = avatar?.expression ?? DEFAULT_AVATAR.expression;
+    const look = playerOutfit(avatar ?? undefined);
+    if (model) look.explorer.gender = model === "oguri" ? "female" : "male";
+    equipped.current = look.explorer;
+    equippedHair.current = look.hair;
+    const { updateAppearance } = useProfile.getState();
+    updateAppearance("explorer", look.explorer);
+    updateAppearance("skin", look.explorer.colors.skin);
+    updateAppearance("hair", look.hair);
+    updateAppearance("expression", look.expression);
   };
   useEffect(() => {
     useProfile.getState().beginAppearanceEdit();
@@ -177,13 +130,14 @@ export function ExplorerWardrobe({
   if (!profile || !draft) return null;
   const appearance = normalizeExplorer(draft.explorer ?? DEFAULT_EXPLORER);
   const fittingModel = modelForGender(selection, appearance.gender);
-  const set = (
-    a: ExplorerAppearance,
-    hair = equippedHair.current,
-    expression = equippedExpression.current,
-  ) => {
+  const thumbnail = (item: WardrobeItem) => {
+    const model = fittingModel === "oguri" ? "oguri" : "aether";
+    const variant = isSeparate(item) || item.setOnly ? `-${model}` : "";
+    return `/assets/wardrobe/${item.id}${variant}.png`;
+  };
+  const set = (a: ExplorerAppearance, hair = equippedHair.current) => {
     const { updateAppearance } = useProfile.getState();
-    if (expression !== draft.expression) updateAppearance("expression", expression);
+    if (a.colors.skin !== draft.skin) updateAppearance("skin", a.colors.skin);
     if (hair !== draft.hair) updateAppearance("hair", hair);
     updateAppearance("explorer", a);
   };
@@ -194,18 +148,15 @@ export function ExplorerWardrobe({
   };
   const leaveCategory = () => {
     clearTrial();
-    setEditingHair(false);
     setLookTab("body");
-    setTier("");
     setCloseUp(false);
   };
-  const chooseColor = (key: keyof typeof colorLabels, color: string) => {
-    setEditingHair(key === "hair");
+  const chooseSkin = (skin: string) => {
     equipped.current = {
       ...equipped.current,
-      colors: { ...equipped.current.colors, [key]: color },
+      colors: { ...equipped.current.colors, skin },
     };
-    set({ ...appearance, colors: { ...appearance.colors, [key]: color } });
+    set(equipped.current);
   };
   const cancel = () => {
     useProfile.getState().endAppearanceEdit();
@@ -215,61 +166,43 @@ export function ExplorerWardrobe({
   const savings = store.kas?.cash === null;
   const walletName = savings ? "Tabungan modal" : "Kas usaha";
   const synced = store.account === profile.id && store.catalog.length > 0 && balance != null;
-  const wingAura = (item: WardrobeItem) =>
-    item.wing
-      ? item.auraColor
-      : item.preset?.back && WARDROBE.find((w) => w.id === item.preset?.back)?.auraColor;
-  const effectHint =
-    selected?.slot === "aura"
-      ? "Jejak muncul saat berjalan atau berlari."
-      : selected?.preset && selected.auraColor
-        ? "Aura aktif dengan atasan, bawahan, dan sepatu set ini."
-        : selected && wingAura(selected)
-          ? "Aura mengikuti kepakan sayap."
-          : null;
   const owned = (item: WardrobeItem) => itemOwned(item, store.owned, store.catalog);
   const currentLook = (): Outfit => ({
     explorer: equipped.current,
     hair: equippedHair.current,
-    expression: equippedExpression.current,
+    expression: DEFAULT_AVATAR.expression,
   });
-  const shared = !!sharedAvatarModel(fittingModel);
-  const originalCostume = shared && !hasTrialOutfit(equipped.current);
   const worn = (item: WardrobeItem) => {
-    if (originalCostume && (item.preset?.top || ["top", "bottom", "footwear"].includes(item.slot)))
-      return false;
-    return item.slot === "hair"
-      ? equippedHair.current === item.id
-      : item.slot === "expression"
-        ? equippedExpression.current === item.id
-        : item.preset
-          ? wearingSet(currentLook(), item)
-          : equipped.current[item.slot as WardrobeSlot] === item.id;
+    if (item.slot === "hair") return equippedHair.current === item.id;
+    if (item.slot === "set") return hasSet(equipped.current, item);
+    if (isSeparate(item)) return equipped.current[item.slot] === item.id;
+    if (item.slot === "back" || item.slot === "aura")
+      return equipped.current[item.slot] === item.id;
+    return false;
   };
-  const previewItem = (item: WardrobeItem) => tryItem(equipped.current, equippedHair.current, item);
-  const previewLook = (item: WardrobeItem): Outfit =>
-    item.preset
-      ? wearSet(currentLook(), item)
-      : {
-          explorer: previewItem(item),
-          hair: item.slot === "hair" ? (item.id as HairStyle) : equippedHair.current,
-          expression:
-            item.slot === "expression" ? (item.id as Expression) : equippedExpression.current,
-        };
+  const previewLook = (item: WardrobeItem): Outfit => {
+    const look = currentLook();
+    if (item.slot === "set") look.explorer = changeSet(look.explorer, item);
+    if (isSeparate(item)) look.explorer = changePiece(look.explorer, item);
+    if (item.slot === "hair" && item.id !== look.hair) {
+      look.hair = item.id as HairStyle;
+      look.explorer = withHair(look.explorer, item);
+    }
+    if (item.slot === "aura" || item.slot === "back")
+      look.explorer = equipExplorer(look.explorer, item.slot, item.id);
+    return look;
+  };
   const ready = synced && !store.loading && !store.busy && !store.error && !saving;
   const applyLook = (next: Outfit) => {
     equippedHair.current = next.hair;
-    equippedExpression.current = next.expression;
     equipped.current = next.explorer;
     set(next.explorer);
   };
   const select = (item: WardrobeItem) => {
     if (saving || store.busy) return;
-    setPart(undefined);
     setSelected(item);
     setMessage("");
     const look = previewLook(item);
-    if (shared) look.explorer = dressStarter(look.explorer, item);
     // A paid preview never becomes the base for the next selection. The
     // purchase callback reads the newly acknowledged inventory from the store.
     const inventory = useWardrobe.getState();
@@ -279,10 +212,15 @@ export function ExplorerWardrobe({
       !inventory.error &&
       itemOwned(item, inventory.owned, inventory.catalog)
     ) {
-      if (item.preset && !worn(item)) previousSet.current = { id: item.id, look: currentLook() };
+      if (item.slot === "set" && !worn(item)) {
+        const { top, bottom, footwear } = equipped.current;
+        beforeSet.current = { top, bottom, footwear };
+      } else if (isSeparate(item)) {
+        beforeSet.current = undefined;
+      }
       applyLook(look);
     } else {
-      set(look.explorer, look.hair, look.expression);
+      set(look.explorer, look.hair);
     }
   };
   const choosePreset = (slot: PresetSlot) => {
@@ -291,7 +229,8 @@ export function ExplorerWardrobe({
       if (selected && !owned(selected)) clearTrial();
       return;
     }
-    const next = unsaved.current[slot] ?? presets.slots[slot];
+    const saved = unsaved.current[slot] ?? presets.slots[slot];
+    const next = saved && playerOutfit(saved);
     if (next && !canWear(next, store.catalog, store.owned)) {
       setMessage("Sebagian item preset ini sudah tidak tersedia.");
       return;
@@ -299,64 +238,32 @@ export function ExplorerWardrobe({
     unsaved.current[active] = currentLook();
     setActive(slot);
     setSelected(null);
-    setPart(undefined);
     setPreviewAnimation(undefined);
     setCloseUp(false);
-    previousSet.current = null;
+    beforeSet.current = undefined;
     applyLook(next ?? currentLook());
     setMessage(next ? "" : "Slot kosong. Simpan untuk mengisi preset ini.");
   };
   const remove = () => {
     if (!selected) return;
-    let next: ExplorerAppearance;
     if (selected.slot === "hair") {
       equippedHair.current = DEFAULT_AVATAR.hair;
-      next = equipped.current;
-    } else if (selected.slot === "expression") {
-      equippedExpression.current = DEFAULT_AVATAR.expression;
-      next = equipped.current;
-    } else if (selected.preset) {
-      const prior = previousSet.current;
-      const restored = takeOffSet(
-        currentLook(),
-        selected,
-        prior?.id === selected.id ? prior.look : undefined,
-      );
-      next = restored.explorer;
-      if (shared && selected.id === "set-explorer") {
-        const before = prior?.id === selected.id ? prior.look.explorer : sharedLook();
-        next = {
-          ...next,
-          headwear: before.headwear,
-          back: before.back,
-          colors: {
-            ...next.colors,
-            jacket: before.colors.jacket,
-            trim: before.colors.trim,
-            pants: before.colors.pants,
-            shoes: before.colors.shoes,
-            laces: before.colors.laces,
-          },
-        };
-      }
-      equippedHair.current = restored.hair;
-      equippedExpression.current = restored.expression;
-      previousSet.current = null;
-    } else if (
-      shared &&
-      starterGarments(equipped.current) &&
-      ["top", "bottom", "footwear"].includes(selected.slot)
-    ) {
-      next = restoreCostume(equipped.current);
+      equipped.current = withHair(equipped.current);
+    } else if (selected.slot === "set") {
+      // Restore only the three replaced slots. Keep changes to skin, wings and body.
+      equipped.current = beforeSet.current
+        ? playerLook({ ...equipped.current, ...beforeSet.current })
+        : changeSet(equipped.current);
+      beforeSet.current = undefined;
+    } else if (isSeparate(selected)) {
+      equipped.current = changePiece(equipped.current, selected, true);
     } else {
-      const slot = selected.slot as WardrobeSlot;
-      next = equipExplorer(
+      equipped.current = equipExplorer(
         equipped.current,
-        slot,
-        ["top", "bottom", "footwear"].includes(slot) ? DEFAULT_EXPLORER[slot] : "none",
+        selected.slot === "back" ? "back" : "aura",
+        "none",
       );
     }
-    equipped.current = next;
     clearTrial();
   };
   const locked = !!selected && !owned(selected);
@@ -368,7 +275,7 @@ export function ExplorerWardrobe({
     setSaving(true);
     const look = currentLook();
     const error = await useProfile.getState().save({
-      avatar: { ...draft, ...look },
+      avatar: { ...draft, ...look, skin: look.explorer.colors.skin, accessory: "none" },
       ...(profile.wardrobePresets && { wardrobePreset: active }),
     });
     setSaving(false);
@@ -394,46 +301,27 @@ export function ExplorerWardrobe({
     }
     cancel();
   };
-  const catalog = (synced ? store.catalog : WARDROBE).filter((i) =>
-    WARDROBE.some((local) => local.id === i.id && local.slot === i.slot),
-  );
-  const offer = mode === "shop" && selected?.collection ? selected : null;
-  const offerParts = offer
-    ? Object.values(offer.preset ?? {}).flatMap((id) => catalog.filter((c) => c.id === id))
-    : [];
-  const pieces = outfitPieces(offerParts);
-  const viewed =
-    pieces.find((i) => i.id === part) ??
-    (offer?.collection === "forest" ? pieces.find((i) => i.slot === "headwear") : undefined) ??
-    pieces[0];
-  const variants = offer ? catalog.filter((i) => i.collection === offer.collection) : [];
-  const complement =
-    offer &&
-    !owned(offer) &&
-    variants.find(
-      (other) =>
-        other.id !== offer.id &&
-        other.price < offer.price &&
-        !owned(other) &&
-        offerParts.every(
-          (piece) => owned(piece) || Object.values(other.preset ?? {}).includes(piece.id),
-        ),
-    );
+  const catalog = (synced ? store.catalog : WARDROBE)
+    .filter(
+      (item) =>
+        isPlayerItem(item) &&
+        WARDROBE.some((local) => local.id === item.id && local.slot === item.slot),
+    )
+    .map((item) => (item.id === "salon-aether-short" ? { ...item, label: "Pirang Pendek" } : item));
   const hairCatalog = category === "hair" && (mode === "shop" || section === "closet");
   const hairSelected = selected?.slot === "hair";
-  const showHairTool = hairCatalog || hairSelected || editingHair;
+  const showHairTool =
+    hairCatalog ||
+    hairSelected ||
+    (mode === "customize" && section === "look" && lookTab === "hair");
   const ownedHair = catalog.filter((item) => item.slot === "hair" && owned(item));
-  const originalHairColor = ownedHair.find((item) => item.id === draft.hair)?.colors?.["hair"];
-  const cards = (
-    category === "set"
-      ? [...catalog].sort((a, b) => Number(!!b.collection) - Number(!!a.collection))
-      : catalog
-  ).filter(
-    (item) =>
-      categoryMatches(category, item.slot) &&
-      (mode === "shop" || owned(item)) &&
-      (!hairCatalog || !tier || item.tier === tier),
-  );
+  const available = catalog.filter((item) => categoryMatches(category, item.slot));
+  const cards = mode === "shop" ? available : available.filter(owned);
+  // Lead the mixed catalog with complete sets. Keep the order within each group.
+  if (category === "all") {
+    const order = ["set", "top", "bottom", "footwear", "hair", "back", "aura"];
+    cards.sort((a, b) => order.indexOf(a.slot) - order.indexOf(b.slot));
+  }
   const purchaseUnavailable =
     !selected ||
     !synced ||
@@ -453,21 +341,14 @@ export function ExplorerWardrobe({
     if (purchaseUnavailable || !selected) return;
     setConfirm({ item: selected, requestId: crypto.randomUUID(), balance });
   };
-  const shopHair = mode === "shop" && hairCatalog;
-  const removable =
-    selected &&
-    worn(selected) &&
-    !(
-      (selected.slot === "top" || selected.slot === "bottom" || selected.slot === "footwear") &&
-      selected.id === DEFAULT_EXPLORER[selected.slot] &&
-      !(shared && starterGarments(equipped.current))
-    );
+  const removable = selected && worn(selected);
   const itemActions = locked && selected && (
     <div className="appearance-footer-actions">
       <Button
         className="appearance-buy-button"
+        aria-haspopup="dialog"
         aria-label="Beli"
-        aria-describedby={offer ? "appearance-purchase-hint" : "appearance-stage-hint"}
+        aria-describedby="appearance-stage-hint"
         onClick={requestPurchase}
         disabled={purchaseUnavailable}
       >
@@ -475,12 +356,7 @@ export function ExplorerWardrobe({
       </Button>
     </div>
   );
-  const previewName =
-    fittingModel === "oguri" ? "Oguri Cap" : fittingModel === "aether" ? "Aether" : "Explorer";
-  const explorerDetail =
-    (showHairTool && !isFittedCut(draft.hair) && !["short", "cap"].includes(draft.hair)) ||
-    selected?.slot === "expression" ||
-    (mode === "customize" && section === "look" && lookTab === "face");
+  const previewName = fittingModel === "oguri" ? "Wanita" : "Pria";
   return (
     <>
       <AppearanceStudio
@@ -502,51 +378,42 @@ export function ExplorerWardrobe({
           setSelected(null);
           setCloseUp(false);
           setPreviewAnimation(undefined);
-          previousSet.current = null;
+          beforeSet.current = undefined;
           setMessage("Penampilan dikembalikan ke yang terakhir disimpan.");
         }}
-        title={
-          offer ? (
-            <span className="outfit-piece-title">{viewed?.label}</span>
-          ) : hairSelected ? (
-            <>
-              <span className="appearance-hair-title" data-tier={selected.tier}>
-                {selected.label}
-              </span>
-              {shopHair && <HairTier item={selected} />}
-            </>
-          ) : (
-            (selected?.label ??
-            (mode === "shop" ? "Toko pakaian" : section === "closet" ? "Lemari" : "Gaya kamu"))
-          )
-        }
-        subtitle={
-          offer
-            ? ""
-            : (selected?.description ??
-              effectHint ??
-              `${explorerDetail ? "Explorer" : previewName} · Preset ${active}`)
+        mode={mode}
+        modelName={previewName}
+        detail={
+          <StudioDetail
+            key={selected?.id ?? active}
+            selected={selected}
+            catalog={catalog}
+            active={active}
+            worn={worn}
+            owned={owned}
+            synced={synced}
+            starter="Bawaan"
+            skin={appearance.colors.skin}
+          />
         }
         presets={
-          !offer && (
-            <nav className="wardrobe-presets" aria-label="Preset penampilan">
-              <span>Preset</span>
-              {presetSlots.map((slot) => (
-                <button
-                  key={slot}
-                  type="button"
-                  aria-label={`Preset ${slot}`}
-                  aria-pressed={slot === active}
-                  data-filled={!!presets.slots[slot]}
-                  title={presets.slots[slot] ? `Preset ${slot}` : `Preset ${slot} kosong`}
-                  disabled={!ready}
-                  onClick={() => choosePreset(slot)}
-                >
-                  {slot}
-                </button>
-              ))}
-            </nav>
-          )
+          <nav className="wardrobe-presets" aria-label="Preset penampilan">
+            <span>Preset</span>
+            {presetSlots.map((slot) => (
+              <button
+                key={slot}
+                type="button"
+                aria-label={`Preset ${slot}`}
+                aria-pressed={slot === active}
+                data-filled={!!presets.slots[slot]}
+                title={presets.slots[slot] ? `Preset ${slot}` : `Preset ${slot} kosong`}
+                disabled={!ready}
+                onClick={() => choosePreset(slot)}
+              >
+                {slot}
+              </button>
+            ))}
+          </nav>
         }
         preview={
           <Suspense fallback={<p>Memuat karakter…</p>}>
@@ -554,25 +421,20 @@ export function ExplorerWardrobe({
               wardrobePreview
               avatar={draft}
               animation={previewAnimation}
-              explorerDetail={explorerDetail}
               focusHair={showHairTool && closeUp}
             />
           </Suspense>
         }
         stageTool={
-          offer ? (
-            <OutfitVariants variants={variants} current={offer} select={select} />
-          ) : (
-            showHairTool && (
-              <button
-                type="button"
-                aria-label={closeUp ? "Lihat seluruh tubuh" : "Perbesar gaya rambut"}
-                aria-pressed={closeUp}
-                onClick={() => setCloseUp(!closeUp)}
-              >
-                {closeUp ? <ZoomOut aria-hidden /> : <ZoomIn aria-hidden />}
-              </button>
-            )
+          showHairTool && (
+            <button
+              type="button"
+              aria-label={closeUp ? "Lihat seluruh tubuh" : "Perbesar gaya rambut"}
+              aria-pressed={closeUp}
+              onClick={() => setCloseUp(!closeUp)}
+            >
+              {closeUp ? <ZoomOut aria-hidden /> : <ZoomIn aria-hidden />}
+            </button>
           )
         }
         navigation={
@@ -601,37 +463,36 @@ export function ExplorerWardrobe({
           </nav>
         }
         sideNavigation={
-          !offer && (
-            <nav className="appearance-side-tabs" aria-label="Bagian penampilan">
-              {(
-                [
-                  ["look", "Penampilan"],
-                  ["closet", "Lemari"],
-                  ["emotes", "Emote"],
-                ] as const
-              ).map(([id, label]) => (
-                <button
-                  type="button"
-                  key={id}
-                  aria-label={label}
-                  aria-pressed={mode === "customize" && section === id}
-                  disabled={saving || store.busy}
-                  onClick={() => {
-                    setMode("customize");
-                    setSection(id);
-                    setPreviewAnimation(undefined);
-                    leaveCategory();
-                  }}
-                >
-                  <AppearanceSectionIcon section={id} />
-                </button>
-              ))}
-            </nav>
-          )
+          <nav className="appearance-side-tabs" aria-label="Bagian penampilan">
+            {(
+              [
+                ["look", "Penampilan"],
+                ["closet", "Lemari"],
+                ["emotes", "Emote"],
+              ] as const
+            ).map(([id, label]) => (
+              <button
+                type="button"
+                key={id}
+                aria-label={label}
+                aria-pressed={mode === "customize" && section === id}
+                disabled={saving || store.busy}
+                onClick={() => {
+                  setMode("customize");
+                  setSection(id);
+                  setPreviewAnimation(undefined);
+                  leaveCategory();
+                }}
+              >
+                <AppearanceSectionIcon section={id} />
+                <span>{label}</span>
+              </button>
+            ))}
+          </nav>
         }
         stageAction={
           locked ? (
-            !offer && <div className="appearance-footer appearance-hair-actions">{itemActions}</div>
+            itemActions
           ) : (
             <div className="wardrobe-save-actions">
               {removable && (
@@ -657,32 +518,28 @@ export function ExplorerWardrobe({
           )
         }
         stageHint={
-          message ||
-          (locked && !offer
-            ? purchaseHint
-            : ready && !locked && !saveEnabled
-              ? "Ada item yang belum tersedia di koleksimu."
-              : !profile.wardrobePresets
-                ? "Preset hanya tersimpan di perangkat ini."
-                : undefined)
+          store.error ? (
+            <p className="wardrobe-status" data-error="true">
+              Koleksi dan saldo belum tersinkron.{" "}
+              {!store.busy && <button onClick={() => void store.load()}>Muat ulang</button>}
+            </p>
+          ) : (
+            message ||
+            (locked
+              ? purchaseHint
+              : ready && !locked && !saveEnabled
+                ? "Ada item yang belum tersedia di koleksimu."
+                : !profile.wardrobePresets
+                  ? "Preset hanya tersimpan di perangkat ini."
+                  : undefined)
+          )
         }
       >
-        <div className="appearance-wardrobe-options" data-hair-catalog={hairCatalog}>
-          {offer ? (
-            <OutfitOffer
-              item={offer}
-              parts={pieces}
-              active={viewed?.id}
-              inspect={setPart}
-              back={clearTrial}
-              owned={owned}
-              actions={itemActions}
-              hint={locked ? purchaseHint : ""}
-            />
-          ) : mode === "customize" && section === "emotes" ? (
+        <div className="appearance-wardrobe-options">
+          {mode === "customize" && section === "emotes" ? (
             <AppearanceEmotes animation={previewAnimation} onChange={setPreviewAnimation} />
           ) : mode === "customize" && section === "look" ? (
-            <div className="wardrobe-scroll wardrobe-look">
+            <div className="wardrobe-look">
               <ExplorerLookControls
                 avatar={draft}
                 appearance={appearance}
@@ -692,81 +549,43 @@ export function ExplorerWardrobe({
                 }}
                 valeriyStarter={fittingModel === "aether"}
                 ownedHair={ownedHair}
-                ownedExpressions={catalog.filter((i) => i.slot === "expression" && owned(i))}
                 tab={lookTab}
                 onTabChange={(tab) => {
                   setLookTab(tab);
                   setCloseUp(false);
-                  setEditingHair(tab === "hair");
                 }}
                 onHair={(id) => {
+                  if (id === equippedHair.current) return;
                   const item = ownedHair.find((item) => item.id === id);
-                  equipped.current = item ? previewItem(item) : hairLook(equipped.current);
+                  equipped.current = withHair(equipped.current, item);
                   equippedHair.current = id;
-                  set(equipped.current);
-                }}
-                onExpression={(value) => {
-                  equippedExpression.current = value;
                   set(equipped.current);
                 }}
               >
                 <div className="wardrobe-colors">
-                  {Object.entries(colorLabels).map(([key, label]) => (
-                    <fieldset key={key}>
-                      <legend>
-                        {label}
-                        <output>
-                          {appearance.colors[key as keyof typeof colorLabels].toUpperCase()}
-                        </output>
-                      </legend>
-                      <div>
-                        {[
-                          ...new Set([
-                            DEFAULT_EXPLORER.colors[key as keyof typeof colorLabels],
-                            ...(key === "skin"
-                              ? SKIN_TONES
-                              : key === "hair"
-                                ? [
-                                    ...HAIR_COLORS,
-                                    ...Object.keys(HAIR_GRADIENTS),
-                                    ...(originalHairColor ? [originalHairColor] : []),
-                                  ]
-                                : [...OUTFIT_COLORS, "#272436", "#9a71d5", "#f7cbd7", "#82ddeb"]),
-                          ]),
-                        ].map((color) => {
-                          const dye = key === "hair" ? HAIR_GRADIENTS[color] : undefined;
-                          return (
-                            <button
-                              key={color}
-                              aria-label={`${label} ${dye?.label ?? color}`}
-                              aria-pressed={
-                                appearance.colors[key as keyof typeof colorLabels] === color
-                              }
-                              style={{
-                                background: dye
-                                  ? `linear-gradient(${color} 30%, ${dye.tip})`
-                                  : color,
-                              }}
-                              onClick={() => chooseColor(key as keyof typeof colorLabels, color)}
-                            />
-                          );
-                        })}
-                        {key !== "skin" && (
-                          <label className="wardrobe-pick" title="Warna bebas">
-                            <input
-                              type="color"
-                              aria-label={`${label} bebas`}
-                              value={appearance.colors[key as keyof typeof colorLabels]}
-                              onChange={(e) =>
-                                chooseColor(key as keyof typeof colorLabels, e.currentTarget.value)
-                              }
-                            />
-                          </label>
-                        )}
-                      </div>
-                    </fieldset>
-                  ))}
-                  <p>Warna kulit dan bentuk karakter terpisah dari Set outfit.</p>
+                  <fieldset>
+                    <legend>
+                      Warna kulit <output>{appearance.colors.skin.toUpperCase()}</output>
+                    </legend>
+                    <div>
+                      {skinTones.map((color) => {
+                        const active = appearance.colors.skin === color;
+                        return (
+                          <button
+                            key={color}
+                            type="button"
+                            aria-label={"Warna kulit " + color}
+                            aria-pressed={active}
+                            style={{ background: color }}
+                            onClick={() => chooseSkin(color)}
+                          >
+                            {active && <Check size={21} strokeWidth={3} aria-hidden />}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </fieldset>
+                  <p>Warna kulit berlaku dari wajah hingga kaki.</p>
                 </div>
               </ExplorerLookControls>
             </div>
@@ -779,27 +598,11 @@ export function ExplorerWardrobe({
                   leaveCategory();
                 }}
               />
-              {hairCatalog && (
-                <div className="appearance-hair-filter">
-                  <strong>Gaya Rambut</strong>
-                  <select
-                    aria-label="Filter tier"
-                    value={tier}
-                    onChange={(event) => {
-                      setTier(event.currentTarget.value);
-                      clearTrial();
-                    }}
-                  >
-                    <option value="">Semua tier</option>
-                    {Object.entries(CATALOG_TIERS).map(([id, label]) => (
-                      <option key={id} value={id}>
-                        {label}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-              )}
-              <div className="wardrobe-scroll wardrobe-grid" key={category + tier + mode}>
+              <div
+                className="wardrobe-scroll wardrobe-grid"
+                data-category={category}
+                key={category + mode}
+              >
                 {store.loading ? (
                   <p>Memuat koleksi…</p>
                 ) : cards.length ? (
@@ -808,6 +611,7 @@ export function ExplorerWardrobe({
                       className="wardrobe-card appearance-item"
                       key={item.id}
                       data-tier={item.tier}
+                      data-slot={item.slot}
                       data-worn={synced && owned(item) && worn(item)}
                       title={
                         item.tier ? [item.label, CATALOG_TIERS[item.tier]].join(" · ") : undefined
@@ -816,32 +620,19 @@ export function ExplorerWardrobe({
                       aria-description={
                         item.tier
                           ? CATALOG_TIERS[item.tier]
-                          : item.preset && item.auraColor
-                            ? "Aura set"
-                            : wingAura(item)
-                              ? "Aura sayap"
-                              : undefined
+                          : item.wing && item.auraColor
+                            ? "Aura sayap"
+                            : undefined
                       }
                       aria-pressed={selected?.id === item.id}
                       disabled={store.busy || saving}
                       onClick={() => select(item)}
                     >
                       <span className="appearance-item-art">
-                        <img
-                          loading="lazy"
-                          src={`/assets/wardrobe/${item.id}.png`}
-                          alt={item.label}
-                        />
-                        {item.slot === "hair" && (
-                          <Droplet
-                            aria-hidden
-                            className="appearance-hair-tint"
-                            fill={item.colors?.["hair"]}
-                          />
-                        )}
-                        {(item.auraColor || wingAura(item)) && (
-                          <span className="appearance-aura-badge">
-                            <Sparkles size={11} aria-hidden /> Aura
+                        <img loading="lazy" src={thumbnail(item)} alt={item.label} />
+                        {item.wing && item.auraColor && (
+                          <span className="appearance-aura-badge" title="Aura">
+                            <Orbit size={14} aria-hidden />
                           </span>
                         )}
                         {synced && owned(item) && worn(item) && (
@@ -849,93 +640,66 @@ export function ExplorerWardrobe({
                             <Check />
                           </span>
                         )}
-                        {!hairCatalog &&
-                          mode === "shop" &&
-                          synced &&
-                          owned(item) &&
-                          !worn(item) && <span className="appearance-owned-ribbon">Dimiliki</span>}
                       </span>
-                      {!hairCatalog && <strong>{item.label}</strong>}
-                      {!synced ? (
-                        <span className="appearance-item-status">Pratinjau</span>
-                      ) : owned(item) ? (
-                        (worn(item) || hairCatalog) && (
+                      <span className="studio-item-label">
+                        <strong>{item.label}</strong>
+                        {!synced ? (
+                          <span className="appearance-item-status">Pratinjau</span>
+                        ) : owned(item) ? (
                           <span className="appearance-item-status">
-                            {worn(item) ? "Terpilih" : "Dimiliki"}
+                            {worn(item) ? "Terpasang" : mode === "shop" ? "Dimiliki" : "Tersimpan"}
                           </span>
-                        )
-                      ) : (
-                        <KasPrice amount={item.price} />
-                      )}
+                        ) : (
+                          <KasPrice amount={item.price} />
+                        )}
+                      </span>
                     </button>
                   ))
                 ) : (
-                  <p>
-                    {hairCatalog && tier
-                      ? "Belum ada gaya rambut di tier ini."
-                      : "Belum ada item di kategori ini."}{" "}
-                    {mode === "customize" ? "Lihat pilihan di Toko." : "Pilih kategori lainnya."}
+                  <p className="wardrobe-empty">
+                    {available.length
+                      ? "Koleksimu masih kosong. Lihat pilihan di Toko."
+                      : "Belum ada item di kategori ini."}
                   </p>
                 )}
               </div>
             </>
           )}
-          {store.error && (
-            <p className="wardrobe-status" data-error="true" role="status">
-              Koleksi dan saldo belum tersinkron. Item tetap bisa dicoba.{" "}
-              {!store.busy && <button onClick={() => void store.load()}>Muat ulang</button>}
-            </p>
-          )}
         </div>
       </AppearanceStudio>
       {confirm && (
-        <GameModal
-          title="Konfirmasi pembelian"
+        <PurchaseConfirmation
           className="appearance-purchase-modal"
-          onClose={() => {
-            if (!store.busy) setConfirm(null);
+          total={confirm.item.price}
+          busy={store.busy}
+          disabled={!synced || store.loading || balance < confirm.item.price}
+          error={store.error}
+          summary={
+            store.busy
+              ? "Menunggu konfirmasi…"
+              : `${walletName} ${rupiah(confirm.balance)} · Sisa ${rupiah(confirm.balance - confirm.item.price)}`
+          }
+          onClose={() => setConfirm(null)}
+          onPay={async () => {
+            if (await store.buy(confirm.item, confirm.requestId)) {
+              select(confirm.item);
+              setConfirm(null);
+            }
           }}
         >
-          <div>
-            <h3>
-              Beli {confirm.item.label}? <HairTier item={confirm.item} />
-            </h3>
-            <p>
-              Harga <KasPrice amount={confirm.item.price} />
-            </p>
-            <p>
-              {walletName} {rupiah(confirm.balance)} → Sisa{" "}
-              {rupiah(confirm.balance - confirm.item.price)}
-            </p>
-            {complement ? (
-              <p>
-                Kamu sudah punya sebagian isi set. Pilih {complement.label} untuk melengkapinya
-                dengan {rupiah(complement.price)}.
-              </p>
-            ) : (
-              <p>Pembelian tetap masuk koleksi meskipun penampilan dibatalkan.</p>
-            )}
-            {store.error && (
-              <p role="alert">{store.error} Permintaan yang sama aman dicoba lagi.</p>
-            )}
-            <Button disabled={store.busy} onClick={() => setConfirm(null)}>
-              Batal
-            </Button>
-            <Button
-              autoFocus
-              aria-label="Konfirmasi beli"
-              disabled={store.busy}
-              onClick={async () => {
-                if (await store.buy(confirm.item, confirm.requestId)) {
-                  select(confirm.item);
-                  setConfirm(null);
-                }
-              }}
-            >
-              <PurchaseAmount amount={confirm.item.price} />
-            </Button>
-          </div>
-        </GameModal>
+          <figure
+            className="appearance-order-item"
+            data-tier={confirm.item.tier}
+            data-slot={confirm.item.slot}
+          >
+            <img src={thumbnail(confirm.item)} alt="" />
+            <figcaption>
+              {confirm.item.label}
+              {confirm.item.tier && <span>{CATALOG_TIERS[confirm.item.tier]}</span>}
+            </figcaption>
+          </figure>
+          <p>Item tetap di koleksi meski perubahan penampilan dibatalkan.</p>
+        </PurchaseConfirmation>
       )}
     </>
   );

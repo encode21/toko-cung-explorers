@@ -32,14 +32,31 @@ const rigs = {
 };
 // [socket span, crown height, crown depth, pin depth] by hairstyle.
 const crowns = {
-  aether: { base: [405, 305, 16, 143], short: [401, 297, 27, 137], illuga: [387, 302, 24, 144] },
-  oguri: { base: [306, 213, 17, 110], short: [343, 236, 13, 124], illuga: [336, 236, 16, 127] },
+  aether: {
+    base: [405, 305, 16, 143],
+    short: [401, 297, 27, 137],
+    illuga: [387, 302, 24, 144],
+    senja: [408, 313, 8, 158],
+  },
+  oguri: {
+    base: [306, 213, 17, 110],
+    short: [343, 236, 13, 124],
+    illuga: [336, 236, 16, 127],
+    senja: [348, 240, 4, 136],
+  },
 } as const;
 
 function fitHead(mount: T.Group, id: Model, slot: Slot, item: string, hair?: string) {
   const { unit, eye, nose, ear, earY } = rigs[id];
   const oguri = id === "oguri";
-  const cut = hair === "salon-aether-short" ? "short" : hair === "salon-illuga" ? "illuga" : "base";
+  const cut =
+    hair === "salon-senja"
+      ? "senja"
+      : hair === "salon-aether-short"
+        ? "short"
+        : hair === "salon-illuga"
+          ? "illuga"
+          : "base";
   const [size, top, centerZ, templeZ] = crowns[id][cut];
   function place(y: number, z: number, sx: number, sy = sx, sz = sx) {
     mount.position.set(0, y / unit, z / unit);

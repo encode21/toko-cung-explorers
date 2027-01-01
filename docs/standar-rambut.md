@@ -150,11 +150,11 @@ Skrip salon mencakup rambut Toko. Pemeriksaan kepala meliputi avatar bawaan dan 
 - [ ] Dalam tampilan polos, cek siluet, pelipis, telinga, kontak akar dan ruang antara rambut dan kepala. Tidak ada celah tembus, potongan melayang, kubah tambahan atau rambut menembus mata dan kerah. Ujung bebas dan ruang yang sengaja terbuka tetap terbaca.
 - [ ] Bandingkan warna rata dan tekstur final pada mesh yang sama. Pastikan gradasi menguatkan arah sisiran dan kedalaman sampai ke belakang. Cek warna asli, hitam, cokelat, pirang dan ombré jika tersedia. Pastikan volume tetap terbaca di LOW dan dari jarak bermain.
 - [ ] Uji pada 30 dan 60 fps saat diam, jalan, lari, menoleh, lompat, mendarat, duduk dan berhenti. Uji juga pose berkendara, menunggang dan aksi mode permainan yang didukung rig. Setelah ujung tenang, putar kamera saja. Pastikan rambut tidak tersentak saat jeda, perpindahan mendadak, ganti gaya atau ganti LOD.
-- [ ] Pasang dan lepas topi, jepit, bando, kacamata dan headphone. Pastikan bentuk semula pulih. Periksa Toko, Penampilan, Lemari dan dunia dengan `node scripts/check-wardrobe-browser.mjs` untuk alur Toko. Coba, batal, pakai, warnai, simpan dan muat ulang. Pastikan pilihan avatar lain tetap sama.
+- [ ] Periksa Toko, Penampilan, Lemari dan dunia. Coba, batal, beli, lepas, simpan dan muat ulang rambut. Ganti warna kulit serta set dengan sayap aktif. Pastikan rambut tidak berubah dan pilihan pemain lain tetap sama.
 
 ### Pemeriksaan akhir
 
-Buat ikon final sebelum tes katalog. Gunakan `SALON_IDS=nama node scripts/check-salon-browser.mjs --thumbs` dengan slug yang benar. Untuk paket, `node scripts/check-set-outfits.mjs` membuat pratinjau. Batasi `OUTFIT_COLLECTION` sebelum memakai `--thumbs` agar ikon lain tetap utuh. Perintah sinkronisasi di bawah memeriksa kecocokan dengan backend lokal tanpa menulis berkas.
+Untuk katalog pemain, gunakan `node scripts/check-wardrobe-browser.mjs --thumbs` untuk membuat gambar dari model game, lalu `node scripts/check-wardrobe-browser.mjs` untuk menguji alur Toko. Per 1 Januari 2027, pilihan pemain mencakup rambut bawaan Valeriy dan Oguri Cap serta Illuga dan Aether Pendek. Katalog lengkap tetap diperlukan untuk NPC dan validasi kepemilikan. Perintah sinkronisasi di bawah memeriksa kecocokan dengan backend lokal tanpa menulis berkas.
 
 ```sh
 node --import tsx --test tests/salon.test.mjs tests/hair-response.test.mjs tests/wardrobe.test.mjs tests/avatar.test.mjs tests/explorer-rig.test.mjs tests/salon-fade.test.mjs tests/brow-color.test.mjs tests/starter-hair-color.test.mjs
@@ -259,7 +259,7 @@ Contoh lokal `Embun24_Hair` menggunakan Blender 5.3.1, generator Embun dan Aethe
 
 ### 31 Desember 2026 · Illuga di Toko
 
-**Illuga** memakai ID `salon-illuga` dan tier Epik seharga Rp320.000 di katalog game dan backend. Di **Toko → Gaya rambut**, coba sebelum membeli. Pilih **Pakai → Sesuaikan → Simpan** untuk menyimpan rambut di profil. Koleksi tetap dimiliki saat gaya dilepas. Di **Penampilan → Warna**, pilih kembali `#a6a3a4` untuk mengembalikan poni perak dan tengkuk kastanye. [Metode Embun 2.6](metode-rambut-embun-26.md) tetap menjadi contoh pembuatan gaya baru yang terpisah dari barang ini.
+**Illuga** memakai ID `salon-illuga` dan tier Epik seharga Rp320.000 di katalog game dan backend. Di **Toko → Gaya rambut**, coba sebelum membeli. Tekan **Simpan** untuk menyimpan rambut di profil. Koleksi tetap dimiliki saat gaya dilepas. Rambut baru memakai warna asli potongannya. Menu **Penampilan → Warna** hanya mengatur kulit. [Metode Embun 2.6](metode-rambut-embun-26.md) tetap menjadi contoh pembuatan gaya baru yang terpisah dari barang ini.
 
 [Toko pada Aether](qa/rambut/2026-12-31/salon-illuga-toko.png) · [Toko pada Explorer](qa/rambut/2026-12-31/salon-illuga-explorer.webp) · [Konfirmasi](qa/rambut/2026-12-31/salon-illuga-konfirmasi.webp) · [Koleksi](qa/rambut/2026-12-31/salon-illuga-milik.webp) · [Contoh warna](qa/rambut/2026-12-31/salon-illuga-warna.webp)
 
@@ -335,5 +335,25 @@ SALON_IDS=aether-short node scripts/check-salon-browser.mjs --thumbs
 **Validasi lokal.** Empat GLB lolos validator tanpa kesalahan atau peringatan dan dapat dibuat ulang identik. Pada Aether, 43.740 sinar per pose mengenai rambut di enam pose termasuk mobil, motor dan tunggangan. Render 82 gaya lama identik, 83 gaya diperiksa dari delapan sudut. Cek pemilihan, pembelian, pemakaian, warna, simpan dan muat ulang dengan `node scripts/check-wardrobe-browser.mjs`.
 
 [Toko Aether](qa/rambut/2026-12-31/aether-pendek-aether-close.png) · [Toko Oguri](qa/rambut/2026-12-31/aether-pendek-oguri-close.png) · [Toko Explorer](qa/rambut/2026-12-31/aether-pendek-explorer-close.png) · [Konfirmasi](qa/rambut/2026-12-31/aether-pendek-aether-confirm.png) · [Warna](qa/rambut/2026-12-31/aether-pendek-aether-dye.png)
+
+### 1 Januari 2027 · Oguri tanpa ekor dan kuncir sebahu
+
+Gunakan [Oguri v3](../public/assets/characters/oguri-v3.txt) untuk rambut bawaan, [Illuga v3](../public/assets/characters/oguri-illuga-v3.txt) untuk `salon-illuga` dan [Aether Pendek v2](../public/assets/characters/oguri-aether-short-v2.txt) untuk `salon-aether-short`. Ketiganya tidak lagi memuat ekor pinggang, material maupun atlas ekor. ID, harga dan kepemilikan tetap sama.
+
+**Acuan dan bentuk.** Pertahankan arah sisiran, titik ikat tinggi, poni dan gradasi perak Oguri v2. Pada `Idle` detik 0,20, ujung kuncir dan pita emas harus jatuh dalam jarak vertikal 3,5 cm dari bahu dalam ruang model. [Generator](../scripts/build-oguri-clean.mjs) menelusuri sambungan melewati batas UV agar seluruh helai yang sama ikut memendek. Lengkungan mulai berubah secara bertahap di bawah simpul. Ujung pita mempertahankan bentuk rumbai. Sepuluh poros sendi `Hair4` dan `Ribbon0` mengikuti perubahan bentuk, dengan matriks ikat baru dan rotasi asli. Jalankan `node scripts/build-oguri-clean.mjs` lalu `node scripts/build-oguri-illuga.mjs --aether-short` dari akar proyek.
+
+[Perbandingan](qa/rambut/2027-01-01/perbandingan-oguri.webp) · [Delapan sudut, tekstur, bentuk polos dan warna rata](qa/rambut/2027-01-01/material-oguri.webp) · [Gerak, anak dan potongan Toko](qa/rambut/2027-01-01/pose-oguri.webp)
+
+**Uji lokal.** Ketiga GLB dapat dibuat ulang identik dan lolos validasi tanpa kesalahan atau peringatan. Posisi empat ujung pada 10.708 pasang sampel dari 52 animasi cocok pada 30 dan 60 Hz. Seluruh 83 pratinjau salon dan 204 render kepala Explorer identik dengan kondisi awal. [Tes Oguri](../tests/oguri-illuga.test.mjs) memeriksa ekor, sambungan rangka, tinggi ujung, ayunan, wajah, kostum dan kedua potongan Toko.
+
+**Biaya render.** Rambut bawaan memakai satu tingkat detail, 3.705 segitiga, satu material dan satu atlas 1.024 × 1.024. Di Chrome desktop pada 844 × 390 dengan hoodie Gloomy, adegan termasuk lantai dan bayangan turun dari 24.607 ke 24.219 segitiga dan dari 11 ke 10 panggilan gambar. Waktu CPU untuk pembaruan dan pengiriman gambar selama 90 bingkai lari tetap sekitar 0,2 ms pada median dan 0,4 ms pada persentil ke-95. Pengukuran ini belum mencakup ponsel fisik.
+
+### 1 Januari 2027 · Rambut Pita Senja
+
+Gunakan ID `salon-senja` untuk kedua tubuh. Jalankan `node scripts/build-senja-salon.mjs /path/to/umamusume_buena_vista_casual.glb` dari akar proyek dengan berkas asli. Pertahankan belahan, panjang sebahu dan gradasi kastanye. Lepaskan telinga hewan, hiasan telinga dan bando. Area UV pita merah mawar terpisah dari pewarna rambut, termasuk saat memakai warna ombré.
+
+Kedua model memakai 17 sendi rambut dan pita untuk 52 animasi. Satu panggilan gambar memuat 3.409 verteks dan 3.632 segitiga rambut. Tiga tingkat detail salon memakai 3.632, 1.477 dan 485 segitiga. Saat memeriksa perubahan, bandingkan semua 83 gaya sebelumnya dan uji pita pada warna terang serta gelap.
+
+[Delapan sudut dan material](qa/rambut/2027-01-01/salon-senja.webp) · [Variasi warna dan usia](qa/rambut/2027-01-01/salon-senja-warna.webp) · [Kredit aset](../public/assets/wardrobe/senja.txt)
 
 [Arsip rambut 30 Desember 2026](arsip-rambut-2026-12-30.md) hanya untuk memeriksa apakah ID lama di luar lingkup ikut berubah. Semua desain dan revisi rambut mengikuti standar aktif di halaman ini.

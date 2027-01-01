@@ -1,6 +1,7 @@
 /** @jsxImportSource @/game/jsx */
 import { useGLTF } from "@react-three/drei";
-import { useFrame } from "@react-three/fiber";
+import { fabricPath } from "./collection-mesh";
+import { useFrame, useLoader, useThree } from "@react-three/fiber";
 import { useRenderBudget } from "../engine/AdaptiveQuality";
 import { Suspense, useLayoutEffect, useMemo, useRef } from "react";
 import * as T from "three";
@@ -20,6 +21,14 @@ import { isRideAnimation } from "./ride-clips";
 import { carBoardingPose, riderSeat } from "../vehicles/runtime";
 import { sharedAssetUrl, dyeFittedHair, usesFittedHair } from "./aether-hair";
 import { createTrialProportions, trialScale } from "./trial-proportions";
+import { stairAt } from "../player/stairs";
+import { createTrialGround } from "./trial-ground";
+import { createTrialCloth } from "./trial-cloth";
+import { createRunStop, STOP_RELEASE } from "./run-stop";
+import { bindTrialRod, trialCarryJump } from "./trial-carry";
+import { jumpLead, type JumpLead } from "./trial-jump";
+import { createStrideCycle } from "./stride-cycle";
+import { trialJump, trialStride, type StrideFit } from "./trial-stride";
 import { createAetherCombat } from "./aether-combat";
 import { createMotorcyclePose } from "./motorcycle-pose";
 import { createAetherRide } from "./aether-ride";
@@ -29,10 +38,13 @@ import { sitOnHorse } from "./saddle-pose";
 import { SoftShadow } from "./SoftShadow";
 import { isSwimAnimation } from "./swim-clips";
 
-import { sharedLook, hasTrialOutfit } from "../../identity/shared-look";
+import { playerLook } from "../../identity/player-wardrobe";
+import { characterNight, lightCharacter } from "./trial-lighting";
+import { applyTrialSkin } from "./trial-skin";
+import { hasTrialOutfit } from "../../identity/shared-look";
 import type { ExplorerAppearance } from "../../identity/explorer";
 import { EXPLORER_URL } from "./explorer-rig";
-import { createTrialOutfit } from "./trial-outfit";
+import { attachStarterBody, createTrialOutfit } from "./trial-outfit";
 import { createTrialAccessories } from "./trial-accessories";
 
 const stride = /^(Carry)?(Walk|Run)$/;
@@ -76,6 +88,7 @@ function createTrial(
   asset: { scene: T.Group; animations: T.AnimationClip[] },
   id: LocalAvatar,
   arena: boolean,
+  fit: StrideFit,
 ) {
   const model = models[id];
   const clips = new Map(asset.animations.map((c) => [c.name, c]));
@@ -83,6 +96,14 @@ function createTrial(
     const clip = clips.get(key);
     if (!clip?.tracks.length || !Number.isFinite(clip.duration) || clip.duration <= 0)
       throw new Error(model.name + " GLB is missing " + key);
+  }
+  const worldStride = !arena && id !== "valeriy";
+  const stop = worldStride ? createRunStop() : null;
+  if (worldStride) {
+    for (const key of ["Stroll", "StopLeft", "StopRight"] as const)
+      clips.set(key, trialStride(asset.scene, id, clips.get("Walk")!, key, fit));
+    for (const key of ["Walk", "Run"])
+      clips.set(key, trialStride(asset.scene, id, clips.get(key)!, undefined, fit));
   }
   const scene = clone(asset.scene);
   // Mesh data is shared with useGLTF. Each instance owns its skeleton and mixer.
@@ -134,21 +155,28 @@ function createTrial(
       anchor.add(grip);
       if (side === "Left") anchor.add(cup);
     }
+  if (worldStride) bindTrialRod(scene, clips.get("CarryIdle")!);
   const mixer = new T.AnimationMixer(scene);
   const combat = arena && id !== "valeriy" ? createAetherCombat(scene, clips) : null;
   const ride = !arena && id === "aether" ? createAetherRide(scene) : null;
   const bike = !arena && id !== "valeriy" ? createMotorcyclePose(scene, id) : null;
   const saddle = arena ? null : createLocalSaddle(scene, id);
+  const feet = worldStride ? createTrialGround(scene, id, fit === "wardrobe") : null;
+  const cloth = worldStride && fit !== "wardrobe" ? createTrialCloth(scene, id) : null;
   const proportions = createTrialProportions(scene, id);
   const blend = createActionBlend();
+  const cycle = worldStride ? createStrideCycle(mixer, clips) : null;
   const lean = createTurnLean();
   let active: T.AnimationAction | undefined;
   let lastPhase: string | undefined;
+  let lead: JumpLead = 0;
   let velocity = 0,
     walking = false,
+    shortStep = false,
     running = false,
     takeoff = -Infinity;
   const world = new T.Vector3();
+  const motion = new T.Vector3();
 
   function update(
     props: AvatarV2Props,
@@ -157,36 +185,89 @@ function createTrial(
     shadow: T.Mesh | null,
     delta: number,
   ) {
-    if (props.remoteGroup && !props.remoteGroup.current?.visible) return;
+    if (props.remoteGroup && !props.remoteGroup.current?.visible) {
+      stop?.reset();
+      return;
+    }
     const dt = Math.min(delta, 0.1);
     const speed = props.speed ?? 0;
-    velocity = T.MathUtils.damp(
-      velocity,
-      typeof speed === "number" ? speed : speed.current,
-      20,
-      dt,
-    );
-    walking = velocity > (walking ? 0.1 : 0.35);
+    const inputSpeed = typeof speed === "number" ? speed : speed.current;
+    velocity = T.MathUtils.damp(velocity, inputSpeed, 20, dt);
+    walking = velocity > (walking ? 0.1 : 0.35) || (worldStride && inputSpeed > 0.35);
     running = velocity > (running ? 5 : 5.8);
     const locomotion = running ? "Run" : walking ? "Walk" : "Idle";
     const requested =
       typeof props.animation === "object" ? props.animation.current : props.animation;
     const dance =
       !requested && !walking && props.dancePlayerId ? danceFor(props.dancePlayerId) : null;
+    motion.copy(world);
     root.getWorldPosition(world);
     const onPet = requested === "RideBike" && props.sportPose === sitOnHorse;
     let phase: string = onPet ? "RideMount" : (requested ?? locomotion);
     if (dance) phase = "Dance_" + dance.id;
     else if (requested === "CarryBox") phase = "Carry" + locomotion;
     else if (requested === "LieDown" && onLounger(world.x, world.y, world.z)) phase = "Recline";
-    const held = isHandFreeJump(phase) && props.holdingFish?.();
-    const clip =
-      (held && clips.get("HeldFish_" + phase)) ||
+    const held = isHandFreeJump(phase) && (props.holdingFish?.() || props.holdingParcel?.());
+    const airborne = worldStride && (phase === "Jump" || phase === "JumpFall");
+    if (airborne && phase !== lastPhase) {
+      if (phase === "Jump" || lastPhase !== "Jump") {
+        const progress =
+          active && stride.test(active.getClip().name)
+            ? active.time / active.getClip().duration
+            : 0;
+        lead = jumpLead(progress, Math.max(inputSpeed, velocity));
+      } else if (inputSpeed < 0.65) lead = 0;
+      else if (!lead) lead = 1;
+    }
+    // Use the compression of the first running step for a moving landing.
+    // Keep the network landing phase and the two-foot settle when stopping.
+    const movingLanding = worldStride && phase === "JumpLand" && inputSpeed >= 0.65 && walking;
+    if (movingLanding) phase = held ? "Carry" + locomotion : locomotion;
+    const freeStride = worldStride && !requested && !dance;
+    const footTravel =
+      worldStride &&
+      props.groundToWorld &&
+      (freeStride || movingLanding || requested === "CarryBox");
+    const flight = footTravel ? stairAt(world.x, world.y, world.z) : undefined;
+    if (!freeStride || flight) stop?.reset();
+    const braking =
+      freeStride && !flight
+        ? stop?.update(
+            dt,
+            world,
+            running,
+            inputSpeed,
+            active ? active.time / active.getClip().duration : 0,
+          )
+        : undefined;
+    if (braking) phase = braking;
+    // Don't wait for damped velocity to catch up after release. Retain the
+    // walk dead band for small but intentional joystick movements.
+    else if (freeStride && inputSpeed <= 0.1) phase = "Idle";
+    // The internal short walk still uses the public Walk phase. A dead band
+    // keeps a thumb held near the changeover from repeatedly restarting fades.
+    const starting = cycle?.prepare(dt, phase, lastPhase);
+    const cycling = cycle && (phase === "Walk" || phase === "Run");
+    const ageScale = trialScale(id, props.avatar?.explorer) / trialScale(id);
+    shortStep =
+      worldStride &&
+      phase === "Walk" &&
+      ((!!starting && !flight) ||
+        velocity <
+          (flight
+            ? flight.tread * (shortStep ? 3.95 : 3.65)
+            : (shortStep ? 2.24 : 1.95) * ageScale));
+    let clip =
+      (shortStep && clips.get("Stroll")) ||
+      (held && !worldStride && clips.get("HeldFish_" + phase)) ||
       clips.get(mealClip(phase)) ||
       clips.get(locomotion)!;
+    if (airborne) clip = trialJump(asset.scene, id, clip, lead, fit);
+    if (worldStride && held && !movingLanding) clip = trialCarryJump(clip, clips.get("CarryIdle")!);
     const next = mixer.clipAction(clip);
     if (active !== next) {
       const previous = active?.getClip();
+      const touchdown = worldStride && isHandFreeJump(lastPhase) && stride.test(phase);
       let offset = 0;
       if (
         active &&
@@ -195,32 +276,76 @@ function createTrial(
           (isSwimAnimation(previous.name) && isSwimAnimation(phase)))
       ) {
         offset = (active.time / previous.duration) * clip.duration;
-      } else if (isJumpAnimation(lastPhase) && stride.test(phase)) offset = next.time;
-      const once = isJumpAnimation(phase) || single.has(clip.name);
+      } else if (cycling && starting && lastPhase !== "Walk" && lastPhase !== "Run")
+        offset = cycle.offset(feet?.plantedSide()) * clip.duration;
+      else if (touchdown) offset = lead === -1 ? 0.5 * clip.duration : 0;
+      else if (airborne && active && lastPhase === phase) offset = active.time;
+      else if (isJumpAnimation(lastPhase) && stride.test(phase)) offset = next.time;
+      const once = !!braking || isJumpAnimation(phase) || single.has(clip.name);
       next.setLoop(once ? T.LoopOnce : T.LoopRepeat, once ? 1 : Infinity);
       next.clampWhenFinished = once;
-      blend.to(next, jumpBlendSeconds(phase, lastPhase), offset, once);
+      const leavingStop = freeStride && lastPhase?.startsWith("Stop");
+      const settling =
+        freeStride && phase === "Idle" && (lastPhase === "Run" || lastPhase === "Walk");
+      if ((settling || leavingStop) && phase === "Idle" && !flight && !props.remoteGroup)
+        feet?.gather(motion.subVectors(world, motion), props.walkSurface?.current);
+      let fade = jumpBlendSeconds(phase, lastPhase);
+      if (airborne && phase === "Jump" && !isSwimAnimation(lastPhase)) fade = 0.11;
+      // The fall ends at heel strike. Release its planted foot before the
+      // moving stride pulls it below the ground during the crossfade.
+      else if (touchdown) fade = phase.endsWith("Run") ? 0.035 : 0.08;
+      else if (cycling && (lastPhase === "Walk" || lastPhase === "Run")) {
+        // Keep the contact order through a reversible stick transition.
+        const acceleration = T.MathUtils.smoothstep(Math.abs(inputSpeed - velocity), 0, 2.5);
+        fade = lastPhase === phase ? 0.18 : 0.35 - 0.1 * acceleration;
+      } else if (cycling && starting) fade = 0.15;
+      else if (braking) fade = 0.19;
+      else if (leavingStop) fade = phase === "Idle" ? STOP_RELEASE : 0.14;
+      else if (settling) fade = 0.2;
+
+      // Several strides may still be visible during deceleration. Slow all of
+      // them to avoid taking an extra step after the player has stopped.
+      if (braking || settling) {
+        for (const key of ["Run", "Walk", "Stroll"]) {
+          const action = mixer.existingAction(clips.get(key)!);
+          if (action?.isRunning()) action.halt(0.045);
+        }
+      } else if (cycling) {
+        // A reversal can cancel a halt while several strides are still live.
+        for (const key of ["Run", "Walk", "Stroll"]) {
+          const action = mixer.existingAction(clips.get(key)!);
+          if (action?.isScheduled()) {
+            action.stopWarping();
+            action.paused = false;
+          }
+        }
+      }
+      const smooth = airborne || touchdown || !!braking || !!leavingStop || settling || !!cycling;
+      blend.to(next, fade, offset, once || touchdown, smooth);
       active = next;
     }
     lastPhase = phase;
-    // Match the distance covered per cycle by the new feet, while leaving
-    // physics and network speed alone. Keep rapid movement legible at high speeds.
-    const cadence = phase.endsWith("Walk")
-      ? T.MathUtils.clamp((velocity * clip.duration) / 1.55, 0.7, 1.7)
-      : phase.endsWith("Run")
-        ? T.MathUtils.clamp((velocity * clip.duration) / 2.7, 0.8, 1.45)
-        : 1;
-    next.timeScale = T.MathUtils.damp(next.timeScale, cadence, 10, dt);
+    if (!cycling) {
+      const cadence = phase.endsWith("Walk")
+        ? T.MathUtils.clamp((velocity * clip.duration) / 1.55, 0.7, 1.7)
+        : phase.endsWith("Run")
+          ? T.MathUtils.clamp((velocity * clip.duration) / 2.7, 0.8, 1.45)
+          : 1;
+      next.timeScale = T.MathUtils.damp(next.timeScale, cadence, 10, dt);
+    }
     if (dance && clip.name === phase)
       next.time = Math.max(0, (clubNow() - dance.startedAt) / 1000) % clip.duration;
+    cloth?.restore();
+    feet?.restore();
     combat?.restore();
     saddle?.restore();
     bike?.restore(placement);
     ride?.restore();
     proportions.restore();
     blend.update(dt);
+    if (cycling) cycle.sync(next, inputSpeed, ageScale, flight?.tread);
     mixer.update(dt);
-    proportions.apply(props.avatar?.explorer, phase);
+    proportions.apply(props.avatar?.explorer, held ? "CarryIdle" : phase, dt);
     lean(scene, root, velocity, dt, !!props.groundToWorld && stride.test(phase));
     if (combat && props.sportPose) {
       combat.apply(
@@ -247,7 +372,7 @@ function createTrial(
       !/^Sit(Drink|Eat|$)/.test(phase) &&
       phase !== "Piggyback" &&
       !isRideAnimation(phase) &&
-      !isJumpAnimation(phase) &&
+      (!isJumpAnimation(phase) || (worldStride && phase === "JumpLand")) &&
       !isSwimAnimation(phase) &&
       !isFlightAnimation(phase);
     // The trial has longer shins than Explorer. The bench anchor adds
@@ -261,6 +386,18 @@ function createTrial(
     else placement.position.set(0, grounded ? avatarGroundOffset(world) : seated ? -0.125 : 0, 0);
     const seatOffset = proportions.seatOffset(phase);
     placement.position.y += seatOffset;
+    const correctSteps = grounded && !props.remoteGroup && (freeStride || movingLanding);
+    feet?.apply(
+      root,
+      dt,
+      velocity,
+      flight,
+      footTravel ? props.walkSurface?.current : null,
+      correctSteps ? !!braking || next.weight < 0.9999 : undefined,
+      cycle?.lift,
+      phase === "Idle",
+    );
+    cloth?.apply(dt, velocity, !!footTravel || airborne);
     if ((ride || bike) && !onPet && props.dancePlayerId) {
       const pose = carBoardingPose(props.dancePlayerId);
       if (pose) ride?.apply(pose.seat, pose, undefined, undefined, seatOffset);
@@ -281,7 +418,7 @@ function createTrial(
       }
     }
     if (shadow) {
-      const standing = !!grounded && /^(Carry)?(Idle|Walk|Run)$|^Wave$/.test(phase);
+      const standing = !!grounded && (!!braking || /^(Carry)?(Idle|Walk|Run)$|^Wave$/.test(phase));
       if (standing) takeoff = world.y + placement.position.y;
       const height = standing ? 0 : world.y - takeoff;
       shadow.visible = standing || (isJumpAnimation(phase) && height > -0.1 && height < 2);
@@ -319,11 +456,19 @@ function TrialWardrobe({
   look: ExplorerAppearance;
 }) {
   const { scene: source } = useGLTF(EXPLORER_URL);
+  // Cache by texture URL, not by combination. A complete set uses one map.
+  const [top] = useLoader(T.TextureLoader, fabricPath(id, look, "top"));
+  const [bottom] = useLoader(T.TextureLoader, fabricPath(id, look, "bottom"));
+  const night = useThree((s) => characterNight(s.scene));
   const accessories = useRef<ReturnType<typeof createTrialAccessories> | null>(null);
-  useLayoutEffect(
-    () => createTrialOutfit(scene, id, source, look, bindScene),
-    [scene, id, source, look, bindScene],
-  );
+  useLayoutEffect(() => {
+    for (const texture of [top, bottom])
+      if (texture) {
+        texture.colorSpace = T.SRGBColorSpace;
+        texture.flipY = false;
+      }
+    return createTrialOutfit(scene, id, source, look, bindScene, night, { top, bottom });
+  }, [scene, id, source, look, bindScene, night, top, bottom]);
   const hair = avatar?.hair;
   useLayoutEffect(() => {
     const equipped = createTrialAccessories(scene, id, source, look, hair);
@@ -356,14 +501,29 @@ export default function LocalAvatarTrial(props: AvatarV2Props & { localTrial: Lo
       : sharedAssetUrl(id, props.avatar?.hair),
   );
   const arena = !!props.arena;
-  const trial = useMemo(() => createTrial(asset, id, arena), [asset, id, arena]);
+  const look = useMemo(
+    () => playerLook(props.avatar?.explorer, props.avatar?.skin),
+    [props.avatar?.explorer, props.avatar?.skin],
+  );
+  const dressed = hasTrialOutfit(look);
+  const fit = dressed
+    ? "wardrobe"
+    : look.build === "heavy" || look.build === "muscular"
+      ? "wide"
+      : "costume";
+  const trial = useMemo(() => createTrial(asset, id, arena, fit), [asset, id, arena, fit]);
   const root = useRef<T.Group>(null),
     placement = useRef<T.Group>(null),
     shadow = useRef<T.Mesh>(null);
   useLayoutEffect(() => trial.dispose, [trial]);
-  const look = useMemo(() => sharedLook(props.avatar?.explorer), [props.avatar?.explorer]);
+  const night = useThree((s) => characterNight(s.scene));
+  useLayoutEffect(() => {
+    if (!dressed && id !== "valeriy")
+      return attachStarterBody(trial.scene, id, look, asset.scene, night);
+    return undefined;
+  }, [dressed, trial, asset.scene, id, look, night]);
   const customized =
-    hasTrialOutfit(look) ||
+    dressed ||
     [
       look.headwear,
       look.hairDecoration,
@@ -375,10 +535,17 @@ export default function LocalAvatarTrial(props: AvatarV2Props & { localTrial: Lo
     ].some((item) => item !== "none");
   const shade = props.avatar?.explorer?.colors.hair ?? props.avatar?.hairColor;
   useLayoutEffect(() => {
-    if (usesFittedHair(id, props.avatar?.hair))
-      return dyeFittedHair(trial.scene, props.avatar?.hair, shade);
-    return undefined;
-  }, [trial, id, props.avatar?.hair, shade]);
+    const skin = id !== "valeriy" && applyTrialSkin(trial.scene, id, look.colors.skin);
+    const dye = usesFittedHair(id, props.avatar?.hair)
+      ? dyeFittedHair(trial.scene, props.avatar?.hair, shade)
+      : undefined;
+    const lighting = lightCharacter(trial.scene, asset.scene, night);
+    return () => {
+      lighting();
+      dye?.();
+      if (skin) skin();
+    };
+  }, [trial, asset.scene, id, look.colors.skin, props.avatar?.hair, shade, night]);
   useFrame((_, delta) => {
     if (root.current && placement.current)
       trial.update(props, root.current, placement.current, shadow.current, delta);

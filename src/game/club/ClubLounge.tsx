@@ -1,4 +1,5 @@
 /** @jsxImportSource @/game/jsx */
+import { StairFlight } from "../player/StairFlight";
 import { useMemo } from "react";
 import { useGLTF } from "@react-three/drei";
 import { useFrame } from "@react-three/fiber";
@@ -8,7 +9,7 @@ import { StyledBatch } from "@/game/assets/StyledBatch";
 import type { AssetPart } from "@/game/assets/parts";
 import { reducedMotion } from "@/game/vehicles/visual";
 import { Plang } from "@/game/world/Plang";
-import { CLUB_HULLS, STAGE_Y } from "./interior-layout";
+import { CLUB_STAIRS, CLUB_HULLS, STAGE_Y } from "./interior-layout";
 import { clubNow } from "./store";
 import { clubDoorLayout, clubExitWallPieces } from "./door-layout";
 import type { WorldTarget } from "@/game/editor/store";
@@ -55,6 +56,9 @@ export function ClubLounge({ exit, accent }: { exit: WorldTarget | undefined; ac
   return (
     <group name="CungUnderground">
       <ClubModel />
+      {CLUB_STAIRS.map((f, i) => (
+        <StairFlight key={i} {...f} />
+      ))}
       <RigidBody type="fixed" colliders={false}>
         {CLUB_HULLS.map(({ position, rotation, half }, i) => (
           <CuboidCollider key={i} args={half} position={position} rotation={rotation} />

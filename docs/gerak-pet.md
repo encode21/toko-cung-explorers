@@ -6,7 +6,9 @@ Coba mulai dari Doberman dewasa. Lihat dari samping saat berjalan lurus di lanta
 
 ## 1. Cocokkan jarak dan waktu
 
-Di [model.ts](../src/game/pets/model.ts), pet mengikuti jejak pemain. Kecepatan animasi berasal dari jarak yang ditempuh per frame. Saat berbelok, pet melihat sedikit ke depan di sepanjang jejak itu.
+Saat pemilik berjalan kaki, [pengatur posisi pet](../src/game/pets/escort.ts) mengikuti arah perpindahan pemilik. Pet berjalan di samping dan sesekali sedikit mendahului. Jarak samping mengikuti ukuran pet dan ruang yang dibutuhkan sayapnya. Saat pemilik mendekat, pet berhenti dan menghadap pemilik. Setelah berjalan, pet kembali ke jangkauan interaksi 2,6 meter.
+
+[Pemeriksaan jalur](../src/game/pets/escort-ground.ts) memakai lantai dan dinding dunia game. Jika jalur samping tertutup, pet mengikuti [jejak pemain](../src/game/pets/model.ts) sampai ada ruang. Kucing, Oyen, Persia, Nila dan telur selalu memakai jejak lama. Kecepatan animasi dan jarak jalan harian mengikuti perpindahan pet yang sebenarnya. Putaran kamera saat diam tidak memindahkan pet.
 
 Di [gait.ts](../src/game/pets/gait.ts), panggil `advance(speed / root.scale.x, dt)` sekali setiap memperbarui pose. Akumulasikan selang waktu untuk pendamping jauh yang melewati beberapa frame. Pengatur langkah memperhitungkan tinggi badan, jadi pet kecil punya ritme berbeda dari tunggangan. Pada kecepatan stabil 1,2 m/s, satu siklus Doberman dewasa memakan waktu sekitar 0,8 detik. Selama itu, badannya bergerak sekitar 96 cm.
 
@@ -29,7 +31,7 @@ Berangkat dari diam, berjalan, berlari, belok, lalu berhenti. Saat berjalan, emp
 Ulangi sambil menunggangi pet. Untuk [Pegasus](../src/game/pets/pegasus.ts) dan [Naga Mecha](../src/game/pets/mecha.ts), periksa juga saat lepas landas dan kembali menapak. Dari direktori game, jalankan pemeriksaan gerakan dengan perintah berikut.
 
 ```sh
-node --import tsx --test tests/pet-gait.test.mjs tests/pet-follow.test.mjs tests/pet-hooves.test.mjs tests/pets.test.mjs
+node --import tsx --test tests/pet-gait.test.mjs tests/pet-follow.test.mjs tests/pet-escort.test.mjs tests/pet-hooves.test.mjs tests/pets.test.mjs
 ```
 
 ### Nila di Taman Kucing
