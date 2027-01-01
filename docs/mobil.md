@@ -362,6 +362,8 @@ Saat aset atau kursi berubah, jalankan juga `node --import tsx scripts/check-veh
 
 ## Riwayat perubahan
 
+- **1 Januari 2027** — Pergantian bodi sederhana dan model GLB kini memudar selama 0,4 detik, tidak lagi dalam satu frame. Ini berlaku saat model selesai diunduh dan saat mobil warga melewati jarak 19 m di HP ([DissolvingVehicle](../src/game/world/TabletDetail.tsx), `ArrivingBody` di [VehicleModel](../src/game/traffic/VehicleModel.tsx)). Bodi sementara memakai satu material transparan yang shader-nya disiapkan di [VehicleWarmup](../src/game/assets/cars/VehicleWarmup.tsx). Di komputer, truk memakai GLB di semua jarak. Kabin orang pertama, mobil polisi dan motor tidak berubah. ID, fisika dan batas laju tetap.
+
 - **1 Januari 2027** — Jalur Jakarta–Puncak–Ciwidey–Situ mengikuti arah mata angin asli dengan tikungan minimal radius 28 m dan tanjakan maksimal 14,2%. Ruas Cipanas–Ciwidey memakai titik dua kali lebih rapat, jadi nomor titik `main` setelah 545 bergeser. Kemudi panorama melihat sedikit lebih dekat agar tetap di lajur kiri pada tikungan rapat. Cek dengan `tests/touring.test.mjs` dan `scripts/check-touring-scene.mjs`.
 
 - **1 Januari 2027** — Percabangan barat Pakis menyambung dua ruas identik lewat geseran posisi tanpa rotasi pada x 7950 ke timur dan x −9095 ke barat. Persiapan medan, shader, tekstur dan collider dimulai di Malang. Efek gesekan berhenti saat laju nol agar suara mesin tetap berjalan. Cek dengan `tests/pakis-shift.test.mjs`, `tests/vehicle-scene-handoff.test.mjs`, `tests/touring.test.mjs` dan `WorldMobilityTest`. Uji fisik dua arah wajib sebelum rilis.

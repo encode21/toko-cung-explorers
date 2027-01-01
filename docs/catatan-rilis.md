@@ -2,6 +2,10 @@
 
 ## 01 Januari 2027
 
+### Kendaraan
+
+- Game-Fix: Mobil yang baru dimuat kini berubah halus dari bodi sederhana ke model lengkap.
+
 ### Touring ke Malang dan Bromo
 
 - Game-Fix: Malang kini berada di timur Situ Patenggang, dengan Batu di barat laut Malang dan pantai di selatan.
