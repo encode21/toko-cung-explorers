@@ -4,12 +4,47 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { Box3, Matrix4, Vector3 } from "three";
 import { finishFittedOguri, weldedIslands } from "./build-oguri-clean.mjs";
 
-// Default: rebuild the original Illuga donor for build-oguri-clean.
-// With --aether-short: emit the current ear-free salon cut directly.
-const short = process.argv.includes("--aether-short");
-// --senja uses the same paired rig adapter after build-senja-salon.
-const senja = process.argv.includes("--senja");
-const hairName = senja ? "Senja_Hair" : short ? "AetherShort_Hair" : "Illuga_Hair";
+// No flag rebuilds the historical donor for build-oguri-clean. Named
+// styles go through the ear-free adapter directly.
+const cuts = {
+  "--awan": {
+    hairName: "Awan_Hair",
+    donorFile: "aether-awan-v1.glb",
+    output: "oguri-awan-v1.glb",
+    jointCount: 21,
+    adaptation:
+      " Awan: removed animal ears and trim. Separated the glasses. Fitted 21 moving joints to all 52 clips.",
+  },
+  "--senja": {
+    hairName: "Senja_Hair",
+    donorFile: "aether-senja-v1.glb",
+    output: "oguri-senja-v1.glb",
+    jointCount: 17,
+    adaptation:
+      " Senja: removed animal ears, ear trim and headband from the source style. Recolored and masked the bows. Fitted 17 moving joints to all 52 clips.",
+  },
+  "--aether-short": {
+    hairName: "AetherShort_Hair",
+    donorFile: "aether-short-v1.glb",
+    output: "oguri-aether-short-v2.glb",
+    jointCount: 11,
+    adaptation:
+      " Adapted the cropped Aether fringe and nape to the Oguri head, with 11 animated hair joints.",
+  },
+  original: {
+    hairName: "Illuga_Hair",
+    donorFile: "aether-illuga-v1.glb",
+    output: "oguri-illuga-v1.glb",
+    jointCount: 15,
+    adaptation:
+      " Replaced the ponytail and fringe with Illuga hair fitted to Oguri and its own 15-joint animation. Preserved both ears and gold cuff.",
+  },
+};
+const key = process.argv[2] ?? "original";
+assert(Object.hasOwn(cuts, key), "Unknown cut " + key);
+const { hairName, donorFile, output, jointCount, adaptation } = cuts[key];
+const short = key === "--aether-short",
+  original = key === "original";
 const characters = "public/assets/characters/";
 function read(file) {
   const bytes = readFileSync(characters + file);
@@ -34,9 +69,7 @@ function read(file) {
   return { doc, binary, data, view };
 }
 const base = read("oguri-v1.glb"),
-  source = read(
-    senja ? "aether-senja-v1.glb" : short ? "aether-short-v1.glb" : "aether-illuga-v1.glb",
-  );
+  source = read(donorFile);
 const g = base.doc,
   ref = source.doc;
 const parts = [base.binary];
@@ -143,7 +176,7 @@ const neck = node(g, "Neck_0107");
 mapped.set(node(ref, "mixamorig:Head_06"), head);
 mapped.set(node(ref, "mixamorig:Neck_05"), neck);
 const locks = srcSkin.joints.filter((n) => ref.nodes[n].name.startsWith(hairName));
-assert.equal(locks.length, senja ? 17 : short ? 11 : 15);
+assert.equal(locks.length, jointCount);
 const bind = new Map();
 function rest(asset, idx) {
   const skin = asset.doc.skins[0];
@@ -210,8 +243,8 @@ const painted = structuredClone(ref.materials[donor.material]);
 const texture = painted.pbrMetallicRoughness.baseColorTexture;
 const map = ref.textures[texture.index],
   image = ref.images[map.source];
-const sampler = short || senja ? g.samplers.push(ref.samplers[map.sampler]) - 1 : 0;
-if (!short && !senja) assert.deepEqual(g.samplers[0], ref.samplers[map.sampler]);
+const sampler = original ? 0 : g.samplers.push(ref.samplers[map.sampler]) - 1;
+if (original) assert.deepEqual(g.samplers[0], ref.samplers[map.sampler]);
 const textureImage =
   g.images.push({ ...image, bufferView: append(source.view(image.bufferView)) }) - 1;
 texture.index = g.textures.push({ sampler, source: textureImage }) - 1;
@@ -247,11 +280,7 @@ const { author, license, source: url, title } = ref.asset.extras;
 g.asset.extras.hairSource = short
   ? { author, license, source: url, title }
   : ref.asset.extras.hairSource;
-g.asset.extras.adaptation += senja
-  ? " Senja: removed animal ears, ear trim and headband from the source style. Recolored and masked the bows. Fitted 17 moving joints to all 52 clips."
-  : short
-    ? " Adapted the cropped Aether fringe and nape to the Oguri head, with 11 animated hair joints."
-    : " Replaced the ponytail and fringe with Illuga hair fitted to Oguri and its own 15-joint animation. Preserved both ears and gold cuff.";
+g.asset.extras.adaptation += adaptation;
 g.buffers[0].byteLength = size;
 const json = Buffer.from(JSON.stringify(g)),
   padding = Buffer.alloc(-json.length & 3, 32);
@@ -265,8 +294,4 @@ header.write("JSON", 16);
 binary.writeUInt32LE(size);
 binary.write("BIN", 4);
 const bytes = Buffer.concat([header, json, padding, binary, ...parts]);
-writeFileSync(
-  characters +
-    (senja ? "oguri-senja-v1.glb" : short ? "oguri-aether-short-v2.glb" : "oguri-illuga-v1.glb"),
-  short || senja ? finishFittedOguri(bytes) : bytes,
-);
+writeFileSync(characters + output, original ? bytes : finishFittedOguri(bytes));

@@ -157,6 +157,7 @@ response("salon-neat salon-part salon-crop", -0.39, 0.23);
 response("salon-hedgehog salon-visor salon-scarlet salon-sun salon-crest salon-bat", -0.26, 0.17);
 response("salon-hawk salon-quiff salon-cobalt", 0.44, 0.31);
 response("salon-aether-short", 0.53, 0.31, 0.24, 0.06);
+response("salon-awan", 0.92, 0.68, 0.48, 0.11);
 response("salon-senja", 0.8, 0.56, 0.41, 0.12);
 response("salon-illuga", 0.61, 0.38, 0.27, 0.08);
 response("salon-center", -0.78, 0.13);

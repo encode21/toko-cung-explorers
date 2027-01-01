@@ -10,6 +10,7 @@ import {
 import type { WardrobeItem } from "@/identity/wardrobe";
 import { CATALOG_TIERS } from "@/ui/game-ui/catalog-tiers";
 import { ExplorerLookIcon } from "./ExplorerLookIcon";
+import { WardrobeCategoryIcon } from "./WardrobeCategories";
 
 export type LookTab = "body" | "hair" | "colors";
 
@@ -34,14 +35,6 @@ export function ExplorerLookControls({
   ownedHair: WardrobeItem[];
   children: ReactNode;
 }) {
-  const icon = (kind: typeof tab, id: string) => (
-    <ExplorerLookIcon
-      kind={kind}
-      id={id}
-      skin={appearance.colors.skin}
-      hair={valeriyStarter ? "#54403c" : "#d8d8e9"}
-    />
-  );
   return (
     <>
       <nav className="explorer-look-tabs" aria-label="Kategori penampilan">
@@ -64,7 +57,7 @@ export function ExplorerLookControls({
                 ?.scrollTo({ top: 0 });
             }}
           >
-            {icon(id, id === "body" ? "regular" : valeriyStarter ? "valeriy" : "oguri")}
+            <WardrobeCategoryIcon id={id} />
             <span>{label}</span>
           </button>
         ))}
@@ -91,7 +84,7 @@ export function ExplorerLookControls({
                 label="Bentuk tubuh"
                 value={appearance.build}
                 options={EXPLORER_BUILDS}
-                art={(id) => icon("body", id)}
+                art={(id) => <ExplorerLookIcon kind="body" id={id} />}
                 onChange={(build) => onAppearance({ ...appearance, build })}
               />
             </>
@@ -104,7 +97,7 @@ export function ExplorerLookControls({
               art={(id) => {
                 const icon =
                   id === "short" ? (valeriyStarter ? "starter-aether" : "starter-oguri") : id;
-                return <img src={"/assets/wardrobe/" + icon + ".png"} alt="" />;
+                return <img src={`/assets/wardrobe/${icon}.png`} alt="" />;
               }}
               onChange={(id) => onHair(id as AvatarConfig["hair"])}
             />

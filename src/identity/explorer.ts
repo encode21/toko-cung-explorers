@@ -1,3 +1,4 @@
+import { incompatibleGarment } from "./garment-variants.ts";
 import {
   WARDROBE,
   WARDROBE_SLOTS,
@@ -65,6 +66,7 @@ export const DEFAULT_EXPLORER: ExplorerAppearance = {
   footwear: "boots",
   hairDecoration: "none",
   neck: "none",
+  bag: "none",
   headwear: "explorer-cap",
   eyewear: "none",
   audio: "none",
@@ -109,6 +111,10 @@ export function normalizeExplorer(raw: unknown): ExplorerAppearance {
   ] as const) {
     if (options.some((option) => option.id === r[key])) Object.assign(result, { [key]: r[key] });
   }
+  // Never forward stale pieces after a model switch, including remote and device presets.
+  for (const slot of ["top", "bottom", "footwear"] as const) {
+    if (incompatibleGarment(result[slot], result.gender)) result[slot] = DEFAULT_EXPLORER[slot];
+  }
   const colors = r["colors"];
   if (colors && typeof colors === "object")
     for (const key of Object.keys(result.colors) as (keyof ExplorerAppearance["colors"])[]) {
@@ -122,6 +128,7 @@ export function normalizeExplorer(raw: unknown): ExplorerAppearance {
   return result;
 }
 export function equipExplorer(appearance: ExplorerAppearance, slot: ExplorerSlot, id: string) {
+  if (incompatibleGarment(id, appearance.gender)) return appearance;
   const tint =
     id !== appearance[slot]
       ? WARDROBE.find((item) => item.id === id && item.slot === slot)?.colors

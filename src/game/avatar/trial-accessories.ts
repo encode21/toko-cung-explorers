@@ -1,4 +1,5 @@
 import * as T from "three";
+import { createAwanGlasses } from "./awan-glasses.ts";
 import type { ExplorerAppearance } from "../../identity/explorer.ts";
 import type { RenderTier } from "../engine/quality.ts";
 import { createWardrobeEffects } from "./wardrobe-effects.ts";
@@ -178,9 +179,14 @@ export function createTrialAccessories(
   chest?.add(frame);
   mounts.push(frame);
   let back: T.Object3D | undefined;
+  const glasses = head && look.eyewear === "awan-eyewear" ? createAwanGlasses(id) : undefined;
+  if (glasses) head?.add(glasses);
   for (const slot of slots) {
+    if (slot === "eyewear" && glasses) continue;
     const key = look[slot];
-    if (key === "none") continue;
+    // The scarf and the bag are skinned in SharedOutfit. Never mount
+    // a second, rigid scarf when the accessory layer is also requested.
+    if (key === "none" || key === "awan-scarf") continue;
     const template = source
       .getObjectByName("Socket_" + slot)
       ?.children.find((child) => child.name === key);
@@ -215,6 +221,9 @@ export function createTrialAccessories(
   return Object.assign(
     () => {
       effects.dispose();
+      glasses?.removeFromParent();
+      glasses?.geometry.dispose();
+      glasses?.material.dispose();
       for (const mount of mounts) mount.removeFromParent();
       for (const material of materials.values()) material.dispose();
     },

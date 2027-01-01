@@ -102,18 +102,9 @@
   border-bottom: 1px solid var(--line);
 }
 .studio-identity {
-  display: flex;
-  align-items: center;
-  gap: 0.48em;
   flex: 0 1 calc(36% - var(--gutter) * 2);
   font: bold clamp(17px, 1.95vw, 34px)/1 var(--heading);
   white-space: nowrap;
-}
-.studio-crest {
-  width: 1.76em;
-  height: 1.76em;
-  color: var(--gold);
-  filter: drop-shadow(0 2px 4px #03093180);
 }
 .appearance-studio :is(.appearance-tabs, .appearance-side-tabs) {
   display: flex;
@@ -909,7 +900,6 @@
   .studio-identity {
     font-size: 14px;
   }
-  .studio-crest,
   .appearance-tools span,
   .appearance-tabs button svg {
     display: none;

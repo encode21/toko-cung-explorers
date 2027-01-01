@@ -1,7 +1,9 @@
+import { canWear as supports, compatibleLook } from "../src/identity/garment-variants.ts";
+import { availableStyles, mixLook, mixCodes, references } from "./fixtures/collections/queue.mjs";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { Group, Mesh, MeshBasicMaterial, ShaderLib, Texture } from "three";
-import { DEFAULT_EXPLORER, normalizeExplorer } from "../src/identity/explorer.ts";
+import { DEFAULT_EXPLORER, equipExplorer, normalizeExplorer } from "../src/identity/explorer.ts";
 import { hasTrialOutfit } from "../src/identity/shared-look.ts";
 import { WARDROBE, itemOwned } from "../src/identity/wardrobe.ts";
 import {
@@ -18,15 +20,36 @@ import { applyTrialSkin } from "../src/game/avatar/trial-skin.ts";
 import { categories, categoryMatches } from "../src/ui/profile/wardrobe-category.ts";
 
 const items = WARDROBE.filter(isPlayerItem);
+
+test("QA schedules only the matching cuts, including the two original female collections", () => {
+  for (const gender of ["male", "female"]) {
+    const styles = availableStyles(gender);
+    assert.ok(references.every((ref) => styles.has(ref)));
+    assert.equal(styles.size, gender === "male" ? 6 : 10);
+    for (const look of styles.values()) assert.ok(compatibleLook(look, gender));
+    const codes = mixCodes(gender);
+    assert.equal(codes.length, gender === "male" ? 64 : 216);
+    assert.equal(codes.includes("245"), gender === "female");
+    const base = { ...DEFAULT_EXPLORER, gender };
+    for (const code of codes) assert.ok(compatibleLook(mixLook(base, code), gender));
+    assert.throws(() => mixLook(base, "1000"), /Invalid mix/);
+    if (gender === "male") assert.throws(() => mixLook(base, "245"), /Invalid mix/);
+  }
+});
 const ids = (category) =>
   items
     .filter((i) => categoryMatches(category, i.slot))
     .map((i) => i.id)
     .sort();
 
-test("all eleven tabs remain with fitted hair, five full sets, twelve separates, wings and trails", () => {
-  assert.equal(categories.length, 11);
-  assert.deepEqual(ids("hair"), ["salon-aether-short", "salon-illuga", "salon-senja"]);
+test("the shop groups scarves with accessories and keeps bags separate from wings", () => {
+  assert.equal(categories.length, 12);
+  assert.deepEqual(ids("hair"), [
+    "salon-aether-short",
+    "salon-awan",
+    "salon-illuga",
+    "salon-senja",
+  ]);
   assert.deepEqual(ids("set"), [
     "set-bromo-sunrise",
     "set-forest",
@@ -45,18 +68,101 @@ test("all eleven tabs remain with fitted hair, five full sets, twelve separates,
   for (const slot of garmentSlots) {
     assert.deepEqual(
       ids(slot),
-      ["basic-casual", "mampang-65", "senja", "toko-cung-starter"].map((name) => name + "-" + slot),
+      ["awan", "basic-casual", "mampang-65", "senja", "toko-cung-starter"].map(
+        (name) => name + "-" + slot,
+      ),
     );
   }
-  for (const category of ["headwear", "accessories", "expression"])
-    assert.deepEqual(ids(category), []);
+  assert.deepEqual(ids("accessories"), ["awan-eyewear", "awan-scarf"]);
+  assert.deepEqual(ids("bag"), ["awan-bag"]);
+  for (const category of ["headwear", "expression"]) assert.deepEqual(ids(category), []);
   assert.deepEqual(
     ids("all"),
-    ["hair", "set", ...garmentSlots, "back", "aura"].flatMap(ids).sort(),
+    ["hair", "set", ...garmentSlots, "accessories", "bag", "back", "aura"].flatMap(ids).sort(),
   );
 });
 
-test("Senja separates and hair are sold independently and shared across both models", () => {
+test("Awan accessories, cut and clothing slots are independent through changes and presets", () => {
+  const collection = items.filter((item) => item.collection === "awan");
+  assert.deepEqual(
+    Object.fromEntries(collection.map((item) => [item.id, [item.slot, item.price]])),
+    {
+      "awan-top": ["top", 18000],
+      "awan-scarf": ["neck", 4000],
+      "awan-bag": ["bag", 7000],
+      "awan-bottom": ["bottom", 24000],
+      "awan-footwear": ["footwear", 22000],
+      "awan-eyewear": ["eyewear", 14000],
+      "salon-awan": ["hair", 320000],
+    },
+  );
+  for (const gender of ["male", "female"]) {
+    const base = normalizeExplorer({
+      ...DEFAULT_EXPLORER,
+      gender,
+      eyewear: "awan-eyewear",
+      neck: "awan-scarf",
+      bag: "awan-bag",
+    });
+    const suit = changeSet(
+      base,
+      items.find((item) => item.id === (gender === "female" ? "set-forest" : "set-gloomy")),
+    );
+    assert.equal(suit.eyewear, "awan-eyewear");
+    assert.equal(suit.neck, "awan-scarf");
+    assert.equal(suit.bag, "awan-bag");
+    assert.equal(hasTrialOutfit(playerLook(base)), false);
+    if (!supports("awan-top", gender)) {
+      assert(
+        canWear(playerOutfit({ explorer: base }), WARDROBE, [
+          "awan-eyewear",
+          "awan-scarf",
+          "awan-bag",
+        ]),
+      );
+      continue;
+    }
+    const explorer = collection
+      .filter(isSeparate)
+      .reduce((look, item) => changePiece(look, item), suit);
+    explorer.colors.hair = "#f3efef";
+    const outfit = playerOutfit({ explorer, hair: "salon-awan" });
+    assert.equal(outfit.explorer.eyewear, "awan-eyewear");
+    assert.equal(outfit.explorer.neck, "awan-scarf");
+    assert.equal(outfit.explorer.bag, "awan-bag");
+    const ids = collection.map(({ id }) => id);
+    assert(canWear(outfit, WARDROBE, ids));
+    for (const id of ids)
+      assert(
+        !canWear(
+          outfit,
+          WARDROBE,
+          ids.filter((i) => i !== id),
+        ),
+      );
+    const saved = readPresets("test", { active: 1, slots: { 1: outfit } });
+    assert.deepEqual(playerOutfit(saved.slots[1]), outfit);
+  }
+});
+
+test("a crossbody bag does not replace wings or require its matching knit and scarf", () => {
+  const legacy = normalizeExplorer({ version: 2, back: "seraph" });
+  assert.equal(legacy.bag, "none");
+  const bag = equipExplorer(legacy, "bag", "awan-bag");
+  assert.deepEqual(bag, { ...legacy, bag: "awan-bag" });
+  assert(canWear(playerOutfit({ explorer: bag }), WARDROBE, ["awan-bag", "seraph"]));
+  const both = equipExplorer(bag, "neck", "awan-scarf");
+  assert.deepEqual(equipExplorer(both, "neck", "none"), bag);
+  assert.deepEqual(equipExplorer(both, "bag", "none"), { ...legacy, neck: "awan-scarf" });
+  assert.equal(normalizeExplorer({ ...legacy, bag: "awan-scarf" }).bag, "none");
+  const top = items.find((i) => i.id === "awan-top");
+  const plain = changePiece(playerLook({ ...DEFAULT_EXPLORER, gender: "female" }), top);
+  assert.equal(plain.bag, "none");
+  assert.equal(plain.neck, "none");
+  assert(canWear(playerOutfit({ explorer: plain }), WARDROBE, ["awan-top"]));
+});
+
+test("Senja separates and hair are sold independently on compatible models", () => {
   const senja = items.filter((item) => item.collection === "senja");
   assert.deepEqual(
     senja.map(({ id, slot, tier, price }) => [id, slot, tier, price]),
@@ -71,7 +177,7 @@ test("Senja separates and hair are sold independently and shared across both mod
   assert.equal(cut.colors.hair, "#985952");
   for (const gender of ["male", "female"]) {
     const base = playerLook({ ...DEFAULT_EXPLORER, gender });
-    for (const item of senja) {
+    for (const item of senja.filter((i) => !isSeparate(i) || supports(i.id, gender))) {
       const explorer = isSeparate(item)
         ? changePiece(base, item)
         : { ...base, colors: { ...base.colors, ...cut.colors } };
@@ -119,7 +225,7 @@ test("fitted hair, wing dye, trail and skin survive set changes and preset migra
     gender: "female",
     colors: { ...DEFAULT_EXPLORER.colors, backpack: "#112233", skin: "#8d5a3b" },
   };
-  for (const item of items.filter((i) => i.slot === "set")) {
+  for (const item of items.filter((i) => i.slot === "set" && supports(i.id, before.gender))) {
     const explorer = changeSet(before, item);
     assert.ok(hasSet(explorer, item));
     assert.deepEqual(playerLook(explorer), explorer);
@@ -172,8 +278,8 @@ test("set-only IDs require a complete look and a receipt for the set, never gran
 test("each single piece replaces any suit and clears independently across both models", () => {
   for (const gender of ["male", "female"]) {
     const start = playerLook({ ...DEFAULT_EXPLORER, gender, back: "seraph", aura: "orbit" });
-    for (const piece of items.filter(isSeparate)) {
-      for (const set of items.filter((item) => item.slot === "set")) {
+    for (const piece of items.filter((i) => isSeparate(i) && supports(i.id, gender))) {
+      for (const set of items.filter((item) => item.slot === "set" && supports(item.id, gender))) {
         const next = changePiece(changeSet(start, set), piece);
         assert.deepEqual(next, { ...start, [piece.slot]: piece.id });
         assert(hasTrialOutfit(next));
@@ -186,28 +292,46 @@ test("each single piece replaces any suit and clears independently across both m
   }
 });
 
-test("all 64 mixed looks survive account presets with skin, fitted hair, wing and trail", () => {
-  const base = playerLook({
-    ...DEFAULT_EXPLORER,
-    back: "seraph",
-    aura: "orbit",
-    colors: { ...DEFAULT_EXPLORER.colors, skin: "#8d5a3b" },
-  });
-  for (const top of items.filter((i) => i.slot === "top")) {
-    for (const bottom of items.filter((i) => i.slot === "bottom")) {
-      for (const shoes of items.filter((i) => i.slot === "footwear")) {
-        const explorer = [top, bottom, shoes].reduce((look, item) => changePiece(look, item), base);
-        const outfit = playerOutfit({ hair: "salon-illuga", explorer });
-        const saved = readPresets("test", { active: 2, slots: { 2: outfit } });
-        assert.deepEqual(saved.slots[2], outfit);
-        const ownership = ["salon-illuga", "seraph", "orbit", top.id, bottom.id, shoes.id];
-        assert(canWear(outfit, WARDROBE, ownership));
-        assert(!canWear(outfit, WARDROBE, ownership.slice(0, -1)));
-        assert.deepEqual(changePiece(explorer, bottom, true), {
-          ...base,
-          top: top.id,
-          footwear: shoes.id,
-        });
+test("all compatible mixed looks survive account presets with skin, fitted hair, wing and trail", () => {
+  for (const gender of ["male", "female"]) {
+    const eligible = items.filter((i) => isSeparate(i) && supports(i.id, gender));
+    const base = playerLook({
+      ...DEFAULT_EXPLORER,
+      gender,
+      back: "seraph",
+      bag: "awan-bag",
+      neck: "awan-scarf",
+      aura: "orbit",
+      colors: { ...DEFAULT_EXPLORER.colors, skin: "#8d5a3b" },
+    });
+    for (const top of eligible.filter((i) => i.slot === "top")) {
+      for (const bottom of eligible.filter((i) => i.slot === "bottom")) {
+        for (const shoes of eligible.filter((i) => i.slot === "footwear")) {
+          const explorer = [top, bottom, shoes].reduce(
+            (look, item) => changePiece(look, item),
+            base,
+          );
+          const outfit = playerOutfit({ hair: "salon-illuga", explorer });
+          const saved = readPresets("test", { active: 2, slots: { 2: outfit } });
+          assert.deepEqual(saved.slots[2], outfit);
+          const ownership = [
+            "salon-illuga",
+            "seraph",
+            "awan-bag",
+            "awan-scarf",
+            "orbit",
+            top.id,
+            bottom.id,
+            shoes.id,
+          ];
+          assert(canWear(outfit, WARDROBE, ownership));
+          assert(!canWear(outfit, WARDROBE, ownership.slice(0, -1)));
+          assert.deepEqual(changePiece(explorer, bottom, true), {
+            ...base,
+            top: top.id,
+            footwear: shoes.id,
+          });
+        }
       }
     }
   }

@@ -1,0 +1,16 @@
+Koleksi Awan • Toko Cung World
+
+Adapted from (Umamusume) Biwa Hayahide Casual by symbol aughhhh
+https://sketchfab.com/yabadiba
+https://sketchfab.com/3d-models/umamusume-biwa-hayahide-casual-fa8337a90a3c456b90032d3f53eeaad3
+Creative Commons Attribution 4.0 International (CC BY 4.0)
+https://creativecommons.org/licenses/by/4.0/
+
+The knit top, scarf, crossbody bag, wrap skirt and heeled sandals were
+separated into five independent pieces. The top, skirt and sandals use
+the female cut. The scarf and bag fit both player rigs.
+The knit retains its ribbed collar. The chain stays with the bag and
+the knot and lined ends stay with the scarf.
+The hem of the top was extended for mixing with other clothing.
+The clothing print was converted to WebP and sandal colours were
+baked into the mesh. The exposed feet use the player's skin tone.

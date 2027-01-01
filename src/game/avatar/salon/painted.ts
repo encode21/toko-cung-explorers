@@ -1,5 +1,6 @@
 import * as T from "three";
 import type { Detail } from "./groom.ts";
+import * as awan from "./awan-data.ts";
 import * as senja from "./senja-data.ts";
 import * as illuga from "./illuga-data.ts";
 import * as aetherShort from "./aether-short-data.ts";
@@ -9,7 +10,7 @@ import * as aetherShort from "./aether-short-data.ts";
 function haircut(
   title: string,
   url: string,
-  data: typeof illuga | typeof aetherShort | typeof senja,
+  data: typeof illuga | typeof aetherShort | typeof senja | typeof awan,
   base: T.Color,
 ) {
   let map: T.Texture | undefined;
@@ -56,6 +57,12 @@ function haircut(
   };
 }
 const cuts = {
+  "salon-awan": haircut(
+    "Rambut Awan",
+    "/assets/characters/awan-hair-v1.webp",
+    awan,
+    new T.Color("#f3efef"),
+  ),
   "salon-senja": haircut(
     "Rambut Pita Senja",
     "/assets/characters/senja-hair-v1.webp",

@@ -44,7 +44,7 @@ export function drawShoes(
   const plain = style === "neutral";
   const red = "#982c36";
   const leather = boot
-    ? "#ac542f"
+    ? "#9c4527"
     : comet
       ? "#302638"
       : plain
@@ -64,7 +64,7 @@ export function drawShoes(
           : female
             ? "#ec9a9c"
             : "#e3d8d6";
-  const laces = boot ? "#ffb843" : comet ? "#ddaaff" : varsity ? "#ffe4cf" : "#fff6eb";
+  const laces = boot ? "#ed9d31" : comet ? "#deb2ff" : varsity ? "#ffe4cf" : "#fff6eb";
   const sole = boot ? "#5a4740" : comet ? "#f0deea" : varsity || polo ? "#fce5cb" : "#fff4f1";
   const throat = boot
     ? "#71331e"
@@ -75,13 +75,16 @@ export function drawShoes(
         : varsity
           ? red
           : "#cfbdbc";
-  const tongue = comet ? "#a295e7" : boot ? "#8a3f23" : polo || varsity ? "#f2cdb4" : "#e3d3d0";
-  const girth = (female ? 0.95 : 1) * (boot || comet ? 1.07 : 1);
+  const tongue = comet ? "#9787e0" : boot ? "#6b2d1b" : polo || varsity ? "#edc3a2" : "#d8c6c5";
+  // Expand from the planted outsole, not from the ankle. The heel and
+  // toe remain on the same ground plane as the bind pose.
+  const girth = (female ? 0.95 : 1) * (plain ? 1 : boot ? 1.37 : comet ? 1.33 : 1.26);
+  const heightScale = plain ? 1 : boot ? 1.77 : comet ? 1.62 : 1.49;
 
   for (const side of [-1, 1]) {
     const point = (x: number, y: number, z: number): Point => [
       (126 * side + x * girth) / 1000,
-      y / 1000,
+      (36 + (y - 36) * heightScale) / 1000,
       z / 1000,
     ];
     const arc = (t: number) => Math.max(0, t - 10) ** 2 * 0.55;
@@ -128,7 +131,7 @@ export function drawShoes(
       return point(x, y, section(t, 0));
     }
     const edge = Math.PI * 0.5;
-    const cap = boot ? "#473534" : varsity ? red : comet ? "#46394e" : polo ? "#ebcaaa" : "#e3d3d0";
+    const cap = boot ? "#493433" : varsity ? red : comet ? "#46394e" : polo ? "#ebcaaa" : "#e3d3d0";
     const tip = boot ? 11 : varsity || comet ? 12 : last;
     const heel = varsity ? 3 : 0;
     // Split the mesh at the two seams so a convex toe never clips the end panels.
@@ -153,7 +156,7 @@ export function drawShoes(
         side,
       );
 
-      const start = boot ? 5.1 : 5.5;
+      const start = boot ? 5.1 : comet ? 5.1 : 5.5;
       const end = 10.55;
       d.grid(6, 7, (u, v) => shell(lerp(start, end, v), (2 * u - 1) * 0.52, 4), tongue, side);
       for (const sign of [-1, 1]) {
@@ -194,21 +197,28 @@ export function drawShoes(
             side,
           );
         }
-        d.grid(
-          6,
-          2,
-          (u, v) => {
-            const a = (2 * u - 1) * 0.5;
-            const slope = (i % 2 === 0 ? 1 : -1) * (comet ? 0.61 : 0.24);
-            return shell(
-              at + slope * a + (v - 0.5) * 0.32 - 0.15 * Math.sin(u * Math.PI),
-              a,
-              10 + 2 * Math.sin(v * Math.PI),
-            );
-          },
-          laces,
-          side,
-        );
+        // Cross the hiking laces between successive eyelets.
+        if (boot && i === count - 1) continue;
+        for (const crossing of boot ? [-1, 1] : [1])
+          d.grid(
+            6,
+            2,
+            (u, v) => {
+              const a = (2 * u - 1) * 0.5;
+              const slope = boot ? crossing * 1.08 : (i % 2 === 0 ? 1 : -1) * (comet ? 0.87 : 0.19);
+              return shell(
+                at +
+                  slope * a +
+                  (boot ? 0.54 : 0) +
+                  (v - 0.5) * (comet ? 0.4 : 0.32) -
+                  0.055 * Math.sin(u * Math.PI),
+                a,
+                10 + crossing * 1.1 + 2 * Math.sin(v * Math.PI),
+              );
+            },
+            laces,
+            side,
+          );
       }
     }
 
@@ -219,10 +229,15 @@ export function drawShoes(
       (u, v) => {
         const a = u * tau;
         const back = (1 - Math.cos(a)) / 2;
-        const radius = 58 + 23 * Math.sin(Math.PI * v);
+        const radius =
+          (plain ? 58 : boot ? 59 : 52) +
+          (plain ? 23 : boot || comet ? 21 : 14) * Math.sin(Math.PI * v);
         return point(
           Math.sin(a) * radius,
-          (boot ? 222 : comet ? 194 : 154) + 12 * back - 42 * v + 5 * Math.sin(Math.PI * v),
+          (boot ? 222 : comet ? 194 : 154) +
+            12 * back -
+            (plain ? 42 : boot ? 51 : 37) * v +
+            5 * Math.sin(Math.PI * v),
           -19 + Math.cos(a) * (radius + 9),
         );
       },
@@ -230,12 +245,34 @@ export function drawShoes(
       side,
     );
 
+    if (!plain) {
+      // A stitched heel patch follows the heel curve. The top tucks
+      // into the collar, the bottom terminates clear of the piping.
+      const counter = boot ? "#964024" : comet ? "#9389d1" : varsity ? "#fbe3c4" : collar;
+      d.grid(
+        12,
+        3,
+        (u, v) => {
+          const k = 2 * u - 1;
+          const i = Math.abs(k) * (2.7 - v * 0.65) * (boot || comet ? 1 : 0.74);
+          const bottom = boot ? 116 : comet ? 148 : varsity ? 127 : 111;
+          const top = boot ? 187 : comet ? 188 : 143;
+          return point(
+            Math.sign(k) * section(i, 1) * 1.03,
+            lerp(bottom + k * k * 8, top, v),
+            section(i, 0) - 3,
+          );
+        },
+        counter,
+        side,
+      );
+    }
     if (comet) {
       // The purple insert wraps around the heel and has a bright central flare.
       for (const [t, radius, color] of [
-        [0.2, 1.11, "#553077"],
-        [0.32, 1.13, "#a349f2"],
-        [0.52, 1.15, "#d388ff"],
+        [0.18, 1.11, "#553077"],
+        [0.33, 1.13, "#9941dd"],
+        [0.48, 1.15, "#d388ff"],
       ] as const) {
         d.grid(
           14,
@@ -243,7 +280,7 @@ export function drawShoes(
           (u, v) => {
             const k = 2 * u - 1;
             const i = Math.abs(k) * 3.6;
-            const y = lerp(t, 1.02 - 0.28 * k * k, v);
+            const y = lerp(t, 1.07 - 0.51 * k * k - 3 * (radius - 1.11), v);
             return point(
               Math.sign(k) * radius * section(i, 1),
               lerp(36, welt(i), y),
@@ -257,16 +294,57 @@ export function drawShoes(
       d.grid(
         2,
         1,
-        (u, v) => point(24 * (u - 0.5), 62 + (v * 2 - 1) * (1 - Math.abs(2 * u - 1)) * 13, -112),
+        (u, v) => point(52 * (u - 0.5), 68 + (v * 2 - 1) * (1 - Math.abs(2 * u - 1)) * 9, -114),
         "#f7deff",
         side,
       );
     }
     if (boot) {
+      // Stitch the ankle wrap into the heel, clear of the pull-loop.
+      for (const [height, band] of [
+        [158, "#713423"],
+        [164, "#b5643f"],
+        [174, "#713423"],
+      ] as const)
+        d.grid(
+          10,
+          1,
+          (u, v) => {
+            const k = 2 * u - 1;
+            const i = Math.abs(k) * 2.9;
+            return point(
+              Math.sign(k) * section(i, 1) * 1.005,
+              height + v * (height === 164 ? 10 : 5),
+              section(i, 0) - 5,
+            );
+          },
+          band,
+          side,
+        );
+      // The visible toe and heel lugs share the sole outline.
+      for (const dir of [-1, 1]) {
+        for (const n of [-2, -1, 0, 1, 2]) {
+          d.grid(
+            2,
+            1,
+            (u, v) => {
+              const i = (n + 0.24 * (u - 0.5)) * 0.49;
+              const t = dir < 0 ? Math.abs(i) * 1.6 : last - Math.abs(i) * 1.75;
+              return point(
+                Math.sign(i) * section(t, 1) * 1.08,
+                36 + 12 * v + arc(t),
+                section(t, 0) + dir * 2,
+              );
+            },
+            "#271c1b",
+            side,
+          );
+        }
+      }
       d.grid(
         2,
         4,
-        (u, v) => point((2 * u - 1) * 15, 83 + v * 143, -109 - 5 * Math.sin(Math.PI * v)),
+        (u, v) => point((2 * u - 1) * 15, 124 + v * 103, -112 - 4 * Math.sin(Math.PI * v)),
         "#c1683c",
         side,
       );
@@ -291,7 +369,7 @@ export function drawShoes(
     }
 
     if (cropped && (polo || boot || (varsity && female))) {
-      const height = boot ? 398 : female ? 294 : 328;
+      const height = boot ? 413 : female ? (polo ? 285 : 277) : 302;
       const knit = "#fff1dd";
       const stripe = boot ? "#29524c" : red;
       const rows: [number, number, string][] = varsity
@@ -310,11 +388,11 @@ export function drawShoes(
         : [
             [130, 57, knit],
             [191, 59, knit],
-            [height - 68, 69, knit],
-            [height - 55, 70, stripe],
-            [height - 44, 70, knit],
-            [height - 32, 71, stripe],
-            [height, 72, knit],
+            [height - 60, 61, knit],
+            [height - 50, 61, stripe],
+            [height - 41, 61, knit],
+            [height - 31, 62, stripe],
+            [height, 63, knit],
             [height + 1, 49, knit],
           ];
       for (let i = 1; i < rows.length; i++) {
@@ -326,7 +404,7 @@ export function drawShoes(
           (u, v) => {
             const r = lerp(r0, r1, v);
             return [
-              side * 0.126 + (Math.sin(u * tau) * r) / 1000,
+              side * 0.126 + (Math.sin(u * tau) * r) / 1080,
               lerp(h0, h1, v) / 1000,
               (Math.cos(u * tau) * r) / 1000,
             ];

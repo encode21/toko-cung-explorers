@@ -2257,5 +2257,71 @@
       "hair": "#985952"
     },
     "description": "Rambut cokelat kastanye sebahu dengan pita merah mawar di kedua sisi."
+  },
+  {
+    "id": "awan-top",
+    "slot": "top",
+    "label": "Rajut Awan",
+    "price": 18000,
+    "collection": "awan",
+    "tier": "rare",
+    "description": "Atasan rajut warna arang dengan kerah tinggi dan lengan pendek."
+  },
+  {
+    "id": "awan-scarf",
+    "slot": "neck",
+    "label": "Syal Awan",
+    "price": 4000,
+    "collection": "awan",
+    "tier": "rare",
+    "description": "Syal toska dengan simpul di depan dan ujung bernuansa ungu."
+  },
+  {
+    "id": "awan-bag",
+    "slot": "bag",
+    "label": "Tas Selempang Awan",
+    "price": 7000,
+    "collection": "awan",
+    "tier": "rare",
+    "description": "Tas selempang toska dengan tali rantai emas. Bisa dipakai bersama sayap."
+  },
+  {
+    "id": "awan-bottom",
+    "slot": "bottom",
+    "label": "Rok Lilit Awan",
+    "price": 24000,
+    "collection": "awan",
+    "tier": "rare",
+    "description": "Rok lilit kotak-kotak ungu dengan dua gesper dan ujung asimetris."
+  },
+  {
+    "id": "awan-footwear",
+    "slot": "footwear",
+    "label": "Sandal Hak Awan",
+    "price": 22000,
+    "collection": "awan",
+    "tier": "rare",
+    "description": "Sandal hak cokelat dengan ujung terbuka dan gesper emas di pergelangan."
+  },
+  {
+    "id": "awan-eyewear",
+    "slot": "eyewear",
+    "label": "Kacamata Awan",
+    "price": 14000,
+    "collection": "awan",
+    "tier": "rare",
+    "description": "Kacamata berbingkai merah yang bisa dipadukan dengan gaya rambut apa saja."
+  },
+  {
+    "id": "salon-awan",
+    "slot": "hair",
+    "label": "Rambut Awan",
+    "price": 320000,
+    "collection": "awan",
+    "tier": "epic",
+    "colors": {
+      "hair": "#f3efef"
+    },
+    "description": "Rambut putih mutiara panjang bergelombang dengan gradasi merah muda lembut."
   }
 ]

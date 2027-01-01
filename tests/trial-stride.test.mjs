@@ -101,6 +101,7 @@ for (const model of ["aether", "oguri"]) {
             wardrobe,
             {
               ...DEFAULT_EXPLORER,
+              gender: oguri ? "female" : "male",
               top: "gloomy-hoodie",
               bottom: "gloomy-jeans",
               footwear: "gloomy-shoes",

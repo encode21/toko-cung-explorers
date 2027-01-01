@@ -84,6 +84,7 @@ function AthleteView({
         bottom: "shorts",
         footwear: "sneakers",
         back: "none",
+        bag: "none",
         aura: "none",
         headwear: "none",
         neck: "none",

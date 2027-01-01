@@ -22,3 +22,11 @@
 - For every new location, follow [the location guide](docs/lokasi-baru.md). Save the last safe position per account and verify re-entry on the client and server. Document the location and its fallback point.
 - Character identity definitions live under src/identity and profiles persist in Lovable Cloud; staff roles and collectible ownership are server-authoritative — prevents client-side privilege or premium-item spoofing.
 - Character customization uses the profile store's single live appearance draft for both editor preview and in-world avatar, while the player root transform remains canonical — prevents scale and synchronization regressions.
+
+**Aturan outfit karakter**
+
+- Untuk setiap outfit baru atau revisi, ikuti [standar T-Pose](docs/standar-outfit-t-pose.md). Gunakan T-Pose sebagai satu-satunya acuan pengepasan. Rentangkan kedua lengan 90° terhadap badan tegak, sejajarkan bahu, siku dan pergelangan dalam 3D, dengan telapak tangan ke bawah.
+- Sebelum memuat, memasang, merender atau menguji, periksa setiap ID dan slot melalui `src/identity/garment-variants.ts`. Tetapkan MALE, FEMALE atau UNISEX secara eksplisit. Dahulukan potongan khusus dan tolak yang belum dikenal. Pertahankan ID, harga dan kepemilikan. Uji penolakan dua arah lewat data saja. Dilarang mengepas atau menampilkan potongan khusus pada gender lain.
+- Simpan acuan asli depan dan belakang untuk setiap varian yang didukung. Pertahankan proporsi, kerangka, pose bind dan animasi. Periksa kontur, bahu, ketiak, siku, kelim dan manset dalam bahan polos dan final. Pisahkan perbaikan pola, UV dan cahaya.
+- Gunakan kamera yang sama untuk galeri mendatar tiga kolom acuan, sebelum dan sesudah. Simpan depan dan belakang serta periksa serong. Uji lengan turun, siku 90°, diam, jalan, lari, transisi, kembali ke T-Pose, ganti pakaian, biaya render dan LOD di permainan serta ruang pas.
+- Jalankan `npm run check:outfit`, `npm run render:outfit` dan build di proyek game. Tambahkan varian baru ke antrean yang sesuai sebelum render. Gunakan `npm run render:outfit:mixes` bila meninjau padu padan yang kompatibel. Periksa setiap peringatan dan bukti visual.

@@ -44,6 +44,7 @@ function fieldAvatar(avatar: AvatarConfig, outfit: number) {
       audio: "none",
       neck: "none",
       back: "none",
+      bag: "none",
       eyewear: "none",
       aura: "none",
       colors: { ...config.colors, jacket, trim, pants, hem: trim, shoes: "#202334", laces: trim },

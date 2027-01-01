@@ -1,3 +1,4 @@
+import { incompatibleGarment } from "./garment-variants.ts";
 import { DEFAULT_AVATAR, type HairStyle, type Expression } from "./avatar.ts";
 import { DEFAULT_EXPLORER, normalizeExplorer, type ExplorerAppearance } from "./explorer.ts";
 import { CROWN_HATS, type WardrobeItem, type WardrobeSlot } from "./wardrobe.ts";
@@ -7,6 +8,7 @@ import { CROWN_HATS, type WardrobeItem, type WardrobeSlot } from "./wardrobe.ts"
 export type Outfit = { explorer: ExplorerAppearance; hair: HairStyle; expression: Expression };
 
 export function wearSet(before: Outfit, item: WardrobeItem): Outfit {
+  if (incompatibleGarment(item.id, before.explorer.gender)) return before;
   const { hair, expression, ...clothes } = item.preset!;
   const clearHat = hair && !clothes.headwear && CROWN_HATS.includes(before.explorer.headwear);
   return {

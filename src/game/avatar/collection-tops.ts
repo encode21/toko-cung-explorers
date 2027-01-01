@@ -1,7 +1,9 @@
+import { MathUtils } from "three";
 import {
   mix,
   panel,
   shell,
+  sleeveGuide,
   tau,
   type ClothBuilder,
   type Point,
@@ -11,7 +13,7 @@ import {
 
 // Trace only the fabric in each view. The collar and sleeve marks sit at
 // different heights on each sheet, so front and back use independent UVs.
-type Pattern = { front: Point[]; back: Point[]; sleeve: Point[] };
+type Pattern = { front: Point[]; back: Point[] };
 function pattern(style: Style, female: boolean): Pattern | undefined {
   switch (style) {
     case "neutral":
@@ -20,7 +22,7 @@ function pattern(style: Style, female: boolean): Pattern | undefined {
       return female
         ? {
             front: [
-              [295, 263, 395],
+              [304, 263, 395],
               [331, 247, 410],
               [415, 262, 397],
               [471, 265, 393],
@@ -32,16 +34,10 @@ function pattern(style: Style, female: boolean): Pattern | undefined {
               [407, 728, 860],
               [486, 731, 857],
             ],
-            sleeve: [
-              [309, 229, 242],
-              [363, 205, 246],
-              [376, 205, 245],
-              [398, 197, 242],
-            ],
           }
         : {
             front: [
-              [269, 255, 447],
+              [281, 255, 447],
               [341, 242, 459],
               [437, 251, 443],
               [536, 259, 441],
@@ -53,12 +49,6 @@ function pattern(style: Style, female: boolean): Pattern | undefined {
               [430, 693, 871],
               [540, 702, 856],
               [648, 674, 885],
-            ],
-            sleeve: [
-              [289, 224, 237],
-              [350, 202, 253],
-              [414, 185, 249],
-              [435, 181, 242],
             ],
           };
     case "toko-cung-starter":
@@ -77,11 +67,6 @@ function pattern(style: Style, female: boolean): Pattern | undefined {
               [401, 724, 864],
               [482, 734, 859],
             ],
-            sleeve: [
-              [312, 230, 237],
-              [368, 206, 248],
-              [404, 195, 247],
-            ],
           }
         : {
             front: [
@@ -97,12 +82,6 @@ function pattern(style: Style, female: boolean): Pattern | undefined {
               [435, 691, 867],
               [519, 700, 856],
               [639, 676, 885],
-            ],
-            sleeve: [
-              [286, 219, 233],
-              [355, 200, 257],
-              [396, 184, 254],
-              [432, 177, 247],
             ],
           };
     case "mampang-65":
@@ -122,13 +101,6 @@ function pattern(style: Style, female: boolean): Pattern | undefined {
               [485, 711, 886],
               [528, 713, 874],
             ],
-            sleeve: [
-              [339, 220, 229],
-              [395, 202, 242],
-              [460, 183, 213],
-              [534, 177, 208],
-              [580, 171, 206],
-            ],
           }
         : {
             front: [
@@ -145,14 +117,6 @@ function pattern(style: Style, female: boolean): Pattern | undefined {
               [445, 692, 878],
               [565, 672, 889],
               [621, 681, 884],
-            ],
-            sleeve: [
-              [306, 214, 222],
-              [365, 193, 244],
-              [447, 168, 238],
-              [506, 159, 212],
-              [564, 145, 198],
-              [619, 146, 177],
             ],
           };
     case "midnight-comet":
@@ -173,14 +137,6 @@ function pattern(style: Style, female: boolean): Pattern | undefined {
               [561, 710, 888],
               [608, 709, 885],
             ],
-            sleeve: [
-              [318, 228, 239],
-              [381, 209, 246],
-              [457, 183, 230],
-              [549, 145, 202],
-              [596, 150, 199],
-              [638, 157, 178],
-            ],
           }
         : {
             front: [
@@ -199,15 +155,6 @@ function pattern(style: Style, female: boolean): Pattern | undefined {
               [580, 671, 893],
               [649, 683, 880],
             ],
-            sleeve: [
-              [281, 223, 245],
-              [339, 200, 253],
-              [414, 179, 243],
-              [485, 150, 228],
-              [543, 139, 216],
-              [598, 148, 185],
-              [639, 146, 171],
-            ],
           };
     case "bromo-sunrise":
       return female
@@ -224,11 +171,6 @@ function pattern(style: Style, female: boolean): Pattern | undefined {
               [307, 710, 878],
               [418, 726, 865],
               [525, 731, 865],
-            ],
-            sleeve: [
-              [322, 225, 233],
-              [363, 207, 234],
-              [400, 198, 226],
             ],
           }
         : {
@@ -247,12 +189,6 @@ function pattern(style: Style, female: boolean): Pattern | undefined {
               [502, 689, 884],
               [569, 682, 883],
             ],
-            sleeve: [
-              [301, 219, 226],
-              [349, 200, 243],
-              [402, 181, 242],
-              [424, 186, 233],
-            ],
           };
   }
 }
@@ -266,17 +202,23 @@ export function drawTop(d: ClothBuilder, style: Style, female: boolean) {
   const polo = style === "toko-cung-starter";
   const long = hoodie || varsity;
   const tucked = female && !long && !vest;
+  // Extend tucked shirts past the lowest point of the curved skirt rim.
   const hem = tucked
-    ? 1.081
+    ? 1.056
     : vest
       ? female
-        ? 1.067
-        : 1.021
+        ? 1.084
+        : 1.038
       : long
         ? female
           ? 1.045
           : 0.983
-        : 0.924;
+        : style === "neutral"
+          ? 0.924
+          : 0.93;
+  const guide = sleeveGuide(female);
+  const radius = (female ? 0.09 : 0.094) + (hoodie ? 0.012 : varsity ? 0.006 : 0);
+  const highSeam = radius - (varsity ? 0.007 : 0.011);
   const top = hoodie ? 1.641 : vest ? 1.626 : varsity || polo ? 1.617 : 1.601;
   // The shoulder is shared by a dropped sleeve and the body. Ease is greatest
   // across the ribs and gathered at the band, not a uniform scale of the rig.
@@ -285,64 +227,242 @@ export function drawTop(d: ClothBuilder, style: Style, female: boolean) {
   const chest = (female ? 0.236 : 0.252) + ease;
   const front = female ? 0.016 : 0.009;
   const depth = (female ? 0.151 : 0.153) + ease;
-  const back = (female ? 0.216 : 0.241) + ease;
-  const hip = tucked ? 0.158 : (female ? 0.232 : 0.251) + ease;
-  const hemDepth = tucked ? 0.114 : (female ? 0.165 : 0.172) + ease;
-  const gather = hoodie ? 0.028 : varsity ? 0.017 : tucked ? 0.025 : 0.005;
+  const back = (female ? (tucked ? 0.221 : 0.226) : 0.246) + ease;
+  const hip = tucked ? 0.197 : (female ? 0.229 : 0.251) + ease;
+  const hemDepth = tucked
+    ? 0.139
+    : (female ? 0.165 : polo || style === "basic-casual" ? 0.195 : 0.172) + ease;
+  const gather = hoodie ? 0.009 : varsity ? 0.005 : tucked ? 0.003 : 0.002;
+  const inner = hoodie ? 0.154 : 0.113;
+  const outer = shoulder - 0.024;
+  // The yoke rises to the same line as the high seam of the sleeve.
+  // Fade the adjustment towards the centre and below the armhole.
+  function yoke(x: number, y: number) {
+    const across = MathUtils.smoothstep(Math.abs(x), inner - 0.01, outer);
+    const high = mix(top - 0.018, 1.553, across);
+    const slope = (female ? 0 : 0.008) - (female ? 0.024 : 0.014) * across;
+    const rise = Math.max(0, guide.height + highSeam + slope - high);
+    const neck = !long && !vest && !polo ? (female ? 0.028 : 0.023) : 0;
+    const reach = MathUtils.smoothstep(Math.abs(x), 0.04, 0.111);
+    return y + mix(neck, rise, reach) * MathUtils.smoothstep(y, 1.431, 1.55);
+  }
   const rows: Section[] = [
-    [top, 0.072, 0.074],
-    [top - 0.018, hoodie ? 0.154 : 0.113, hoodie ? 0.13 : 0.104],
-    [1.553, shoulder - 0.024, 0.128 + ease],
+    // Turn the cut edge inside the neck to close the opening on neck turns.
+    [top, 0.052, 0.052],
+    [top - 0.018, inner, hoodie ? 0.13 : 0.104],
+    [1.553, outer, 0.128 + ease],
     [1.511, shoulder, 0.14 + ease, front * 0.42],
     [1.406, chest, depth, front],
     [1.315, chest - 0.007, depth - 0.002, front * 0.68],
     [1.224, back, depth - 0.005, front * 0.34],
-    [hem + 0.106, hip + gather * 0.72, hemDepth + gather * 0.62],
-    [hem + 0.082, hip + gather, hemDepth + gather * 0.72],
-    [hem + 0.063, hip + gather * 0.7, hemDepth + gather * 0.44],
-    [hem + 0.044, hip, hemDepth],
+    [hem + 0.106, tucked ? 0.213 : hip + gather * 0.65, hemDepth + gather * 0.62],
+    [hem + 0.082, tucked ? 0.209 : hip + gather * 0.8, hemDepth + gather * 0.72],
+    [hem + 0.063, tucked ? 0.205 : hip + gather * 0.57, hemDepth + gather * 0.44],
+    [hem + 0.044, tucked ? 0.201 : hip, hemDepth],
     [hem + 0.013, hip, hemDepth],
     [hem, hip - 0.004, hemDepth - 0.004],
     [hem - 0.006, hip * 0.82, hemDepth * 0.82],
   ];
+  // Two half armholes, from the shoulder down to the gusset. UVs are
+  // separate but both panels use these exact points and the same weights.
+  const first = 3,
+    segments = 10;
+  const columns = 26,
+    levels = 34;
+  const panels: number[] = [];
+  function armhole(side: number, face: number, step: number): Point {
+    const angle = (Math.PI * step) / segments;
+    const f = (1 - Math.cos(angle)) / 2;
+    const bridge = Math.sin(angle);
+    const x = mix(guide.shoulder - (female ? 0.018 : 0.026), chest - 0.005, f);
+    // Convert arm-space radii to spine-space heights at the sewing line.
+    const h = guide.height + mix(highSeam, -radius - 0.007, f) * (female ? 0.82 : 0.91);
+    return [
+      side * (x - 0.015 * bridge),
+      h,
+      face * (radius + 0.009) * bridge - (female ? 0.006 * f : 0.011),
+    ];
+  }
   for (const face of [-1, 1]) {
-    const shape = shell(rows, face, ([x, y, z], u, v) => {
+    const body = shell(rows, face, ([x, y, z], u, v) => {
       const arc = Math.sin(Math.PI * u);
       // Add relief where fabric actually leaves the body, not on the print.
       if (hoodie && face < 0 && v < 0.31)
-        z -= 0.097 * arc * Math.sin((Math.PI * (v + 0.06)) / 0.37) ** 0.6;
+        z -=
+          (female ? mix(0.097, 0.122, MathUtils.smoothstep(v, 0.14, 0.24)) : 0.127) *
+          arc *
+          Math.sin((Math.PI * (v + 0.06)) / 0.37) ** 0.6;
       if (vest && face > 0 && v > 0.49 && v < 0.91)
-        z += 0.025 * Math.sin(((v - 0.49) * Math.PI) / 0.42) * Math.sin(2 * Math.PI * u) ** 2;
-      const gather = Math.sin(5 * Math.PI * u + 0.6) * (long ? 0.009 : 0.006);
+        z += 0.028 * Math.sin(((v - 0.49) * Math.PI) / 0.42) * Math.sin(2 * Math.PI * u) ** 2;
+      const absX = Math.abs(x);
+      const rolled = (low: number, high: number, w: number) =>
+        MathUtils.smoothstep(absX, low - w, low) * (1 - MathUtils.smoothstep(absX, high, high + w));
+      if (face > 0 && vest) {
+        // Two padded panels with a recessed shirt between the zipper tapes.
+        const pocket =
+          MathUtils.smoothstep(v, 0.49, 0.56) * (1 - MathUtils.smoothstep(v, 0.84, 0.9));
+        const flap = MathUtils.smoothstep(v, 0.49, 0.53) * (1 - MathUtils.smoothstep(v, 0.56, 0.6));
+        z +=
+          0.014 * rolled(0.09, 0.172, 0.035) +
+          (0.018 * pocket + 0.011 * flap) * rolled(0.1, 0.18, 0.023);
+      }
+      if (face > 0 && varsity)
+        z += 0.009 * rolled(0.064, 0.092, 0.022) * MathUtils.smoothstep(v, 0, 0.22);
+      if (face > 0 && hoodie) {
+        // Relief dies away before the rib. Keep the orbit clear of the upper seam.
+        z +=
+          0.026 *
+          rolled(0, 0.116 + 0.19 * (v - 0.57), 0.042) *
+          MathUtils.smoothstep(v, 0.56, 0.65) *
+          (1 - MathUtils.smoothstep(v, 0.84, 0.91));
+      }
+      const gather = Math.sin(5 * Math.PI * u) * (long ? 0.004 : 0.003);
       // The sewn rib bends with the waist, but the folds stop above it.
       const edge =
         Math.max(0, (v - 0.68) / 0.32) * (long ? Math.min(1, Math.max(0, (0.91 - v) / 0.1)) : 1);
-      return [x, y + (gather * arc + 0.005 * (1 - arc)) * edge, z];
+      const drop = !female && (polo || style === "basic-casual") ? 0.013 * arc ** 2 : 0;
+      return [x, yoke(x, y) + (gather * arc + 0.005 * (1 - arc) - drop) * edge, z];
     });
+    function crew(u: number, f: number): Point {
+      const a = (u - 0.5) * Math.PI;
+      const arc = Math.cos(a);
+      const outside = Math.max(f, 0);
+      const r = (female ? 0.09 : 0.095) + 0.028 * outside + 0.06 * Math.min(0, f);
+      const y =
+        1.618 +
+        (female ? 0.018 : 0.026) * (1 - arc * arc) -
+        0.011 * outside -
+        (face > 0 ? 0.041 + 0.012 * outside : 0.008) * Math.max(0, arc) ** 1.6 -
+        Math.min(0, f) * (0.024 + 0.021 * arc);
+      return [
+        face * r * Math.sin(a),
+        y,
+        face * arc * (0.104 + 0.022 * outside + 0.076 * Math.min(f, 0)),
+      ];
+    }
+    function shape(u: number, v: number): Point {
+      const j = v * levels;
+      if (style !== "basic-casual" || j >= 8) return torso(u, v);
+      // Open a round neck rather than letting the centre of the yoke
+      // close across the rib. Hold every shared armhole point fixed.
+      const edge = Math.abs(2 * u - 1);
+      const finish = mix(8, first, MathUtils.smoothstep(edge, 0.36, 1));
+      if (j >= finish) return torso(u, v);
+      const [x, y, z] = crew(u, 1);
+      const [ex, ey, ez] = torso(u, finish / levels);
+      const w = j / finish;
+      return [mix(x, ex, w), mix(y, ey, w), mix(z, ez, w)];
+    }
+    function torso(u: number, v: number): Point {
+      const [x, y, z] = body(u, v);
+      const j = v * levels;
+      const t = Math.abs(2 * u - 1);
+      if (j >= first + segments + 6) return [x, y, z];
+      const side = Math.sign(x);
+      if (j < first) {
+        // Leave the neck edge in place, taper the yoke into the first
+        // shared point without folding it over the armhole.
+        const [tx, ty] = armhole(side, face, 0);
+        const limit = (j / first) ** 0.5;
+        const high = mix(top + (female ? 0.013 : 0.032), ty, j / first);
+        return [
+          mix(
+            x,
+            MathUtils.clamp(x, -Math.abs(tx) * limit, Math.abs(tx) * limit),
+            MathUtils.smoothstep(t, 0.35, 0.9),
+          ),
+          mix(y, high, (MathUtils.smoothstep(t, 0.52, 1) * j) / first),
+          z,
+        ];
+      }
+      if (j <= first + segments && t === 1) return armhole(side, face, Math.round(j - first));
+      const step = Math.min(segments, Math.round(j - first));
+      const [rx, ry, rz] = armhole(side, face, step);
+      const edge = MathUtils.smoothstep(t, 0.38, 1);
+      const fade = 1 - MathUtils.smoothstep(j, first + segments, first + segments + 6);
+      const w = edge * fade;
+      const offset = body(u > 0.5 ? 1 : 0, v)[2];
+      const span = Math.sin((Math.PI * t) / 2);
+      return [
+        mix(x, rx * span, w),
+        mix(y, ry, w),
+        z +
+          (rz - offset) * span ** 3 * fade -
+          (z - offset) * span ** 2 * 0.62 * Math.sin((Math.PI * step) / segments) * fade,
+      ];
+    }
     const chart = print && panel(face > 0 ? print.front : print.back);
-    // Keep the varsity patch on the front of the chest rather than wrapping
-    // the outside edge of the C under the cream sleeve.
-    d.grid(
-      26,
-      34,
-      shape,
-      chart
-        ? (u, v) => {
-            const [x, y] = chart(u, v);
-            if (!varsity) return [x, y];
-            // The two raised cream rows replace the painted ones on the back.
-            if (face < 0) return [x, Math.min(y, female ? 485 : 565)];
-            // The small area visible between the snaps is the undershirt. Its
-            // unbuttoned hem ends above the separate denim waistband.
-            if (female && y > 493 && x > 304 && x < 356) return [x, 493];
-            const t = Math.min(1, Math.max(0, (v - 0.41) / 0.16));
-            const start = female ? 345 : 365;
-            const width = female ? 42 : 50;
-            const shift = Math.max(0, Math.min(1, (x - start) / 24, (start + width + 45 - x) / 21));
-            return [x + shift * (female ? 9 : 17) * (1 - t), y];
-          }
-        : neutral,
-    );
+    // Landmarks in the panel atlas are measured on the sewn surface.
+    // Use the actual height of the dropped yoke instead of the row index.
+    // Compress only blank side margins where the print turns under the arm.
+    function artwork(u: number, v: number, point?: Point): [number, number] {
+      const [x, y] = point ?? shape(u, v);
+      const tx = face * x;
+      const h = MathUtils.clamp((top - y) / (top - hem), 0, 1);
+      const [px, py] = chart!(u, v);
+      const across = (scale: number, border: number) =>
+        MathUtils.clamp(tx * scale, -border, border);
+      if (varsity && face < 0) {
+        const cx = female ? 795 : 786;
+        const sx = female ? 403 : 469;
+        const extent = female ? 72 : 88;
+        return [
+          cx + across(sx, extent),
+          Math.min(female ? 486 : 569, (female ? 286 : 249) + h * (female ? 225 : 329)),
+        ];
+      }
+      if (hoodie && face < 0) {
+        // Keep the tail of the comet inside the side seams.
+        const cx = female ? 797 : 783;
+        return [cx + across(female ? 398 : 441, female ? 73 : 94), py];
+      }
+      if (vest && face < 0)
+        return [(female ? 793 : 786) + across(female ? 426 : 497, female ? 83 : 102), py];
+      if (face < 0) return [px, py];
+      if (vest) {
+        const cx = female ? 327 : 355;
+        const half = female ? 109 : 137;
+        const band = MathUtils.smoothstep(h, 0, 0.14);
+        const row = mix(female ? 278 : 238, female ? 539 : 586, h);
+        return [mix(px, cx + across(female ? 475 : 590, half), band), mix(py, row, band)];
+      }
+      if (polo) {
+        // Untwist the button tape, then place the C on a separate horizontal scale.
+        const b = MathUtils.smoothstep(h, 0.4, 0.57);
+        const cx = female ? 336 : mix(364, 378, MathUtils.smoothstep(h, 0, 0.17));
+        const fw = female ? 335 : 354;
+        const dx = tx * fw;
+        const emblem = MathUtils.smoothstep(tx, 0.045, 0.095);
+        const src = mix(
+          cx + dx,
+          (female ? 385 : 427) + (tx - (female ? 0.126 : 0.129)) * (female ? 345 : 367),
+          emblem,
+        );
+        const sy = mix(female ? 281 : 249, female ? 531 : 584, h);
+        return [
+          mix(MathUtils.clamp(src, female ? 261 : 277, female ? 405 : 449), px, b),
+          mix(sy, py, b),
+        ];
+      }
+      if (varsity) {
+        const cx = female ? 332 : 365;
+        const shift = MathUtils.smoothstep(h, 0.46, 0.62);
+        const mark = MathUtils.smoothstep(tx, 0.065, 0.105) * (1 - shift);
+        const x0 = cx + across(female ? 432 : 537, female ? 98 : 129);
+        const xy = mix(
+          x0,
+          (female ? 389 : 432) + (tx - (female ? 0.137 : 0.125)) * (female ? 426 : 411),
+          mark,
+        );
+        const sy = mix(female ? 289 : 257, female ? 497 : 584, h);
+        const markY = mix(female ? 278 : 250, female ? 522 : 616, h);
+
+        const y0 = mix(sy, markY, mark);
+        return [xy, Math.min(y0, female ? 493 : 575)];
+      }
+      return [px, py];
+    }
+    panels.push(d.grid(columns, levels, shape, chart ? artwork : neutral));
     // The elastic hem and the turned edge of the short jacket are separate
     // from the cloth above. Narrow raised rows catch light as the avatar turns.
     if (hoodie || (varsity && face < 0)) {
@@ -361,32 +481,51 @@ export function drawTop(d: ClothBuilder, style: Style, female: boolean) {
         ),
       );
     }
-    if (hoodie && face < 0) {
-      // Curved piping follows the edge of the folded hood across the back.
-      d.grid(
-        22,
-        2,
-        (u, v) => {
-          const [x, y, z] = shape(
-            0.208 + u * 0.584,
-            0.112 + 0.045 * Math.sin(Math.PI * u) + 0.006 * v,
+    if (varsity && face > 0) {
+      // The two front ribs terminate at the snap tape on either side.
+      for (const side of [-1, 1]) {
+        ["#76182c", "#fae5c6", "#792132", "#fae5c6", "#681831"].forEach((color, j) => {
+          d.grid(
+            10,
+            1,
+            (u, v) => {
+              const [x, y, z] = shape(
+                0.5 + side * (0.135 + 0.365 * u),
+                mix(0.898, 0.985, (j + v) / 5),
+              );
+              return [x * 1.026, y, z * 1.034];
+            },
+            color,
           );
-          return [x, y, z - 0.0025];
-        },
-        "#c494df",
-      );
+        });
+      }
     }
+    if (style === "basic-casual") {
+      // The facing rolls inward to meet the existing neck, then the
+      // visible knit runs to the first row of the shirt on the same grid.
+      const band = (a: number, b: number, color: string) =>
+        d.grid(columns, 1, (u, v) => crew(u, mix(a, b, v)), color);
 
+      band(-0.16, 0, female ? "#bd5b72" : "#b4a4af");
+      band(0, 0.25, female ? "#ffb3bc" : "#fffaf6");
+      band(0.25, 0.81, female ? "#ef98a8" : "#f1e9ec");
+      band(0.81, 1, female ? "#ad516b" : "#ac9fae");
+    }
     // Knit edging around the jacket neck, the polo fold and the raised hood.
     // Its inner lip sits over the same neck opening on both rigs.
     if (varsity || hoodie || polo || vest) {
       const trim = varsity ? "#762033" : hoodie ? "#38213e" : vest ? "#26413b" : "#952f31";
-      const height = hoodie ? 0.072 : vest ? 0.053 : 0.036;
+      const height = hoodie ? (female ? 0.072 : 0.08) : vest ? 0.053 : varsity ? 0.047 : 0.036;
       const collar = (u: number, v: number): Point => {
         const a = Math.PI * (u - 0.5);
         const fold = face > 0 ? 1 - Math.cos(a) ** 4 : 1;
-        const r = (hoodie ? 0.157 : 0.108) - v * (hoodie ? 0.012 : 0.018);
-        return [face * r * Math.sin(a), top - 0.022 + v * height * fold, face * r * Math.cos(a)];
+        const r =
+          (hoodie ? (female ? 0.157 : 0.165) : varsity ? 0.118 : 0.108) -
+          v * (hoodie ? 0.012 : 0.018);
+        const x = face * r * Math.sin(a);
+        const y = top - 0.022 + v * height * fold;
+        // Carry the trim with the seam, with less lift at the collar.
+        return [x, mix(y, yoke(x, y), 0.55), face * r * Math.cos(a)];
       };
       d.grid(24, 4, collar, trim);
       if (varsity)
@@ -403,55 +542,71 @@ export function drawTop(d: ClothBuilder, style: Style, female: boolean) {
     }
   }
   for (const side of [-1, 1]) {
-    // Sleeves use the same arm axis as trial-outfit from shoulder to wrist.
-    const cy = (y: number) => side * (0.288 + (0.04 * (1.5 - y)) / 0.503);
-    const start = 1.517;
-    const end = long ? (female ? 1.018 : 1.009) : female ? 1.301 : 1.261;
-    const radius = (female ? 0.096 : 0.103) + (hoodie ? 0.022 : varsity ? 0.014 : 0);
-    const cuff = long ? (hoodie ? 0.077 : 0.073) : radius + (female ? 0.012 : 0.016);
+    // Horizontal sections, shoulder = 0, elbow = .5, wrist = 1. The
+    // pattern starts at the armhole shared with the shoulder yoke.
+    // Add the ease under the arm, keeping the upper contour almost level.
+    const end = long ? 0.969 : female ? 0.405 : 0.448;
+    const span = (t: number) =>
+      guide.shoulder + 2 * (Math.min(t, 0.5) * guide.upper + Math.max(0, t - 0.5) * guide.lower);
+    const cuff = long ? (hoodie ? 0.07 : 0.066) : radius - (polo ? 0.003 : 0);
+    // Give each section independent distances above and below the arm.
+    // shell() traverses its stations in descending order, hence -t.
+    const section = (t: number, high: number, low: number, depth: number): Section => [
+      -t,
+      (high + low) / 2,
+      depth,
+      0,
+      (side * (high - low)) / 2,
+    ];
+
+    const cuffHigh = long ? cuff : highSeam;
+    const cuffLow = long ? cuff : radius;
     const arm: Section[] = [
-      [start, 0, 0],
-      [1.5, radius * 0.63, radius * 0.74],
-      [1.461, radius * 0.94, radius * 0.96],
-      [1.407, radius, radius],
+      section(-0.028, highSeam, radius + 0.005, radius * 1.115),
+      section(0.115, highSeam, radius + (varsity ? 0.006 : 0.003), radius * 1.035),
+      section(0.245, highSeam, radius + (varsity ? 0.007 : 0.003), radius),
       ...(long
-        ? ([
-            [1.338, radius * 0.98, radius * 1.01],
-            [1.289, radius * 1.05, radius * 1.04],
-            [1.244, radius * 0.96, radius * 0.99],
-            [1.2, radius * 0.995, radius],
-            [1.156, radius * 0.94, radius * 0.92],
-            [1.121, radius * 1.01, radius * 0.99],
-            [end + 0.077, radius * 0.94, radius * 0.96],
-            [end + 0.057, cuff + 0.006, cuff + 0.008],
-          ] as Section[])
+        ? [
+            section(0.48, highSeam - 0.004, radius - 0.002, radius * 0.96),
+            section(0.853, highSeam - 0.012, radius - 0.013, radius * 0.89),
+            section(0.884, cuff, cuff, cuff * 1.035),
+          ]
         : []),
-      [end + 0.043, cuff, cuff + 0.004],
-      [end + 0.009, cuff + 0.003, cuff + 0.005],
-      [end, cuff, cuff + 0.002],
+      section(end - 0.074, cuffHigh, cuffLow, cuff * 1.035),
+      section(end - 0.016, cuffHigh, cuffLow, cuff * 1.025),
+      section(end, cuffHigh, cuffLow, cuff * 1.025),
     ];
     for (const face of [-1, 1]) {
-      const cut = shell(arm, face, ([x, y, z]) => {
-        const crown = Math.max(0, (y - 1.412) / (start - 1.412));
-        // Shift the outside hem slightly lower, leaving room around the arm.
-        const fall = long ? 0 : Math.max(0, (1.38 - y) / (1.38 - end));
-        return [x + cy(y) - side * 0.02 * crown, y - side * x * (0.31 * crown + 0.105 * fall), z];
+      const cloth = shell(arm, face, ([r, station, z]) => {
+        const t = -station;
+        return [side * span(t), guide.height + side * r, z];
       });
-      // Stop the printed pattern above the separate polo ribbing. Otherwise
-      // the stripes in the illustration appear a second time on the cuff.
-      const sleeveRows = polo ? print?.sleeve.slice(0, -1) : print?.sleeve;
-      const printed = sleeveRows && panel(sleeveRows, side * face > 0);
+      const cut = (u: number, v: number): Point => {
+        const start = armhole(side, face, Math.round(segments * (side * face > 0 ? 1 - u : u)));
+        if (v === 0) return start;
+        const point = cloth(u, v);
+        // Stagger the inside edge outwards so it cannot cross the side
+        // seam of the torso when the underarm is wider than the shoulder.
+        const offset = (Math.abs(start[0]) - span(-0.028)) * (1 - MathUtils.smoothstep(v, 0, 0.32));
+        point[0] += side * offset;
+        return point;
+      };
+      // An independent T-pose derivative is woven into the left margin of
+      // each atlas at build time. The two half sleeves share the same course.
       const sleeve =
-        printed &&
-        ((u: number, v: number): [number, number] => {
-          const [x, y] = printed(u, v);
-          // Trace the angled edge of the rolled pink sleeve, keeping the
-          // illustration of the arm below it outside the garment UVs.
-          return female && style === "basic-casual"
-            ? [x, y + ((x - 218) * 0.42 - 4) * v ** 3]
-            : [x, y];
-        });
-      d.grid(14, long ? 28 : 16, cut, sleeve ?? neutral, side, "top", true);
+        print &&
+        ((u: number, v: number): [number, number] => [
+          143.5 + 42 * side * face * Math.sin((u - 0.5) * Math.PI),
+          206 + 243 * v,
+        ]);
+      const rim = d.grid(segments, long ? 28 : 16, cut, sleeve ?? neutral, side, "top", true, true);
+      if (d.join) {
+        const firstRow =
+          panels[face > 0 ? 1 : 0]! + first * (columns + 1) + (side * face > 0 ? columns : 0);
+        for (let i = 0; i <= segments; i++) {
+          d.join(firstRow + i * (columns + 1), rim + (side * face > 0 ? segments - i : i));
+        }
+      }
       // A rolled-in facing gives the opening thickness and a shaded interior.
       const lining = hoodie
         ? "#27172f"
@@ -463,18 +618,34 @@ export function drawTop(d: ClothBuilder, style: Style, female: boolean) {
               ? "#9e485b"
               : "#bcb6bb";
       d.grid(
-        14,
+        segments,
         3,
         (u, v) => {
           const [x, y, z] = cut(u, 1);
           const f = 1 - (long ? 0.34 : 0.37) * v;
-          return [cy(y) + (x - cy(y)) * f, y + 0.023 * v * v, z * f];
+          return [x - side * 0.018 * v * v, mix(guide.height, y, f), z * f];
         },
         lining,
         side,
         "top",
         true,
       );
+      if (style === "basic-casual" || vest) {
+        // Turned short sleeve. Smoothly roll the end without widening the seam.
+        d.grid(
+          segments,
+          3,
+          (u, v) => {
+            const [x, y, z] = cut(u, mix(female && !vest ? 0.84375 : 0.90625, 1, v));
+            const r = 1.017 + 0.013 * Math.sin(v * Math.PI);
+            return [x, mix(guide.height, y, r), z * r];
+          },
+          vest ? "#fcb73d" : female ? "#ee96a3" : "#fdf5f4",
+          side,
+          "top",
+          true,
+        );
+      }
       if (long || polo) {
         const bands = varsity
           ? ["#801f2c", "#ffe6c9", "#842334", "#ffe6c9", "#7a1925"]
@@ -483,11 +654,11 @@ export function drawTop(d: ClothBuilder, style: Style, female: boolean) {
             : ["#2b1836", "#36203e", "#2b1836"];
         bands.forEach((tint, i) =>
           d.grid(
-            14,
+            segments,
             1,
             (u, v) => {
-              const [x, y, z] = cut(u, mix(polo ? 0.8125 : 0.9, 1, (i + v) / bands.length));
-              return [cy(y) + (x - cy(y)) * 1.024, y, z * 1.024];
+              const [x, y, z] = cut(u, mix(polo ? 0.8125 : 25 / 28, 1, (i + v) / bands.length));
+              return [x, mix(guide.height, y, 1.032), z * 1.032];
             },
             tint,
             side,
@@ -502,20 +673,24 @@ export function drawTop(d: ClothBuilder, style: Style, female: boolean) {
       d.grid(
         5,
         4,
-        (u, v) => [
-          side * mix(0.018 + 0.083 * u, 0.121, v),
-          mix(1.603 + 0.021 * u, 1.548, v) - 0.005 * Math.sin(u * Math.PI),
-          mix(0.113 - 0.067 * u * u, 0.124, v) + 0.016 * Math.sin(v * Math.PI),
-        ],
+        (u, v) => {
+          const x = side * mix(0.018 + 0.083 * u, 0.121, v);
+          const y = mix(1.603 + 0.021 * u, 1.548, v) - 0.005 * Math.sin(u * Math.PI);
+          return [
+            x,
+            mix(y, yoke(x, y), 0.5 - v * 0.45),
+            mix(0.113 - 0.067 * u * u, 0.124, v) + 0.016 * Math.sin(v * Math.PI),
+          ];
+        },
         "#a53931",
       );
     }
     if (vest && side > 0) {
       const watch = (u: number, v: number): Point => {
-        const y = 1.084 - v * 0.038;
+        const station = 0.834 + v * 0.076;
         return [
-          cy(y) + (female ? 0.056 : 0.06) * Math.cos(tau * u),
-          y,
+          span(station),
+          guide.height + (female ? 0.056 : 0.06) * Math.cos(tau * u),
           (female ? 0.064 : 0.069) * Math.sin(tau * u),
         ];
       };
@@ -529,8 +704,8 @@ export function drawTop(d: ClothBuilder, style: Style, female: boolean) {
           18,
           3,
           (u, v) => [
-            cy(1.065) + 0.015 + radius * Math.cos(tau * u) * v,
-            1.065 + radius * Math.sin(tau * u) * v,
+            span(0.872) - radius * Math.sin(tau * u) * v,
+            guide.height + 0.015 + radius * Math.cos(tau * u) * v,
             z + 0.01 * (1 - v * v),
           ],
           color,

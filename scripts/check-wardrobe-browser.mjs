@@ -1,11 +1,21 @@
 // Isolated real HUD components, mocked transport; no live account required.
+import { canWear } from "../src/identity/garment-variants.ts";
+import { modelGender } from "../tests/fixtures/collections/queue.mjs";
 import { createServer } from "vite";
 import react from "@vitejs/plugin-react";
 import tailwind from "@tailwindcss/vite";
 import assert from "node:assert/strict";
 import { fileURLToPath } from "node:url";
-import { mkdir, writeFile } from "node:fs/promises";
+import { mkdir } from "node:fs/promises";
+import { sharedAssetUrl } from "../src/game/avatar/aether-hair.ts";
+import { fittedCuts, isFittedCut } from "../src/identity/player-wardrobe.ts";
 import catalog from "../src/identity/wardrobe-catalog.json" with { type: "json" };
+// Keep the original command as an alias. A full avatar screenshot
+// would put the player's face and costume back on product cards.
+if (process.argv.includes("--thumbs")) {
+  await import("./render-collections.mjs");
+  process.exit(0);
+}
 const { chromium } = await import(process.env.PLAYWRIGHT_MODULE || "playwright");
 const root = fileURLToPath(new URL("..", import.meta.url));
 const qa = root + "/tests/fixtures/hud";
@@ -37,101 +47,6 @@ await server.listen();
 const browser = await chromium.launch({ headless: true, channel: "chrome" });
 
 const errors = [];
-async function renderPlayerIcons() {
-  const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
-  page.on("pageerror", (e) => errors.push(e.message));
-  await page.addInitScript(() => {
-    const original = HTMLCanvasElement.prototype.getContext;
-    HTMLCanvasElement.prototype.getContext = function (type, options) {
-      return original.call(
-        this,
-        type,
-        type === "webgl2" ? { ...options, preserveDrawingBuffer: true } : options,
-      );
-    };
-  });
-  await page.goto(server.resolvedUrls.local[0]);
-  await page.waitForFunction(() => !!window.hud);
-  const click = (name) => page.getByRole("button", { name, exact: true }).click({ timeout: 10000 });
-  await click("Buka profil dan progression");
-  await click("Penampilan");
-  await click("Penampilan");
-  await click("Warna");
-  await click("Warna kulit #eac09a");
-  await page.addStyleTag({
-    content:
-      ".appearance-model > .game-avatar-preview{width: 400px!important;height: 400px!important;position:absolute;top:10%;left:0}",
-  });
-  const saveIcon = async (id) => {
-    await page.waitForTimeout(950);
-    const png = await page
-      .locator(".game-avatar-preview canvas")
-      .evaluate((c) => c.toDataURL("image/png").split(",")[1]);
-    const bytes = Buffer.from(png, "base64");
-    assert.ok(bytes.length > 5000, id);
-    await writeFile(root + "/public/assets/wardrobe/" + id + ".png", bytes);
-    console.log("render", id);
-  };
-  await click("Rambut");
-  await click("Perbesar gaya rambut");
-  await saveIcon("starter-aether");
-  await click("Tubuh");
-  await click("Wanita");
-  await click("Rambut");
-  await click("Perbesar gaya rambut");
-  await saveIcon("starter-oguri");
-  await click("Tubuh");
-  await click("Pria");
-  await click("Toko");
-  await click("Gaya rambut");
-  for (const { id, label } of catalog.filter((i) =>
-    ["salon-illuga", "salon-aether-short"].includes(i.id),
-  )) {
-    await click("Pilih " + label);
-    if (id === "salon-illuga") await click("Perbesar gaya rambut");
-    await saveIcon(id);
-  }
-  await click("Penampilan");
-  await click("Warna");
-  for (const [id, label] of [
-    ["gloomy", "Paket Gloomy Teenager"],
-    ["oasis", "Set Oasis Fantasi"],
-    ["forest", "Set Anak Hutan"],
-  ]) {
-    if (id !== "forest") {
-      if (id === "oasis") {
-        await click("Penampilan");
-        await click("Wanita");
-        await click("Warna");
-        await click("Warna kulit #f6d7bd");
-      }
-      await click("Toko");
-      await click("Set outfit");
-    }
-    await click("Pilih " + label);
-    await saveIcon("set-" + id);
-  }
-  await click("Penampilan");
-  await click("Pria");
-  await click("Warna");
-  await click("Warna kulit #eac09a");
-  await click("Toko");
-  await click("Sayap");
-  await click("Pilih Sayap Merpati Mawar");
-  const box = await page.locator(".game-avatar-preview canvas").boundingBox();
-  const x = box.x + box.width / 2,
-    y = box.y + box.height / 2;
-  await page.mouse.move(x, y);
-  await page.mouse.down();
-  await page.mouse.move(x + (box.height * Math.atan(1 / 2.9)) / (2 * Math.PI), y, { steps: 6 });
-  await page.mouse.up();
-  for (const { id, label } of catalog.filter((i) => i.wing)) {
-    await click("Pilih " + label);
-    await saveIcon(id);
-  }
-  await page.close();
-}
-
 async function checkPreviewLayout(page) {
   const { width, height } = page.viewportSize();
   assert.equal(
@@ -199,6 +114,24 @@ async function expectEquipped(page) {
   await checkPreviewLayout(page);
 }
 
+async function checkCategoryIcons(tabs, count) {
+  const icons = await tabs.evaluateAll((nodes) =>
+    nodes.map((node) => node.querySelector("svg").innerHTML),
+  );
+  assert.equal(icons.length, count);
+  assert.equal(new Set(icons).size, icons.length, "category icons must all differ");
+  const palette = await tabs.evaluateAll((nodes) =>
+    nodes.flatMap((node) =>
+      Array.from(node.querySelectorAll("svg *")).flatMap((shape) => {
+        const { fill, stroke } = getComputedStyle(shape);
+        return [fill, stroke].filter((color) => color !== "none");
+      }),
+    ),
+  );
+  assert.equal(new Set(palette).size, 1, "all category icons share a single color");
+  return palette[0];
+}
+
 async function checkNavigation(page) {
   const nav = page.getByRole("navigation", { name: "Preset penampilan" });
   const slots = nav.getByRole("button");
@@ -217,20 +150,7 @@ async function checkNavigation(page) {
   }
   assert.equal(await page.locator(".wardrobe-scroll .appearance-stage-bottom").count(), 0);
   const tabs = page.locator(".wardrobe-category");
-  const icons = await tabs.evaluateAll((nodes) =>
-    nodes.map((node) => node.querySelector("svg").innerHTML),
-  );
-  assert.equal(icons.length, 11);
-  assert.equal(new Set(icons).size, icons.length, "category icons must all differ");
-  const palette = await tabs.evaluateAll((nodes) =>
-    nodes.flatMap((node) =>
-      Array.from(node.querySelectorAll("svg *")).flatMap((shape) => {
-        const { fill, stroke } = getComputedStyle(shape);
-        return [fill, stroke].filter((color) => color !== "none");
-      }),
-    ),
-  );
-  assert.equal(new Set(palette).size, 1, "all category icons share a single color");
+  const iconColor = await checkCategoryIcons(tabs, 12);
   const visible = await tabs
     .first()
     .evaluate((tab) => tab.parentElement.clientWidth / tab.getBoundingClientRect().width);
@@ -241,8 +161,8 @@ async function checkNavigation(page) {
   const overflow = await strip.evaluate((row) => row.scrollWidth > row.clientWidth + 1);
   assert.equal(await previous.isVisible(), false);
   assert.equal(await next.isVisible(), overflow);
-  if (!overflow) return;
-  const pages = Math.ceil(icons.length / Math.round(visible));
+  if (!overflow) return iconColor;
+  const pages = Math.ceil((await tabs.count()) / Math.round(visible));
   for (let i = 1; i < pages; i++) {
     assert.equal(await previous.isVisible(), false, "return arrow only appears at the end");
     await next.click();
@@ -258,6 +178,7 @@ async function checkNavigation(page) {
     () => document.querySelector(".wardrobe-category-strip").scrollLeft <= 1,
   );
   assert(await next.isVisible());
+  return iconColor;
 }
 
 async function presets(page) {
@@ -333,8 +254,8 @@ async function checkPresets() {
   await button("Sayap").click();
   await button("Pilih Sayap Serafim").click();
   await button("Set outfit").click();
-  await button("Pilih Set Anak Hutan").click();
-  assert.equal((await draft()).top, "forest-dress");
+  await button("Pilih Paket Gloomy Teenager").click();
+  assert.equal((await draft()).top, "gloomy-hoodie");
   await button("Preset 3").tap();
   assert.equal(
     (await draft()).top,
@@ -446,10 +367,10 @@ async function checkCatalog(width, height) {
   assert(response.ok(), response.url());
   await response.finished();
   await page.locator(".appearance-model canvas").waitFor();
-  await checkNavigation(page);
+  const shopIconColor = await checkNavigation(page);
   await shot("all");
   const cards = page.locator(".wardrobe-card");
-  assert.equal(await cards.count(), 34);
+  assert.equal(await cards.count(), 33);
   const boxes = await cards.evaluateAll((nodes) =>
     nodes.map((card) => {
       const bounds = card.getBoundingClientRect();
@@ -470,15 +391,34 @@ async function checkCatalog(width, height) {
   assert.equal((await draft()).explorer.top, "explorer-jacket");
   for (const category of ["Atasan", "Bawahan", "Alas kaki"]) {
     await click(category);
-    assert.equal(await cards.count(), 4, category);
+    assert.equal(await cards.count(), 3, category);
+    await shot(category);
   }
-  for (const category of ["Topi & hiasan", "Aksesori", "Ekspresi"]) {
+  await click("Sayap");
+  await shot("wings");
+  await click("Aksesori");
+  assert.deepEqual(
+    (await cards.evaluateAll((list) => list.map((c) => c.getAttribute("aria-label")))).sort(),
+    ["Pilih Kacamata Awan", "Pilih Syal Awan"],
+  );
+  await click("Pilih Syal Awan");
+  assert.equal((await draft()).explorer.neck, "awan-scarf");
+  await shot("accessories");
+  await page.locator(".wardrobe-category").filter({ hasText: /^Tas$/ }).click();
+  assert.equal(await cards.count(), 1);
+  assert.equal((await draft()).explorer.neck, "none", "unowned preview is cleared");
+  await click("Pilih Tas Selempang Awan");
+  assert.equal((await draft()).explorer.bag, "awan-bag");
+  await shot("bag");
+  for (const category of ["Topi & hiasan", "Ekspresi"]) {
     await click(category);
     assert.equal(await cards.count(), 0, category);
     assert.ok(await page.locator(".wardrobe-empty").isVisible());
   }
   await shot("empty");
   await click("Penampilan");
+  const lookTabs = page.locator(".explorer-look-tabs button");
+  assert.equal(await checkCategoryIcons(lookTabs, 3), shopIconColor);
   await shot("body");
   await click("Warna");
   assert.equal(await page.locator(".wardrobe-colors fieldset").count(), 1);
@@ -575,7 +515,7 @@ async function checkCatalog(width, height) {
   await page.close();
 }
 
-// Buy all eleven SKUs once, then wear the alternate cuts from the same inventory.
+// Buy all collection SKUs once, then wear the alternate cuts from the same inventory.
 // Extra render pass for art QA: node scripts/check-wardrobe-browser.mjs --collections
 async function checkCollections() {
   const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
@@ -610,8 +550,16 @@ async function checkCollections() {
         }),
     );
   };
-  const slots = { top: "Atasan", bottom: "Bawahan", footwear: "Alas kaki", set: "Set outfit" };
-  const codes = ["basic-casual", "toko-cung-starter", "mampang-65"];
+  const slots = {
+    top: "Atasan",
+    bottom: "Bawahan",
+    footwear: "Alas kaki",
+    eyewear: "Aksesori",
+    neck: "Aksesori",
+    bag: "Tas",
+    set: "Set outfit",
+  };
+  const codes = ["basic-casual", "toko-cung-starter", "senja", "awan", "mampang-65"];
   const sets = ["midnight-comet", "bromo-sunrise"];
   const pieces = (top, bottom = top, shoes = top) => ({
     top: top + "-top",
@@ -630,11 +578,17 @@ async function checkCollections() {
   const pick = async (id) => {
     const item = catalog.find((row) => row.id === id);
     assert(item, id);
-    await click(slots[item.slot]);
+    if (["top", "bottom", "footwear", "set"].includes(item.slot))
+      assert.ok(canWear(id, modelGender(model)), id);
+    await page
+      .locator(".wardrobe-categories")
+      .getByRole("button", { name: slots[item.slot], exact: true })
+      .click();
     const card = button("Pilih " + item.label);
     await card.click();
     const img = card.locator("img");
-    const path = `/assets/wardrobe/${id}-${model}.png`;
+    const suffix = ["top", "bottom", "footwear", "set"].includes(item.slot) ? "-" + model : "";
+    const path = `/assets/wardrobe/${id}${suffix}.png`;
     assert.equal(await img.getAttribute("src"), path);
     await img.evaluate((el) => el.decode());
     if (!purchased.has(id)) {
@@ -655,12 +609,23 @@ async function checkCollections() {
   await page.goto(server.resolvedUrls.local[0]);
   await open();
   await turn(Math.atan(1 / 2.9));
-  const mixed = pieces(...codes);
+  const accessories = { eyewear: "awan-eyewear", neck: "awan-scarf", bag: "awan-bag" };
+  for (const id of Object.values(accessories)) await pick(id);
+  await assertPieces({ ...accessories, top: "explorer-jacket" });
+  await click("Lepas");
+  await assertPieces({ ...accessories, bag: "none" });
+  await pick(accessories.bag);
+  await pick(accessories.neck);
+  await click("Lepas");
+  await assertPieces({ ...accessories, neck: "none" });
+  await pick(accessories.neck);
+  const mixed = pieces("toko-cung-starter", "basic-casual", "mampang-65");
   for (model of ["aether", "oguri"]) {
     if (model === "oguri") {
       await click("Penampilan");
       await click("Wanita");
-      await click("Lemari");
+      // Senja and Awan first become available here, so they are not yet owned.
+      await click("Toko");
       await assertPieces(mixed);
     }
     await page.locator(`.game-avatar-preview[data-model="${model}"]`).waitFor();
@@ -672,7 +637,9 @@ async function checkCollections() {
         await checkPreviewLayout(page);
         await page.screenshot({ path: `${output}/${model}-${name}-${view}.png` });
       };
-      for (const code of codes) {
+      for (const code of codes.filter((c) =>
+        ["top", "bottom", "footwear"].every((slot) => canWear(c + "-" + slot, modelGender(model))),
+      )) {
         const look = pieces(code);
         await pick(look.footwear);
         await pick(look.bottom);
@@ -680,7 +647,7 @@ async function checkCollections() {
         await assertPieces(look);
         await shot(code);
       }
-      for (const code of sets) {
+      for (const code of sets.filter((c) => canWear("set-" + c, modelGender(model)))) {
         await pick("set-" + code);
         await assertPieces(pieces(code));
         await shot(code);
@@ -700,7 +667,11 @@ async function checkCollections() {
       await assertPieces({ ...mixed, bottom: "jeans" });
       await pick(mixed.bottom);
       await assertPieces(mixed);
-      assert.equal(await page.evaluate(() => window.wardrobeFixture.calls), 11);
+      assert.equal(
+        await page.evaluate(() => window.wardrobeFixture.calls),
+        model === "oguri" ? 20 : 14,
+      );
+      await assertPieces(accessories);
     }
   }
   assert.deepEqual(
@@ -713,12 +684,18 @@ async function checkCollections() {
   await page.locator(".appearance-studio").waitFor({ state: "detached" });
   await page.reload();
   await open();
-  await assertPieces(mixed);
+  await assertPieces({ ...mixed, ...accessories });
   assert.equal((await presets(page)).active, 2);
   await click("Lemari");
   await click("Semua");
-  assert.equal(await page.locator(".wardrobe-card").count(), 11);
-  assert.equal(await page.locator('.wardrobe-card[data-worn="true"]').count(), 3);
+  assert.equal(await page.locator(".wardrobe-card").count(), 20);
+  assert.equal(await page.locator('.wardrobe-card[data-worn="true"]').count(), 6);
+  for (const [slot, id] of Object.entries(accessories)) {
+    await pick(id);
+    await click("Lepas");
+    accessories[slot] = "none";
+    await assertPieces({ ...mixed, ...accessories });
+  }
   await page.close();
 }
 
@@ -808,7 +785,7 @@ async function checkSalon(width, height, id, model) {
     (value) => localStorage.setItem("toko-cung-local-avatar", value),
     model ?? "bawaan",
   );
-  const fitted = id === "salon-illuga" || id === "salon-aether-short";
+  const fitted = isFittedCut(id);
   const prefix = fitted ? id.slice(6) + "-" + (model ?? "explorer") : "salon";
   await page.goto(server.resolvedUrls.local[0]);
   const button = (name) => page.getByRole("button", { name, exact: true });
@@ -818,7 +795,7 @@ async function checkSalon(width, height, id, model) {
     await page.screenshot({ path: `${output}/${prefix}-${name}-${width}x${height}.png` });
   };
   const hair = catalog
-    .filter((item) => ["salon-illuga", "salon-aether-short", "salon-senja"].includes(item.id))
+    .filter((item) => isFittedCut(item.id))
     .map((item) => (item.id === "salon-aether-short" ? { ...item, label: "Pirang Pendek" } : item));
   const style = hair.find((item) => item.id === id);
   if (width === 844) {
@@ -855,21 +832,11 @@ async function checkSalon(width, height, id, model) {
     assert.equal(await description.innerText(), item.description);
   };
   // The full HUD often exceeds the browser's resource timing buffer.
-  const asset =
-    id === "salon-aether-short"
-      ? model === "aether"
-        ? "aether-short-v1.glb"
-        : model === "oguri"
-          ? "oguri-aether-short-v2.glb"
-          : "aether-short-hair-v1.webp"
-      : model === "aether"
-        ? "aether-illuga-v1.glb"
-        : model === "oguri"
-          ? "oguri-illuga-v3.glb"
-          : "illuga-hair-v1.webp";
-  const loaded = fitted ? page.waitForResponse("**/assets/characters/" + asset) : null;
+  const loaded = fitted ? page.waitForResponse("**" + sharedAssetUrl(model, id)) : null;
   await select(style.id);
   const tile = grid.locator(".wardrobe-card[aria-pressed=true]");
+  const thumbnail = "/assets/wardrobe/" + style.id + ".png";
+  assert.equal(await tile.locator("img").getAttribute("src"), thumbnail);
   await tile.locator("img").evaluate((img) => img.decode());
   assert.equal(await tile.getAttribute("data-tier"), style.tier);
   assert.match(
@@ -899,6 +866,7 @@ async function checkSalon(width, height, id, model) {
   await checkPreviewLayout(page);
   await button("Beli").click();
   assert.equal(await page.locator(".appearance-order-item figcaption span").innerText(), "Epik");
+  assert.equal(await page.locator(".appearance-order-item img").getAttribute("src"), thumbnail);
   await shot("confirm");
   await button("Konfirmasi beli").click();
   await expectEquipped(page);
@@ -906,6 +874,7 @@ async function checkSalon(width, height, id, model) {
   await button("Lemari").click();
   assert.equal(await cards.count(), 1);
   assert.equal((await draft()).hair, style.id);
+  assert.equal(await cards.first().locator("img").getAttribute("src"), thumbnail);
   await button("Penampilan").click();
   await button("Rambut").click();
   await button("Bawaan").click();
@@ -967,15 +936,14 @@ async function checkOffline() {
     window.failCatalog = false;
   });
   await retry.click();
-  await offline.getByRole("button", { name: "Pilih Set Anak Hutan", exact: true }).click();
+  await offline.getByRole("button", { name: "Pilih Paket Gloomy Teenager", exact: true }).click();
   assert(await offline.getByRole("button", { name: "Beli", exact: true }).isEnabled());
   await offline.getByRole("button", { name: "Sesuaikan", exact: true }).click();
   assert(await offline.getByRole("button", { name: "Simpan", exact: true }).isEnabled());
   await offline.close();
 }
 try {
-  if (process.argv.includes("--thumbs")) await renderPlayerIcons();
-  else if (process.argv.includes("--collections")) await checkCollections();
+  if (process.argv.includes("--collections")) await checkCollections();
   else {
     await checkOffline();
     for (const [width, height] of [
@@ -988,8 +956,7 @@ try {
     await checkSharedBodies();
     await checkPresets();
     for (const model of ["aether", "oguri"])
-      for (const id of ["salon-illuga", "salon-aether-short"])
-        await checkSalon(844, 390, id, model);
+      for (const id of fittedCuts) await checkSalon(844, 390, id, model);
   }
   assert.deepEqual(errors, []);
   console.log(

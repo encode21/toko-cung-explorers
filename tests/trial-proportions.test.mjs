@@ -61,8 +61,9 @@ for (const id of ["aether", "oguri"]) {
   const styled = await load(id, "salon-illuga");
   const cropped = await load(id, "salon-aether-short");
   const senja = await load(id, "salon-senja");
+  const awan = await load(id, "salon-awan");
   test(id + " shortens the neck along its own axis and restores it on every cut", () => {
-    for (const asset of [normal, cropped, styled, senja]) {
+    for (const asset of [normal, cropped, styled, senja, awan]) {
       const { head, scene, fit, shape } = actor(asset, id);
       const rest = head.position.clone();
       for (const age of ["adult", "child", "adult"]) {

@@ -154,7 +154,7 @@ Skrip salon mencakup rambut Toko. Pemeriksaan kepala meliputi avatar bawaan dan 
 
 ### Pemeriksaan akhir
 
-Untuk katalog pemain, gunakan `node scripts/check-wardrobe-browser.mjs --thumbs` untuk membuat gambar dari model game, lalu `node scripts/check-wardrobe-browser.mjs` untuk menguji alur Toko. Per 1 Januari 2027, pilihan pemain mencakup rambut bawaan Valeriy dan Oguri Cap serta Illuga dan Aether Pendek. Katalog lengkap tetap diperlukan untuk NPC dan validasi kepemilikan. Perintah sinkronisasi di bawah memeriksa kecocokan dengan backend lokal tanpa menulis berkas.
+Untuk katalog pemain, gunakan `node scripts/check-wardrobe-browser.mjs --thumbs` untuk membuat gambar dari model game, lalu `node scripts/check-wardrobe-browser.mjs` untuk menguji alur Toko. Per 1 Januari 2027, selain rambut bawaan untuk pria dan wanita, pemain dapat memilih Illuga, Aether Pendek, Pita Senja dan Awan. Katalog lengkap tetap diperlukan untuk NPC dan validasi kepemilikan. Perintah sinkronisasi di bawah memeriksa kecocokan dengan backend lokal tanpa menulis berkas.
 
 ```sh
 node --import tsx --test tests/salon.test.mjs tests/hair-response.test.mjs tests/wardrobe.test.mjs tests/avatar.test.mjs tests/explorer-rig.test.mjs tests/salon-fade.test.mjs tests/brow-color.test.mjs tests/starter-hair-color.test.mjs
@@ -355,5 +355,15 @@ Gunakan ID `salon-senja` untuk kedua tubuh. Jalankan `node scripts/build-senja-s
 Kedua model memakai 17 sendi rambut dan pita untuk 52 animasi. Satu panggilan gambar memuat 3.409 verteks dan 3.632 segitiga rambut. Tiga tingkat detail salon memakai 3.632, 1.477 dan 485 segitiga. Saat memeriksa perubahan, bandingkan semua 83 gaya sebelumnya dan uji pita pada warna terang serta gelap.
 
 [Delapan sudut dan material](qa/rambut/2027-01-01/salon-senja.webp) · [Variasi warna dan usia](qa/rambut/2027-01-01/salon-senja-warna.webp) · [Kredit aset](../public/assets/wardrobe/senja.txt)
+
+### 1 Januari 2027 · Rambut Awan
+
+Gunakan `salon-awan` untuk rambut dan `awan-eyewear` untuk kacamata berbingkai merah. Jalankan `node scripts/build-awan-salon.mjs /path/to/umamusume_biwa_hayahide_casual.glb` dari akar proyek. [Generator](../scripts/build-awan-salon.mjs) mempertahankan poni, lengkung kecil di ubun-ubun, gelombang panjang dan gradasi putih mutiara ke merah muda. Warna dasar `#f3efef` mengikuti atlas sumber. Telinga hewan, hiasan telinga, bayangan hiasan dan ekor tidak ikut dipasang. Kacamata mengikuti tulang kepala dan warnanya tetap saat rambut diwarnai.
+
+**Bentuk dan gerak.** Satu mesh rambut memuat 2.432 verteks dan 2.750 segitiga dengan satu material serta atlas 1.024 × 1.024. Kedua tubuh menggerakkan 21 sendi rambut di semua 52 animasi. Uji posisi rambut mencakup 16.092 sampel pada 30 dan 60 Hz. Tiga tingkat detail salon memakai 2.750, 1.478 dan 488 segitiga. Pada setiap tingkat, pertahankan lengkung di atas belahan serta satu ubun-ubun yang tersambung melewati batas UV. Hasil render 84 gaya lama identik dan 85 gaya lolos pemeriksaan delapan sudut.
+
+**Biaya render.** Di Chrome 159 desktop pada 844 × 390 dengan pakaian Awan, mengganti rambut bawaan dengan rambut Awan saat berlari menurunkan jumlah segitiga dari 18.313 ke 17.358 pada wanita dan dari 21.501 ke 18.601 pada pria. Jumlah panggilan gambar tetap 9 dan 6. Memasang kacamata menambah 248 segitiga dan satu panggilan gambar. Selama 120 bingkai per variasi, median waktu CPU untuk animasi dan pengiriman gambar berada di kisaran 0,1–0,3 ms. Pengukuran ini belum mencakup waktu GPU atau ponsel fisik.
+
+[Delapan sudut dan material](qa/rambut/2027-01-01/salon-awan.webp) · [Variasi warna dan usia](qa/rambut/2027-01-01/salon-awan-warna.webp) · [Gerak dan kacamata](qa/rambut/2027-01-01/salon-awan-gerak.webp) · [Kredit aset](../public/assets/characters/oguri-awan-v1.txt)
 
 [Arsip rambut 30 Desember 2026](arsip-rambut-2026-12-30.md) hanya untuk memeriksa apakah ID lama di luar lingkup ikut berubah. Semua desain dan revisi rambut mengikuti standar aktif di halaman ini.

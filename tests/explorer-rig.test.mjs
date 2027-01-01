@@ -75,8 +75,8 @@ test("all equipment replacements are exclusive, scalp covered, independent and s
             assert.ok(visible.every((id) => id === expected));
           } else {
             const socket = a.scene.getObjectByName(`Socket_${key}`);
-            if (key === "aura") {
-              assert.equal(socket, undefined, "legacy mesh predates aura effects");
+            if (key === "aura" || key === "bag") {
+              assert.equal(socket, undefined, "legacy mesh predates " + key);
               continue;
             }
             const available = socket.children.some((o) => o.name === cfg[key]);

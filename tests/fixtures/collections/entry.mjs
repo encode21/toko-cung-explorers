@@ -1,9 +1,20 @@
 import * as T from "three";
+import { createAwanGlasses } from "@/game/avatar/awan-glasses";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
 import { clone } from "three/addons/utils/SkeletonUtils.js";
+import { displayHair, hairRig, products } from "./products.mjs";
+import { createWing } from "./wing.mjs";
+import { WARDROBE } from "@/identity/wardrobe";
+import { applyOutfitPose } from "./pose.mjs";
+import { changeSet } from "@/identity/player-wardrobe";
+import { canWear, compatibleLook } from "@/identity/garment-variants";
+import { availableStyles, mixLook, modelGender } from "./queue.mjs";
+import { designFor, fabricPath, trimPath } from "@/game/avatar/collection-mesh";
 import { DEFAULT_EXPLORER } from "@/identity/explorer";
-import { createTrialOutfit } from "@/game/avatar/trial-outfit";
+import { auditViews } from "./audit.mjs";
+import { trialScale } from "@/game/avatar/trial-proportions";
+import { attachStarterBody, createTrialOutfit } from "@/game/avatar/trial-outfit";
 import { lightCharacter } from "@/game/avatar/trial-lighting";
 import { createTrialProportions } from "@/game/avatar/trial-proportions";
 import { applyTrialSkin } from "@/game/avatar/trial-skin";
@@ -13,19 +24,17 @@ const ctx = document.querySelector("canvas").getContext("2d");
 const rigs = {},
   swatches = new Map();
 const textureLoader = new T.TextureLoader();
-const slots = ["top", "bottom", "footwear"];
-async function init() {
-  const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
-  await Promise.all(
-    Object.entries({ aether: "aether-valeriy-v1", oguri: "oguri-v3", source: "chibi-v4" }).map(
-      async ([id, name]) => {
-        rigs[id] = await loader.loadAsync("/assets/characters/" + name + ".glb");
-      },
-    ),
-  );
+const slots = ["top", "bottom", "footwear", "neck", "bag"];
+const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
+async function init(model) {
+  if (!model) return;
+  const files = { aether: "aether-valeriy-v1", oguri: "oguri-v3", source: "chibi-v4" };
+  if (!rigs[model])
+    rigs[model] = await loader.loadAsync("/assets/characters/" + files[model] + ".glb");
+  return rigs[model];
 }
-function fabric(style, model) {
-  const url = "/assets/wardrobe/fabric/" + style + "-" + model + ".webp";
+function fabric([url]) {
+  if (!url) return;
   if (!swatches.has(url))
     swatches.set(
       url,
@@ -47,13 +56,17 @@ function isolate(avatar, slot) {
   const g = garment.geometry;
   const mask = g.attributes.garmentSlot;
   const skin = g.attributes.outfitSkin;
-  if (!mask) throw Error("Missing garmentSlot attribute");
+  if (!skin || (!mask && slot !== "set")) throw Error("Missing garment mask for " + slot);
   const groups = g.groups.length
     ? [...g.groups]
     : [{ start: 0, count: g.index.count, materialIndex: 0 }];
   const kept = [];
   g.clearGroups();
-  const keep = (i) => mask.getX(i) === slots.indexOf(slot) + 1 && !skin.getX(i);
+  // The original sets have a skin mask only. In the newer collection
+  // slot zero also includes the liner that belongs to the player's body.
+  const keep = (i) =>
+    !skin.getX(i) &&
+    (slot === "set" ? !mask || mask.getX(i) > 0 : mask.getX(i) === slots.indexOf(slot) + 1);
   for (const group of groups) {
     const start = kept.length;
     for (let i = group.start; i < group.start + group.count; i += 3) {
@@ -101,18 +114,37 @@ function frame(scene, w, h, yaw, pitch) {
   camera.bottom = center.y - s * h;
   camera.updateProjectionMatrix();
   renderer.render(scene, camera);
+  return camera;
+}
+function studio() {
+  const scene = new T.Scene();
+  scene.add(new T.HemisphereLight("#eef6ff", "#baa58d", 2));
+  for (const [x, y, z, intensity] of [
+    [3, 4, 4, 2],
+    [-3, 2, -2, 0.6],
+  ]) {
+    const light = new T.DirectionalLight(0xffffff, intensity);
+    light.position.set(x, y, z);
+    scene.add(light);
+  }
+  return scene;
 }
 async function draw({
   model,
   styles,
+  tPose = false,
+  audit,
   run = false,
   walk = false,
   side = false,
   build = "regular",
   slot,
+  id,
 }) {
-  const w = slot ? 360 : 320,
-    h = slot ? 360 : 614;
+  const gender = modelGender(model);
+  styles ??= [id];
+  const w = audit === "detail" ? 640 : audit === "mix" ? 516 : tPose ? 1376 : slot ? 360 : 320,
+    h = audit === "detail" ? 600 : audit === "mix" ? 480 : tPose ? 1280 : slot ? 360 : 614;
   const angles = slot
     ? [slot === "footwear" ? -50 : -18]
     : run
@@ -123,57 +155,118 @@ async function draw({
           ? [-20, 140]
           : [0, 180];
   const pitch = slot === "footwear" ? 0.36 : slot ? 0.13 : 0;
-  ctx.canvas.width = styles.length * w;
-  ctx.canvas.height = angles.length * h;
+  ctx.canvas.width = tPose ? 2 * w : styles.length * w;
+  ctx.canvas.height = tPose ? h : angles.length * h;
   if (!slot) {
-    ctx.fillStyle = "#98b4cd";
+    ctx.fillStyle = tPose ? "#fcf2f4" : "#98b4cd";
     ctx.fillRect(0, 0, ctx.canvas.width, ctx.canvas.height);
   }
   renderer.setSize(w, h);
-  const rig = rigs[model];
+  if (slot === "eyewear") {
+    const scene = studio();
+    scene.add(createAwanGlasses(model));
+    frame(scene, w, h, -0.29, 0.085);
+    return renderer.domElement.toDataURL("image/png");
+  }
+  if (slot === "hair" || slot === "back") {
+    const scene = studio();
+    const hair = slot === "hair";
+    if (!hair || !id) await init(hair ? model : "source");
+    scene.add(
+      hair
+        ? displayHair(await hairRig(loader, rigs, model, id), model)
+        : createWing(rigs.source.scene, id),
+    );
+    frame(scene, w, h, hair ? -0.29 : 0, hair ? 0.085 : 0);
+    return renderer.domElement.toDataURL("image/png");
+  }
+  const allowed = availableStyles(gender);
+  if ((slot === "set" || slots.slice(0, 3).includes(slot)) && !canWear(id, gender))
+    throw Error("Incompatible " + gender + " thumbnail " + id);
+
   for (const [i, style] of styles.entries()) {
-    const [top, bottom, footwear] =
-      style === "mix" ? ["mampang-65", "toko-cung-starter", "basic-casual"] : [style, style, style];
-    const look = {
+    const base = {
       ...DEFAULT_EXPLORER,
       build,
       colors: { ...DEFAULT_EXPLORER.colors, skin: "#f6d7bd" },
-      top: top + "-top",
-      bottom: bottom + "-bottom",
-      footwear: footwear + "-footwear",
-      gender: model === "oguri" ? "female" : "male",
+      gender,
     };
-    const scene = new T.Scene();
-    const avatar = clone(rig.scene);
-    scene.add(avatar, new T.HemisphereLight("#eef6ff", "#baa58d", 2));
-    for (const [x, y, z, intensity] of [
-      [3, 4, 4, 2],
-      [-3, 2, -2, 0.6],
-    ]) {
-      const light = new T.DirectionalLight(0xffffff, intensity);
-      light.position.set(x, y, z);
-      scene.add(light);
+    const stock = style === "stock" || style === "000";
+    let look;
+    if (/^\d{3}$/.test(style)) look = mixLook(base, style);
+    else if (stock) look = changeSet(base);
+    else if (style === "mix") look = mixLook(base, "321");
+    else if (slot === "neck" || slot === "bag")
+      look = { ...allowed.get("basic-casual"), [slot]: id, colors: base.colors };
+    else {
+      const approved = allowed.get(style);
+      if (!approved) throw Error("Incompatible or missing " + gender + " variant " + style);
+      const set = WARDROBE.find(
+        (item) => item.slot === "set" && item.collection === style && item.id === "set-" + style,
+      );
+      look =
+        slot === "set"
+          ? changeSet({ ...DEFAULT_EXPLORER, gender }, set)
+          : {
+              ...approved,
+              build,
+              colors: set && tPose ? { ...approved.colors, skin: base.colors.skin } : base.colors,
+            };
     }
+    if (!compatibleLook(look) || look.gender !== gender)
+      throw Error("Invalid " + gender + " outfit " + style);
+    const [rig] = await Promise.all([init(model), init("source")]);
+    const avatar = clone(rig.scene);
+    const scene = studio();
+    scene.add(avatar);
     const night = { value: 0 };
     const restoreSkin = applyTrialSkin(avatar, model, look.colors.skin);
     const restoreLights = lightCharacter(avatar, rig.scene, night);
-    const undress = createTrialOutfit(avatar, model, rigs.source.scene, look, rig.scene, night, {
-      top: await fabric(top, model),
-      bottom: await fabric(bottom, model),
-    });
+    const fabrics = {
+      top: await fabric(fabricPath(model, look, "top")),
+      bottom: await fabric(fabricPath(model, look, "bottom")),
+      trim: await fabric(trimPath(look)),
+    };
+    const undress = stock
+      ? attachStarterBody(avatar, model, look, rig.scene, night, fabrics)
+      : createTrialOutfit(avatar, model, rigs.source.scene, look, rig.scene, night, fabrics);
     const marks = avatar.getObjectByName("SharedOutfit")?.geometry.attributes.garmentSlot?.array;
-    if (!marks || ![1, 2, 3].every((n) => marks.includes(n)))
+    const printed = ["top", "bottom", "footwear"].some((part) => designFor(look, part));
+    if (
+      !undress ||
+      (printed && slot !== "set" && (!marks || ![1, 2, 3].every((n) => marks.includes(n))))
+    )
       throw Error("Missing garment on " + model + " " + style);
-    const mixer = new T.AnimationMixer(avatar);
-    const action = run ? "Run" : walk ? "Walk" : "Idle";
-    mixer.clipAction(rig.animations.find((c) => c.name === action)).play();
-    mixer.update(run ? 0.11 : 0.2);
+    const action = tPose ? "T" : run ? "Run" : walk ? "Walk" : "Idle";
+    if (!tPose) {
+      const mixer = new T.AnimationMixer(avatar);
+      mixer.clipAction(rig.animations.find((c) => c.name === action)).play();
+      mixer.update(run ? 0.11 : 0.2);
+    }
     const proportions = createTrialProportions(avatar, model);
     proportions.apply(look, action);
-    if (slot && slot !== "set") isolate(avatar, slot);
-    for (const [j, angle] of angles.entries()) {
-      frame(scene, w, h, T.MathUtils.degToRad(angle), pitch);
-      ctx.drawImage(renderer.domElement, w * i, h * j);
+    if (tPose) {
+      // No idle or arm-clearance pass. Rotate the same clothed clone under
+      // fixed lights and keep one orthographic scale for the two projections.
+      applyOutfitPose(avatar, model, "T");
+      if (audit) {
+        avatar.scale.setScalar(trialScale(model, look));
+        auditViews(scene, avatar, renderer, ctx, fabrics, audit === "detail");
+      } else {
+        const camera = frame(scene, w, h, 0, 0);
+        ctx.drawImage(renderer.domElement, 0, 0);
+        avatar.rotateOnWorldAxis(new T.Vector3(0, 1, 0), Math.PI);
+        [camera.left, camera.right] = [-camera.right, -camera.left];
+        camera.updateProjectionMatrix();
+        renderer.render(scene, camera);
+        ctx.drawImage(renderer.domElement, w, 0);
+      }
+    } else {
+      if (slot) isolate(avatar, slot);
+      for (const [j, angle] of angles.entries()) {
+        frame(scene, w, h, T.MathUtils.degToRad(angle), pitch);
+        ctx.drawImage(renderer.domElement, w * i, h * j);
+      }
     }
     proportions.restore();
     undress();
@@ -181,6 +274,8 @@ async function draw({
     restoreSkin?.();
     avatar.traverse((m) => m.skeleton?.dispose());
   }
-  return ctx.canvas.toDataURL("image/png");
+  return audit === "mix"
+    ? ctx.canvas.toDataURL("image/webp", 0.93)
+    : ctx.canvas.toDataURL("image/png");
 }
-window.collections = { init, draw };
+window.collections = { init, draw, products };

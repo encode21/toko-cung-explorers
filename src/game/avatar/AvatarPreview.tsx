@@ -3,7 +3,7 @@ import { useLayoutEffect } from "react";
 import { WARDROBE } from "@/identity/wardrobe";
 import { Canvas, useThree } from "@react-three/fiber";
 import { OrbitControls } from "@react-three/drei";
-import { modelForGender, useLocalAvatar } from "@/state/local-avatar";
+import { wardrobeModel, useLocalAvatar } from "@/state/local-avatar";
 import { sharedAvatarModel } from "@/net/avatar-model";
 import { BaseAvatarV2 } from "./BaseAvatarV2";
 import type { AvatarConfig } from "@/identity/avatar";
@@ -76,7 +76,8 @@ export default function AvatarPreview({
   wardrobePreview?: boolean;
 }) {
   const selection = useLocalAvatar();
-  const model = wardrobePreview ? modelForGender(selection, avatar.explorer?.gender) : selection;
+  const model =
+    wardrobePreview && avatar.explorer ? wardrobeModel(avatar.explorer.gender) : selection;
   const trial =
     !character && (bodyPreview || wardrobePreview) ? sharedAvatarModel(model) : undefined;
   const child = avatar.explorer?.age === "child";

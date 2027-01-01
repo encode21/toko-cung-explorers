@@ -21,7 +21,7 @@ async function asset(path) {
 }
 const { scene: source } = await asset("/assets/characters/chibi-v4.glb");
 const plain = { ...DEFAULT_EXPLORER, headwear: "none", back: "none" };
-const slots = ["headwear", "eyewear", "audio", "hairDecoration", "neck", "back"];
+const slots = ["headwear", "eyewear", "audio", "hairDecoration", "neck", "bag", "back"];
 for (const id of ["aether", "oguri"]) {
   const oguri = id === "oguri";
   const headName = oguri ? "Head_0108" : "mixamorigHead_06";
@@ -34,6 +34,28 @@ for (const id of ["aether", "oguri"]) {
         const look = { ...plain, [slot]: key };
         const remove = createTrialAccessories(scene, id, source, look);
         const bone = scene.getObjectByName(["neck", "back"].includes(slot) ? chestName : headName);
+        if (key === "awan-scarf" || key === "awan-bag") {
+          // These two follow multiple bones in the outfit draw (trial-outfit.test).
+          // Equipping glasses or wings must not add a second, rigid copy.
+          assert.equal(scene.getObjectByName("Socket_" + slot), undefined);
+          assert.equal(scene.getObjectByName(key), undefined);
+          remove();
+          assert.equal(scene.getObjectByName("VisualAge"), undefined);
+          continue;
+        }
+        if (key === "awan-eyewear") {
+          const frame = bone.getObjectByName(key);
+          assert.equal(frame.parent, bone);
+          assert(frame.isMesh && frame.geometry.index.count > 0);
+          assert(frame.geometry.attributes.position.array.every(Number.isFinite));
+          let released = 0;
+          frame.material.addEventListener("dispose", () => released++);
+          frame.geometry.addEventListener("dispose", () => released++);
+          remove();
+          assert.equal(released, 2);
+          assert.equal(scene.getObjectByName(key), undefined);
+          continue;
+        }
         const equipped = bone.getObjectByName("Socket_" + slot)?.children[0];
         assert.equal(equipped?.name, key);
         const original = source.getObjectByName("Socket_" + slot).getObjectByName(key);

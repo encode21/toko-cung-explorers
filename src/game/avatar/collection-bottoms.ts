@@ -21,18 +21,18 @@ function legChart(style: Style, female: boolean, front: boolean): LegRow[] | und
       if (female)
         return front
           ? [
-              [500, 267, 334, 334, 392],
-              [545, 249, 331, 331, 407],
-              [625, 222, 329, 329, 429],
+              [500, 251, 340, 340, 403],
+              [545, 229, 337, 337, 421],
+              [639, 214, 328, 328, 440],
               [689, 214, 318, 337, 434],
               [939, 203, 308, 345, 446],
               [1227, 182, 299, 349, 465],
               [1254, 185, 295, 352, 462],
             ]
           : [
-              [501, 728, 797, 797, 860],
-              [559, 708, 797, 797, 882],
-              [646, 695, 795, 800, 905],
+              [501, 716, 795, 795, 873],
+              [559, 692, 797, 797, 898],
+              [664, 678, 798, 798, 917],
               [705, 695, 785, 808, 905],
               [933, 684, 780, 811, 916],
               [1225, 672, 774, 818, 928],
@@ -40,18 +40,18 @@ function legChart(style: Style, female: boolean, front: boolean): LegRow[] | und
             ];
       return front
         ? [
-            [660, 248, 363, 363, 451],
-            [718, 240, 344, 344, 450],
-            [739, 235, 340, 345, 446],
-            [802, 228, 316, 349, 439],
-            [899, 207, 290, 352, 433],
-            [1033, 200, 262, 341, 411],
-            [1191, 174, 233, 329, 405],
-            [1251, 164, 224, 332, 385],
+            [662, 240, 366, 366, 460],
+            [698, 232, 360, 360, 458],
+            [739, 235, 340, 363, 446],
+            [802, 228, 316, 371, 439],
+            [899, 207, 290, 369, 433],
+            [1033, 200, 262, 356, 411],
+            [1191, 174, 233, 353, 403],
+            [1251, 164, 224, 351, 385],
           ]
         : [
-            [666, 685, 780, 780, 883],
-            [700, 680, 780, 780, 888],
+            [666, 670, 781, 781, 894],
+            [708, 669, 781, 781, 894],
             [719, 681, 775, 785, 888],
             [795, 680, 749, 811, 882],
             [909, 685, 752, 821, 893],
@@ -62,16 +62,16 @@ function legChart(style: Style, female: boolean, front: boolean): LegRow[] | und
     case "toko-cung-starter":
       return front
         ? [
-            [655, 245, 365, 365, 451],
-            [724, 234, 344, 344, 452],
+            [658, 234, 360, 360, 460],
+            [707, 230, 348, 348, 458],
             [753, 232, 337, 344, 450],
             [785, 227, 332, 351, 448],
             [863, 217, 318, 347, 443],
             [887, 216, 309, 349, 443],
           ]
         : [
-            [658, 681, 784, 784, 886],
-            [704, 678, 782, 782, 889],
+            [658, 669, 782, 782, 897],
+            [713, 668, 782, 782, 898],
             [724, 678, 779, 785, 889],
             [778, 676, 760, 804, 890],
             [884, 678, 762, 812, 894],
@@ -79,30 +79,33 @@ function legChart(style: Style, female: boolean, front: boolean): LegRow[] | und
     case "mampang-65":
       return front
         ? [
-            [646, 248, 357, 357, 447],
-            [711, 239, 350, 350, 453],
-            [785, 228, 299, 344, 443],
+            [644, 234, 370, 370, 456],
+            [691, 229, 360, 360, 455],
+            [733, 231, 333, 354, 452],
+            [785, 228, 302, 348, 443],
             [930, 211, 290, 350, 430],
             [1082, 186, 253, 340, 411],
-            [1233, 160, 239, 328, 402],
+            [1233, 160, 239, 333, 402],
             [1271, 157, 232, 324, 398],
           ]
         : [
-            [638, 682, 778, 778, 882],
-            [703, 681, 780, 780, 886],
+            [633, 669, 780, 780, 892],
+            [700, 667, 780, 780, 895],
             [723, 681, 776, 784, 886],
             [803, 679, 752, 811, 892],
             [994, 687, 751, 823, 884],
-            [1231, 678, 761, 833, 910],
+            [1224, 678, 761, 833, 910],
             [1262, 686, 753, 835, 908],
           ];
     case "midnight-comet":
       if (female)
         return front
           ? [
-              [600, 224, 325, 325, 423],
-              [673, 218, 324, 324, 428],
-              [737, 202, 309, 336, 446],
+              [598, 215, 325, 325, 441],
+              [680, 201, 324, 324, 449],
+              [737, 197, 310, 334, 447],
+              [767, 195, 309, 334, 450],
+              [800, 192, 305, 336, 453],
               [852, 196, 304, 337, 448],
               [969, 214, 300, 350, 444],
               [1081, 193, 288, 353, 444],
@@ -110,11 +113,12 @@ function legChart(style: Style, female: boolean, front: boolean): LegRow[] | und
               [1225, 216, 253, 397, 414],
             ]
           : [
-              [620, 699, 796, 796, 897],
-              [668, 698, 796, 796, 903],
+              [617, 680, 797, 797, 908],
+              [681, 672, 797, 797, 919],
               [690, 695, 794, 799, 905],
-              [756, 683, 784, 817, 915],
-              [857, 673, 785, 816, 925],
+              [756, 669, 784, 809, 925],
+              [798, 666, 784, 811, 930],
+              [857, 674, 785, 816, 924],
               [1047, 678, 768, 831, 906],
               [1132, 689, 769, 820, 901],
               [1202, 707, 741, 848, 884],
@@ -122,21 +126,29 @@ function legChart(style: Style, female: boolean, front: boolean): LegRow[] | und
             ];
       return front
         ? [
-            [648, 248, 358, 358, 451],
-            [717, 232, 348, 348, 456],
-            [767, 216, 326, 355, 453],
-            [883, 202, 290, 351, 450],
-            [1006, 184, 240, 352, 425],
-            [1136, 164, 232, 326, 384],
-            [1205, 178, 219, 331, 365],
-            [1246, 177, 209, 332, 363],
+            [648, 227, 355, 355, 464],
+            [690, 229, 349, 349, 465],
+            [742, 221, 338, 344, 457],
+            [767, 214, 333, 354, 458],
+            [816, 205, 322, 347, 464],
+            [840, 200, 317, 346, 464],
+            [883, 198, 303, 348, 461],
+            [920, 210, 269, 347, 448],
+            [1006, 194, 259, 352, 431],
+            [1136, 164, 232, 326, 392],
+            [1196, 171, 221, 338, 372],
+            [1212, 173, 219, 339, 371],
           ]
         : [
-            [668, 683, 783, 783, 877],
-            [710, 679, 779, 779, 885],
-            [733, 678, 777, 782, 886],
-            [773, 666, 757, 805, 899],
-            [872, 662, 748, 811, 911],
+            [666, 665, 782, 782, 890],
+            [713, 668, 780, 780, 896],
+            [733, 668, 777, 782, 899],
+            [773, 659, 761, 799, 911],
+            [805, 659, 760, 801, 912],
+            [816, 656, 759, 803, 915],
+            [841, 655, 758, 806, 917],
+            [872, 657, 756, 816, 917],
+            [898, 662, 756, 816, 912],
             [973, 689, 751, 813, 870],
             [1058, 688, 747, 831, 881],
             [1129, 683, 750, 828, 890],
@@ -147,35 +159,55 @@ function legChart(style: Style, female: boolean, front: boolean): LegRow[] | und
       if (female)
         return front
           ? [
-              [526, 247, 330, 330, 405],
-              [571, 237, 329, 329, 415],
-              [630, 227, 325, 325, 427],
-              [677, 215, 316, 345, 437],
-              [727, 209, 313, 342, 437],
+              [538, 238, 323, 323, 404],
+              [571, 228, 324, 324, 416],
+              [638, 215, 324, 324, 435],
+              [677, 206, 319, 330, 442],
+              [735, 201, 316, 331, 445],
             ]
           : [
-              [537, 723, 795, 795, 873],
-              [575, 704, 796, 796, 885],
-              [630, 688, 795, 795, 901],
-              [646, 685, 793, 798, 904],
-              [678, 680, 782, 812, 912],
-              [727, 685, 782, 814, 909],
+              [537, 706, 795, 795, 884],
+              [575, 684, 796, 796, 901],
+              [630, 674, 794, 794, 913],
+              [646, 673, 793, 793, 914],
+              [678, 677, 788, 800, 912],
+              [735, 676, 788, 800, 917],
             ];
       return front
         ? [
-            [570, 259, 361, 361, 447],
-            [606, 257, 358, 358, 447],
-            [692, 240, 348, 348, 454],
-            [771, 222, 320, 356, 450],
-            [851, 218, 308, 352, 448],
+            [587, 251, 355, 355, 448],
+            [606, 245, 355, 355, 451],
+            [677, 234, 352, 352, 457],
+            [707, 223, 342, 352, 462],
+            [771, 214, 331, 352, 460],
+            [860, 209, 316, 352, 455],
           ]
         : [
-            [583, 686, 782, 782, 876],
-            [626, 683, 781, 781, 883],
-            [701, 675, 776, 789, 890],
-            [780, 666, 759, 802, 902],
-            [854, 678, 755, 815, 891],
+            [583, 680, 782, 782, 882],
+            [626, 670, 782, 782, 893],
+            [678, 672, 782, 782, 892],
+            [780, 664, 768, 797, 906],
+            [858, 669, 769, 809, 905],
           ];
+  }
+}
+
+// Hidden waistband and illustrated fork, as fractions of panel height.
+// Each drawing starts at a different hem, even for the same trousers.
+function riseLandmarks(style: Style, female: boolean, front: boolean): [number, number] {
+  switch (style) {
+    case "basic-casual":
+      return female ? [0, 0.212] : [0.074, 0.116];
+    case "bromo-sunrise":
+      return female ? [0.104, 0.569] : [0.051, 0.39];
+    case "midnight-comet":
+      return female ? [0.107, 0.18] : [0.109, 0.156];
+    case "toko-cung-starter":
+      return [0.27, 0.258];
+    case "mampang-65":
+      return front ? [0.068, 0.139] : [0.022, 0.18];
+    case "neutral":
+      return [0, 0];
   }
 }
 
@@ -183,37 +215,42 @@ export function drawBottom(
   d: ClothBuilder,
   style: Style,
   female: boolean,
-  shoes?: Collection | "senja",
+  shoes?: Collection | "senja" | "awan",
 ) {
   const bromo = style === "bromo-sunrise",
     comet = style === "midnight-comet";
   const skirt = female && (style === "toko-cung-starter" || style === "mampang-65");
   const cropped = bromo || skirt || style === "toko-cung-starter";
+  const basic = style === "basic-casual";
+  const varsity = style === "mampang-65";
   const waist = female ? (bromo ? 1.147 : 1.126) : 1.061;
   const tucked = shoes === "senja" && !cropped;
   const end = tucked
     ? 0.243
     : bromo
       ? female
-        ? 0.716
-        : 0.621
+        ? 0.707
+        : 0.645
       : cropped
-        ? 0.583
+        ? 0.634
         : comet
           ? 0.15
           : shoes === "bromo-sunrise"
             ? 0.187
-            : 0.133;
+            : basic || varsity
+              ? 0.209
+              : 0.133;
   if (skirt) {
     const pleated = style === "toko-cung-starter";
-    const hem = pleated ? 0.605 : 0.668;
-    const flare = pleated ? 0.357 : 0.324;
+    const hem = pleated ? 0.682 : 0.684;
+    const flare = pleated ? 0.329 : 0.31;
     const skirtSections: Section[] = [
       [waist, 0.166, 0.126],
-      [waist - 0.032, 0.179, 0.132],
-      [waist - 0.043, 0.176, 0.128],
-      [0.962, 0.226, 0.152],
-      [0.862, 0.266, 0.179],
+      [waist - 0.041, 0.175, 0.132],
+      [waist - 0.052, 0.174, 0.13],
+      [0.986, 0.193, 0.153],
+      [0.926, 0.214, 0.164],
+      [0.813, 0.258, 0.184],
       [hem + 0.024, flare - 0.007, 0.212],
       [hem, flare, 0.218],
     ];
@@ -234,31 +271,32 @@ export function drawBottom(
             ]
         : face > 0
           ? [
-              [505, 311, 351],
-              [539, 254, 409],
+              [538, 254, 412],
+              [561, 244, 417],
               [664, 215, 447],
               [729, 206, 446],
             ]
           : [
-              [541, 724, 865],
-              [611, 704, 886],
-              [729, 680, 909],
+              [534, 708, 882],
+              [554, 698, 892],
+              [620, 689, 901],
+              [729, 665, 925],
             ];
       const surface = shell(skirtSections, face, ([x, y, z], u, v) => {
-        // Eight stitched knife pleats per face. Stop the folds before the flat waistband.
-        const phase = 16 * Math.PI * u;
-        const dart = MathUtils.smoothstep(v, 0.078, 0.85);
-        const fold = pleated
-          ? 0.068 * (Math.cos(phase) + 0.35 * Math.sin(2 * phase))
-          : 0.016 * Math.cos(phase / 2);
-        const r = 1 + dart * fold;
-        return [x * r, y + dart * (pleated ? 0.006 : 0.003) * Math.sin(phase), z * r];
+        // A knife pleat is a narrow inset between two flat faces. Use
+        // the projected fabric width to align each inset with the ink.
+        const across = Math.cos(u * Math.PI);
+        const dart = MathUtils.smoothstep(v, 0.09, 0.82);
+        const fold = pleated ? Math.max(0, Math.cos(4 * Math.PI * across)) ** 3 : 0;
+        const seam = Math.abs(across);
+        return [x, y + dart * (0.02 * seam * seam + 0.006 * fold), z * (1 - 0.065 * dart * fold)];
       });
       const columns = pleated ? 48 : 32;
       const fabric = panel(chart as Point[]);
       d.grid(columns, 20, surface, (u, v) => {
-        const [x, y] = fabric(u, v);
-        // Follow the gold double stitch around the curved hem in the illustration.
+        // Keep the star and stitched pockets below the shorter jacket.
+        const opening = pleated ? 0 : face < 0 ? 0.267 : 0.24;
+        const [x, y] = fabric(u, Math.max(0, (v - opening) / (1 - opening)));
         const arc = Math.sin(Math.PI * u);
         return [x, y + (pleated ? 0 : MathUtils.smoothstep(v, 0.72, 1) * (13.5 * arc * arc - 2))];
       });
@@ -284,13 +322,13 @@ export function drawBottom(
             chart.map(([y, l, li, ri, r]) => {
               // A small bleed margin prevents the white paper between the legs from
               // filtering into the trouser seam, particularly on distant avatars.
-              const border = Math.min(6, (li - l) * 0.12, (r - ri) * 0.12);
+              const border = Math.min(comet || bromo ? 3 : 5, (li - l) * 0.12, (r - ri) * 0.12);
               return left
                 ? [y, l + border, li - (li === ri ? 0 : border)]
                 : [y, ri + (li === ri ? 0 : border), r - border];
             }),
           );
-        const wide = female && style === "basic-casual";
+        const wide = female && basic;
         const cuff = style === "mampang-65" || wide;
         // Keep straight denim, flared denim, gathered joggers and shorts on
         // separate blocks. Each finish has a supporting row above the turn.
@@ -303,10 +341,10 @@ export function drawBottom(
         ];
         if (cropped) {
           rows.push(
-            [end + 0.077, 0.131, 0.138],
-            [end + 0.041, 0.128, 0.133],
-            [end + 0.034, 0.133, 0.138],
-            [end, 0.135, 0.137],
+            [end + 0.077, 0.133, 0.14],
+            [end + 0.052, 0.132, 0.138],
+            [end + 0.043, 0.145, 0.148],
+            [end, 0.144, 0.147],
           );
         } else if (comet) {
           rows.push(
@@ -315,13 +353,13 @@ export function drawBottom(
             [0.572, 0.117, 0.124],
             [0.518, 0.121, 0.126],
             [0.463, 0.131, 0.133],
-            [0.377, 0.14, 0.132],
-            [0.313, 0.126, 0.121],
-            [0.275, 0.132, 0.129],
-            [0.233, 0.11, 0.112],
-            [0.222, 0.084, 0.091],
-            [0.209, 0.077, 0.082],
-            [end, 0.074, 0.075],
+            [0.423, 0.136, 0.136],
+            [0.381, 0.119, 0.122],
+            [0.353, 0.141, 0.139],
+            [0.328, 0.119, 0.11],
+            [0.299, 0.074, 0.076],
+            [0.23, 0.066, 0.072],
+            [end, 0.055, 0.055],
           );
         } else if (wide) {
           rows.push(
@@ -329,7 +367,7 @@ export function drawBottom(
             [0.58, 0.133, 0.129],
             [0.367, 0.142, 0.137],
             [end + 0.06, 0.147, 0.14],
-            [end + 0.05, 0.155, 0.147],
+            [end + 0.05, 0.162, 0.147],
             [end, 0.156, 0.147],
           );
         } else {
@@ -342,13 +380,13 @@ export function drawBottom(
             [0.31, 0.112, 0.112],
           );
           if (cuff)
-            rows.push([end + 0.076, 0.12, 0.115], [end + 0.059, 0.127, 0.123], [end, 0.128, 0.124]);
+            rows.push([end + 0.071, 0.12, 0.115], [end + 0.047, 0.134, 0.123], [end, 0.128, 0.124]);
           else
             rows.push(
-              [0.235, 0.116, 0.114],
-              [0.195, 0.102, 0.103],
-              [end + 0.026, 0.11, 0.11],
-              [end, 0.099, 0.099],
+              [end + 0.081, 0.103, 0.104],
+              [end + 0.045, 0.115, 0.116],
+              [end + 0.028, 0.104, 0.108],
+              [end, 0.096, 0.097],
             );
         }
         // Fold jeans and wide hems inside the tall boot instead of clipping its laces.
@@ -368,13 +406,17 @@ export function drawBottom(
         const shape = shell(rows, face, ([x, y, z], u, v) => {
           const edge = left ? 1 - u : u;
           const angle = (edge * Math.PI) / 2;
-          const join = MathUtils.smoothstep(y, fork, 0.89);
+          const join = MathUtils.smoothstep(y, fork, 0.902);
           const high = MathUtils.smoothstep(waist - y, 0, waist - 0.925);
-          const breadth = mix(female ? 0.166 : 0.18, 0.239, high);
+          const breadth = mix(
+            female ? 0.166 : bromo ? 0.187 : 0.18,
+            bromo && female ? 0.24 : 0.236,
+            high,
+          );
           const depth = mix(0.131, 0.161, high);
           const split = MathUtils.smoothstep(fork - y, 0, 0.117);
           // Ease the outer seam, keeping the inseam away from the opposite leg.
-          const inner = mix(0.126, wide ? 0.115 : comet ? 0.108 : 0.103, split);
+          const inner = mix(0.126, wide || cropped ? 0.118 : comet ? 0.115 : 0.105, split);
           const inseam = Math.max(0, Math.cos(edge * Math.PI));
           const leg =
             0.126 +
@@ -383,47 +425,113 @@ export function drawBottom(
           const pocket =
             comet || bromo
               ? MathUtils.smoothstep(edge, 0.52, 0.72) *
-                MathUtils.smoothstep(v, 0.226, 0.278) *
-                (1 - MathUtils.smoothstep(v, bromo ? 0.759 : 0.4, bromo ? 0.82 : 0.453))
+                MathUtils.smoothstep(v, bromo ? 0.29 : 0.312, bromo ? 0.31 : 0.325) *
+                (1 - MathUtils.smoothstep(v, bromo ? 0.79 : 0.535, bromo ? 0.84 : 0.551))
               : 0;
           const drop = MathUtils.smoothstep(fork - y, 0, 0.17);
           const fold = cropped
             ? 0
-            : (wide ? 0.002 : comet ? 0.011 : 0.006) *
+            : (wide ? 0.002 : comet ? 0.007 : 0.004) *
               drop *
-              (1 - MathUtils.smoothstep(v, 0.86, 0.94)) *
+              (1 - MathUtils.smoothstep(v, 0.787, 0.841)) *
               Math.sin(61 * v + side * 0.69 + 4 * edge + face * 2 * Math.sin(Math.PI * u));
-          const tilt = (cropped ? 0.008 : 0.004) * v * (0.5 - edge) * drop;
-          const release = cropped ? 0.017 : wide ? 0.026 : comet ? 0.014 : 0.011;
+          const tilt = (bromo && female ? 0.004 : -0.006) * v * (edge - 0.5) * drop;
+          const release = cropped
+            ? bromo && female
+              ? 0.031
+              : 0.006
+            : wide
+              ? 0.026
+              : comet
+                ? 0.021
+                : 0.001;
           return [
             side *
               (mix(leg, breadth * Math.sin(angle), join) +
                 room *
-                  (drop * release * (comet ? 1 - MathUtils.smoothstep(v, 0.84, 0.95) : 1) + fold) +
-                pocket * 0.018),
+                  (drop * release * (comet ? 1 - MathUtils.smoothstep(v, 0.748, 0.831) : 1) +
+                    fold) +
+                pocket * (comet ? 0.019 : 0.012)),
             y + tilt * (1 - join),
             face *
               (mix(Math.abs(z), depth * Math.cos(angle), join) +
-                (fold + 0.014 * pocket) * Math.sin(Math.PI * u)),
+                (fold + (comet ? 0.032 : 0.018) * pocket) * Math.sin(Math.PI * u)),
           ];
         });
-        // Let a turned cuff occupy the whole raised hem instead of just its edge.
+        // The crotch of the drawing and the shared fork must coincide.
+        // Above it, the two sides are quadrants of ONE waistband. Below,
+        // each is a half-leg. Switching between the two keeps the fly straight.
+        const [overlap, crotch] = riseLandmarks(style, female, face > 0);
+        const rise = (waist - fork) / (waist - end);
+        // Compute the unwrapped width once per ring. The print and
+        // geometry share this scan, before Blender applies drape offsets.
+        const columns = 14;
+        const span = Array.from({ length: count + 1 }, (_, j) => {
+          const v = j / count;
+          const inner = Math.abs(shape(left ? 1 : 0, v)[0]);
+          const outer = Math.abs(shape(left ? 0 : 1, v)[0]);
+          return { inner, width: outer - inner };
+        });
         const fabric = uv
           ? (u: number, v: number) => {
-              // The reference starts at the end of the jacket, while the
-              // animated waistband has to extend under it even at full stride.
-              const overlap = !female && (style === "mampang-65" || comet) ? 0.084 : 0;
-              const progress = Math.max(0, (v - overlap) / (1 - overlap));
-              const h = progress * (1 - (cropped ? 0.18 : 0.24) * (1 - progress));
-              // Remap the last two rings to the light denim turn without stretching
-              // a single scanline across the lower calf.
-              const rolled = mix(0.94, 1, (v - 0.9) / 0.1);
-              return uv(u, cuff ? mix(h, rolled, MathUtils.smoothstep(v, 0.78, 0.93)) : h);
+              const above = MathUtils.clamp((v - overlap) / (rise - overlap), 0, 1);
+              const below = Math.max(0, (v - rise) / (1 - rise));
+              const finish = comet ? MathUtils.smoothstep(v, 0.34, 0.88) : 0;
+              const h =
+                v <= rise ? above * crotch : mix(crotch, 1, Math.min(1, below + 0.133 * finish));
+              const { inner, width } = span[Math.round(v * count)]!;
+              const half = MathUtils.clamp((Math.abs(shape(u, v)[0]) - inner) / width, 0, 1);
+              // A cargo pocket wraps the outside of the thigh. Keep the flap
+              // and rectangular clasp just inside its facing surface.
+              const pocket = comet
+                ? MathUtils.smoothstep(h, 0.14, 0.21) * (1 - MathUtils.smoothstep(h, 0.425, 0.49))
+                : bromo
+                  ? 0.49 *
+                    MathUtils.smoothstep(h, 0.275, 0.37) *
+                    (1 - MathUtils.smoothstep(h, 0.78, 0.86))
+                  : 0;
+              const p = half + pocket * Math.min(0.186 * half, 1 - half);
+              const mapped = Math.acos(MathUtils.clamp(1 - 2 * p, -1, 1)) / Math.PI;
+              const rolled = mix(wide ? 0.958 : face > 0 ? 0.949 : 0.954, 1, (v - 0.924) / 0.076);
+              return uv(
+                left ? 1 - mapped : mapped,
+                cuff ? mix(h, rolled, MathUtils.smoothstep(v, 0.78, 0.93)) : h,
+              );
             }
           : "#34384a";
-        d.grid(14, count, shape, fabric, side);
+        d.grid(columns, count, shape, fabric, side);
+        if (comet && !female) {
+          // The buckle ends at the edge of the front/back drawing. Close
+          // the gusset between them with the same dark canvas as the bag.
+          d.grid(
+            6,
+            8,
+            (u, v) => {
+              const t = mix(0.754, 1, u);
+              const [x, y, z] = shape(left ? 1 - t : t, mix(0.332, 0.513, v));
+              return [x + side * 0.012, y, z + face * (1 - u) * 0.028];
+            },
+            "#332a33",
+            side,
+          );
+          // Close the outside rail where the artwork ends at the seam.
+          if (!left || face < 0) {
+            d.grid(
+              2,
+              2,
+              (u, v) => {
+                const t = mix(0.724, 0.766, u);
+                const yAt = face > 0 ? mix(0.379, 0.421, v) : mix(0.354, 0.392, v);
+                const [x, y, z] = shape(left ? 1 - t : t, yAt);
+                return [x + side * 0.014, y, z + face * (0.039 + 0.003 * Math.sin(Math.PI * u))];
+              },
+              "#bc80da",
+              side,
+            );
+          }
+        }
         d.grid(
-          14,
+          columns,
           2,
           (u, v) => {
             const [x, y, z] = shape(u, 1);

@@ -1,6 +1,39 @@
 # Catatan rilis Toko Cung World
 
+## 02 Januari 2027
+
+### Pakaian karakter
+
+- Game-New: Toko dan lemari kini menampilkan pakaian sesuai karakter yang dipilih. Koleksimu tetap tersimpan saat berganti karakter.
+- Game-Fix: Lengan, motif, kelim dan sepatu Basic Casual, Toko Cung Starter, Midnight Comet, Mampang ’65 dan Bromo Sunrise kini lebih rapi saat dipakai.
+- Game-Fix: Kerah bundar kaus Basic Casual kini terlihat utuh saat diam, berjalan dan berlari.
+- Game-Fix: Sambungan bahu, sisi pinggang dan manset kini lebih rapi, termasuk saat bergerak memakai jaket Mampang ’65 dan atasan Awan.
+- Game-Fix: Garis pundak dan lengan kaus, polo, hoodie, jaket, dan rompi kini lebih rata saat karakter merentangkan tangan.
+
+Lihat hasilnya di Penampilan pada Basic Casual, Toko Cung Starter, Midnight Comet, Mampang ’65 dan Bromo Sunrise.
+
 ## 01 Januari 2027
+
+### Koleksi Awan dan penyesuaian bahu
+
+- Game-Fix: Lengan kaus, jaket, dan hoodie kini mengikuti ayunan tangan lebih alami tanpa menggembung di bahu dan manset.
+- Game-Fix: Atasan, rok, dan celana karakter wanita kini bertemu lebih mulus di pinggang agar perut terlihat proporsional saat bergerak.
+- Game-New: Syal Awan dan Tas Selempang Awan bisa dibeli satuan dan dipadukan dengan atasan lain.
+- Game-New: Rambut Awan, Kacamata Awan, Rajut Awan, Rok Lilit Awan dan Sandal Hak Awan bisa dibeli satuan.
+- Game-Fix: Leher dan bahu karakter pria dan wanita kini lebih proporsional, dengan lengan pakaian yang mengikuti gerak bahu.
+
+Buka Penampilan lalu pilih Toko untuk mencoba tiap item. Pilih Syal Awan di Aksesori dan Tas Selempang Awan di Tas. Keduanya bisa dipakai bersamaan dengan sayap. Kacamata bisa dipadukan dengan gaya rambut lain.
+
+### Navigasi Penampilan
+
+- Game-Fix: Ikon Sayap kini menampilkan bulu berlapis dan ikon Jejak berbentuk pita cahaya di Toko dan Lemari.
+- Game-Fix: Ikon Tubuh, Rambut, dan Warna kini satu warna seperti di Toko, dan nama karakter tampil tanpa lambang di sebelahnya.
+
+### Gambar produk di Toko
+
+- Game-Fix: Kartu rambut kini memakai kepala manekin polos, sedangkan kartu pakaian dan sayap hanya menampilkan barang yang dipilih.
+
+Buka Penampilan dan pilih Toko atau Lemari. Ketuk gambar untuk melihat tampilan lengkapnya pada karaktermu di sebelah kiri.
 
 ### Koleksi Senja
 

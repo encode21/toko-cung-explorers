@@ -20,7 +20,10 @@ export function drawSenja(
 ) {
   let mesh = cache.get(slot);
   if (!mesh) {
-    mesh = { points: decode(panels[slot].vertices), faces: decode(panels[slot].indices) };
+    mesh = {
+      points: decode(panels[slot].vertices),
+      faces: decode(panels[slot].indices),
+    };
     cache.set(slot, mesh);
   }
   const { points, faces } = mesh;
@@ -105,11 +108,20 @@ export function senjaFit(
     const breadth = lerp(female ? 1.84 : 2.15, female ? 2.23 : 2.05, low);
     const center = lerp(-0.026, -0.056, u);
     q.lerpVectors(hips.p, neck.p, t);
-    q.x += x * breadth * width;
+    // Keep the gathered hem broad and both side seams in line, fading
+    // to the authored pleats and depth before reaching the printed front.
+    const sideSeam = smoothstep(lateral, 0.064, 0.087) * (1 - smoothstep(y, 1.095, 1.15));
+    const line = lerp(0.103, 0.093, smoothstep(y, 1.02, 1.089));
+    q.x += side * width * breadth * lerp(lateral, line, 0.91 * sideSeam);
     q.z += (z - center) * width * lerp(female ? 1.85 : 1.73, 2.35, low);
-    const join = smoothstep(lateral, 0.074, 0.163) * smoothstep(y, 1.16, 1.23);
+    // Only the armhole shares weight with the chest. Farther out, even
+    // the lowest points of the gathered sleeve must rotate with the arm.
+    const underarm = smoothstep(y, 1.15, 1.221);
+    const join =
+      smoothstep(lateral, 0.074, 0.147) * lerp(underarm, 1, smoothstep(lateral, 0.117, 0.143));
     if (join > 0) {
-      const along = (lateral - 0.1025) / 0.3952;
+      const edge = lerp(lateral, 0.496, smoothstep(lateral, 0.467, 0.489));
+      const along = (edge - 0.1025) / 0.3952;
       const upper = along * 2,
         lower = upper - 1;
       if (lower <= 0) sleeve.lerpVectors(arm.p, elbow.p, upper);
@@ -121,18 +133,45 @@ export function senjaFit(
         .normalize();
       across.set(-axis.y, axis.x, 0).normalize().multiplyScalar(side);
       depth.crossVectors(axis, across).normalize().multiplyScalar(side);
-      const radius = width * lerp(2.05, 2.37, smoothstep(along, 0.72, 0.96));
-      sleeve
-        .addScaledVector(across, (y - 1.2616) * radius)
-        .addScaledVector(depth, (z + 0.056) * radius);
+      // The gathered panel has its own flare. Ease into the wristband
+      // without giving that panel the extra clearance of the cuff.
+      const gather = smoothstep(along, 0.48, 0.74) * (1 - smoothstep(along, 0.81, 0.89));
+      const radius =
+        width *
+        lerp(2.05, 2.37, smoothstep(along, 0.82, 0.96)) *
+        (1 - (female ? 0.18 : 0.11) * gather);
+      // Straighten the two sewing lines up to the gathering. Keep the
+      // original section between the ridges, including the embroidery.
+      const ease = smoothstep(lateral, 0.122, 0.147) * (1 - smoothstep(lateral, 0.365, 0.42));
+      const seam = y - 1.2616;
+      const target = seam > 0 ? 0.064 + 0.014 * along : -0.093 + 0.01 * along;
+      const rise = lerp(
+        seam * radius,
+        target * width,
+        0.91 * ease * smoothstep(Math.abs(seam), 0.02, 0.03),
+      );
+      sleeve.addScaledVector(across, rise).addScaledVector(depth, (z + 0.056) * radius);
+      // The wider wrist on the male rig grazes the back of the cuff.
+      // Ease just that face, keeping the palm side and seam in place.
+      if (!female) {
+        const cuff = smoothstep(along, 0.8, 0.88) * (1 - smoothstep(z, -0.084, -0.055));
+        sleeve.addScaledVector(depth, -0.012 * width * cuff);
+      }
       q.lerp(sleeve, join);
       // Ease out the shoulder ridge without changing the wrist or the hem.
       q.y -=
         width *
-        (female ? 0.04 : 0.057) *
-        smoothstep(lateral, 0.066, 0.135) *
-        (1 - smoothstep(lateral, 0.145, 0.213)) *
+        (female ? 0.055 : 0.074) *
+        smoothstep(lateral, 0.069, 0.123) *
+        (1 - smoothstep(lateral, 0.132, 0.189)) *
         smoothstep(y, 1.22, 1.297);
+      // Span the shoulder in the local arm frame, without lifting the
+      // whole sleeve when the arm swings down.
+      const cap =
+        smoothstep(lateral, 0.084, 0.127) *
+        (1 - smoothstep(lateral, 0.139, 0.195)) *
+        smoothstep(y, 1.22, 1.297);
+      q.addScaledVector(across, width * (female ? 0.042 : 0.036) * cap);
       if (along < 0.33) put(c, chest, arm, join);
       else if (along > 0.8) put(c, elbow, wrist, smoothstep(along, 0.84, 1.045));
       else put(c, arm, elbow, smoothstep(along, 0.36, 0.63));

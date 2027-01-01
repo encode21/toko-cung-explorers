@@ -44,7 +44,8 @@
   color: var(--gold);
   box-shadow: inset 0 -2px var(--gold);
 }
-.wardrobe-category svg {
+.wardrobe-category svg,
+.explorer-look-tabs > button > svg {
   width: clamp(21px, 3.8vh, 34px);
   height: auto;
   color: #deebff;
@@ -66,14 +67,8 @@
   gap: 0.5em;
   flex: 1;
 }
-.explorer-look-tabs > button > svg {
-  width: clamp(28px, 5vh, 40px);
-  height: auto;
-}
-.explorer-look-tabs button:first-child > svg {
-  filter: brightness(0) invert(1);
-}
-@container (min-width: 704px) {
+/* Twelve tabs at the 64px minimum used by WardrobeCategories. */
+@container (min-width: 768px) {
   .appearance-studio .wardrobe-categories .wardrobe-category-arrow {
     display: none;
   }

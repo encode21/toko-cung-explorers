@@ -1,14 +1,19 @@
+import { isSeparate, WARDROBE } from "../src/identity/wardrobe.ts";
+import { canWear as supports, compatibleLook } from "../src/identity/garment-variants.ts";
+import { availableStyles, modelGender } from "./fixtures/collections/queue.mjs";
+
 import { hasTrialOutfit } from "../src/identity/shared-look.ts";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { test } from "node:test";
-import { AnimationMixer, MeshBasicMaterial, ShaderLib, Vector3 } from "three";
+import { AnimationMixer, MeshBasicMaterial, ShaderLib, Texture, Vector3 } from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
 import { clone } from "three/addons/utils/SkeletonUtils.js";
 import { attachStarterBody, createTrialOutfit } from "../src/game/avatar/trial-outfit.ts";
 import { createTrialProportions, trialScale } from "../src/game/avatar/trial-proportions.ts";
-import { DEFAULT_EXPLORER, EXPLORER_ITEMS } from "../src/identity/explorer.ts";
+import { trimPath } from "../src/game/avatar/collection-mesh.ts";
+import { DEFAULT_EXPLORER } from "../src/identity/explorer.ts";
 
 async function asset(file) {
   const bytes = await readFile(
@@ -36,7 +41,7 @@ for (const [id, base] of [
       const scene = clone(bind),
         body = scene.getObjectByName(id === "aether" ? "Object_7" : "Object_710");
       const original = body.geometry;
-      const stock = DEFAULT_EXPLORER;
+      const stock = { ...DEFAULT_EXPLORER, gender: modelGender(id) };
       assert.equal(hasTrialOutfit(stock), false);
       assert.equal(createTrialOutfit(scene, id, source, stock, bind), undefined);
       const proportions = createTrialProportions(scene, id);
@@ -44,21 +49,14 @@ for (const [id, base] of [
       mixer.clipAction(animations.find((c) => c.name === "Run")).play();
       // Include the combinations from the shop, then exercise every individual cut.
       const sets = [
-        [stock.top, "shorts", stock.footwear],
-        ["hoodie", stock.bottom, stock.footwear],
-        [stock.top, stock.bottom, "sneakers"],
-        ["gloomy-hoodie", "shorts", "gloomy-shoes"],
-        ["oasis-bodice", "oasis-skirt", "oasis-sandals"],
-        ["forest-dress", "forest-skirt", "forest-shoes"],
-        ["gloomy-hoodie", "gloomy-jeans", "gloomy-shoes"],
-        ...EXPLORER_ITEMS.top.map(({ id: top }, i) => [
-          top,
-          EXPLORER_ITEMS.bottom[(i + 1) % EXPLORER_ITEMS.bottom.length].id,
-          EXPLORER_ITEMS.footwear[(i + 1) % EXPLORER_ITEMS.footwear.length].id,
-        ]),
+        ...availableStyles(stock.gender).values(),
+        { ...stock, top: "basic-casual-top" },
+        { ...stock, bottom: "mampang-65-bottom" },
+        { ...stock, footwear: "toko-cung-starter-footwear" },
       ];
-      for (const [top, bottom, footwear] of sets) {
+      for (const { top, bottom, footwear } of sets) {
         const look = { ...stock, top, bottom, footwear, age: "child", build: "heavy" };
+        assert.ok(compatibleLook(look));
         const night = { value: 0.75 };
         const remove = createTrialOutfit(scene, id, source, look, bind, night);
         const outfit = scene.getObjectByName("SharedOutfit");
@@ -107,7 +105,7 @@ function shoulderProfile(mesh, neck, side) {
     p = new Vector3();
   const origin = neck.getWorldPosition(new Vector3());
   for (let i = 0; i < g.attributes.position.count; i++) {
-    if (g.attributes.garmentSlot.getX(i) !== 1) break;
+    if (g.attributes.garmentSlot && g.attributes.garmentSlot.getX(i) !== 1) break;
     mesh.getVertexPosition(i, p).applyMatrix4(mesh.matrixWorld).sub(origin);
     points.push([p.x * side, p.y]);
   }
@@ -127,11 +125,83 @@ function shoulderProfile(mesh, neck, side) {
   return heights;
 }
 
+// Sample triangle edges, not just mesh rows. The knit, tucked tees and
+// curved skirt rims all place their vertices at different heights.
+function waistSection(mesh, slot, y) {
+  const { garmentSlot } = mesh.geometry.attributes;
+  const ids = mesh.geometry.index.array;
+  const points = Array.from({ length: garmentSlot.count }, (_, i) =>
+    garmentSlot.getX(i) === slot
+      ? mesh.getVertexPosition(i, new Vector3()).applyMatrix4(mesh.matrixWorld)
+      : null,
+  );
+  let left = Infinity,
+    right = -Infinity,
+    front = -Infinity,
+    back = Infinity;
+  for (let i = 0; i < ids.length; i++) {
+    const a = points[ids[i]],
+      b = points[ids[i % 3 === 2 ? i - 2 : i + 1]];
+    if (!a || !b || a.y > y || b.y <= y) continue;
+    const t = (y - a.y) / (b.y - a.y);
+    const x = a.x + t * (b.x - a.x),
+      z = a.z + t * (b.z - a.z);
+    left = Math.min(left, x);
+    right = Math.max(right, x);
+    front = Math.max(front, z);
+    back = Math.min(back, z);
+  }
+  return [right - left, front - back];
+}
+
+test("Wanita – tucked tops meet the waistband without pinching the abdomen", async () => {
+  const { scene: bind, animations } = await asset("oguri-v3");
+  const scene = clone(bind),
+    mixer = new AnimationMixer(scene);
+  const proportions = createTrialProportions(scene, "oguri");
+  mixer.clipAction(animations.find((clip) => clip.name === "Idle")).play();
+  mixer.setTime(0.2);
+  scene.scale.setScalar(trialScale("oguri"));
+  const bottoms = WARDROBE.filter(
+    (item) => isSeparate(item) && item.slot === "bottom" && supports(item.id, "female"),
+  );
+  for (const top of [
+    DEFAULT_EXPLORER.top,
+    "basic-casual-top",
+    "toko-cung-starter-top",
+    "awan-top",
+  ]) {
+    for (const { id: bottom } of bottoms) {
+      const look = { ...DEFAULT_EXPLORER, top, bottom, gender: "female" };
+      assert.ok(compatibleLook(look));
+      const remove = createTrialOutfit(scene, "oguri", source, look, bind);
+      const mesh = scene.getObjectByName("SharedOutfit");
+      for (const build of ["regular", "slim", "heavy", "muscular"]) {
+        proportions.apply({ ...look, build }, "Idle");
+        scene.updateMatrixWorld(true);
+        // Sections just below and above the belt, then at the lower ribs.
+        const band = waistSection(mesh, 2, 1.11);
+        const waist = waistSection(mesh, 1, 1.14);
+        const ribs = waistSection(mesh, 1, 1.25);
+        for (const axis of [0, 1]) {
+          const label = [top, bottom, build, axis, band[axis], waist[axis], ribs[axis]].join(" ");
+          assert.ok(band[axis] > 0 && ribs[axis] > 0, label);
+          assert.ok(waist[axis] > 0.76 * band[axis] && waist[axis] < band[axis], label);
+          assert.ok(waist[axis] > 0.82 * ribs[axis] && waist[axis] < 1.1 * ribs[axis], label);
+        }
+        proportions.restore();
+      }
+      remove();
+    }
+  }
+});
 for (const [id, file] of [
   ["aether", "aether-valeriy-v1"],
   ["oguri", "oguri-v3"],
 ]) {
   const { scene: bind, animations } = await asset(file);
+  const stock = { ...DEFAULT_EXPLORER, gender: modelGender(id) };
+  const shopLooks = [...availableStyles(stock.gender).values()];
   const sex = id === "oguri" ? "Wanita" : "Pria";
   test(sex + " – the sleeve slopes away from the collar on both sides", () => {
     const scene = clone(bind),
@@ -141,20 +211,8 @@ for (const [id, file] of [
     mixer.clipAction(animations.find((clip) => clip.name === "Idle")).play();
     mixer.setTime(0.2);
     scene.scale.setScalar(trialScale(id));
-    for (const style of [
-      "basic-casual",
-      "toko-cung-starter",
-      "mampang-65",
-      "midnight-comet",
-      "bromo-sunrise",
-      "senja",
-    ]) {
-      const look = {
-        ...DEFAULT_EXPLORER,
-        top: style + "-top",
-        bottom: style + "-bottom",
-        footwear: style + "-footwear",
-      };
+    for (const look of shopLooks) {
+      const style = look.top;
       const remove = createTrialOutfit(scene, id, source, look, bind);
       const mesh = scene.getObjectByName("SharedOutfit");
       for (const build of ["regular", "slim", "heavy", "muscular"]) {
@@ -176,29 +234,107 @@ for (const [id, file] of [
       remove();
     }
   });
+  test(
+    sex + " – scarf and bag follow the wearer independently on stock, set and mixed prints",
+    () => {
+      const scene = clone(bind),
+        mixer = new AnimationMixer(scene);
+      mixer.clipAction(animations.find((c) => c.name === "Run")).play();
+      const trim = new Texture(),
+        top = new Texture(),
+        bottom = new Texture();
+
+      const mixed = {
+        ...stock,
+        top: "mampang-65-top",
+        bottom: supports("senja-bottom", stock.gender) ? "senja-bottom" : "basic-casual-bottom",
+      };
+      for (const base of [stock, ...shopLooks, mixed]) {
+        for (const scarf of [false, true])
+          for (const bag of [false, true]) {
+            const look = {
+              ...base,
+              neck: scarf ? "awan-scarf" : "none",
+              bag: bag ? "awan-bag" : "none",
+            };
+            assert.deepEqual(
+              trimPath(look),
+              scarf || bag ? ["/assets/wardrobe/fabric/awan.webp"] : [],
+            );
+            const maps = {
+              ...(base === mixed ? { top, bottom } : {}),
+              ...(scarf || bag ? { trim } : {}),
+            };
+            const remove =
+              base === stock
+                ? attachStarterBody(scene, id, look, bind, undefined, maps)
+                : createTrialOutfit(scene, id, source, look, bind, undefined, maps);
+            const mesh = scene.getObjectByName("SharedOutfit");
+            const { garmentSlot, fabricUV } = mesh.geometry.attributes;
+            const shader = { ...ShaderLib.lambert, uniforms: {} };
+            mesh.material.onBeforeCompile(shader);
+            assert.equal(shader.uniforms.trimPanel?.value, maps.trim);
+            if (base === mixed) {
+              assert.equal(shader.uniforms.shirtPanel.value, top);
+              assert.equal(shader.uniforms.trouserPanel.value, bottom);
+            }
+            mixer.update(0.09);
+            scene.updateMatrixWorld(true);
+            const v = new Vector3();
+            const counts = [0, 0];
+            for (let i = 0; i < (garmentSlot?.count ?? 0); i++) {
+              const channel = garmentSlot.getX(i);
+              if (channel < 4) continue;
+              counts[channel - 4]++;
+              assert.equal(fabricUV.getZ(i), channel);
+              assert.ok(Number.isFinite(mesh.getVertexPosition(i, v).lengthSq()));
+            }
+            assert.deepEqual(counts, [scarf ? 417 : 0, bag ? 389 : 0]);
+            remove();
+            assert.equal(scene.getObjectByName("SharedOutfit"), undefined);
+          }
+      }
+    },
+  );
+  if (supports("awan-bottom", stock.gender))
+    test(sex + " – Awan opens around the knees without fanning out behind the saddle", () => {
+      const scene = clone(bind),
+        mixer = new AnimationMixer(scene),
+        shape = createTrialProportions(scene, id);
+      const look = shopLooks.find((look) => look.bottom === "awan-bottom");
+      const remove = createTrialOutfit(scene, id, source, look, bind);
+      const { position, garmentSlot } = scene.getObjectByName("SharedOutfit").geometry.attributes;
+      // Classify each panel in the rest pose, before the lap is lifted.
+      const skirt = Array.from({ length: position.count }, (_, i) => i).filter(
+        (i) => garmentSlot.getX(i) === 2,
+      );
+      const depth = skirt.map((i) => position.getZ(i));
+      const middle = (Math.min(...depth) + Math.max(...depth)) / 2;
+      const front = skirt.filter((i) => position.getZ(i) > middle);
+      const back = skirt.filter((i) => position.getZ(i) <= middle);
+      const width = (panel) => Math.max(...panel.map((i) => Math.abs(position.getX(i))));
+      const frontRest = width(front),
+        backRest = width(back);
+      scene.scale.setScalar(trialScale(id));
+      mixer.clipAction(animations.find((clip) => clip.name === "RideMount")).play();
+      mixer.setTime(0.2);
+      shape.apply(look, "RideMount");
+      scene.updateMatrixWorld(true);
+      const kneeSpace = width(front) / frontRest;
+      assert.ok(kneeSpace > 1.5);
+      assert.ok(width(back) / backRest < 0.95 * kneeSpace);
+      shape.restore();
+      remove();
+    });
   test(sex + " – starter and shop bodies share the live skeleton across every clip", () => {
     const scene = clone(bind),
       mixer = new AnimationMixer(scene),
       shape = createTrialProportions(scene, id);
     const body = scene.getObjectByName(id === "oguri" ? "Object_710" : "Object_7"),
       original = body.geometry;
-    for (const look of [
-      DEFAULT_EXPLORER,
-      {
-        ...DEFAULT_EXPLORER,
-        top: "forest-dress",
-        bottom: "forest-skirt",
-        footwear: "forest-shoes",
-      },
-      {
-        ...DEFAULT_EXPLORER,
-        top: "toko-cung-starter-top",
-        bottom: "toko-cung-starter-bottom",
-        footwear: "toko-cung-starter-footwear",
-      },
-    ]) {
+    for (const look of [stock, ...shopLooks]) {
       const remove =
-        look === DEFAULT_EXPLORER
+        look === stock
           ? attachStarterBody(scene, id, look, bind)
           : createTrialOutfit(scene, id, source, look, bind);
       const mesh = scene.getObjectByName("SharedOutfit"),

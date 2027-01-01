@@ -129,7 +129,8 @@ export const useProfile = create<ProfileState>((set, get) => ({
             .toLowerCase()
             .replace(/[^a-z0-9_]/g, "")
             .slice(0, 24);
-        const profile = await worldRequest<PlayerProfile>("profile", values);
+        const result = await worldRequest<PlayerProfile>("profile", values);
+        const profile = { ...result, avatar: normalizeAvatar(result.avatar) };
         if (get().profile?.id !== account) return "Sesi berubah.";
         set({
           profile,

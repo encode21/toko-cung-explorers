@@ -1,3 +1,6 @@
+import { assetUrl } from "../../lib/asset-url.ts";
+import { compatibleLook } from "../../identity/garment-variants.ts";
+import { drawAwan } from "./awan-outfit";
 import { drawSenja } from "./senja-outfit";
 import * as T from "three";
 import drape from "./collection-drape.json";
@@ -6,17 +9,33 @@ import { drawTop } from "./collection-tops";
 import { drawBottom } from "./collection-bottoms";
 import { drawShoes } from "./collection-shoes";
 
-import { designFor, type ClothBuilder, type Collection, type Slot } from "./collection-pattern";
+import {
+  collections,
+  designFor,
+  type ClothBuilder,
+  type Collection,
+  type Slot,
+} from "./collection-pattern";
 export { designFor } from "./collection-pattern";
-export type Fabrics = { top?: T.Texture | undefined; bottom?: T.Texture | undefined };
+export type Fabrics = {
+  top?: T.Texture | undefined;
+  bottom?: T.Texture | undefined;
+  trim?: T.Texture | undefined;
+};
+const awanMap = "/assets/wardrobe/fabric/awan.webp";
+export function trimPath(look: ExplorerAppearance) {
+  return look.neck === "awan-scarf" || look.bag === "awan-bag" ? [awanMap] : [];
+}
 export function fabricPath(
   model: "aether" | "oguri",
   look: ExplorerAppearance,
   slot: "top" | "bottom",
 ) {
+  if (!compatibleLook(look, model === "oguri" ? "female" : "male")) return [];
   const style = designFor(look, slot);
+  if (style === "awan") return [awanMap];
   if (style === "senja") return ["/assets/wardrobe/fabric/senja.webp"];
-  return style ? ["/assets/wardrobe/fabric/" + style + "-" + model + ".webp"] : [];
+  return style ? [assetUrl("/assets/wardrobe/fabric/" + style + "-" + model + ".webp")] : [];
 }
 
 // Blender sculpts in garment space. Decode the signed offsets once per
@@ -50,21 +69,26 @@ export function drawCollection(
   indices: number[],
   uv: number[],
   slots: number[],
+  seams?: number[],
 ) {
+  if (!compatibleLook(look, female ? "female" : "male")) return false;
   const top = designFor(look, "top");
   const bottom = designFor(look, "bottom");
   const shoes = designFor(look, "footwear");
   if (!top && !bottom && !shoes) return false;
   let garment: Slot = "top";
   const white = new T.Color(0xffffff);
-  let displacements = top === "senja" ? undefined : drapeFor(top, female, "top");
+  let displacements = top === "senja" || top === "awan" ? undefined : drapeFor(top, female, "top");
   let cursor = 0;
   function checkPattern() {
     if (displacements && cursor !== displacements.length)
       throw new Error("Outfit geometry changed. Rebuild using scripts/tailor-collections.mjs");
   }
   const d: ClothBuilder = {
-    grid(cols, rows, surface, paint, side, slot = garment, sleeve = false) {
+    join(a, b) {
+      seams?.push(a, b);
+    },
+    grid(cols, rows, surface, paint, side, slot = garment, sleeve = false, sewn = false) {
       const start = slots.length;
       const channel = garment === "top" ? 1 : garment === "bottom" ? 2 : 3;
       const color =
@@ -74,52 +98,74 @@ export function drawCollection(
           const u = i / cols,
             v = j / rows;
           const p = surface(u, v);
-          if (displacements && typeof paint !== "string") {
+          // Reuse the unsculpted vertex for the print before applying fold offsets.
+          const chart = typeof paint === "string" ? undefined : paint(u, v, p);
+          if (displacements && chart) {
             p[0] += displacements[cursor++]! / 4096;
             p[1] += displacements[cursor++]! / 4096;
             p[2] += displacements[cursor++]! / 4096;
           }
-          fit(...p, color, slot, sleeve, side);
+          // Keep the duplicate UV edge on the same chest joints as the armhole.
+          fit(...p, color, slot, sleeve && !(sewn && j === 0), side);
           slots.push(channel);
-          if (typeof paint === "string") uv.push(0, 0, 0);
+          if (!chart) uv.push(0, 0, 0);
           else {
-            const [x, y] = paint(u, v);
+            const [x, y] = chart;
             uv.push((x - 96) / 928, (y - 200) / 1100, channel);
           }
           if (i === 0 || j === 0) continue;
           const n = start + j * (cols + 1) + i;
           indices.push(n - cols - 2, n - 1, n, n, n - cols - 1, n - cols - 2);
         }
+      return start;
     },
   };
-  if (top === "senja") drawSenja("top", skin, fit, indices, uv, slots);
+  if (top === "awan") drawAwan("top", skin, fit, indices, uv, slots, female);
+  else if (top === "senja") drawSenja("top", skin, fit, indices, uv, slots);
   else drawTop(d, top ?? "neutral", female);
   checkPattern();
   garment = "bottom";
-  displacements = bottom === "senja" ? undefined : drapeFor(bottom, female, "bottom");
+  displacements =
+    bottom === "senja" || bottom === "awan" ? undefined : drapeFor(bottom, female, "bottom");
   cursor = 0;
-  const cropped = bottom === "senja" || drawBottom(d, bottom ?? "neutral", female, shoes);
-  if (bottom === "senja") drawSenja("bottom", skin, fit, indices, uv, slots);
+  const cropped =
+    bottom === "senja" || bottom === "awan" || drawBottom(d, bottom ?? "neutral", female, shoes);
+  if (bottom === "awan") drawAwan("bottom", skin, fit, indices, uv, slots, female);
+  else if (bottom === "senja") drawSenja("bottom", skin, fit, indices, uv, slots);
   checkPattern();
   garment = "footwear";
   displacements = undefined;
-  if (shoes === "senja") drawSenja("footwear", skin, fit, indices, uv, slots);
+  if (shoes === "awan") drawAwan("footwear", skin, fit, indices, uv, slots, female);
+  else if (shoes === "senja") drawSenja("footwear", skin, fit, indices, uv, slots);
   else drawShoes(d, shoes ?? "neutral", female, cropped);
   return true;
 }
 
 // Keep the same single skinned draw even when mixing two separately bought
 // prints. The remaining vertices use the original skin and trim colours.
-export function applyPrints(material: T.MeshLambertMaterial, maps: Fabrics) {
-  const { top, bottom } = maps;
-  if (!top && !bottom) return;
+export function applyPrints(
+  material: T.MeshLambertMaterial,
+  maps: Fabrics,
+  look?: ExplorerAppearance,
+) {
+  const { top, bottom, trim } = maps;
+  if (!top && !bottom && !trim) return;
+  const finish = (slot: "top" | "bottom") =>
+    look && collections.some((name) => look[slot] === name + "-" + slot);
+  const shirt = finish("top");
+  const trousers = finish("bottom");
   const original = material.onBeforeCompile;
   const key = material.customProgramCacheKey();
-  material.customProgramCacheKey = () => key + ":fabric";
+  material.customProgramCacheKey = () =>
+    key +
+    (trim ? ":fabric:trim" : ":fabric") +
+    (shirt ? ":yoke" : "") +
+    (trousers ? ":trouser" : "");
   material.onBeforeCompile = (shader, renderer) => {
     original.call(material, shader, renderer);
-    shader.uniforms["shirtPanel"] = { value: top ?? bottom };
-    shader.uniforms["trouserPanel"] = { value: bottom ?? top };
+    shader.uniforms["shirtPanel"] = { value: top ?? bottom ?? trim };
+    shader.uniforms["trouserPanel"] = { value: bottom ?? top ?? trim };
+    if (trim) shader.uniforms["trimPanel"] = { value: trim };
     shader.vertexShader =
       "attribute vec3 fabricUV; varying vec3 vFabric;\n" +
       shader.vertexShader.replace(
@@ -127,12 +173,37 @@ export function applyPrints(material: T.MeshLambertMaterial, maps: Fabrics) {
         "#include <begin_vertex>\n vFabric = fabricUV;",
       );
     shader.fragmentShader =
+      (trim ? "uniform sampler2D trimPanel;\n" : "") +
       "uniform sampler2D shirtPanel, trouserPanel; varying vec3 vFabric;\n" +
       shader.fragmentShader.replace(
         "#include <map_fragment>",
         `#include <map_fragment>
+   ${trim ? "if (vFabric.z > 3.5) diffuseColor.rgb *= texture2D(trimPanel,vFabric.xy).rgb; else" : ""}
    if (vFabric.z > 1.5) diffuseColor.rgb *= texture2D(trouserPanel,vFabric.xy).rgb;
    else if (vFabric.z > 0.5) diffuseColor.rgb *= texture2D(shirtPanel,vFabric.xy).rgb;`,
       );
+    if (shirt || trousers) {
+      // Shape the transition between key light and shadow on woven panels.
+      // Reuse the skinned normal, lighting and texture sample. The body,
+      // imported garments, accessories and diagnostic material bypass it.
+      const mask =
+        shirt && trousers
+          ? "vFabric.z > 0.5 && vFabric.z < 2.5"
+          : shirt
+            ? "abs(vFabric.z-1.0)<0.5"
+            : "abs(vFabric.z-2.0)<0.5";
+      shader.fragmentShader = shader.fragmentShader.replace(
+        "#include <opaque_fragment>",
+        `
+        if (${mask}) {
+          float fabricKey=dot(normal,vec3(-.46,.56,.69));
+          float fold=mix(.82,1.025,smoothstep(-.12,.055,fabricKey));
+          float rimInk=smoothstep(.06,.33,abs(dot(normal,normalize(vViewPosition))));
+          outgoingLight=mix(outgoingLight,diffuseColor.rgb * fold * mix(vec3(.96,.93,.95), vec3(.31,.34,.48),characterNight),.36);
+          outgoingLight*=mix(.82,1.0,rimInk);
+        }
+        #include <opaque_fragment>`,
+      );
+    }
   };
 }

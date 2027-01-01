@@ -12,7 +12,7 @@ import { designFor } from "./collection-pattern";
 import type { LocalAvatar } from "../../state/local-avatar.ts";
 
 type Look = Pick<ExplorerAppearance, "age" | "build"> &
-  Partial<Pick<ExplorerAppearance, "bottom" | "top">>;
+  Partial<Pick<ExplorerAppearance, "bottom" | "top" | "bag">>;
 
 // Standing idle at 0.20 s, sole to highest point (Valeriy's crown and Oguri's
 // ponytail). Keep the same skeleton height when the player changes hairstyles.
@@ -128,8 +128,10 @@ export function createTrialProportions(scene: Object3D, id: LocalAvatar) {
     turn = new Quaternion(),
     forward = new Vector3();
   let lastClearance: number | undefined;
+  let bagClearance = 0;
   function clearHem(look: Look | undefined, phase: string, dt?: number) {
     if (!look || !/^(?:Idle|Walk|Run|Stroll|StopLeft|StopRight|Jump.*|Wave)$/.test(phase)) {
+      bagClearance = 0;
       lastClearance = undefined;
       return;
     }
@@ -140,17 +142,37 @@ export function createTrialProportions(scene: Object3D, id: LocalAvatar) {
     const coat = look.top === "midnight-comet-top" || look.top === "mampang-65-top";
     const separate = designFor(look, "top") || designFor(look, "bottom");
     const loose = look.bottom === "gloomy-jeans" || separate;
-    if (!dress && !loose) {
+    const bag = look.bag === "awan-bag";
+    if (!dress && !loose && !bag) {
+      bagClearance = 0;
       lastClearance = undefined;
       return;
     }
     const angle = wide ? (oguri ? 7 : 8) : dress ? 2.5 : coat ? 5.5 : separate ? 3.7 : 1.5;
-    const extra = look.build === "heavy" ? 3 : look.build === "slim" ? -1 : 0;
+    const elbowRoom =
+      look.top === "basic-casual-top" ||
+      look.top === "toko-cung-starter-top" ||
+      look.top === "bromo-sunrise-top";
+    const extra =
+      (look.build === "heavy" ? 3 : look.build === "slim" ? -1 : 0) +
+      (elbowRoom ? (oguri ? 1 : 2) : 0);
     const weight =
       phase === "Idle" || phase === "Wave" ? 1 : phase.startsWith("Jump") ? 0.35 : 0.66;
     const stride = phase === "Run" && dress ? (oguri && wide ? 2.3 : 1.2) : 0;
     const waving = phase === "Wave" && oguri && dress ? 1.4 : 0;
-    const target = MathUtils.degToRad((angle + extra) * weight + stride + waving);
+    const target =
+      dress || loose ? MathUtils.degToRad((angle + extra) * weight + stride + waving) : 0;
+    // The crossbody purse rests on the right hip. Give only that wrist
+    // clearance, easing it back as the running swing takes over.
+    const space = bag
+      ? MathUtils.degToRad(
+          (dress ? 4 : coat || look.top === "gloomy-hoodie" ? 7 : 5) * weight * weight,
+        )
+      : 0;
+    bagClearance =
+      dt !== undefined && lastClearance !== undefined
+        ? MathUtils.damp(bagClearance, space, 24, dt)
+        : space;
     // Follow the mixer through walk/run transitions without lagging a grip.
     lastClearance =
       dt !== undefined && lastClearance !== undefined
@@ -164,7 +186,9 @@ export function createTrialProportions(scene: Object3D, id: LocalAvatar) {
       arm.active = true;
       arm.node.parent.getWorldQuaternion(parent);
       axis.copy(forward).applyQuaternion(parent.invert());
-      arm.node.quaternion.premultiply(turn.setFromAxisAngle(axis, arm.side * lastClearance));
+      arm.node.quaternion.premultiply(
+        turn.setFromAxisAngle(axis, arm.side * lastClearance - (arm.side < 0 ? bagClearance : 0)),
+      );
     }
   }
   function restore() {
