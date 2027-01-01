@@ -413,8 +413,9 @@ test("vehicle lights follow the seated driver, independently of passengers and o
 test("parking panorama holds the driver for a picture and releases on close", () => {
   for (const kind of ["sedan", "motorcycle"]) {
     const s = setup(null);
-    const [x, y, z] = tour.paths.main[316];
-    const v = { ...driver({ x: x + 9, y, z: z + 9, yaw: 0, speed: 0 }, kind), personal: true };
+    const { spawn, yaw } = tour.restAreas.find((s) => s.id === "mas");
+    const [x, y, z] = spawn;
+    const v = { ...driver({ x, y: y - 0.83, z, yaw, speed: 0 }, kind), personal: true };
     const scene = s.mount(v);
     s.useHud.setState({ sheet: "camera", parkingPhoto: true });
     s.useVehicleInput.setState({ throttle: 1, steer: 0.6 });
@@ -1911,5 +1912,20 @@ test("two personal vehicles and a passenger stay together from Cilandak to Bromo
       world.free();
       pakisWorld.junction.ready = false;
     }
+  }
+});
+
+test("scenery loads in steps only when driving on from a prepared Pakis junction", () => {
+  const { junction, leavingPakis } = pakisWorld;
+  const ready = junction.ready;
+  try {
+    junction.ready = true;
+    assert.equal(leavingPakis([-8600, 850, 1812]), true);
+    assert.equal(leavingPakis([-8500, 850, -1800]), false);
+    assert.equal(leavingPakis([7950, 850, 7284]), false);
+    junction.ready = false;
+    assert.equal(leavingPakis([-8600, 850, 1812]), false);
+  } finally {
+    junction.ready = ready;
   }
 });

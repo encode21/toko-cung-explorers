@@ -111,8 +111,8 @@ test("touring meadows have no city horns, birds at dawn and crickets after dark"
   const { paths, touringAmbience } = await import("../src/game/touring/model.ts");
   for (const [route, i] of [
     ["main", 369],
-    ["main", 1040],
-    ["main", 1214],
+    ["main", 1322],
+    ["main", 1496],
     ["high", 706],
     ["pakis", 63],
     ["coast", 490],

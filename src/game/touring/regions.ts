@@ -15,9 +15,9 @@ export function coverAt({ route, i }: Segment, d: number) {
   if (route === "main") {
     if (i <= 240) return sample(survey.bogor.cover, i, d);
     if (i < 540) return 0;
-    if (i < 734) return sample(survey.cianjur.cover, i - 540, d);
-    if (i < 826) return sample(survey.soreang.cover, i - 734, d);
-    return sample(survey.ciwidey.cover, i - 826, d);
+    if (i < 923) return sample(survey.cianjur.cover, i - 540, d);
+    if (i < 1108) return sample(survey.soreang.cover, i - 923, d);
+    return sample(survey.ciwidey.cover, i - 1108, d);
   }
   if (route === "high") return sample(survey.batu.cover, i, d);
   if (route === "coast") return sample(survey.coast.cover, i - 292, d);
@@ -32,7 +32,7 @@ export function farmland(s: Segment, d: number) {
   if (s.route === "high")
     return use === 4 || use === 1 || (s.i > 155 && s.i < 1190 && s.i % 149 < 102);
   if (s.route === "pakis") return s.i > 12 && s.i < 230;
-  return s.route === "main" && ((s.i > 540 && s.i < 970) || (s.i < 210 && use === 1));
+  return s.route === "main" && ((s.i > 540 && s.i < 1252) || (s.i < 210 && use === 1));
 }
 
 // The DEM stores relative heights across the route at 50 m intervals.

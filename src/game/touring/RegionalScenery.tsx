@@ -72,7 +72,7 @@ for (const s of segments) {
   const { route, i, dx, dz } = s;
   if (
     route === "coast" ||
-    (route === "main" && (i < 540 || i >= 970)) ||
+    (route === "main" && (i < 540 || i >= 1252)) ||
     (route === "pakis" && i > 231)
   )
     continue;

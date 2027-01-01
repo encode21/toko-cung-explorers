@@ -27,7 +27,7 @@ import { loadBromo } from "../bromo/model";
 import { useThree } from "@react-three/fiber";
 import { remoteStates } from "@/net/net-store";
 import { intoBromo, intoMalang, translate } from "./pakis";
-import { onPakisShift, shiftNearby, nearPakis, pakisOnly } from "./pakis-world";
+import { onPakisShift, shiftNearby, nearPakis, pakisOnly, junction } from "./pakis-world";
 import { shadeRoad } from "../bromo/sand-material";
 import { bumpGlsl } from "./surface";
 import { shoreField } from "./mirror";
@@ -47,6 +47,7 @@ import {
   type Segment,
 } from "./model";
 import { Terrain } from "./Terrain";
+import { usePaced } from "../engine/use-stages";
 import { bankRails, pierFloors, pierRails, pierX } from "./piers";
 import { LAKE_Y, lakeCell, outlineDistance, shoreX, shoreZ } from "./patenggang";
 import { RegionalScenery } from "./RegionalScenery";
@@ -84,11 +85,11 @@ for (const [i, label] of [
   [240, "Gunung Mas"],
   [415, "Puncak Pass"],
   [540, "Cipanas"],
-  [628, "Cianjur"],
-  [734, "Soreang"],
-  [807, "Ciwidey"],
-  [964, "Rancabali"],
-  [1135, "Situ Patenggang"],
+  [711, "Cianjur"],
+  [923, "Soreang"],
+  [1069, "Ciwidey"],
+  [1246, "Rancabali"],
+  [1417, "Situ Patenggang"],
 ] as const) {
   const [x, , z] = paths.main[i]!,
     [u, , v] = paths.main[i + 1]!;
@@ -372,6 +373,11 @@ function Corridor({ x, z }: { x: number; z: number }) {
   const close = (a: number, b: number, d: number) => Math.hypot(x - a, z - b) < d;
   const local = useMemo(() => signs.filter((s) => Math.hypot(x - s.x, z - s.z) < 520), [x, z]);
   const chunks = groups.filter((group) => group.some((s) => close(s.a[0], s.a[2], 380)));
+  const sections = usePaced(
+    chunks,
+    (group) => group[0]!.route + group[0]!.i,
+    (group) => group.some((s) => close(s.a[0], s.a[2], 200)),
+  );
   const coast = chunks.some((group) => group.some((s) => biome(s) === "coast"));
   const lake = close(-2020, 8354, 650) || lakeCell(x, z);
   const field = useMemo(() => (lake || coast ? shoreField(lake) : null), [lake, coast]);
@@ -384,7 +390,7 @@ function Corridor({ x, z }: { x: number; z: number }) {
           <RegionalScenery x={x} z={z} />
         </Suspense>
       )}
-      {chunks.map((group) => (
+      {sections.map((group) => (
         <Section group={group} key={group[0]!.route + group[0]!.i} plants={plants} />
       ))}
       {!!local.length && <DirectionSigns sites={local} ground={level} />}
@@ -412,7 +418,7 @@ export function TouringScene() {
   const intersection = useRef<T.Group>(null);
   const bromo = useGame(({ playerPos: [x] }) => x < -7400);
   const prepare = useGame(({ playerPos: [x, , z] }) => nearPakis(x, z));
-  const full = useGame(({ playerPos: [x, , z] }) => x < -7400 && !pakisOnly(x, z));
+  const full = useGame(({ playerPos: [x, , z] }) => x < -7400 && junction.open && !pakisOnly(x, z));
   const cell = useGame(({ playerPos: [x, , z] }) => {
     if (x < -7400) {
       if (!nearPakis(x, z) || Math.abs(z - 2180) > 490) return null;

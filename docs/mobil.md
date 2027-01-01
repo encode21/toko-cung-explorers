@@ -362,6 +362,8 @@ Saat aset atau kursi berubah, jalankan juga `node --import tsx scripts/check-veh
 
 ## Riwayat perubahan
 
+- **1 Januari 2027** — Jalur Jakarta–Puncak–Ciwidey–Situ mengikuti arah mata angin asli dengan tikungan minimal radius 28 m dan tanjakan maksimal 14,2%. Ruas Cipanas–Ciwidey memakai titik dua kali lebih rapat, jadi nomor titik `main` setelah 545 bergeser. Kemudi panorama melihat sedikit lebih dekat agar tetap di lajur kiri pada tikungan rapat. Cek dengan `tests/touring.test.mjs` dan `scripts/check-touring-scene.mjs`.
+
 - **1 Januari 2027** — Percabangan barat Pakis menyambung dua ruas identik lewat geseran posisi tanpa rotasi pada x 7950 ke timur dan x −9095 ke barat. Persiapan medan, shader, tekstur dan collider dimulai di Malang. Efek gesekan berhenti saat laju nol agar suara mesin tetap berjalan. Cek dengan `tests/pakis-shift.test.mjs`, `tests/vehicle-scene-handoff.test.mjs`, `tests/touring.test.mjs` dan `WorldMobilityTest`. Uji fisik dua arah wajib sebelum rilis.
 
 - **1 Januari 2027** — GLB kendaraan dan gambar katalog memakai [versi aset bersama](../src/lib/asset-url.ts). Daftar awal dan parameter lama tetap berlaku. Jalur pejalan kaki ke dermaga Situ Patenggang tidak mengubah batas kendaraan. Uji lewat `tests/public-assets.test.mjs`, `tests/vehicle-warmup.test.mjs` dan `tests/touring.test.mjs`.

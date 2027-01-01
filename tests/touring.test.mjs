@@ -108,7 +108,7 @@ test("Gunung Mas climbs to the Puncak ridge and descends toward Cipanas", () => 
   const ridge = main.slice(528, 571).reduce((a, b) => (a[1] > b[1] ? a : b));
   const climb = ridge[1] - main[316][1];
   assert.ok(climb > 110 && climb < 120);
-  assert.ok(main[600][1] < ridge[1] - 10);
+  assert.ok(main[655][1] < ridge[1] - 10);
   assert.ok(main[369][1] < main[415][1] && main[415][1] < main[525][1]);
 });
 
@@ -216,7 +216,7 @@ test("gravel follows the tyres on either loose shoulder and stays off asphalt an
     assert.ok(bike.strength > 0 && bike.z < 0);
     assert.ok(contact(side * 5.85, "sport-bike", -4).z > 0);
     assert.equal(contact(side * 5.85, "sport-bike", 0), undefined);
-    assert.equal(contact(side * 5.85, "sport-bike", 12, bend("main", 1214, 0)), undefined);
+    assert.equal(contact(side * 5.85, "sport-bike", 12, bend("main", 1496, 0)), undefined);
   }
   for (const { route, i } of segments.filter(looseShoulder)) {
     const road = bend(route, i, 0.5);
@@ -393,7 +393,7 @@ test("clear morning lighting reaches each touring branch and releases in town or
   }
   for (const p of [
     paths.main[369],
-    paths.main[1001],
+    paths.main[1283],
     paths.high[676],
     paths.coast[93],
     paths.coast[500],
@@ -425,7 +425,7 @@ test("the morning cloud map fixes each basin in the world and keeps travel lanes
     assert.equal(data[cell(x, z) + 1], 0);
   for (const [r, i] of [
     ["main", 315],
-    ["main", 1001],
+    ["main", 1283],
     ["high", 661],
     ["coast", 93],
     ["pakis", 209],
@@ -478,10 +478,18 @@ test("Malang lies east of Situ with Batu northwest, Pakis east and the coast to 
   }
 });
 
-test("the eastern grades and minimum bend radii meet the touring limits", () => {
+test("Puncak heads southeast and Ciwidey southwest to Situ, as on the real map", () => {
+  const stop = (id) => restAreas.find((s) => s.id === id).center;
+  const [mas, tea, lake] = ["mas", "tea", "lake"].map(stop);
+  const pass = paths.main[545];
+  assert.ok(mas[0] > paths.main[112][0] && mas[2] > paths.main[112][2]);
+  assert.ok(pass[0] - mas[0] > 500 && pass[2] > mas[2]);
+  assert.ok(lake[0] < tea[0] - 1500 && lake[2] > tea[2]);
+});
+
+test("the grades and minimum bend radii meet the touring limits", () => {
   for (const s of segments) {
-    if (s.route === "main") continue;
-    const limit = { high: 0.09, coast: 0.11, town: 0, pakis: 0.12 }[s.route];
+    const limit = { main: 0.15, high: 0.09, coast: 0.11, town: 0, pakis: 0.12 }[s.route];
     assert.ok(Math.abs(s.a[1] - s.b[1]) <= limit * s.len);
     const c = paths[s.route][s.i + 2];
     if (!c) continue;
@@ -490,7 +498,7 @@ test("the eastern grades and minimum bend radii meet the touring limits", () => 
     const twiceArea = Math.abs(s.dx * dz - s.dz * dx);
     const radius =
       (s.len * Math.hypot(dx, dz) * Math.hypot(s.dx + dx, s.dz + dz)) / (2 * twiceArea);
-    assert.ok(radius >= (s.route === "coast" ? 60 : 34), s.route + " " + s.i);
+    assert.ok(radius >= ({ main: 26, coast: 60 }[s.route] ?? 34), s.route + " " + s.i);
   }
 });
 
@@ -505,7 +513,7 @@ test("the new branches only intersect at named junctions", () => {
     for (let i = index + 1; i < ordered.length; i++) {
       const r = ordered[i];
       if (Math.min(r.a[0], r.b[0]) > Math.max(s.a[0], s.b[0])) break;
-      if (s.route === r.route && (s.route === "main" || Math.abs(s.i - r.i) === 1)) continue;
+      if (s.route === r.route && Math.abs(s.i - r.i) === 1) continue;
       if (
         Math.min(s.a[2], s.b[2]) > Math.max(r.a[2], r.b[2]) ||
         Math.min(r.a[2], r.b[2]) > Math.max(s.a[2], s.b[2])

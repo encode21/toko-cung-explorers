@@ -1,6 +1,6 @@
 /** @jsxImportSource @/game/jsx */
 import { RigidBody, TrimeshCollider } from "@react-three/rapier";
-import { memo, useMemo, useEffect, useLayoutEffect } from "react";
+import { memo, useMemo, useEffect, useLayoutEffect, useState } from "react";
 import * as T from "three";
 import { MountainNatureBatch } from "../mountain/MountainNatureBatch";
 import type { useShrub } from "../world/BoulevardTrees";
@@ -19,6 +19,9 @@ import {
 import { TouringTrees } from "./TouringTrees";
 import { conifer } from "../world/conifer";
 import type { OutdoorPart } from "../world/OutdoorBatch";
+import { useGame } from "@/state/game-store";
+import { usePaced } from "../engine/use-stages";
+import { leavingPakis } from "./pakis-world";
 import { ridgeFog } from "../time/atmosphere";
 import { fadeShadow } from "./atmosphere";
 import { terrain } from "../bromo/model";
@@ -41,11 +44,11 @@ export function reliefAt(x: number, z: number, base: number) {
   for (const patch of relief) {
     const u = (x - patch.x) / 12,
       v = (z - patch.z) / 12;
-    const blend = smooth(Math.min(u, v, 138 - u, 245 - v) / 18);
+    const blend = smooth(Math.min(u, v, patch.w - 1 - u, patch.h.length / patch.w - 1 - v) / 18);
     if (!blend) continue;
-    const i = Math.floor(u) + Math.floor(v) * 139;
+    const i = Math.floor(u) + Math.floor(v) * patch.w;
     const row = (k: number) => mix(patch.h[k]!, patch.h[k + 1]!, u % 1);
-    return mix(base, mix(row(i), row(i + 139), v % 1), blend);
+    return mix(base, mix(row(i), row(i + patch.w), v % 1), blend);
   }
   return base;
 }
@@ -126,9 +129,9 @@ function tile(cx: number, cz: number) {
       // Ease the roadside bank into the surveyed hills beyond the first rows.
       const use =
         s.i < 600 ? landUse(x, z) : mapped === 5 ? 2 : mapped === 2 ? 3 : mapped === 4 ? 1 : 0;
-      const end = s.i < 600 ? Math.min(s.i - 285, 526 - s.i) : Math.min(s.i - 969, 1150 - s.i);
+      const end = s.i < 600 ? Math.min(s.i - 285, 526 - s.i) : Math.min(s.i - 1251, 1432 - s.i);
       const edge = smooth((d - 9) / 6) * smooth((235 - d) / 73) * smooth(end / 8);
-      const orchard = use === 1 || d < 74 || s.i > 960;
+      const orchard = use === 1 || d < 74 || s.i > 1242;
       // Footpaths divide the garden into plots even between mapped tracks.
       const trail = Math.abs(
         Math.sin(0.047 * x - 0.034 * z + 0.57 * Math.sin(0.057 * z + 0.024 * x)),
@@ -486,20 +489,27 @@ const Tile = memo(function Tile({ x, z, near, shrub, field }: TerrainProps & { n
 const tiles = Array.from(
   { length: 81 },
   (_, i) => [((i % 9) - 4) * 96, (Math.floor(i / 9) - 4) * 96] as const,
-);
+).sort((a, b) => Math.hypot(...a) - Math.hypot(...b));
 export function Terrain({ x, z, shrub, field }: TerrainProps) {
+  // Coming back from Bromo, this starts 400 m ahead of the driver.
+  const [gradual] = useState(() => leavingPakis(useGame.getState().playerPos));
+  const near = ([u, v]: (typeof tiles)[number]) => Math.abs(u) <= 96 && Math.abs(v) <= 96;
+  const shown = usePaced(tiles, ([u, v]) => [x + u, z + v].join("/"), near, gradual);
   return (
     <>
-      {tiles.map(([u, v]) => (
-        <Tile
-          key={[x + u, z + v].join("/")}
-          x={x + u}
-          z={z + v}
-          shrub={shrub}
-          field={field}
-          near={Math.abs(u) <= 96 && Math.abs(v) <= 96}
-        />
-      ))}
+      {shown.map((tile) => {
+        const [u, v] = tile;
+        return (
+          <Tile
+            key={[x + u, z + v].join("/")}
+            x={x + u}
+            z={z + v}
+            shrub={shrub}
+            field={field}
+            near={near(tile)}
+          />
+        );
+      })}
     </>
   );
 }

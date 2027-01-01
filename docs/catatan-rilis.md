@@ -5,6 +5,7 @@
 ### Touring ke Malang dan Bromo
 
 - Game-Fix: Malang kini berada di timur Situ Patenggang, dengan Batu di barat laut Malang dan pantai di selatan.
+- Game-Fix: Jalur Puncak dan Ciwidey kini searah dengan aslinya, dan tikungan Puncak lebih berkelok.
 - Game-New: Simpang Pakis menghubungkan Malang dan Bromo lewat jalan biasa, dengan pilihan tol ke Jakarta.
 
 Dari Malang, belok kiri di Pakis ke arah Bromo. Saat pulang dari Bromo, belok kanan ke Malang lalu pilih jalur Batu atau pantai selatan untuk kembali ke Jakarta tanpa tol. Untuk lewat tol, lurus ke GT Pakis.

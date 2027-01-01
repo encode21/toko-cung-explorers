@@ -34,8 +34,8 @@ export const coastPath =
 export const plots = (
   [
     ["main", 285, 525],
-    ["main", 545, 780],
-    ["main", 832, 1150],
+    ["main", 545, 1015],
+    ["main", 1114, 1432],
     ["high", 761, 1034],
     ["pakis", 17, 116],
     ["town", 0, paths.town.length - 1],

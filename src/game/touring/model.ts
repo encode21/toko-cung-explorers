@@ -12,16 +12,16 @@ export const [malangX, , malangZ] = paths.pakis[0]!;
 export const [forkX, , forkZ] = paths.town[0]!;
 export const panoramaZones = [
   ["main", 350, 514, "Puncak"],
-  ["main", 974, 1127, "Rancabali"],
-  ["main", 1162, 1199, "Situ Patenggang"],
+  ["main", 1256, 1409, "Rancabali"],
+  ["main", 1444, 1481, "Situ Patenggang"],
   ["high", 919, 1018, "Batu"],
   ["coast", 791, 905, "Pantai selatan"],
 ] as const;
 export const stops = [
   ["gbk", "GBK Senayan", [-388, 0, -282]],
   ["mas", "Gunung Mas", paths.main[316]!],
-  ["tea", "Ciwidey", paths.main[836]!],
-  ["lake", "Situ Patenggang", paths.main[1214]!],
+  ["tea", "Ciwidey", paths.main[1118]!],
+  ["lake", "Situ Patenggang", paths.main[1496]!],
   ["pass", "Gardu Pandang Batu", paths.high[987]!],
   ["bay", "Teluk Selatan", paths.coast[1064]!],
   ["malang", "Alun-alun Malang", paths.pakis[0]!],
@@ -144,14 +144,14 @@ export const selectedRoute = (r: Route, branch: Branch) =>
 export function biome(s: Segment) {
   if (s.route === "coast" && s.i >= 292 && s.i <= 1064) return "coast";
   if (s.route === "main") {
-    if (s.i >= 1150) return "lake";
-    if ((s.i > 285 && s.i < 526) || s.i >= 970) return "tea";
+    if (s.i >= 1432) return "lake";
+    if ((s.i > 285 && s.i < 526) || s.i >= 1252) return "tea";
     if (
       s.i < 187 ||
       (s.i > 212 && s.i < 286) ||
-      (s.i > 525 && s.i < 583) ||
-      (s.i > 600 && s.i < 835) ||
-      (s.i > 845 && s.i < 909)
+      (s.i > 525 && s.i < 621) ||
+      (s.i > 655 && s.i < 1117) ||
+      (s.i > 1127 && s.i < 1191)
     )
       return "village";
   }
@@ -189,9 +189,9 @@ export function routeName(s: Segment) {
   if (s.i < 240) return "Cisarua";
   if (s.i < 415) return "Gunung Mas";
   if (s.i < 540) return "Puncak Pass";
-  if (s.i < 628) return "Cipanas";
-  if (s.i < 734) return "Cianjur";
-  if (s.i < 807) return "Soreang";
-  if (s.i < 964) return "Ciwidey";
-  return s.i < 1135 ? "Rancabali" : "Situ Patenggang";
+  if (s.i < 711) return "Cipanas";
+  if (s.i < 923) return "Cianjur";
+  if (s.i < 1069) return "Soreang";
+  if (s.i < 1246) return "Ciwidey";
+  return s.i < 1417 ? "Rancabali" : "Situ Patenggang";
 }

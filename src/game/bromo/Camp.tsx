@@ -1,10 +1,11 @@
 /** @jsxImportSource @/game/jsx */
 import { Text } from "@react-three/drei";
 import { useFrame } from "@react-three/fiber";
-import { useRef } from "react";
-import type { Group, PointLight, Sprite } from "three";
+import { useLayoutEffect, useRef } from "react";
+import type { Group, Sprite } from "three";
 import { useGame } from "@/state/game-store";
 import { Campfire } from "./Campfire";
+import { fireLight } from "./CampLights";
 import { MountainCampTent } from "../mountain/MountainCamps";
 import { MountainLantern } from "../mountain/MountainLantern";
 import { elevation } from "./model";
@@ -30,10 +31,16 @@ export function Camp() {
     cz = useGame((s) => Math.round(s.playerPos[2] / 80) * 80);
   const close = (x: number, z: number) => Math.hypot(x - cx, z - cz) < 300;
   const smoke = useRef<Group>(null);
-  const light = useRef<PointLight>(null);
+  useLayoutEffect(() => {
+    const light = fireLight.current;
+    light?.position.set(fires[0]!.x, fires[0]!.y + 1.3, fires[0]!.z);
+    return () => {
+      if (light) light.intensity = 0;
+    };
+  }, []);
   useFrame(({ clock }) => {
     const t = clock.elapsedTime;
-    if (light.current) light.current.intensity = near ? 20 + 3 * Math.sin(t * 9) : 0;
+    if (fireLight.current) fireLight.current.intensity = near ? 20 + 3 * Math.sin(t * 9) : 0;
     smoke.current?.children.forEach((child, i) => {
       const fire = fires[Math.floor(i / PUFFS)]!;
       const rise = (t * 0.16 + i / PUFFS) % 1;
@@ -48,14 +55,6 @@ export function Camp() {
   });
   return (
     <>
-      {/* Always mounted: adding a light later would recompile every material. */}
-      <pointLight
-        ref={light}
-        position={[fires[0]!.x, fires[0]!.y + 1.3, fires[0]!.z]}
-        color="#ffab4b"
-        distance={16}
-        intensity={0}
-      />
       {near && (
         <>
           {tents.map(({ x, z, yaw, theme }) => (

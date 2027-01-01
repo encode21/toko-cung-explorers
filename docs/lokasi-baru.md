@@ -16,7 +16,7 @@ Contoh penerapan ada di [Kepulauan Seribu](kepulauan-seribu.md).
 
 ## Touring Jakarta–Malang
 
-Jalan dari Cilandak, Puncak, Ciwidey dan Situ Patenggang, cabang Batu serta pantai selatan dan Kota Malang memakai lingkungan luar Jakarta. Jalan Pakis ke timur tersambung di (8450, 7284), setara dengan (−8495, 2180) di Bromo. Perjalanan melalui simpang itu mempertahankan kendaraan, kamera dan kendali. Aturan Bromo berlaku setelah simpang.
+Jalan dari Cilandak, Puncak, Ciwidey dan Situ Patenggang, cabang Batu serta pantai selatan dan Kota Malang memakai lingkungan luar Jakarta. Ruas Puncak menuju tenggara dan ruas Ciwidey–Situ menuju barat daya seperti arah aslinya. Relief dan kebun teh diproyeksikan bersama jalannya. Jalan Pakis ke timur tersambung di (8450, 7284), setara dengan (−8495, 2180) di Bromo. Perjalanan melalui simpang itu mempertahankan kendaraan, kamera dan kendali. Aturan Bromo berlaku setelah simpang.
 
 Di Situ Patenggang, pemain yang terjun dari dermaga bisa berenang ke tepian dan naik lewat air dangkal. Jika jatuh menembus dasar danau, pemain kembali ke jalur kering di samping dermaga tengah (−1998, 276, 8354). Titik masuk ulang tetap mengikuti tempat istirahat terakhir.
 

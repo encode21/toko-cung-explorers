@@ -15,7 +15,7 @@ import {
 // Eight-metre cells, projected with the Cisarua–Puncak Pass road.
 // 1 = tea orchard, 2 = mapped path, 3 = building centre.
 export const landUse = (x: number, z: number) =>
-  Number(data.mask[Math.round((z - 2600) / 8)]?.[Math.round((x + 960) / 8)] ?? 0);
+  Number(data.mask[Math.round((z - data.z) / 8)]?.[Math.round((x - data.x) / 8)] ?? 0);
 export const hamlets = data.homes;
 export type House = "Vila" | "Pondok" | "Warung" | "Kedai" | "Teh";
 export type Lot = { kind: House; p: Point; yaw: number; side: number; segment: Segment };
@@ -31,9 +31,9 @@ for (const s of segments) {
     const p = pointAt(s, side * (15.5 + (seed % 3)), 0.5);
     const [x, , z] = p;
     if (tea) {
-      if (s.i < 970 && landUse(x, z) !== 3 && ![292, 344, 380, 424, 452, 502].includes(s.i))
+      if (s.i < 1252 && landUse(x, z) !== 3 && ![292, 344, 380, 424, 452, 502].includes(s.i))
         continue;
-      if (s.i >= 970 && ![984, 1016, 1050, 1086, 1128].includes(s.i)) continue;
+      if (s.i >= 1252 && ![1266, 1298, 1332, 1368, 1410].includes(s.i)) continue;
       if (side > 0 && seed % 3) continue;
     } else {
       const use = coverAt(s, side * 18);

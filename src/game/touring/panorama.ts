@@ -63,7 +63,7 @@ export function followLane(
   if (!n || n.distance > 5.05) return;
   let s = n.segment;
   const line = byRoute.get(s.route)!;
-  const look = 6 + Math.max(0, p.speed) * 0.54;
+  const look = 6 + Math.max(0, p.speed) * 0.48;
   let t = n.t + (direction * look) / s.len;
   while (t < 0 || t > 1) {
     const next = line[s.i + direction];

@@ -3,6 +3,7 @@ import { pakisOnly } from "../touring/pakis-world";
 import { TouringScene } from "../touring/TouringScene";
 import { tourRegion } from "../touring/model";
 import { TollGate } from "../bromo/TollGate";
+import { CampLights } from "../bromo/CampLights";
 import { useArena } from "../arena/store";
 import { loadBromo } from "../bromo/model";
 import { ALL_SITES } from "@/game/venues/layout";
@@ -318,6 +319,8 @@ export function GameCanvas() {
                   gravity={[0, WORLD_GRAVITY, 0]}
                   timeStep={LOW_POWER ? 1 / 30 : 1 / 60}
                 >
+                  {/* Before the scene, so the camps find the lights when they mount. */}
+                  {network && (bromo || highway || junction) && <CampLights />}
                   <group name={"TravelLocation-" + place.key}>
                     {mandalika ? (
                       <>

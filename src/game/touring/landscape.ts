@@ -263,7 +263,7 @@ export function landscape(group: Segment[]) {
             });
           }
         }
-        if ((style === "coast" && rng() < 0.36) || (style === "lake" && i < 1190 && rng() < 0.19)) {
+        if ((style === "coast" && rng() < 0.36) || (style === "lake" && i < 1472 && rng() < 0.19)) {
           const [x, y, z] = root(10),
             h = 7 + rng() * 5;
           palmStems.push({ p: [x, y, z], s: [1, h, 1], ry: i, color: "#926e4f" });

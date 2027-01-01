@@ -244,7 +244,7 @@ function View() {
         return [x, z, hull.position.y, hull.rotation.x, hull.rotation.z];
       },
       lakeside: () => {
-        move("main", 1214);
+        move("main", 1496);
         camera.position.set(-1999.6, 277.72, 8360);
         camera.lookAt(-1948, 271.7, 8365);
       },
@@ -277,7 +277,7 @@ function View() {
         );
       },
       schedule: () =>
-        useMobility.setState({ serverTime: 1800000263000, confirmedAt: performance.now() }),
+        useMobility.setState({ serverTime: 1800000308000, confirmedAt: performance.now() }),
       park: (index: number) => {
         const { spawn } = restAreas[index]!;
         useGame.setState({ playerPos: spawn });
