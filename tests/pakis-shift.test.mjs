@@ -30,14 +30,17 @@ test("go, stop, reverse twice near threshold, return, stop and go again", () => 
   }
   assert.deepEqual(directions, [intoBromo, intoMalang, intoBromo]);
   for (const p of [
-    { x: 7950, z: 7300 },
-    { x: -9095, z: 2130 },
+    { x: 7950, z: 7284 + 340 },
+    { x: -9095, z: 2180 - 340 },
     { x: -8500, z: 2300 },
     { x: -158, z: 850 },
     { x: -8500, z: 2180 },
     { x: -9600, z: 2180 },
   ])
     assert.equal(pakisShift(p, true), undefined);
+  // Riding beside the road crosses over as well.
+  assert.equal(pakisShift({ x: 7950, z: 7284 + 300 }, true), intoBromo);
+  assert.equal(pakisShift({ x: -9095, z: 2180 - 300 }, true), intoMalang);
 });
 test("no terrain at max speed: decelerate, wait, accelerate with terrain ready", () => {
   for (const fps of [20, 30, 60, 120]) {

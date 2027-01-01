@@ -1,5 +1,14 @@
 # Catatan rilis Toko Cung World
 
+## 02 Januari 2027
+
+### Touring ke Malang dan Bromo
+
+- Game-New: Motor, mobil dan pejalan kaki kini bebas keluar jalan touring ke rumput, kebun dan bukit tanpa batas tak terlihat.
+- Game-Fix: Motor yang menabrak rumah atau pohon di luar jalan kini menjatuhkan pengendaranya, tidak lagi tersangkut.
+
+Coba belok dari aspal ke rumput di jalur touring. Rumput dan tanjakan memperlambat kendaraan. Kalau sampai di ujung peta, kamu diantar kembali ke jalan.
+
 ## 01 Januari 2027
 
 ### Koleksi Senja

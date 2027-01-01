@@ -260,8 +260,8 @@ const Section = memo(function Section({
       )}
       {!!parts.length && <OutdoorBatch items={parts} />}
       {!!heads.length && <LampGlow heads={heads} pools={pools} />}
-      {!!trees.length && <TouringTrees items={trees} distance={260} />}
-      {!!pines.length && <TouringTrees kind="Pinus" items={pines} distance={180} />}
+      {!!trees.length && <TouringTrees items={trees} distance={260} solid />}
+      {!!pines.length && <TouringTrees kind="Pinus" items={pines} distance={180} solid />}
       {!!pines.length && (
         <MountainNatureBatch
           name="Pinus"
@@ -293,7 +293,7 @@ const Section = memo(function Section({
           wind
         />
       )}
-      {!!palmStems.length && <TouringTrees kind="Palem" items={palmStems} distance={360} />}
+      {!!palmStems.length && <TouringTrees kind="Palem" items={palmStems} distance={360} solid />}
       {!!palms.length && (
         <MountainNatureBatch
           name="Palem pesisir"

@@ -35,6 +35,7 @@ import type { shoreField } from "./mirror";
 import { atLakefront, pierX, pierY, pierRows } from "./piers";
 import { LAKE_Y, lakeDistance, lakeBed } from "./patenggang";
 import relief from "./relief.json";
+import { registerLand } from "./land";
 
 const clamp = (t: number) => Math.max(0, Math.min(1, t));
 const mix = (a: number, b: number, t: number) => a + (b - a) * clamp(t);
@@ -430,6 +431,10 @@ const Tile = memo(function Tile({ x, z, near, shrub, field }: TerrainProps & { n
   const { geometry, rows, shadeTrees, scrub, planted, basin } = useMemo(() => tile(x, z), [x, z]);
   useLayoutEffect(() => field?.update(geometry, basin), [field, geometry, basin]);
   useEffect(() => () => geometry.dispose(), [geometry]);
+  useLayoutEffect(
+    () => registerLand(x, z, geometry.getAttribute("position").array),
+    [x, z, geometry],
+  );
   const collider = useMemo(
     () =>
       [
@@ -458,7 +463,9 @@ const Tile = memo(function Tile({ x, z, near, shrub, field }: TerrainProps & { n
           wind
         />
       )}
-      {!!shadeTrees.length && <TouringTrees kind="Pinus" items={shadeTrees} distance={115} />}
+      {!!shadeTrees.length && (
+        <TouringTrees kind="Pinus" items={shadeTrees} distance={115} solid={near} />
+      )}
       {!!shadeTrees.length && (
         <MountainNatureBatch
           name="TeaShade"

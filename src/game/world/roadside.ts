@@ -1,7 +1,12 @@
 import type { OutdoorPart } from "./OutdoorBatch";
 import { create } from "zustand";
 type Position = { x: number; y: number; z: number };
-export type Fixture = Position & { kind: "tree" | "lamp"; radius: number; id: string };
+export type Fixture = Position & {
+  kind: "tree" | "lamp";
+  radius: number;
+  id: string;
+  rooted?: boolean;
+};
 export type Fall = { id: string; at: number; yaw: number };
 export const useFalls = create(() => ({ byId: new Map<string, Fall>() }));
 const fixtures = new Map<string, Fixture>();
@@ -74,7 +79,8 @@ export function roadsideHit(
     }
   return nearest;
 }
-export const breakSpeed = (item: Fixture) => (item.kind === "lamp" ? 25 : 45) / 3.6;
+export const breakSpeed = (item: Fixture) =>
+  item.rooted ? Infinity : (item.kind === "lamp" ? 25 : 45) / 3.6;
 export const validFall = (f: Fall) =>
   !!f &&
   typeof f.id === "string" &&

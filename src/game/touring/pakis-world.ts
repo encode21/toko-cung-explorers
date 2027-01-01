@@ -1,5 +1,13 @@
 import type { World } from "@dimforge/rapier3d-compat";
-import { intoBromo, intoMalang, onPakis, pakisShift, shiftPhysics, translate } from "./pakis";
+import {
+  intoBromo,
+  intoMalang,
+  onPakis,
+  PAKIS_SIDE,
+  pakisShift,
+  shiftPhysics,
+  translate,
+} from "./pakis";
 
 type Position = { x: number; z: number };
 type Shift = (delta: Position) => void;
@@ -16,12 +24,14 @@ export function onPakisShift(listener: Shift) {
 
 // Only move cached poses on this stretch. Other players may still be in Jakarta.
 export function shiftNearby(p: Position, delta: Position) {
-  if (delta.x < 0 === p.x > 0 && onPakis(p, 36)) translate(p, delta);
+  if (delta.x < 0 === p.x > 0 && onPakis(p, PAKIS_SIDE)) translate(p, delta);
 }
 
 export function crossPakis(world: World, pose: Position, passengerTarget?: Position) {
   const offset = passengerTarget
-    ? onPakis(pose) && onPakis(passengerTarget) && pose.x < 0 !== passengerTarget.x < 0
+    ? onPakis(pose, PAKIS_SIDE) &&
+      onPakis(passengerTarget, PAKIS_SIDE) &&
+      pose.x < 0 !== passengerTarget.x < 0
       ? passengerTarget.x < 0
         ? intoBromo
         : intoMalang

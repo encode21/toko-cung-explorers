@@ -92,14 +92,15 @@ test("the edge of the sea turns swimmers back one metre and never to the road", 
   const back = tourFootRecovery(edge[0], SEA_Y - 1 + FEET, edge[1]);
   assert.ok(Math.abs(Math.hypot(back[0] - edge[0], back[2] - edge[1]) - 1) < 1e-6);
   assert.ok(Math.abs(back[1] - (SEA_Y - 1)) < 1e-6);
-  // The land side of the coast road is untouched.
+  // Walkers may explore the land side too. Only a fall through the ground recovers.
   const [x, y, z] = paths.coast[600];
   const [u, , w] = paths.coast[601];
   const l = Math.hypot(u - x, w - z);
   const inland = [x + (44 * (w - z)) / l, z - (44 * (u - x)) / l];
   assert.equal(seaAt(...inland), undefined);
   assert.equal(waterAt(...inland), null);
-  assert.ok(tourFootRecovery(inland[0], y + FEET, inland[1]));
+  assert.equal(tourFootRecovery(inland[0], y + FEET, inland[1]), undefined);
+  assert.ok(tourFootRecovery(inland[0], y - 8, inland[1]));
 });
 
 test("plants rustle only at walking height and within their leaves", () => {

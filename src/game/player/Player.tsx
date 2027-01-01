@@ -49,6 +49,7 @@ import { horseRide } from "@/game/bromo/horse";
 import { inMandalika, MANDALIKA_DOCK } from "../mandalika/model";
 import { inAirport } from "../airport/model";
 import { plaza as inMalang, tourFootRecovery, tourRegion } from "../touring/model";
+import { landAt } from "../touring/land";
 import { elevation, inBromo } from "@/game/bromo/model";
 import { gravel } from "@/game/bromo/track";
 import { useWorkshop, workshopCamera } from "@/game/vehicles/workshop";
@@ -2871,9 +2872,16 @@ export function Player() {
       !inBromo(mountainPosition.x, mountainPosition.z) &&
       !inMalang(mountainPosition.x, mountainPosition.z)
     ) {
-      const safe = tourFootRecovery(mountainPosition.x, mountainPosition.y, mountainPosition.z);
+      const safe = tourFootRecovery(
+        mountainPosition.x,
+        mountainPosition.y,
+        mountainPosition.z,
+        landAt(mountainPosition.x, mountainPosition.z),
+      );
       if (safe) {
         const [x, y, z] = safe;
+        if (!tourRegion(mountainPosition.x, mountainPosition.z))
+          game.setToast("Ini ujung peta. Kamu diantar kembali ke jalan.");
         rb.setTranslation({ x, y: y + STAND_Y, z }, true);
         rb.setLinvel({ x: 0, y: 0, z: 0 }, true);
       }

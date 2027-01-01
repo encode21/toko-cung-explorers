@@ -89,7 +89,7 @@ test("all three piers support walkers past 40 m, block the sides and preserve dr
   world.free();
   assert.equal(tourFootRecovery(-1976, 276.4, 8379), undefined);
   assert.deepEqual(tourFootRecovery(-1955, 260, 8354), [-1998, 276, 8354]);
-  assert.ok(tourFootRecovery(-2062, 276.83, 8354), "opposite roadside still recovers");
+  assert.equal(tourFootRecovery(-2062, 276.83, 8354), undefined, "the opposite hillside is open");
 });
 
 test("leaving any pier enters the lake, without recovering to the bank or swimming on deck", () => {

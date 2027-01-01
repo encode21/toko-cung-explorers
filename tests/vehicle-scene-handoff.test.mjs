@@ -3,6 +3,7 @@ import { inMandalika, onCircuitLand } from "../src/game/mandalika/model.ts";
 import * as pakis from "../src/game/touring/pakis.ts";
 import * as pakisWorld from "../src/game/touring/pakis-world.ts";
 import * as tour from "../src/game/touring/model.ts";
+import * as land from "../src/game/touring/land.ts";
 import { gravelContact } from "../src/game/touring/gravel.ts";
 import * as bikeFeel from "../src/game/vehicles/bike-feel.ts";
 import { bend, offset } from "../src/game/touring/curve.ts";
@@ -141,6 +142,7 @@ function setup(inside, world = { castShape: () => null, intersectionWithShape: (
     ...tour,
     ...pakis,
     ...pakisWorld,
+    ...land,
     gravelContact,
     ...bikeFeel,
     touchingSand: () => false,
@@ -728,6 +730,70 @@ for (const kind of ["car", "motorcycle"]) {
     assert(pose().x < 724 - 12 && pose().y === 0 && pose().speed === 0);
     assert.equal(s.useVehicleInput.getState().submerged, false);
     scene.unmount();
+  });
+}
+
+for (const kind of ["family-mpv", "motorcycle"]) {
+  test(`${kind}: leaves the touring road, climbs the verge and only stops at a real house`, () => {
+    const s0 = tour.segments.find((s) => s.route === "main" && s.i === 150);
+    const [x, y, z] = tour.pointAt(s0, 0, 0.5);
+    const height = (u, w) => y - 0.3 + 0.3 * Math.max(0, (tour.nearest(u, w)?.distance ?? 48) - 9);
+    const releases = [];
+    for (const i of [-1, 0, 1])
+      for (const j of [-1, 0, 1]) {
+        const cx = Math.round(x / 96) + i,
+          cz = Math.round(z / 96) + j;
+        const points = [];
+        for (let v = 0; v <= 24; v++)
+          for (let u = 0; u <= 24; u++) {
+            const a = cx * 96 - 48 + u * 4,
+              b = cz * 96 - 48 + v * 4;
+            points.push(a, height(a, b), b);
+          }
+        releases.push(land.registerLand(cx * 96, cz * 96, points));
+      }
+    let house = false;
+    const s = setup(null, {
+      expectCrash: true,
+      intersectionWithShape: () => null,
+      // The house stands ahead of the bumper. Riders may still land beside it.
+      castShape: (from, _, direction, shape) =>
+        house && !(shape instanceof rapier.Capsule)
+          ? {
+              time_of_impact: 0,
+              normal1: { x: -direction.x, y: 0, z: -direction.z },
+              witness1: from,
+              collider: { parent: () => ({ userData: {} }) },
+            }
+          : null,
+    });
+    const yaw = Math.atan2(s0.dz, -s0.dx);
+    const v = { ...driver({ x, y, z, yaw, speed: 9, gang: null }, kind), personal: true };
+    const scene = s.mount(v);
+    s.useVehicleInput.setState({ throttle: 1 });
+    const pose = () => s.renderedVehicles.get(v.id);
+    const away = () => tour.nearest(pose().x, pose().z)?.distance ?? 48;
+    scene.frame();
+    for (let i = 0; i < 60 * 12 && away() < 35; i++) {
+      scene.frame();
+      if (away() > 10)
+        assert(Math.abs(pose().y - height(pose().x, pose().z)) < 0.7, "wheels stay on the ground");
+    }
+    assert(away() >= 35, `stopped ${away()} m from the road`);
+    assert.equal(s.useVehicleInput.getState().boundaryWarning, false);
+    const speed = pose().speed;
+    assert(speed >= 7, `too slow for the crash: ${speed}`);
+    assert(!s.effects.includes("crash"), "nothing invisible on the way");
+    house = true;
+    for (let i = 0; i < 3; i++) scene.frame();
+    assert(pose().speed < 1, "a house is solid");
+    assert.equal(
+      s.effects.some((e) => e.ejected),
+      kind === "motorcycle",
+      "the rider falls",
+    );
+    scene.unmount();
+    for (const release of releases) release();
   });
 }
 
