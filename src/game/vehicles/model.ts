@@ -138,7 +138,7 @@ export function rideAnimation(v: RideVehicle, id: string, now: number) {
   const s = v.occupants.find((s) => s.connectionId === id)!;
   const passenger = standsInJeep(v, s.seat) ? ("Idle" as const) : ("RidePassenger" as const);
   const fall = bikeFall(v, now);
-  if (fall?.exits[s.seat]) return fallAnimation(now - fall.at);
+  if (fall?.exits[s.seat]) return fallAnimation(fall, now);
   if (bikeModel(v.model)) {
     const p = boardingProgress(s, now);
     if (p < 0.22) return s.transition?.phase === "entering" ? ("Walk" as const) : ("Idle" as const);
@@ -219,7 +219,7 @@ export function rideSeatPose(
   );
   const fall = bikeFall(v, now);
   if (occupant && fall?.exits[occupant.seat])
-    return thrownRider(fall, occupant.seat, target, now, p.y);
+    return thrownRider(fall, occupant.seat, target, now, p);
   const t = occupant?.transition;
   if (!t || t.phase === "seated") return target;
   if (bikeModel(v.model)) {
@@ -327,7 +327,15 @@ export function rideTireSlip(speed: number, braking: boolean, curvature: number)
 
 export function advanceRide(
   p: RidePose,
-  input: { throttle: number; steer: number; brake: boolean; bikeSlip?: number; grip?: number },
+  input: {
+    throttle: number;
+    steer: number;
+    brake: boolean;
+    bikeSlip?: number;
+    grip?: number;
+    /** Replaces the brakes while a fallen bike scrapes along the road. */
+    drag?: number | undefined;
+  },
   dt: number,
   nos = false,
   bike = false,
@@ -346,6 +354,7 @@ export function advanceRide(
   // High-speed braking also applies to the superbike. Keep the ojek controls unchanged.
   const grip = bike ? (input.grip ?? 1) : 1;
   const brakeRate =
+    input.drag ??
     (BASE_BRAKE_RATE + (bike && !spec.sportHandling ? 0 : Math.max(0, p.speed - 25) * 0.5)) * grip;
   const coastRate = p.speed < 0 ? 7 : 4;
   const step = (input.brake ? brakeRate : target === 0 ? coastRate : acceleration * fade) * dt;

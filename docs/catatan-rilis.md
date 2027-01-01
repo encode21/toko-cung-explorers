@@ -96,6 +96,7 @@ Saat motor berbelok, lihat dari depan atau samping. Spakbor tetap sejajar dengan
 
 ### Kendaraan
 
+- Game-Fix: Motor yang tergelincir kini rebah dan meluncur sampai berhenti, tidak lagi berhenti mendadak.
 - Game-New: Naik motor kini lebih terasa. Suspensi depan menukik saat mengerem, belakang turun saat digas, dan motor memantul di jalan rusak.
 - Game-New: Mobil dan motor di kota mendapat efek yang sama. Badan mobil mengangguk saat rem dan gas, dan ban menyemburkan air di jalan basah.
 - Game-New: Saat motor atau mobil melaju kencang, pandangan melebar halus, pinggir layar kabur, dan kamera sedikit bergetar.
@@ -111,6 +112,8 @@ Saat motor berbelok, lihat dari depan atau samping. Spakbor tetap sejajar dengan
 - Game-New: Di jalan bisa ada sapi menyeberang, longsor dengan buka-tutup, atau pengendara mogok. Mobil akan mengantre, dan kamu dibayar kalau menolong pengendaranya.
 - Game-New: Longsor kini turun dari lereng, dengan batu, pohon tumbang, lumpur di aspal, dan garis pembatas.
 - Game-New: Sehabis hujan, genangan di jalan kota dan jalur touring memantulkan sekitarnya, dan aspal touring tetap becek.
+- Game-New: Jalur touring kini lebih sering hujan daripada kota, dan punya baris sendiri di Ramalan cuaca.
+- Game-Fix: Mobil di jalan buka-tutup kini bergiliran dan tidak lagi berhadap-hadapan.
 - Game-New: Ban yang melindas genangan menyiprat dan meninggalkan jejak basah di jalan.
 - Game-New: Kabut kini turun bergantian di jalur touring dan jalan naik ke Bromo.
 

@@ -5,7 +5,7 @@ const MINUTE_MS = 60_000;
 const TICK_MS = 30 * MINUTE_MS;
 const TICK_COUNT = 4;
 
-export type WeatherLocationId = "city" | "gang" | "mountain";
+export type WeatherLocationId = "city" | "gang" | "touring" | "mountain";
 export type WeatherCondition = "clear" | "rain" | "flood";
 
 type WeatherPeriod = {
@@ -20,11 +20,16 @@ type WeatherTimelineRow = {
   periods: WeatherPeriod[];
 };
 
-function weatherPeriods(start: number, end: number, canFlood: boolean): WeatherPeriod[] {
+function weatherPeriods(
+  start: number,
+  end: number,
+  canFlood: boolean,
+  hills = false,
+): WeatherPeriod[] {
   const periods: WeatherPeriod[] = [];
   for (let minute = start; minute < end; minute += MINUTE_MS) {
     // Midpoints round transitions to the nearest minute without sampling a slot boundary.
-    const { rain, flood } = weatherAt(minute + MINUTE_MS / 2);
+    const { rain, flood } = weatherAt(minute + MINUTE_MS / 2, hills);
     const condition = canFlood && flood > FLOOD_VISIBLE_AT ? "flood" : rain > 0 ? "rain" : "clear";
     const previous = periods.at(-1);
     if (previous?.condition === condition) previous.end = minute + MINUTE_MS;
@@ -41,6 +46,7 @@ export function buildWeatherTimeline(now: number) {
   const rows: WeatherTimelineRow[] = [
     { id: "city", label: "Pusat Kota", periods: weatherPeriods(start, end, false) },
     { id: "gang", label: "Kampung", periods: weatherPeriods(start, end, true) },
+    { id: "touring", label: "Touring", periods: weatherPeriods(start, end, false, true) },
     // The mountain scene does not simulate this rain cycle.
     { id: "mountain", label: "Pegunungan", periods: [] },
   ];

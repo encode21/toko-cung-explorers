@@ -89,7 +89,8 @@ export function eventAt(site: Site, seconds: number): RoadEvent | null {
 
 /** Half the length of the blocked stretch, and where the first car stops before it. */
 export const reach = { sapi: 6, longsor: 15, mogok: 5 };
-export const stopLine = (kind: EventKind) => reach[kind] + (kind === "sapi" ? 4 : 13);
+/** Oncoming cars need 10 m past the obstacle to steer back into their own lane, and some air. */
+export const stopLine = (kind: EventKind) => reach[kind] + (kind === "sapi" ? 4 : 22);
 const COWS = 60;
 const TURN = { longsor: 52, mogok: 36 };
 
@@ -98,6 +99,38 @@ export function mayPass({ kind, site }: RoadEvent, direction: number, seconds: n
   if (kind === "sapi") return seconds % COWS > 36;
   const turn = (seconds % TURN[kind]) / TURN[kind];
   return direction === site.side ? turn < 0.34 : turn >= 0.5 && turn < 0.84;
+}
+type Mover = { x: number; z: number } & ({ yaw: number } | { dx: number; dz: number });
+/** Somebody coming the other way is still in the single lane, whatever the flagman shows. */
+export function oncoming({ kind, site }: RoadEvent, direction: number, others: Iterable<Mover>) {
+  if (kind === "sapi") return false;
+  const dx = Math.sin(site.yaw) * direction,
+    dz = Math.cos(site.yaw) * direction;
+  for (const v of others) {
+    const [hx, hz] = "dx" in v ? [v.dx, v.dz] : [Math.sin(v.yaw), Math.cos(v.yaw)];
+    if (hx * dx + hz * dz > -0.3) continue;
+    const u = v.x - site.p[0],
+      w = v.z - site.p[2];
+    if (Math.abs(u * dx + w * dz) < stopLine(kind) - 2.5 && Math.abs(u * dz - w * dx) < 5)
+      return true;
+  }
+  return false;
+}
+/** Metres a car may still drive before it has to wait for its turn, `left` being its distance to
+ *  the site. Undefined once it may go, or has gone too far in to stop. */
+export function holdBefore(
+  event: RoadEvent,
+  direction: number,
+  left: number,
+  speed: number,
+  seconds: number,
+  others: Iterable<Mover>,
+) {
+  const line = stopLine(event.kind);
+  // A car already rolling over the line clears the lane instead of blocking it.
+  if (left <= line - (speed < 1 ? 2 : 0)) return;
+  if (mayPass(event, direction, seconds) && !oncoming(event, direction, others)) return;
+  return left - line;
 }
 /** A spot on the real curve of the road, metres before (-) or past (+) the site. */
 export const besideRoad = ({ travel, route }: Site, along: number, lateral: number) =>

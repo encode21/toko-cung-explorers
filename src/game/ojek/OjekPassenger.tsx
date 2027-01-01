@@ -113,11 +113,11 @@ function Passenger({ order }: { order: OjekOrder }) {
       if (fall?.exits[1]) {
         if (!landed.current) useOjek.setState({ passengerDownUntil: Date.now() + 2000 });
         if (speech.current) speech.current.visible = false;
-        const rider = thrownRider(fall, 1, seat, now, pose.y);
+        const rider = thrownRider(fall, 1, seat, now, pose);
         landed.current = fall.exits[1];
         g.position.set(rider.x, rider.y - 0.83, rider.z);
         g.rotation.set(rider.rx, rider.ry, rider.rz, "YXZ");
-        anim.current = fallAnimation(now - fall.at);
+        anim.current = fallAnimation(fall, now);
         speed.current = 0;
         return;
       }

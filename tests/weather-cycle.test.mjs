@@ -47,6 +47,24 @@ test("a rainy slot ramps up, floods after the rain starts, and fully drains befo
       assert.ok(Math.abs(at(boundary - 0.00001)[key] - at(boundary + 0.00001)[key]) < 0.001);
   }
 });
+test("the hills get every shower of the city and about as many again", () => {
+  const first = Date.parse("2026-12-22T00:00:00+07:00") / WEATHER_SLOT_MS;
+  let city = 0,
+    hills = 0,
+    wet = false;
+  for (let slot = first; slot < first + 60 * 96; slot++) {
+    const at = (slot + 0.4) * WEATHER_SLOT_MS;
+    const rain = weatherAt(at, true).rain > 0;
+    if (weatherAt(at).rain > 0) {
+      city++;
+      assert.ok(rain);
+    }
+    assert.ok(!(wet && rain), "back-to-back rain");
+    wet = rain;
+    if (rain) hills++;
+  }
+  assert.ok(hills > 1.8 * city && hills < 2.2 * city, `${hills / 60} against ${city / 60} a day`);
+});
 test("flood slows walking up to 45%", () => {
   assert.equal(floodSpeedFactor(0), 1);
   assert.equal(floodSpeedFactor(1), 0.55);

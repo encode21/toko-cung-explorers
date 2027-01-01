@@ -35,7 +35,7 @@ import { TouringWater } from "./TouringWater";
 import { Lens } from "./Lens";
 import { Puddles } from "../weather/Puddles";
 import { underWater } from "../weather/ground-mirror";
-import { puddleLevel } from "../weather/store";
+import { hills, puddleLevel } from "../weather/store";
 import { wetness } from "../time/atmosphere";
 import { roadWet, touringPuddles } from "./puddles";
 import { RoadLife } from "./roadside/RoadLife";
@@ -51,6 +51,7 @@ import {
   restAreas,
   segments,
   type Segment,
+  tourRegion,
 } from "./model";
 import { Terrain } from "./Terrain";
 import { usePaced } from "../engine/use-stages";
@@ -391,7 +392,14 @@ const Lake = memo(function Lake() {
 function RoadPuddles() {
   const puddles = useMemo(touringPuddles, []);
   useEffect(() => () => puddles.forEach((p) => p.geometry.dispose()), [puddles]);
-  useFrame(() => {
+  const looked = useRef(-Infinity);
+  useEffect(() => () => void (hills.inside = false), []);
+  useFrame(({ clock }) => {
+    if (clock.elapsedTime - looked.current > 1) {
+      looked.current = clock.elapsedTime;
+      const [x, , z] = useGame.getState().playerPos;
+      hills.inside = tourRegion(x, z);
+    }
     roadWet.value = Math.max(wetness.value, 0.85 * puddleLevel());
   });
   return <Puddles puddles={puddles} />;

@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { Clock3, CloudRain, MapPin, Sun, Waves } from "lucide-react";
+import { hills } from "@/game/weather/store";
 import { buildWeatherTimeline } from "@/game/weather/timeline";
 import { GameModal, type PanelProps } from "@/ui/game-ui/GamePanel";
 import { useHud } from "@/state/hud-store";
@@ -22,8 +23,9 @@ const jakartaTime = new Intl.DateTimeFormat("id-ID", {
 export function WeatherForecastPanel({ onCloseAutoFocus }: Pick<PanelProps, "onCloseAutoFocus">) {
   const [now, setNow] = useState(Date.now);
   const art = useTravelScene((s) => s.mounted?.art);
-  const active =
-    art === "gang" || art === "rumah"
+  const active = hills.inside
+    ? "touring"
+    : art === "gang" || art === "rumah"
       ? "gang"
       : art === "gunung"
         ? "mountain"

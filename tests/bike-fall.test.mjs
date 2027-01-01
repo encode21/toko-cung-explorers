@@ -86,6 +86,10 @@ test("a stale or forged broadcast cannot throw a new rider or affect cars", () =
   const valid = (data, v = bike) => validBikeFall(data, v, pose, 10100);
   assert.ok(valid(crash));
   assert.ok(!valid(crash, { ...bike, model: "sedan" }));
+  const slide = { slide: 1800, origin: [pose.x, pose.y, pose.z] };
+  assert.ok(valid({ ...crash, ...slide }));
+  assert.ok(!valid({ ...crash, ...slide, slide: 60000 }));
+  assert.ok(!valid({ ...crash, ...slide, origin: [NaN, 0, 0] }));
   for (const edit of [
     { id: "other" },
     { at: 400 },

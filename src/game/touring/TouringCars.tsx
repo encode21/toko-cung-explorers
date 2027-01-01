@@ -12,7 +12,7 @@ import { trafficVehicles } from "../traffic/traffic-runtime";
 import { VehicleModel } from "../traffic/VehicleModel";
 import { LOW_QUALITY } from "../engine/quality";
 import { carAt, followingSpeed, lineLength, scheduled, touringFleet, type Car } from "./traffic";
-import { eventAt, laneAt, mayPass, sites, stopLine, type RoadEvent } from "./roadside/events";
+import { eventAt, holdBefore, laneAt, sites, stopLine, type RoadEvent } from "./roadside/events";
 import { eventKey, useRoadside } from "./roadside/store";
 
 /** Cars near an incident, queue included. */
@@ -125,14 +125,13 @@ function PassingCar({ slot }: { slot: Slot }) {
       dz = Math.cos(p.yaw);
     let gap = 30;
     // Wait at the line until the lane opens. Cars already inside drive on.
-    if (
-      event &&
-      left !== undefined &&
-      // A car already rolling over the line clears the closed lane instead of blocking it.
-      left > stopLine(event.kind) - (slot.speed < 1 ? 2 : 0) &&
-      !mayPass(event, car.direction, seconds)
-    )
-      gap = Math.min(gap, left - stopLine(event.kind) + 7);
+    if (event && left !== undefined && left < 120) {
+      const hold = holdBefore(event, car.direction, left, slot.speed, seconds, [
+        ...renderedVehicles.values(),
+        ...trafficVehicles.values(),
+      ]);
+      if (hold !== undefined) gap = Math.min(gap, hold + 7);
+    }
     function check(x: number, z: number) {
       const u = x - p!.x,
         v = z - p!.z,

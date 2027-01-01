@@ -129,6 +129,9 @@ function setup(inside, world = { castShape: () => null, intersectionWithShape: (
   const effects = [];
   const contacts = [];
   let held = false;
+  let now = 1000;
+  // Other tests only ask whether the bike falls. Their shared ids must not stay down.
+  let slides = false;
   const exports = {};
   vm.runInNewContext(compiled, {
     exports,
@@ -183,7 +186,7 @@ function setup(inside, world = { castShape: () => null, intersectionWithShape: (
       effects.push({ speed, dents, npc, patrol, shove }),
     busted: () => held,
     witnessContact: (id, vehicle) => contacts.push([id, vehicle]),
-    mobilityNow: () => 1000,
+    mobilityNow: () => now,
     ...maps,
     VEHICLE_DEFINITIONS,
     rampHeightAt,
@@ -203,10 +206,16 @@ function setup(inside, world = { castShape: () => null, intersectionWithShape: (
       current.frame = fn;
     },
     useRapier: () => ({ world, rapier }),
-    startBikeFall: (v, p, speed, exits) => {
-      p.speed = 0;
+    startBikeFall: (v, p, speed, exits, slide) => {
       effects.push({ ejected: true, speed, exits });
+      if (slide === undefined || !slides) p.speed = 0;
+      else
+        bikeCrash.bikeFalls.set(v.id, {
+          ...{ id: v.id, driver: "me", revision: v.revision, at: now, speed, exits, slide },
+          origin: [p.x, p.y, p.z],
+        });
     },
+    endBikeSlide: (v, p, exits) => effects.push({ rested: { ...p }, exits }),
     rideCrash: () => {
       if (!world.expectCrash) assert.fail("unexpected vehicle crash");
       effects.push("crash");
@@ -254,6 +263,10 @@ function setup(inside, world = { castShape: () => null, intersectionWithShape: (
     ...maps,
     effects,
     contacts,
+    setNow: (ms) => {
+      slides = true;
+      now = ms;
+    },
     setHeld: (on) => {
       held = on;
     },
@@ -1812,6 +1825,48 @@ test("a motorcycle falls when its tyres stay overloaded, sooner in the rain", (t
   assert.equal(ride(0, 0, 2, 24, { throttle: 0, brake: true }), false, "upright braking");
   assert.equal(ride(0, 0.5, 2, 24, { throttle: 1 }), false, "a normal bend at speed");
   assert.equal(ride(1, 0.3, 2), false, "gentle riding stays up in the rain");
+});
+
+test("a low-side slides to rest with its rider instead of stopping in one frame", (t) => {
+  const s = setup(null);
+  const v = driver({ ...city, speed: 20 }, "motorcycle");
+  const scene = s.mount(v);
+  t.after(() => {
+    scene.unmount();
+    bikeCrash.bikeFalls.delete(v.id);
+  });
+  s.useVehicleInput.setState({ throttle: 1, steer: 1 });
+  const dt = 1 / 60;
+  let now = 1000,
+    bike,
+    rider;
+  for (let i = 0; i < 400 && !s.effects.some((e) => e.rested); i++) {
+    s.setNow((now += dt * 1000));
+    scene.frame(dt);
+    const p = { ...s.renderedVehicles.get(v.id) };
+    const seat = model.rideSeatPose(v, p, "me", now);
+    if (bike && bikeCrash.bikeFalls.has(v.id)) {
+      const step = Math.hypot(p.x - bike.x, p.z - bike.z) / dt;
+      assert.ok(Math.abs(step - bike.step) < 1.5, `bike ${bike.step} to ${step}`);
+      const moved = Math.hypot(seat.x - rider.x, seat.z - rider.z) / dt;
+      assert.ok(Math.abs(moved - rider.moved) < 7, `rider ${rider.moved} to ${moved}`);
+      p.step = step;
+      seat.moved = moved;
+    } else {
+      p.step = bike ? Math.hypot(p.x - bike.x, p.z - bike.z) / dt : 20;
+      seat.moved = rider ? Math.hypot(seat.x - rider.x, seat.z - rider.z) / dt : 20;
+    }
+    bike = p;
+    rider = seat;
+  }
+  const fall = bikeCrash.bikeFalls.get(v.id);
+  const { rested, exits } = s.effects.find((e) => e.rested);
+  const slid = Math.hypot(rested.x - fall.origin[0], rested.z - fall.origin[2]);
+  assert.ok(slid > 8, `slid ${slid} m`);
+  // The server only accepts exits within 4 m of the resting bike.
+  assert.ok(Math.hypot(exits[0][0] - rested.x, exits[0][2] - rested.z) <= 4);
+  assert.ok(Math.hypot(rider.x - rested.x, rider.z - rested.z) <= 4);
+  assert.equal(model.rideAnimation(v, "me", now), "Fall");
 });
 
 test("a seated passenger follows a Pakis driver across both seams on the same mount", () => {

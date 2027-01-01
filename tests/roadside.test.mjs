@@ -9,8 +9,9 @@ import {
   reach,
   sites,
   stopLine,
+  holdBefore,
 } from "../src/game/touring/roadside/events.ts";
-import { lineLength, carAt } from "../src/game/touring/traffic.ts";
+import { lineLength, carAt, followingSpeed } from "../src/game/touring/traffic.ts";
 import {
   hazards,
   nearestWorkshop,
@@ -84,6 +85,60 @@ test("the two directions never share the open lane, and cars get through on time
       assert.equal(laneAt(event, -site.side, 0), 2.55);
       assert.ok(Math.abs(laneAt(event, site.side, reach[kind]) + 2.55) < 1e-9);
       assert.equal(laneAt(event, site.side, stopLine(kind)), 2.55);
+    }
+});
+
+test("cars from both sides take turns at the single lane and never end up nose to nose", () => {
+  for (const kind of ["longsor", "mogok"])
+    for (const phase of [0, 13, 27, 41]) {
+      const site = sites.find((s) => s.slide),
+        event = { site, kind, window: 0 };
+      const place = (direction, metres) =>
+        (direction > 0 ? site.travel : lineLength - site.travel) + metres;
+      let cars = [1, -1].flatMap((direction) =>
+        [0, 1, 2, 3, 4].map((n) => ({
+          car: { direction, seaside: site.route === "coast" },
+          travel: place(direction, -stopLine(kind) - 3 - n * 8.4),
+          speed: 0,
+          lane: 2.55,
+          stuck: 0,
+        })),
+      );
+      const dt = 1 / 20;
+      let worst = 0,
+        through = 0;
+      for (let t = phase; t < phase + 150; t += dt) {
+        const poses = cars.map((c) => {
+          const p = carAt(c.car, c.travel, c.lane);
+          return { ...p, dx: Math.sin(p.yaw), dz: Math.cos(p.yaw) };
+        });
+        cars.forEach((c, i) => {
+          const left = place(c.car.direction, 0) - c.travel,
+            p = poses[i];
+          const wanted = Math.abs(left) < 60 ? laneAt(event, c.car.direction, left) : 2.55;
+          c.lane += Math.max(-8 * dt, Math.min(8 * dt, wanted - c.lane));
+          const hold =
+            left < 120 ? holdBefore(event, c.car.direction, left, c.speed, t, poses) : undefined;
+          let gap = hold === undefined ? 30 : Math.min(30, hold + 7);
+          poses.forEach((o, k) => {
+            const u = o.x - p.x,
+              v = o.z - p.z,
+              far = u * p.dx + v * p.dz;
+            if (k !== i && far > 0 && Math.abs(u * p.dz - v * p.dx) < 2.25)
+              gap = Math.min(gap, far);
+          });
+          c.speed = Math.min(c.speed + dt * 2.5, followingSpeed(gap));
+          c.travel += c.speed * dt;
+          // Standing between the two lines is what a deadlock looks like.
+          c.stuck = c.speed < 0.3 && Math.abs(left) < stopLine(kind) - 3 ? c.stuck + dt : 0;
+          worst = Math.max(worst, c.stuck);
+        });
+        const left = cars.filter((c) => c.travel < place(c.car.direction, 60));
+        through += cars.length - left.length;
+        cars = left;
+      }
+      assert.equal(through, 10, `${kind} ${phase}`);
+      assert.ok(worst < 3, `${kind} ${phase}: stuck ${worst.toFixed(1)} s`);
     }
 });
 

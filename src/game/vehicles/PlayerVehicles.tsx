@@ -36,7 +36,14 @@ import {
   type RapierRigidBody,
 } from "@react-three/rapier";
 import { Quaternion, type Group } from "three";
-import { bikeFall, bikeLandings, fallenBikeRoll, lowSide, THROW_SPEED } from "./bike-fall";
+import {
+  bikeFall,
+  bikeLandings,
+  fallenBikeRoll,
+  lowSide,
+  slideRate,
+  THROW_SPEED,
+} from "./bike-fall";
 import {
   contactMotion,
   crashExchange,
@@ -107,6 +114,7 @@ import {
   publishVehiclePose,
   publishImpact,
   rideCrash,
+  endBikeSlide,
   startBikeFall,
   rideJolt,
   shoves,
@@ -256,6 +264,9 @@ function ParkedVehicle({
   /** 0..1 progress of an overloaded tyre towards a fall. */
   const letGo = useRef(0);
   const fallenFrom = useRef<number | undefined>(undefined);
+  /** The fall whose slide is over, and when it last threw sparks. */
+  const slideEnded = useRef(-1);
+  const sparkedAt = useRef(0);
   const remoteBrake = useRef(0);
   const gearbox = useRef<RideGearbox | undefined>(undefined);
   const remoteGas = useRef(0);
@@ -504,6 +515,7 @@ function ParkedVehicle({
           bikeSlip: corner?.slip ?? 0,
           grip: bikeGrip(wetness.value),
           brake: stopping || braking,
+          drag: fall?.slide === undefined ? undefined : slideRate(fall.speed),
         },
         dt * crashTimeScale(clock.elapsedTime - recoilAt.current),
         nos,
@@ -529,7 +541,8 @@ function ParkedVehicle({
       next.z += slide.current.z * dt;
       const grip = Math.exp(-4 * dt);
       slide.current = { x: slide.current.x * grip, z: slide.current.z * grip };
-      if (transitioning) {
+      // A bike on its side keeps moving until friction or an obstacle stops it.
+      if (transitioning && (fall?.slide === undefined || vehicleTransitioning(v))) {
         slide.current = { x: 0, z: 0 };
         next.x = p.x;
         next.z = p.z;
@@ -619,7 +632,7 @@ function ParkedVehicle({
             );
           },
         );
-      const throwRiders = (speed: number) => {
+      const landings = (speed: number, sliding: boolean) => {
         const capsule = new rapier.Capsule(0.42, 0.32);
         const passenger =
           v.occupants.some((s) => s.status === "active" && s.seat === 1) ||
@@ -651,11 +664,13 @@ function ParkedVehicle({
           );
           return obstacle ? null : floor + 0.83;
         };
-        const exits = bikeLandings(p, passenger, clearLanding, speed);
-        if (exits) {
-          startBikeFall(v, p, speed, exits);
-          fall = bikeFall(v, mobilityNow());
-        }
+        return bikeLandings(p, passenger, clearLanding, speed, sliding);
+      };
+      const throwRiders = (speed: number, sliding = false) => {
+        const exits = landings(speed, sliding);
+        if (!exits) return;
+        startBikeFall(v, p, speed, exits, sliding ? (speed / slideRate(speed)) * 1000 : undefined);
+        fall = bikeFall(v, mobilityNow());
       };
       const hit = distance > 0.0001 ? sweep(dx, dz, distance) : null;
       const touring = tourRegion(p.x, p.z) || entry(p.x, p.z);
@@ -899,8 +914,22 @@ function ParkedVehicle({
         letGo.current = transitioning ? 0 : lowSide(letGo.current, corner?.load ?? 0, p.speed, dt);
         if (letGo.current >= 1) {
           letGo.current = 0;
-          throwRiders(p.speed);
+          throwRiders(p.speed, true);
         }
+      }
+      if (
+        fall?.slide !== undefined &&
+        slideEnded.current !== fall.at &&
+        (Math.abs(p.speed) < 0.3 || mobilityNow() - fall.at > fall.slide + 600)
+      ) {
+        // Nowhere clear to stand: get up right where the bike lies.
+        endBikeSlide(
+          v,
+          p,
+          landings(THROW_SPEED, true) ?? { 0: [p.x, p.y + 0.83, p.z], 1: [p.x, p.y + 0.83, p.z] },
+        );
+        fall = bikeFall(v, mobilityNow());
+        slideEnded.current = fall?.at ?? 0;
       }
       if (explorer && !touring && needsRecovery(trail.current, p, hops.current, dt)) {
         const safe = recoverOnRoad(trail.current.road ?? p, v, (candidate) => {
@@ -1092,6 +1121,18 @@ function ParkedVehicle({
           : (rocks?.pitch ?? roadPitch(p, bounds.half[2] * 0.7));
     airPitch.current = roadAngle;
     const age = fall ? Math.max(0, mobilityNow() - fall.at) : 0;
+    if (
+      fall?.slide !== undefined &&
+      visible &&
+      age > 260 &&
+      age < fall.slide &&
+      clock.elapsedTime - sparkedAt.current > 0.09
+    ) {
+      sparkedAt.current = clock.elapsedTime;
+      const left = 1 - age / fall.slide;
+      spawnImpactBurst(p.x, p.y + 0.08, p.z, Math.sin(p.yaw), Math.cos(p.yaw), left, p.y, true);
+      if (local || passenger) playScrapeSfx(0.3 + 0.6 * left);
+    }
     const bank =
       visible && !airborne && inBromo(p.x, p.z)
         ? (rocks?.roll ??
@@ -1116,7 +1157,9 @@ function ParkedVehicle({
     }
     // The rear wheel kicks up around the front contact patch before the bike flops over.
     const kick =
-      fall && age < 520 ? Math.sin((Math.PI * age) / 520) * Math.min(0.43, fall.speed * 0.021) : 0;
+      fall && fall.slide === undefined && age < 520
+        ? Math.sin((Math.PI * age) / 520) * Math.min(0.43, fall.speed * 0.021)
+        : 0;
     const lift = 0.26 * (Math.abs(tip) / 1.41) ** 4 + Math.sin(kick) * wheelbase * 0.5;
     visual.current?.position.set(p.x, p.y + lift, p.z);
     renderedVehicles.set(v.id, { ...p });
