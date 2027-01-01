@@ -158,7 +158,7 @@ export function createSilk(lod: Detail) {
           if(paintedReady)base=detail.rgb;
         #endif
         vec3 tint=mix(diffuse,hairTip,smoothstep(.39,.96,vStroke.z));
-        outgoingLight=mix(base*tint/paintedBase,diffuse,hairSettings.y);
+        outgoingLight=mix(vFiber.w<.5 ? base : base*tint/paintedBase,diffuse,hairSettings.y);
       }
       #include <opaque_fragment>`,
     );

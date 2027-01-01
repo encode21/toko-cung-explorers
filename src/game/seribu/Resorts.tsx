@@ -1,4 +1,6 @@
 /** @jsxImportSource @/game/jsx */
+import { LoftFlight } from "../player/StairFlight";
+import { STEPS as LOFT_STEPS } from "../home/loft";
 import { useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import { ConvexHullCollider, CuboidCollider, RigidBody } from "@react-three/rapier";
@@ -85,6 +87,7 @@ function Resort({ kind }: { kind: ResortKind }) {
         ))}
       </RigidBody>
       {/* The same surface-normal stair support as the crater steps works for rotated villas. */}
+      {model.ramp && <LoftFlight ramp={model.ramp} count={LOFT_STEPS} />}
       {model.ramp && (
         <RigidBody type="fixed" colliders={false} userData={{ seribuStairs: true }}>
           <ConvexHullCollider args={[model.ramp]} friction={0.95} />

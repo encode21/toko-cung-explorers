@@ -64,7 +64,6 @@ export default function AvatarPreview({
   avatar,
   character,
   animation,
-  explorerDetail = false,
   bodyPreview = false,
   focusHair = false,
   wardrobePreview = false,
@@ -72,18 +71,14 @@ export default function AvatarPreview({
   avatar: AvatarConfig;
   character?: string | null | undefined;
   animation?: string | undefined;
-  explorerDetail?: boolean;
   bodyPreview?: boolean;
   focusHair?: boolean;
   wardrobePreview?: boolean;
 }) {
   const selection = useLocalAvatar();
   const model = wardrobePreview ? modelForGender(selection, avatar.explorer?.gender) : selection;
-  // Only explicitly inspected legacy hairstyles and expressions need Explorer.
   const trial =
-    !character && (bodyPreview || (wardrobePreview && !explorerDetail))
-      ? sharedAvatarModel(model)
-      : undefined;
+    !character && (bodyPreview || wardrobePreview) ? sharedAvatarModel(model) : undefined;
   const child = avatar.explorer?.age === "child";
   const lift = focusHair
     ? trial
@@ -100,7 +95,7 @@ export default function AvatarPreview({
       style={{ height: "100%", minHeight: 100, touchAction: "none" }}
       aria-label="Live 3D avatar preview"
     >
-      <Canvas dpr={[1, 1.25]} camera={{ position: [1.0, 1.1, 2.9], fov: 34 }}>
+      <Canvas dpr={[1, wardrobePreview ? 2 : 1.25]} camera={{ position: [1.0, 1.1, 2.9], fov: 34 }}>
         <PreviewFraming
           hair={focusHair}
           shared={!!trial}

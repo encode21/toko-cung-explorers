@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync, writeFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
 import sharp from "sharp";
+import { Box3, Matrix4, Vector3 } from "three";
 const folder = "public/assets/characters/";
 
 function read(bytes) {
@@ -62,9 +63,9 @@ function encode({ doc, views }) {
 
 // The replacement cut occupies its own last node in the fitted GLB. Move it
 // into the old hair slot so the original 703 joints retain their node indices.
-export function stripOguriEars(bytes) {
+export function finishFittedOguri(bytes) {
   const file = read(bytes),
-    { doc: g, node, p, tex, views } = file;
+    { doc: g, node, p, tex } = file;
   assert.equal(g.accessors[p.indices].count, 600 * 3);
   const replacement = g.nodes.at(-1),
     last = g.nodes.length - 1;
@@ -89,6 +90,15 @@ export function stripOguriEars(bytes) {
   for (const scene of g.scenes) scene.nodes = scene.nodes.filter((n) => n !== last);
   // The old hair texture is the only buffer view not shared with the rest
   // of the body. Leave the zeroed spans in the shared streams compressed.
+  omitPrimitive(file, p, view);
+  g.asset.extras.adaptation =
+    g.asset.extras.adaptation.replace(" Preserved both ears and gold cuff.", "") +
+    " Removed animal ears and cuff.";
+  removeTail(file);
+  return encode(file);
+}
+
+function omitPrimitive({ doc: g, views }, p, view) {
   views.splice(view, 1);
   g.bufferViews.splice(view, 1);
   const omitted = new Set([p.indices, ...Object.values(p.attributes)]);
@@ -112,10 +122,161 @@ export function stripOguriEars(bytes) {
       sampler.input = remap.get(sampler.input);
       sampler.output = remap.get(sampler.output);
     }
-  g.asset.extras.adaptation =
-    g.asset.extras.adaptation.replace(" Preserved both ears and gold cuff.", "") +
-    " Removed animal ears and cuff.";
-  return encode(file);
+}
+
+// All three builds use the same standalone waist tail. Its streams are
+// last in each shared view. Drop its texture and geometry, keeping the
+// skeleton intact so the 52 clips and clothing attachments stay compatible.
+function removeTail(file) {
+  const { doc: g, views } = file;
+  const id = g.nodes.findIndex((n) => n.name === "Object_717");
+  assert(id >= 0);
+  const [node] = g.nodes.splice(id, 1);
+  assert.equal(node.mesh, g.meshes.length - 1);
+  const [tail] = g.meshes.pop().primitives;
+  assert.equal(tail.material, g.materials.length - 1);
+  const material = g.materials.pop();
+  assert.equal(material.name, "mtl_tail0001_00");
+  assert.equal(material.pbrMetallicRoughness.baseColorTexture.index, g.textures.length - 1);
+  assert.equal(g.textures.pop().source, g.images.length - 1);
+
+  // Fitted cuts append hair joints after the removed scene root.
+  const shift = (i) => {
+    assert.notEqual(i, id);
+    return i > id ? i - 1 : i;
+  };
+  for (const scene of g.scenes) scene.nodes = scene.nodes.filter((n) => n !== id).map(shift);
+  for (const n of g.nodes) if (n.children) n.children = n.children.map(shift);
+  for (const skin of g.skins) {
+    skin.joints = skin.joints.map(shift);
+    if (skin.skeleton !== undefined) skin.skeleton = shift(skin.skeleton);
+  }
+  for (const clip of g.animations)
+    for (const { target } of clip.channels) target.node = shift(target.node);
+
+  const streams = [tail.indices, ...Object.values(tail.attributes)].map((i) => g.accessors[i]);
+  for (const a of streams.sort((a, b) => b.byteOffset - a.byteOffset)) {
+    const i = a.bufferView;
+    const stride = g.bufferViews[i].byteStride ?? 4;
+    assert.equal(a.byteOffset + a.count * stride, views[i].length);
+    views[i] = views[i].subarray(0, a.byteOffset);
+  }
+  omitPrimitive(file, tail, g.images.pop().bufferView);
+  g.asset.extras.adaptation += " Removed waist tail and its texture.";
+}
+
+export function weldedIslands(positions, faces) {
+  const byPosition = new Map();
+  const parent = Array.from({ length: positions.length / 3 }, (_, i) => {
+    const key = [...positions.slice(3 * i, 3 * i + 3)].map((v) => Math.round(v * 1e5)).join();
+    if (!byPosition.has(key)) byPosition.set(key, i);
+    return byPosition.get(key);
+  });
+  function root(i) {
+    while (parent[i] !== i) {
+      parent[i] = parent[parent[i]];
+      i = parent[i];
+    }
+    return i;
+  }
+  for (let f = 0; f < faces.length; f += 3) {
+    const r = root(faces[f]);
+    parent[root(faces[f + 1])] = r;
+    parent[root(faces[f + 2])] = r;
+  }
+  return parent.map((_, i) => root(i));
+}
+
+// Shape the silver ponytail and its two gold ribbons in Oguri's bind space.
+// The base and knot stay fixed. Ease into the shorter drop over the first
+// 5 cm, tuck the ends in, and keep the small tips on the cords proportional.
+const pony = /^Sp_He_Hair4_[LR]_\d\d_0\d+$/;
+const tie = /^Sp_He_Ribbon0_[LR]_\d\d_0\d+$/;
+
+function gather(v, ribbon, normal) {
+  const d = Math.max(0, 1.565 - v.y);
+  if (!d) return v;
+  const t = Math.min(d / 0.05, 1);
+  const drop = (d - 0.025 * t) * t;
+  const end = ribbon ? Math.max(0, 1.178 - v.y) : 0;
+  const shorten = ribbon ? 0.64 : 0.535;
+  const span = ribbon ? 0.39 : 0.46;
+  const u = Math.min(1, d / span);
+  const ease = u * u * (3 - 2 * u);
+  const width = ribbon ? 0.38 : 0.22;
+  const inset = ribbon ? 0.04 : 0.045;
+  const scale = 1 - width * ease;
+  if (normal) {
+    // Inverse transpose of the deformation Jacobian, including the taper.
+    const slope = (6 * u * (1 - u)) / span;
+    const dy = 1 - shorten * t + (end > 0 ? shorten - 0.25 : 0);
+    normal.x /= scale;
+    normal.y = (normal.y + slope * (inset * normal.z - width * v.x * normal.x)) / dy;
+    normal.normalize();
+  }
+  v.x *= scale;
+  v.y += shorten * (drop - end) + 0.25 * end;
+  v.z += inset * ease;
+  return v;
+}
+
+function shortenPonytail({ doc: g, node, p, data }) {
+  const skin = g.skins[node.skin];
+  const names = skin.joints.map((id) => g.nodes[id].name);
+  const a = p.attributes;
+  const positions = data(a.POSITION),
+    normals = data(a.NORMAL);
+  const joints = data(a.JOINTS_0),
+    weights = data(a.WEIGHTS_0);
+  // Include UV splits and head-weighted vertices on the same lock. Never
+  // shorten the face-framing pieces, even where they extend past the collar.
+  const islands = weldedIslands(positions, data(p.indices));
+  const selected = new Map();
+  for (let j = 0; j < joints.length; j++) {
+    if (!weights[j]) continue;
+    const name = names[joints[j]];
+    if (pony.test(name) || tie.test(name)) selected.set(islands[j >> 2], tie.test(name));
+  }
+  const point = new Vector3(),
+    normal = new Vector3();
+  let count = 0;
+  islands.forEach((id, i) => {
+    if (!selected.has(id)) return;
+    normal.fromArray(normals, i * 3);
+    gather(point.fromArray(positions, i * 3), selected.get(id), normal).toArray(positions, i * 3);
+    normal.toArray(normals, i * 3);
+    count++;
+  });
+  assert.equal(count, 2174);
+  const bounds = new Box3().setFromArray(positions);
+  g.accessors[a.POSITION].min = bounds.min.toArray();
+  g.accessors[a.POSITION].max = bounds.max.toArray();
+
+  // The clips animate rotation only. Reposition each pivot with its lock
+  // and express the new rest offset in the already shortened parent frame.
+  const binds = data(skin.inverseBindMatrices);
+  const moved = new Set();
+  skin.joints.forEach((id, i) => {
+    if (!pony.test(names[i]) && !tie.test(names[i])) return;
+    const joint = g.nodes[id];
+    const parent = skin.joints.findIndex((n) => g.nodes[n].children?.includes(id));
+    assert(parent >= 0 && parent < i);
+    const world = new Matrix4().fromArray(binds, 16 * i).invert();
+    const pos = new Vector3().setFromMatrixPosition(world);
+    if (pos.y >= 1.565) return;
+    assert(pos.y > 1);
+    gather(pos, tie.test(names[i]));
+    world
+      .setPosition(pos)
+      .invert()
+      .toArray(binds, 16 * i);
+    joint.translation = pos.applyMatrix4(new Matrix4().fromArray(binds, 16 * parent)).toArray();
+    moved.add(id);
+  });
+  assert.equal(moved.size, 10);
+  for (const clip of g.animations)
+    for (const { target } of clip.channels)
+      if (moved.has(target.node)) assert.equal(target.path, "rotation");
 }
 
 // Keep every vertex in the ponytail, ribbons, bangs and underlying crown.
@@ -283,12 +444,14 @@ async function restoreSilver({ doc: g, views, tex }) {
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const f = read(readFileSync(folder + "oguri-v1.glb"));
   removeOrnaments(f);
+  shortenPonytail(f);
   await restoreSilver(f);
+  removeTail(f);
   f.doc.asset.extras.adaptation +=
-    " Removed ears, forehead diamonds, cuff and grey lock. Restored silver crown and fringe shading.";
-  writeFileSync(folder + "oguri-v2.glb", encode(f));
+    " Removed ears, forehead diamonds, cuff and grey lock. Restored silver crown and fringe shading. Shortened ponytail and ribbons to shoulder length.";
+  writeFileSync(folder + "oguri-v3.glb", encode(f));
   writeFileSync(
-    folder + "oguri-illuga-v2.glb",
-    stripOguriEars(readFileSync(folder + "oguri-illuga-v1.glb")),
+    folder + "oguri-illuga-v3.glb",
+    finishFittedOguri(readFileSync(folder + "oguri-illuga-v1.glb")),
   );
 }

@@ -2,12 +2,14 @@
 import assert from "node:assert/strict";
 import { readFileSync, writeFileSync } from "node:fs";
 import { Box3, Matrix4, Vector3 } from "three";
-import { stripOguriEars } from "./build-oguri-clean.mjs";
+import { finishFittedOguri, weldedIslands } from "./build-oguri-clean.mjs";
 
 // Default: rebuild the original Illuga donor for build-oguri-clean.
 // With --aether-short: emit the current ear-free salon cut directly.
 const short = process.argv.includes("--aether-short");
-const hairName = short ? "AetherShort_Hair" : "Illuga_Hair";
+// --senja uses the same paired rig adapter after build-senja-salon.
+const senja = process.argv.includes("--senja");
+const hairName = senja ? "Senja_Hair" : short ? "AetherShort_Hair" : "Illuga_Hair";
 const characters = "public/assets/characters/";
 function read(file) {
   const bytes = readFileSync(characters + file);
@@ -32,7 +34,9 @@ function read(file) {
   return { doc, binary, data, view };
 }
 const base = read("oguri-v1.glb"),
-  source = read(short ? "aether-short-v1.glb" : "aether-illuga-v1.glb");
+  source = read(
+    senja ? "aether-senja-v1.glb" : short ? "aether-short-v1.glb" : "aether-illuga-v1.glb",
+  );
 const g = base.doc,
   ref = source.doc;
 const parts = [base.binary];
@@ -67,33 +71,16 @@ function keepEars() {
     faces = base.data(p.indices);
   const joints = base.data(a.JOINTS_0),
     weights = base.data(a.WEIGHTS_0);
-  const byPosition = new Map();
-  const parent = Array.from({ length: positions.length / 3 }, (_, i) => {
-    const key = [...positions.slice(3 * i, 3 * i + 3)].map((v) => Math.round(v * 1e5)).join();
-    if (!byPosition.has(key)) byPosition.set(key, i);
-    return byPosition.get(key);
-  });
-  function root(i) {
-    while (parent[i] !== i) {
-      parent[i] = parent[parent[i]];
-      i = parent[i];
-    }
-    return i;
-  }
-  for (let f = 0; f < faces.length; f += 3) {
-    const r = root(faces[f]);
-    parent[root(faces[f + 1])] = r;
-    parent[root(faces[f + 2])] = r;
-  }
+  const islands = weldedIslands(positions, faces);
   const ears = new Set(),
     below = new Set();
-  for (let i = 0; i < parent.length; i++) {
-    const r = root(i);
+  for (let i = 0; i < islands.length; i++) {
+    const r = islands[i];
     if (positions[i * 3 + 1] < 1.6) below.add(r);
     for (let j = i * 4; j < i * 4 + 4; j++)
       if (weights[j] && g.nodes[g.skins[0].joints[joints[j]]].name.startsWith("Ear_")) ears.add(r);
   }
-  const kept = faces.filter((i) => ears.has(root(i)) && !below.has(root(i)));
+  const kept = faces.filter((i) => ears.has(islands[i]) && !below.has(islands[i]));
   assert.equal(kept.length, 600 * 3);
   const unique = [...new Set(kept)];
   const remap = new Map(unique.map((vertex, id) => [vertex, id]));
@@ -111,7 +98,7 @@ function keepEars() {
   };
   for (const id of Object.values(a)) {
     const orig = base.data(id),
-      width = orig.length / parent.length;
+      width = orig.length / islands.length;
     const subset = new orig.constructor(unique.length * width);
     unique.forEach((i, k) => subset.set(orig.subarray(i * width, (i + 1) * width), k * width));
     if (id === a.POSITION) {
@@ -156,7 +143,7 @@ const neck = node(g, "Neck_0107");
 mapped.set(node(ref, "mixamorig:Head_06"), head);
 mapped.set(node(ref, "mixamorig:Neck_05"), neck);
 const locks = srcSkin.joints.filter((n) => ref.nodes[n].name.startsWith(hairName));
-assert.equal(locks.length, short ? 11 : 15);
+assert.equal(locks.length, senja ? 17 : short ? 11 : 15);
 const bind = new Map();
 function rest(asset, idx) {
   const skin = asset.doc.skins[0];
@@ -223,8 +210,8 @@ const painted = structuredClone(ref.materials[donor.material]);
 const texture = painted.pbrMetallicRoughness.baseColorTexture;
 const map = ref.textures[texture.index],
   image = ref.images[map.source];
-const sampler = short ? g.samplers.push(ref.samplers[map.sampler]) - 1 : 0;
-if (!short) assert.deepEqual(g.samplers[0], ref.samplers[map.sampler]);
+const sampler = short || senja ? g.samplers.push(ref.samplers[map.sampler]) - 1 : 0;
+if (!short && !senja) assert.deepEqual(g.samplers[0], ref.samplers[map.sampler]);
 const textureImage =
   g.images.push({ ...image, bufferView: append(source.view(image.bufferView)) }) - 1;
 texture.index = g.textures.push({ sampler, source: textureImage }) - 1;
@@ -260,9 +247,11 @@ const { author, license, source: url, title } = ref.asset.extras;
 g.asset.extras.hairSource = short
   ? { author, license, source: url, title }
   : ref.asset.extras.hairSource;
-g.asset.extras.adaptation += short
-  ? " Adapted the cropped Aether fringe and nape to the Oguri head, with 11 animated hair joints."
-  : " Replaced the ponytail and fringe with Illuga hair fitted to Oguri and its own 15-joint animation. Preserved both ears and gold cuff.";
+g.asset.extras.adaptation += senja
+  ? " Senja: removed animal ears, ear trim and headband from the source style. Recolored and masked the bows. Fitted 17 moving joints to all 52 clips."
+  : short
+    ? " Adapted the cropped Aether fringe and nape to the Oguri head, with 11 animated hair joints."
+    : " Replaced the ponytail and fringe with Illuga hair fitted to Oguri and its own 15-joint animation. Preserved both ears and gold cuff.";
 g.buffers[0].byteLength = size;
 const json = Buffer.from(JSON.stringify(g)),
   padding = Buffer.alloc(-json.length & 3, 32);
@@ -277,6 +266,7 @@ binary.writeUInt32LE(size);
 binary.write("BIN", 4);
 const bytes = Buffer.concat([header, json, padding, binary, ...parts]);
 writeFileSync(
-  characters + (short ? "oguri-aether-short-v1.glb" : "oguri-illuga-v1.glb"),
-  short ? stripOguriEars(bytes) : bytes,
+  characters +
+    (senja ? "oguri-senja-v1.glb" : short ? "oguri-aether-short-v2.glb" : "oguri-illuga-v1.glb"),
+  short || senja ? finishFittedOguri(bytes) : bytes,
 );

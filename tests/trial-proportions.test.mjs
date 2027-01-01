@@ -60,6 +60,27 @@ for (const id of ["aether", "oguri"]) {
   const normal = await load(id);
   const styled = await load(id, "salon-illuga");
   const cropped = await load(id, "salon-aether-short");
+  const senja = await load(id, "salon-senja");
+  test(id + " shortens the neck along its own axis and restores it on every cut", () => {
+    for (const asset of [normal, cropped, styled, senja]) {
+      const { head, scene, fit, shape } = actor(asset, id);
+      const rest = head.position.clone();
+      for (const age of ["adult", "child", "adult"]) {
+        const look = { age, build: "regular" };
+        scene.scale.setScalar(trialScale(id, look));
+        const before = head.getWorldPosition(new Vector3());
+        fit(look);
+        const delta = before.distanceTo(head.getWorldPosition(new Vector3()));
+        const expected = (id === "oguri" ? 0.022 : 0.026) * (age === "child" ? 0.75 / 0.88 : 1);
+        assert.ok(Math.abs(delta - expected) < 0.001, id + " " + age + " " + delta);
+        assert.ok(head.position.y < rest.y);
+        assert.equal(head.position.x, rest.x);
+        assert.equal(head.position.z, rest.z);
+        shape.restore();
+        assert.deepEqual(head.position, rest);
+      }
+    }
+  });
   test(
     id + " fits the same adult and child heights, with stable feet and four distinct builds",
     () => {

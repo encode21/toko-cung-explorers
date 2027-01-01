@@ -5,7 +5,7 @@ import { readFile, stat } from "node:fs/promises";
 import * as T from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
-import { WARDROBE, itemOwned, WARDROBE_SLOTS } from "../src/identity/wardrobe.ts";
+import { WARDROBE, itemOwned, WARDROBE_SLOTS, isSeparate } from "../src/identity/wardrobe.ts";
 import { DEFAULT_EXPLORER, normalizeExplorer, equipExplorer } from "../src/identity/explorer.ts";
 import { createExplorerRig, EXPLORER_URL } from "../src/game/avatar/explorer-rig.ts";
 const bytes = await readFile(new URL("../public" + EXPLORER_URL, import.meta.url));
@@ -27,19 +27,24 @@ function stats(scene) {
   });
   return { calls, triangles };
 }
-test("115 wearables, 83 salon styles, three expressions and 15 sets have valid IDs, presets, static thumbnails and clear ownership", async () => {
-  assert.equal(WARDROBE.filter((i) => WARDROBE_SLOTS.includes(i.slot)).length, 115);
-  assert.equal(WARDROBE.filter((i) => i.slot === "hair").length, 83);
-  assert.equal(WARDROBE.filter((i) => i.preset).length, 15);
+const usesFittedAssets = (item) => isSeparate(item) || item.setOnly;
+test("127 wearables, 84 salon styles, three expressions and 17 sets have valid IDs, presets, static thumbnails and clear ownership", async () => {
+  assert.equal(WARDROBE.filter((i) => WARDROBE_SLOTS.includes(i.slot)).length, 127);
+  assert.equal(WARDROBE.filter((i) => i.slot === "hair").length, 84);
+  assert.equal(WARDROBE.filter((i) => i.preset).length, 17);
   assert.equal(WARDROBE.filter((i) => i.slot === "expression").length, 3);
   assert.equal(new Set(WARDROBE.map((i) => i.id)).size, WARDROBE.length);
   for (const item of WARDROBE) {
     assert.ok(Number.isInteger(item.price) && item.price >= 0);
-    assert.ok(
-      (await stat(new URL(`../public/assets/wardrobe/${item.id}.png`, import.meta.url))).size >
-        1000,
-    );
-    if (item.preset)
+    const variants = usesFittedAssets(item) ? ["-aether", "-oguri"] : [""];
+    for (const variant of variants) {
+      const url = new URL(`../public/assets/wardrobe/${item.id}${variant}.png`, import.meta.url);
+      assert.ok((await stat(url)).size > 1000, url.pathname);
+    }
+    if (item.setOnly) {
+      assert.deepEqual(Object.keys(item.preset), ["top", "bottom", "footwear"]);
+      for (const id of Object.values(item.preset)) assert(!WARDROBE.some((i) => i.id === id));
+    } else if (item.preset)
       for (const [slot, id] of Object.entries(item.preset))
         assert.ok(id === "none" || WARDROBE.some((i) => i.id === id && i.slot === slot));
   }
@@ -61,13 +66,16 @@ test("115 wearables, 83 salon styles, three expressions and 15 sets have valid I
   assert.equal(v1.version, 2);
   assert.equal(v1.top, "explorer-jacket");
 });
-test("every item selects actual geometry, distinct garment forms and animated pivots", () => {
+test("every original Explorer item selects actual geometry, distinct garment forms and animated pivots", () => {
   const a = createExplorerRig(asset.scene, asset.animations),
     b = createExplorerRig(asset.scene, asset.animations);
   b.apply(DEFAULT_EXPLORER);
   const peaks = [];
   const topShapes = new Set();
-  for (const item of WARDROBE) {
+  // The old Explorer GLB predates the Aether/Oguri-only cuts.
+  const original = WARDROBE.filter((item) => !usesFittedAssets(item));
+  assert.equal(original.length, 217);
+  for (const item of original) {
     const hair = item.slot === "hair";
     const config =
       hair || item.slot === "expression"
@@ -128,7 +136,7 @@ test("every item selects actual geometry, distinct garment forms and animated pi
   }
   assert.equal(
     topShapes.size,
-    WARDROBE.filter((i) => i.slot === "top").length,
+    original.filter((i) => i.slot === "top").length,
     "geometrically distinct tops",
   );
   assert.equal(b.materials.get("jacket").color.getHexString(), "b92025");
@@ -137,6 +145,26 @@ test("every item selects actual geometry, distinct garment forms and animated pi
   a.dispose();
   b.dispose();
 });
+test("legacy Explorer falls back only for missing cuts without changing a fitted profile", (t) => {
+  const rig = createExplorerRig(asset.scene, asset.animations);
+  t.after(() => rig.dispose());
+  const base = { ...DEFAULT_EXPLORER, top: "hoodie", bottom: "cargo", footwear: "sneakers" };
+  for (const item of WARDROBE.filter(usesFittedAssets)) {
+    const fitted = equip(base, item);
+    const saved = structuredClone(fitted);
+    rig.apply(fitted);
+    assert.deepEqual(fitted, saved);
+    const visible = new Set();
+    rig.scene.traverseVisible((o) => {
+      if (o.userData.wardrobeSlot) visible.add(o.userData.wardrobeId);
+    });
+    for (const slot of ["top", "bottom", "footwear"]) {
+      const expected = item.setOnly || item.slot === slot ? DEFAULT_EXPLORER[slot] : base[slot];
+      assert(visible.has(expected), item.id + " " + expected);
+    }
+  }
+});
+
 test("slot conflicts preserve compatible combinations", () => {
   let a = equipExplorer(DEFAULT_EXPLORER, "headwear", "cat-band");
   a = equipExplorer(a, "eyewear", "heart-glasses");

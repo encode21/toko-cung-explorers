@@ -75,7 +75,7 @@ const validHair = new Set([...HAIR_STYLES, ...SALON_STYLES].map((style) => style
 export function simplifiedHair(style: HairStyle): HairStyle {
   if (!style.startsWith("salon-")) return style;
   const cut = style.slice(6);
-  if (cut === "forest") return "waves";
+  if (cut === "forest" || cut === "senja") return "waves";
   if (["plait", "kitsch", "spiral", "aqua", "blush"].includes(cut)) return "twintails";
   if (["mint", "honey", "onyx"].includes(cut)) return "braids";
   if (["citrus", "dumpling", "ocean", "rose", "sprout"].includes(cut)) return "buns";

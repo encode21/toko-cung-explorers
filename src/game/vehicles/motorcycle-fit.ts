@@ -1,4 +1,5 @@
-import type { VehicleSeatDefinition } from "./definitions";
+import { Quaternion, Vector3 } from "three";
+import { VEHICLE_DEFINITIONS, type VehicleSeatDefinition } from "./definitions.ts";
 import type { MotorcycleModel } from "./motorcycles";
 
 export type Bike = MotorcycleModel | "viar";
@@ -50,18 +51,39 @@ export const motorcycleFit = {
   },
 } as const;
 
-export function steeringGrips(model: Bike, steer: number): VehicleSeatDefinition["grips"] {
+// The front axle is last on both two-wheelers and the cargo trike.
+// The steering axis passes through it and the stem at grip height.
+export function frontAxle(model: Bike) {
+  return VEHICLE_DEFINITIONS[model].wheels.at(-1)!;
+}
+
+const axes: Partial<Record<Bike, Vector3>> = {};
+export function steerFork(model: Bike, steer: number, out: Quaternion) {
+  const [, y, z] = frontAxle(model);
+  const fit = motorcycleFit[model];
+  const axis = (axes[model] ??= new Vector3(0, fit.grip[1] - y, fit.pivot - z).normalize());
+  // With an inclined axis the angle around the fork differs from the
+  // heading on the road. Preserve the input heading and the physics path.
+  const turn = Math.atan2(-Math.sin(steer), axis.y * Math.cos(steer));
+  return out.setFromAxisAngle(axis, turn);
+}
+
+const turn = new Quaternion(),
+  point = new Vector3(),
+  hub = new Vector3();
+export function steeringGrips(
+  model: Bike,
+  steer: number,
+  rotation = turn,
+): VehicleSeatDefinition["grips"] {
   const {
-    pivot,
     grip: [width, y, z],
   } = motorcycleFit[model];
-  // Match the negative Y rotation on the front wheel and steering stem.
-  const c = Math.cos(steer),
-    s = Math.sin(steer),
-    offset = z - pivot;
+  hub.fromArray(frontAxle(model));
+  steerFork(model, steer, rotation);
   return [
-    [-width * c - offset * s, y, pivot + offset * c - width * s],
-    [width * c - offset * s, y, pivot + offset * c + width * s],
+    point.set(-width, y, z).sub(hub).applyQuaternion(rotation).add(hub).toArray(),
+    point.set(width, y, z).sub(hub).applyQuaternion(rotation).add(hub).toArray(),
   ];
 }
 

@@ -23,7 +23,7 @@ function borrow(key: string, style: string, hat: boolean, lod: Detail) {
   let entry = cache.get(key);
   if (!entry) {
     let geometry: T.BufferGeometry;
-    if (style === "salon-illuga" || style === "salon-aether-short")
+    if (style === "salon-senja" || style === "salon-illuga" || style === "salon-aether-short")
       geometry = paintedGeometry(style, hat, lod);
     else {
       const g = new Groom(hat, lod, style);

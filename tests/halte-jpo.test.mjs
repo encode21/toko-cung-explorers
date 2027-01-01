@@ -30,6 +30,7 @@ new Function("require", "exports", compiled)((name) => {
   if (name === "@react-three/rapier") return { RigidBody: "body", CuboidCollider: "collider" };
   if (name === "@/game/gang/Halte") return { Halte: () => null };
   if (name === "./BusModel") return { BusModel: () => null };
+  if (name === "../player/StairFlight") return { StairFlight: () => null };
   if (name === "./Plang") return { Plang: () => null };
   // Batched boxes become plain box meshes, so the rail/opening checks still see every part.
   if (name === "./OutdoorBatch")

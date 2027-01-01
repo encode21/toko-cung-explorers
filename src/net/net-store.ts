@@ -15,6 +15,7 @@ export interface RemoteState {
   petFlying?: boolean | undefined;
   mountainOutfit?: MountainOutfitId | null;
   summitBoard?: boolean;
+  parcel?: boolean;
   rod?: RodPose | null;
   trophy?: PublicFish | null;
   id: string;

@@ -3,7 +3,8 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
-import { Box3, Mesh, Raycaster, Vector3 } from "three";
+import { Box3, Mesh, Raycaster, Vector3, MeshBasicMaterial, ShaderLib } from "three";
+import { sharedAssetUrl, dyeFittedHair } from "../src/game/avatar/aether-hair.ts";
 import {
   HAIR_STYLES,
   SALON_STYLES,
@@ -107,6 +108,89 @@ test("Aether Pendek keeps the blonde fringe, short nape and its own map over rep
       }
     }
 });
+
+test("Senja keeps two rose bows with dye-independent UVs in all three salon tiers", (t) => {
+  const rig = createExplorerRig(source.scene, source.animations);
+  t.after(() => rig.dispose());
+  const hair = "salon-senja";
+  const style = SALON_STYLES.find((item) => item.id === hair);
+  assert.equal(style.colors.hair, "#985952");
+  rig.apply({ ...look, colors: { ...look.colors, hair: "#21233f" } }, false, { hair });
+  for (const tier of ["HIGH", "MEDIUM", "LOW"]) {
+    rig.updateHair(1 / 60, 0, tier);
+    const mesh = rig.scene.getObjectByName("HairLocks_" + hair);
+    assert.equal(mesh.material.map?.name, tier === "LOW" ? undefined : "Salon · " + style.label);
+    const { hairAxis: mask, position, color } = mesh.geometry.attributes;
+    const sides = new Set();
+    for (let i = 0; i < mask.count; i++) {
+      if (mask.getW(i) !== 0) continue;
+      sides.add(Math.sign(position.getX(i)));
+      assert(color.getX(i) > color.getZ(i) && color.getZ(i) > color.getY(i), tier);
+    }
+    assert.deepEqual(sides, new Set([-1, 1]));
+    const faces = mesh.geometry.index.array;
+    for (let i = 0; i < faces.length; i += 3) {
+      const a = mask.getW(faces[i]);
+      assert.equal(a, mask.getW(faces[i + 1]));
+      assert.equal(a, mask.getW(faces[i + 2]));
+    }
+  }
+});
+
+for (const model of ["aether", "oguri"]) {
+  test(
+    "Senja fits " + model + " with one haircut and both bows driven by all game clips",
+    async () => {
+      const style = "salon-senja";
+      const bytes = await readFile(
+        new URL("../public" + sharedAssetUrl(model, style), import.meta.url),
+      );
+      const { scene, animations } = await new GLTFLoader()
+        .register(() => ({
+          name: "SkipTextures",
+          loadMaterial: async () => new MeshBasicMaterial(),
+        }))
+        .parseAsync(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength), "");
+      const cuts = [];
+      scene.traverse((m) => {
+        if (m.isSkinnedMesh && m.name.endsWith("_Hair")) cuts.push(m.name);
+      });
+      assert.deepEqual(cuts, ["Senja_Hair"]);
+      const hair = scene.getObjectByName("Senja_Hair");
+      const { skinWeight, skinIndex } = hair.geometry.attributes;
+      assert.equal(skinIndex.count, 3409);
+      assert.equal(hair.geometry.index.count, 3632 * 3);
+      // The original ear and ponytail bones may exist, but never drive this cut.
+      const active = new Set();
+      skinWeight.array.forEach((weight, i) => {
+        if (weight > 0) active.add(hair.skeleton.bones[skinIndex.array[i]].name);
+      });
+      const locks = [...active].filter((name) => name.startsWith("Senja_Hair"));
+      assert.equal(locks.length, 17);
+      assert.equal(locks.filter((name) => name.includes("Ribbon")).length, 2);
+      assert.equal(active.size, 19);
+      for (const name of active) assert.match(name, /^(Senja_Hair|(?:mixamorig)?(?:Head|Neck)_)/);
+      assert.equal(animations.length, 52);
+      for (const clip of animations) {
+        const tracks = new Set(clip.tracks.map((t) => t.name));
+        assert(
+          locks.every((name) => tracks.has(name + ".quaternion")),
+          clip.name,
+        );
+      }
+      const original = hair.material;
+      for (const shade of ["#4a2f22", "#21233f"]) {
+        const reset = dyeFittedHair(scene, style, shade);
+        const shader = { ...ShaderLib.basic, uniforms: {} };
+        hair.material.onBeforeCompile(shader);
+        assert.match(shader.vertexShader, /uv.x < .49 && uv.y > .5/);
+        assert.match(shader.fragmentShader, /if \(vHairDepth > -.5\)/);
+        reset();
+        assert.equal(hair.material, original);
+      }
+    },
+  );
+}
 
 test("each salon cut covers the scalp, follows Head and tucks beneath a hat at both ages", () => {
   const rig = createExplorerRig(source.scene, source.animations);
@@ -225,6 +309,7 @@ test("starter and salon styles cover the lower scalp while Oasis keeps two separ
     "waves",
   ];
   const salon = [
+    "senja",
     "illuga",
     "aether-short",
     "forest",
@@ -629,7 +714,7 @@ test("each cut has one connected crown and no separate forehead or scalp layer",
         points = g.attributes.position,
         edges = g.index.array;
       const parent = Int32Array.from({ length: points.count }, (_, i) => i);
-      if (cut === "aether-short") {
+      if (cut === "aether-short" || cut === "senja") {
         // Adjacent locks share positions but need independent UV coordinates.
         const seams = new Map();
         for (let i = 0; i < points.count; i++) {

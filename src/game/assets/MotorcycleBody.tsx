@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import { useGLTF } from "@react-three/drei";
 import { Group, Mesh, type MeshStandardMaterial, type Object3D } from "three";
-import { motorcycleFit } from "../vehicles/motorcycle-fit";
+import { frontAxle } from "../vehicles/motorcycle-fit";
 import { splitHandlebar } from "./motorcycle-bars";
 import { LOW_QUALITY } from "../engine/quality";
 import type { AnimateCar } from "./cars/GlbCar";
@@ -100,9 +100,9 @@ export function MotorcycleBody({
   useVehicleAsset(url, scene, useGLTF.clear);
 
   const steering = useRef<Group>(null);
-  const pivot = motorcycleFit[model].pivot;
+  const pivot = frontAxle(model);
   const joint = useMemo<VehiclePart>(
-    () => ({ handlebar: true, p: [0, 0, pivot], s: [1, 1, 1], color: "" }),
+    () => ({ fork: true, p: pivot, s: [1, 1, 1], color: "" }),
     [pivot],
   );
   useFrame(() => {
@@ -163,8 +163,8 @@ export function MotorcycleBody({
         return body ? draw(body) : null;
       })}
       {controls.length > 0 && (
-        <group name="Handlebar" position-z={pivot} ref={steering}>
-          <group position-z={-pivot}>{controls}</group>
+        <group name="FrontAssembly" position={pivot} ref={steering}>
+          <group position={[-pivot[0], -pivot[1], -pivot[2]]}>{controls}</group>
         </group>
       )}
     </group>

@@ -2,6 +2,7 @@ import { create } from "zustand";
 import { worldRequest } from "@/services/world/client";
 import { useProfile } from "./profile-store";
 import { publishKas, type KasSnapshot } from "@/game/warung/publish-kas";
+import { isPlayerItem } from "./player-wardrobe";
 import type { WardrobeItem } from "./wardrobe";
 export interface WardrobeSnapshot {
   catalog: WardrobeItem[];
@@ -47,7 +48,7 @@ export const useWardrobe = create<WardrobeState>((set, get) => ({
   },
   buy: async (item, requestId) => {
     const { account, busy, kas } = get();
-    if (busy || !kas) return false;
+    if (busy || !kas || !isPlayerItem(item)) return false;
     ++generation;
     set({ busy: true, error: null });
     try {

@@ -1,0 +1,15 @@
+Aether Pendek on Oguri Cap • Toko Cung World • salon-aether-short
+
+Character from (Umamusume) Oguri Cap Anime by symbol aughhhh
+https://sketchfab.com/3d-models/umamusume-oguri-cap-anime-9a0be3afd69b40099129093a394a8015
+Hair from Aether- Genshin impact by darknessvoid403
+https://sketchfab.com/3d-models/aether-genshin-impact-ec9e6296f4e74cac9698d7a201b15314
+
+Creative Commons Attribution 4.0 International (CC BY 4.0)
+https://creativecommons.org/licenses/by/4.0/
+
+Replaced the ponytail, ears, grey lock, cuff and forehead band with the
+cropped blonde cut and three short nape locks. The hair uses the fitted
+UVs, texture and eleven moving joints on Oguri's 52 character clips.
+Removed the waist tail and its texture.
+See oguri-v3.txt and aether-short-v1.txt for source adaptations.

@@ -1,5 +1,6 @@
 import * as T from "three";
 import type { Detail } from "./groom.ts";
+import * as senja from "./senja-data.ts";
 import * as illuga from "./illuga-data.ts";
 import * as aetherShort from "./aether-short-data.ts";
 
@@ -8,7 +9,7 @@ import * as aetherShort from "./aether-short-data.ts";
 function haircut(
   title: string,
   url: string,
-  data: typeof illuga | typeof aetherShort,
+  data: typeof illuga | typeof aetherShort | typeof senja,
   base: T.Color,
 ) {
   let map: T.Texture | undefined;
@@ -49,11 +50,18 @@ function haircut(
         hat,
         lod,
         data === aetherShort,
+        data === senja,
       );
     },
   };
 }
 const cuts = {
+  "salon-senja": haircut(
+    "Rambut Pita Senja",
+    "/assets/characters/senja-hair-v1.webp",
+    senja,
+    new T.Color("#985952"),
+  ),
   "salon-illuga": haircut(
     "Illuga",
     "/assets/characters/illuga-hair-v1.webp",
@@ -94,6 +102,7 @@ function decode(
   hat: boolean,
   lod: Detail,
   cropped: boolean,
+  ribbons: boolean,
 ) {
   const indices: number[] = [],
     points: number[] = [],
@@ -124,7 +133,9 @@ function decode(
       T.SRGBColorSpace,
     );
     colors.push(colorspace.r, colorspace.g, colorspace.b);
-    axes.push(0, -1, 0, 1);
+    // The lower-left quadrant of Senja's atlas contains the fixed-color bows.
+    const bow = ribbons && uv[uv.length - 2]! < 0.49 && uv[uv.length - 1]! > 0.5;
+    axes.push(0, -1, 0, bow ? 0 : 1);
     normals.push(
       data.getInt8(i + 14) / 127,
       data.getInt8(i + 15) / 127,

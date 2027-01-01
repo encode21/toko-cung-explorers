@@ -5,6 +5,7 @@ import { mkdir, writeFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import assert from "node:assert/strict";
 import catalog from "../src/identity/wardrobe-catalog.json" with { type: "json" };
+import { isPlayerItem } from "../src/identity/player-wardrobe.ts";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
 const server = await createServer({
@@ -16,7 +17,10 @@ const server = await createServer({
 });
 const output = process.env.OUTFIT_QA_OUTPUT ?? "/tmp/cung-outfit-preview";
 const selected = process.env.OUTFIT_COLLECTION;
-const sets = catalog.filter((i) => i.collection && (!selected || i.collection === selected));
+// Fitted collections use the player rig in check-wardrobe-browser.mjs --collections.
+const sets = catalog.filter(
+  (i) => i.preset && !i.setOnly && i.collection && (!selected || i.collection === selected),
+);
 assert(sets.length > 0, "No matching outfit collection");
 const fullSets = sets.filter((i) => i.id === "set-" + i.collection);
 const items = new Map(catalog.map((i) => [i.id, i]));
@@ -101,7 +105,8 @@ try {
     const ids = new Set(sets.flatMap((i) => [i.id, ...Object.values(i.preset)]));
     if (ids.has("set-forest")) ids.add("forest-gown");
     for (const id of ids) {
-      if (id === "none") continue;
+      // Keep the full set thumbnails rendered by check-wardrobe-browser.mjs --thumbs.
+      if (id === "none" || (items.has(id) && isPlayerItem(items.get(id)))) continue;
       const item = items.get(id === "forest-gown" ? "set-forest" : id),
         slot = item.slot;
       const c = cell(item);

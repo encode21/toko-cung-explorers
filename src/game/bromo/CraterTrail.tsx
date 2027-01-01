@@ -1,4 +1,5 @@
 /** @jsxImportSource @/game/jsx */
+import { StairFlight } from "../player/StairFlight";
 import { useMemo, useEffect } from "react";
 import { RigidBody, TrimeshCollider } from "@react-three/rapier";
 import * as T from "three";
@@ -56,7 +57,7 @@ function concreteMaterial() {
 }
 
 export function CraterTrail() {
-  const { steps, rails, barriers, ramp, aprons } = useMemo(craterTrail, []);
+  const { steps, rails, barriers, ramp, aprons, flights } = useMemo(craterTrail, []);
   const rubble = useMemo(() => volcanicRocks(rails[3]!), [rails]);
   const concrete = useMemo(concreteMaterial, []);
   useEffect(() => () => concrete.dispose(), [concrete]);
@@ -68,6 +69,9 @@ export function CraterTrail() {
     <>
       <RangeCull x={-5437} z={-5750} range={610}>
         <group position={[-5428, 0, -5783]} rotation-y={stairYaw}>
+          {flights.map((f) => (
+            <StairFlight key={f.bottom[2]} {...f} />
+          ))}
           <OutdoorBatch items={steps} material={concrete} shadows={false} />
         </group>
         <mesh receiveShadow material={concrete}>

@@ -3,7 +3,7 @@ import { translate } from "../touring/pakis";
 import { parkingCamera } from "../touring/parking";
 import { panoramaCamera, usePanorama } from "../touring/panorama";
 import { bowlingCamera } from "../entertainment/bowling";
-import { BARISTA, BELT_SPEED, escalatorAt, inMall, LEVEL, MALL, SLOPE } from "../mall/layout";
+import { BARISTA, BELT_SPEED, escalatorAt, inMall, LEVEL, MALL } from "../mall/layout";
 import {
   applyCinemaIntro,
   cinemaArrival,
@@ -11,7 +11,7 @@ import {
   useCinemaIntro,
 } from "../entertainment/cinema-intro";
 import { CINEMA, cinemaSeatView, hallAt, hallSidewalkAt } from "../entertainment/layout";
-import { aimIndoorCamera, PITCH_MIN } from "./walk-camera";
+import { aimIndoorCamera, mountCamera, PITCH_MIN, walkingDistance } from "./walk-camera";
 import { useJetSki, advanceJetSki, dismountJetSki, resetJetSki } from "../seribu/jet-ski-ride";
 import { JetSkiMount } from "../seribu/JetSkiMount";
 import { jetSkiTrim } from "../seribu/jet-ski-motion";
@@ -26,9 +26,10 @@ import { campPoint, campRestPose, campSeat, GRILL } from "@/game/bromo/camping";
 import { useSailingView } from "@/game/fleet/use-voyage";
 import { besideRoad } from "@/game/bromo/offroad";
 import { useBromoTrip } from "@/game/bromo/trip";
-import { CRATER_RISE_LIMIT, CRATER_SUPPORT_MARGIN, craterStairVelocity } from "@/game/bromo/crater";
+import { createGroundProbe } from "./ground-support";
+import { stairAt, stairSpeed, type WalkSurface } from "./stairs";
 import { craterLook, craterOrbit, craterPitch, createCraterGaze } from "@/game/bromo/crater-view";
-import { decodePet, largeAdult } from "@/game/pets/model";
+import { decodePet } from "@/game/pets/model";
 import { PetMount } from "@/game/pets/PetMount";
 import { petFlightBoundary, rideValid } from "@/game/pets/on-foot";
 import {
@@ -80,7 +81,6 @@ import { floodSurfaceAt } from "@/game/weather/flood-surface";
 import { useHomeDesign, changeFloor } from "@/game/home/design-store";
 import { homeSpawn } from "@/game/home/design";
 import { useEditView } from "@/game/home/edit-view";
-import { stairVelocity } from "@/game/home/loft";
 import { HOME_ORIGIN, homeRoom, HOME_SOFA, isHomeRoom } from "@/game/home/model";
 import { settleSeat } from "./seat-motion";
 import { nearbyHomeSeat } from "@/game/home/seats";
@@ -163,7 +163,9 @@ import { HeldFish } from "@/game/fishing/HeldFish";
 import { atFishingSpot, TACKLE_VENDOR } from "@/game/fishing/model";
 import {
   AIR_ACCEL,
+  advanceTakeoff,
   approachVelocity,
+  createStrideMeter,
   COYOTE_SECONDS,
   GROUND_ACCEL,
   JUMP_SPEED as JUMP,
@@ -194,7 +196,6 @@ import {
   isShowroomRoom,
   isNiagaRoom,
   venueAt,
-  MOTOR_STAIRS,
   onMotorStairs,
 } from "@/game/showroom/layout";
 import { cancelShowroomWalk, showroomWalkSpeed } from "@/game/showroom/passage";
@@ -214,6 +215,7 @@ import { useFrame, useThree } from "@react-three/fiber";
 import {
   CapsuleCollider,
   RigidBody,
+  useAfterPhysicsStep,
   useRapier,
   interactionGroups,
   type RapierRigidBody,
@@ -306,7 +308,7 @@ import { rideEngineKind } from "@/game/audio/ride-engine-params";
 import { playerId, remoteStates } from "@/net/useWorldChannel";
 import { RodDisplay } from "@/game/fishing/RodDisplay";
 import { rodMode } from "@/game/fishing/display";
-import { setLocalNetAnim, useFishingPose } from "@/net/local-pose";
+import { getLocalParcel, setLocalNetAnim, useFishingPose } from "@/net/local-pose";
 import {
   consumeSocialHit,
   cancelSocialPoseOnMove,
@@ -321,7 +323,7 @@ import {
 const WALKABLE = [...WALKABLE_POINTS, ...JAKARTA_WALKABLE];
 
 const STAND_Y = PLAYER_VISUAL_DROP;
-const CAM_DIST = 5.6;
+const CAM_DIST = walkingDistance(1);
 const CAM_DIST_IN = 4.4;
 const CAM_PITCH = 0.18;
 const CAM_MIN_DIST = 0.15;
@@ -469,6 +471,13 @@ export function Player() {
 
   useGameplayZoom(canvas);
   const { world, rapier } = useRapier();
+  const support = useMemo(
+    () => createGroundProbe(rapier, world, interactionGroups(1, [0])),
+    [rapier, world],
+  );
+  const surface = useRef({ x: 0, y: 0, z: 0, nx: 0, ny: 1, nz: 0 });
+  const walkSurface = useRef<WalkSurface | null>(null);
+  const stairPitch = useRef(0);
   const rideLookAt = useRef(0);
   const pitch = useRef(isDungeonRoom() ? 0.3 : CAM_PITCH);
   const roomOrbit = useRef({ pitch: ROOM_CAM_PITCH, distance: null as number | null });
@@ -523,6 +532,8 @@ export function Player() {
   });
   const syncTimer = useRef(0);
   const gait = useRef(0);
+  const strideMeter = useMemo(createStrideMeter, []);
+  useAfterPhysicsStep((physics) => strideMeter.tick(physics.timestep));
   const walkVelocity = useRef({ x: 0, z: 0 });
   const airTime = useRef(Infinity);
   const stepPhase = useRef(0);
@@ -558,7 +569,10 @@ export function Player() {
   const sailing = useSailingView();
   const jetSki = useJetSki((s) => s.ride);
   const petMount = usePetRide((s) => s.look);
-  const largeMount = petMount ? largeAdult(decodePet(petMount).kind, 3) : undefined;
+  const mountView = useMemo(
+    () => (petMount ? mountCamera(decodePet(petMount).kind) : null),
+    [petMount],
+  );
   const heldByGorilla = isGorillaCarry(petMount);
   const mountLabels = useRef<THREE.Group>(null);
   const onHorse = useBromoTrip((s) => s.horse);
@@ -791,6 +805,9 @@ export function Player() {
 
   useFrame(gaze.restore, -2);
   useFrame(({ clock, size }, rawDelta) => {
+    strideMeter.beginFrame();
+    const leftSlope = walkSurface.current !== null;
+    walkSurface.current = null;
     gaze.set(0, 0);
     crashCamera.reset();
     const delta = Math.min(rawDelta, 0.05);
@@ -2368,60 +2385,13 @@ export function Player() {
         ? waterAt(wp.x, wp.z)
         : null;
     const vel = rb.linvel();
-    // One Rapier support query works on streets, elevated platforms and indoor floors.
-    // Exclude people and sensors; contact must be close to the capsule sole, not the jump apex.
-    const sole = STAND_Y + 0.075;
     const belt = !flying && escalatorAt(wp.x, wp.y - STAND_Y, wp.z);
     const motorStairs = gallery?.id === "motor" && onMotorStairs(wp.x, wp.z);
-    // Reuse the support ray to ease out of dives above roofs, ground and water.
+    // Keep the longer ray for airborne pets. Their flight controls height separately.
     const airRide = usePetRide.getState().target !== null;
-    const floor = world.castRayAndGetNormal(
-      new rapier.Ray(wp, { x: 0, y: -1, z: 0 }),
-      // The capsule toe touches the landing before the center ray reaches the stair ramp.
-      airRide
-        ? STAND_Y + 4.5
-        : crater || inSeribu(wp.x, wp.z)
-          ? STAND_Y + CRATER_SUPPORT_MARGIN
-          : (inHome && room.loft) || motorStairs || belt
-            ? STAND_Y + 0.2
-            : sole,
-      true,
-      rapier.QueryFilterFlags.EXCLUDE_SENSORS,
-      interactionGroups(1, [0]),
-      undefined,
-      rb,
-      (collider) => {
-        const support = collider.parent();
-        return !!support && support.isFixed();
-      },
-    );
-    // A capsule gains vertical velocity while walking uphill. Compare with the
-    // support plane so ramps remain walkable/jumpable instead of playing free-fall.
-    const terrain = floor?.collider.parent()?.userData as
-      | {
-          mountainTrail?: boolean;
-          homeStairs?: boolean;
-          showroomStairs?: boolean;
-          bromoStairs?: boolean;
-          seribuStairs?: boolean;
-        }
-      | undefined;
-    const stairSupport = terrain?.showroomStairs
-      ? MOTOR_STAIRS
-      : terrain?.homeStairs
-        ? room.loft
-        : null;
-    const slopeVelocity =
-      (terrain?.mountainTrail || stairSupport || belt) && floor && floor.normal.y > 0.5
-        ? -(vel.x * floor.normal.x + vel.z * floor.normal.z) / floor.normal.y
-        : 0;
-    const ramp = terrain?.bromoStairs || terrain?.seribuStairs;
-    const supportedRiseLimit = ramp ? CRATER_RISE_LIMIT : Math.max(0.6, slopeVelocity + 0.6);
-    const grounded =
-      !recovering &&
-      !!floor &&
-      (floor.timeOfImpact <= sole || (!airRide && (!!stairSupport || ramp === true || !!belt))) &&
-      vel.y <= supportedRiseLimit;
+    const ground = support.sample(wp, vel, airRide, jump.current.wasAirborne, leftSlope);
+    const floor = ground.floor;
+    const grounded = !recovering && ground.grounded;
     if (recovering && usePetRide.getState().look) stopRide();
     const ridingLook = usePetRide.getState().look;
     const onPet = !!ridingLook;
@@ -2507,40 +2477,42 @@ export function Player() {
       jump.current.anticipation = 0;
     }
     airTime.current = phase !== "dry" ? Infinity : grounded ? 0 : airTime.current + delta;
-    if (
+    const pedestrian = !onPet && !flying && !carried && !race && !ridingVehicle;
+    const acceptedJump =
       (!locked || editorWalk) &&
       airTime.current <= COYOTE_SECONDS &&
       !recovering &&
       !swimming &&
       !sitting &&
       useControls.getState().jumpQueued &&
-      !jump.current.anticipation
-    ) {
+      !jump.current.anticipation;
+    if (acceptedJump) {
       cancelChatEmote();
       stopDanceOnMove();
       cancelSocialPoseOnMove();
       useControls.getState().consumeJump();
-      jump.current.anticipation = JUMP_ANTICIPATION_SECONDS;
-      jump.current.landing = 0;
-    } else if (jump.current.anticipation > 0) {
-      // Honor a jump accepted on the platform even if movement crosses its edge
-      // during the short visual anticipation (the same 60 ms is the entire grace).
-      jump.current.anticipation = Math.max(0, jump.current.anticipation - delta);
-      if (jump.current.anticipation === 0) {
-        // The edge grace is for walking off, never for a second jump.
-        airTime.current = Infinity;
-        // Take off along this frame's input so a held stick/key keeps its air speed.
-        const air = v.air.copy(move);
-        if (air.lengthSq() > 0) {
-          air.normalize().multiplyScalar(speed);
-          rb.setLinvel({ x: air.x, y: JUMP, z: air.z }, true);
-        } else {
-          rb.setLinvel({ x: vel.x, y: JUMP, z: vel.z }, true);
-        }
+    }
+    const takeOff = advanceTakeoff(
+      jump.current,
+      delta,
+      acceptedJump
+        ? { model: localTrial, onFoot: pedestrian, anticipation: JUMP_ANTICIPATION_SECONDS }
+        : undefined,
+    );
+    if (takeOff) {
+      // The edge grace is for walking off, never for a second jump.
+      airTime.current = Infinity;
+      // Take off along this frame's input so a held stick/key keeps its air speed.
+      const air = v.air.copy(move);
+      if (air.lengthSq() > 0) {
+        air.normalize().multiplyScalar(speed);
+        rb.setLinvel({ x: air.x, y: JUMP, z: air.z }, true);
+      } else {
+        rb.setLinvel({ x: vel.x, y: JUMP, z: vel.z }, true);
       }
     }
     const airborne =
-      !swimming && !sitting && (waterLaunch || !grounded || rb.linvel().y > supportedRiseLimit);
+      !swimming && !sitting && (waterLaunch || !grounded || rb.linvel().y > ground.riseLimit);
     if (!sitting && !recovering && grounded && jump.current.wasAirborne && !airborne) {
       jump.current.landing = JUMP_LANDING_SECONDS;
     } else jump.current.landing = Math.max(0, jump.current.landing - delta);
@@ -2548,8 +2520,17 @@ export function Player() {
     petFlight.jumping = airborne && usesJumpPose(ridingLook);
 
     const onFoot = grounded && !airborne && !sitting && !swimming;
-    const stairs = onFoot ? stairSupport : null;
-    const rampDeck = onFoot && ramp && floor;
+    const walking = onFoot && pedestrian;
+    if (walking && floor && ground.slope) {
+      const plane = surface.current;
+      plane.x = wp.x;
+      plane.y = wp.y - floor.timeOfImpact;
+      plane.z = wp.z;
+      plane.nx = floor.normal.x;
+      plane.ny = floor.normal.y;
+      plane.nz = floor.normal.z;
+      walkSurface.current = plane;
+    }
     const guidedWalkSpeed =
       homeExitWalkSpeed(wp, rawDelta, move, onFoot) ||
       warungEntryWalkSpeed(wp, rawDelta, move, onFoot) ||
@@ -2564,6 +2545,7 @@ export function Player() {
     // Use the normal movement path so colliders and walk animation still follow the body.
     if (guidedWalkSpeed > 0) speed = guidedWalkSpeed;
 
+    let beltSpeed = 0;
     if (recovering) {
       if (hitKind === "truck") {
         const fade = hitAge < 0.4 ? Math.exp(-4.2 * hitAge) : 0;
@@ -2612,6 +2594,10 @@ export function Player() {
       }
     } else {
       const steering = move.lengthSq() > 0;
+      if (steering && walking && !guidedWalkSpeed && !belt && phase === "dry") {
+        const flight = stairAt(wp.x, wp.y - STAND_Y, wp.z);
+        if (flight) speed = stairSpeed(flight, wp.x, wp.z, speed, running);
+      }
       if (steering) move.normalize().multiplyScalar(speed);
       // Guided walks stop on exact points and flight must hover, so both stay immediate.
       const walk =
@@ -2636,7 +2622,8 @@ export function Player() {
       }
       walkVelocity.current = walk;
       const riding = onFoot && belt;
-      const travelZ = walk.z + (riding ? riding.side * (riding.up ? BELT_SPEED : -BELT_SPEED) : 0);
+      beltSpeed = riding ? riding.side * (riding.up ? BELT_SPEED : -BELT_SPEED) : 0;
+      const travelZ = walk.z + beltSpeed;
       const gliding = walk.x !== 0 || walk.z !== 0;
       let verticalSpeed = rb.linvel().y;
       if (petVy !== null && !swimming) verticalSpeed = petVy;
@@ -2649,10 +2636,24 @@ export function Player() {
           delta,
           diving ? diveDepth(water) : 0.1,
         );
-      else if (riding) verticalSpeed = travelZ * riding.side * SLOPE;
-      else if (stairs)
-        verticalSpeed = gliding ? stairVelocity(stairs, wp.y - STAND_Y, walk.z, world.timestep) : 0;
-      else if (rampDeck) verticalSpeed = gliding ? craterStairVelocity(rampDeck.normal, walk) : 0;
+      else if (onFoot && ground.assisted && floor && !flying && !carried && !race)
+        verticalSpeed = support.vertical(
+          wp,
+          floor.normal,
+          walk.x,
+          travelZ,
+          Math.max(world.timestep, delta),
+          verticalSpeed,
+        );
+      else if (
+        verticalSpeed < -0.6 &&
+        pedestrian &&
+        phase === "dry" &&
+        (localTrial === "aether" || localTrial === "oguri") &&
+        !belt &&
+        floor
+      )
+        verticalSpeed = support.landingVertical(wp, floor, walk.x, travelZ, verticalSpeed);
       rb.setLinvel({ x: walk.x, y: verticalSpeed, z: travelZ }, true);
       if (steering && visual.current) {
         const direction = (phase !== "dry" || petVy !== null) && gliding ? walk : move;
@@ -2712,12 +2713,17 @@ export function Player() {
                   : jump.current.landing > 0
                     ? "JumpLand"
                     : undefined;
+    const mission = useMissions.getState().session.active;
+    const parcel = mission?.carrying || carryingCarton(useWarung.getState().data, !!stowedCargo());
+    const carrying = !!(parcel || useEasyJobs.getState().kuli?.carrying);
+    const board = useMountain.getState().summitBoardEquipped && isMountainPosition(wp.x, wp.z);
     if (!avatarAnimation.current && !recovering) {
-      const mission = useMissions.getState().session.active;
-      const kulakanBoxes = carryingCarton(useWarung.getState().data, !!stowedCargo());
-      if (mission?.carrying || kulakanBoxes) avatarAnimation.current = "CarryBox";
-      else if (easyJobAnimation()) avatarAnimation.current = easyJobAnimation();
-      else if (mission?.lastActionAt && Date.now() - mission.lastActionAt < 700)
+      avatarAnimation.current = parcel ? "CarryBox" : easyJobAnimation();
+      if (
+        !avatarAnimation.current &&
+        mission?.lastActionAt &&
+        Date.now() - mission.lastActionAt < 700
+      )
         avatarAnimation.current = "Checkout";
     }
     const transfer = useDelivery.getState().handoff;
@@ -2753,13 +2759,7 @@ export function Player() {
           Math.atan2(Math.sin(turn), Math.cos(turn)) * (1 - Math.exp(-12 * delta));
       }
     }
-    if (
-      !avatarAnimation.current &&
-      !swimming &&
-      useMountain.getState().summitBoardEquipped &&
-      isMountainPosition(rb.translation().x, rb.translation().z)
-    )
-      avatarAnimation.current = "CarryBox";
+    if (!avatarAnimation.current && !swimming && board) avatarAnimation.current = "CarryBox";
     const flightVertical = locked ? 0 : mobility.vertical || Number(k.jump) - Number(k.descend);
     if (swimming && onPet) stopRide();
     if (onPet && !swimming) avatarAnimation.current = "RideBike";
@@ -2777,6 +2777,8 @@ export function Player() {
         (1 - Math.exp(-6 * delta));
     }
     const trophy =
+      !carrying &&
+      !board &&
       !recovering &&
       !fishing.open &&
       !race &&
@@ -2786,26 +2788,34 @@ export function Player() {
     if (trophy && !avatarAnimation.current) avatarAnimation.current = "CarryBox";
     const canHoldRod =
       !trophy &&
+      !carrying &&
+      !board &&
       !recovering &&
+      !race &&
       !(cameraOpen && selfieMode) &&
-      (!avatarAnimation.current || (anglingPose && avatarAnimation.current === "CarryBox"));
+      (!avatarAnimation.current ||
+        (!fishing.open && isHandFreeJump(avatarAnimation.current)) ||
+        (anglingPose && avatarAnimation.current === "CarryBox"));
     setLocalNetAnim(
       avatarAnimation.current,
       trophy,
       canHoldRod && (fishing.open || fishing.carryRod) ? rodMode(fishing, performance.now()) : null,
       fishing.rodId,
+      carrying &&
+        !race &&
+        (avatarAnimation.current === "CarryBox" || isHandFreeJump(avatarAnimation.current)),
     );
     // The other players combine the meal and seat ID in their own mixer.
     if (sitting && isMeal(avatarAnimation.current))
       avatarAnimation.current = `Sit${avatarAnimation.current}`;
 
     const moving = move.lengthSq() > 0 && !sitting;
-    // Commanded speed (not position delta): physics hitches were restarting Walk
-    // and making timeScale stutter. It already ramps; the avatar does the only smoothing.
-    gait.current = Math.hypot(walkVelocity.current.x, walkVelocity.current.z);
-
-    // Sound follows measured displacement; animation retains its stable commanded gait.
     const footPos = rb.translation();
+    gait.current =
+      walking && phase === "dry" && (localTrial === "aether" || localTrial === "oguri")
+        ? strideMeter.sample(footPos, walkVelocity.current, beltSpeed)
+        : Math.hypot(walkVelocity.current.x, walkVelocity.current.z);
+
     const last = stepPosition.current;
     const travel = footTravel(
       last ? Math.hypot(footPos.x - last.x, footPos.z - last.z) : 0,
@@ -3127,29 +3137,26 @@ export function Player() {
     const immersion =
       swimming && water ? THREE.MathUtils.smoothstep(water.surface - shown.y, 0.18, 1.04) : 0;
     // Frame the tail on the ground and lift the view with the saddle in flight.
-    const baseDist = onPet
-      ? petVy === null
-        ? (largeMount?.camera ?? 5.7)
-        : (largeMount ? largeMount.camera + 0.65 : 7.3) +
-          (reducedCameraMotion.current ? 0 : petFlight.wind * 1.15)
+    const zoom = useCameraZoom.getState().distance;
+    const dryDist = mountView
+      ? mountView.distance(zoom, petVy !== null, reducedCameraMotion.current ? 0 : petFlight.wind)
       : closeUp
-        ? 2.6
+        ? 2.6 * zoom
         : saluting
-          ? 3.35
+          ? 3.35 * zoom
           : isDungeonRoom()
-            ? 6.6
+            ? 6.6 * zoom
             : indoor
-              ? CAM_DIST_IN
-              : CAM_DIST;
-    const targetDist =
-      THREE.MathUtils.lerp(baseDist, 3.7, immersion) * useCameraZoom.getState().distance;
+              ? CAM_DIST_IN * zoom
+              : walkingDistance(zoom);
+    const targetDist = THREE.MathUtils.lerp(dryDist, 3.7 * zoom, immersion);
     camDist.current = faceStorefront
       ? targetDist
       : THREE.MathUtils.lerp(camDist.current, targetDist, 1 - Math.exp(-4 * delta));
 
     // Keep the whole body visible when construction collision shortens the camera boom.
-    const targetLift = onPet
-      ? 1.17 + ((largeMount?.scale ?? 1) - 1) * (petVy === null ? 0.25 : 1.25)
+    const targetLift = mountView
+      ? mountView.lift(zoom, petVy !== null)
       : isDungeonRoom()
         ? 1.1
         : clubStairs
@@ -3165,9 +3172,13 @@ export function Player() {
     // Raise the camera on the uphill side of each flight, keeping it low under the landing.
     const divider = Math.abs(p.x) - 13.22;
     const uphill = divider < 0 ? forward.z : -forward.z;
-    const viewPitch =
-      pitch.current +
-      (clubStairs ? 0.38 * Math.max(0, uphill) : motorStairs ? 0.32 * Math.max(0, forward.z) : 0);
+    const lift = clubStairs
+      ? 0.38 * Math.max(0, uphill)
+      : motorStairs
+        ? 0.32 * Math.max(0, forward.z)
+        : 0;
+    stairPitch.current = THREE.MathUtils.damp(stairPitch.current, lift, 10, delta);
+    const viewPitch = pitch.current + stairPitch.current;
     const ideal = v.ideal;
     let lookAhead = 0;
     if (crater) {
@@ -3556,8 +3567,14 @@ export function Player() {
                 speed={gait}
                 animation={avatarAnimation}
                 holdingFish={() => !!useFishingPose.getState().trophy}
+                holdingParcel={() => {
+                  if (getLocalParcel()) return true;
+                  const [x, , z] = useGame.getState().playerPos;
+                  return useMountain.getState().summitBoardEquipped && isMountainPosition(x, z);
+                }}
                 dancePlayerId={connectionId}
                 groundToWorld
+                walkSurface={walkSurface}
               />
             )}
           </group>

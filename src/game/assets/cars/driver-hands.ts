@@ -1,5 +1,6 @@
 import {
   BufferGeometry,
+  type Quaternion,
   LatheGeometry,
   Vector2,
   CatmullRomCurve3,
@@ -206,16 +207,17 @@ export function createDriverHands(radius: number, skin: string, sleeve: string) 
       }
       return lock;
     },
-    holdBars(grips: VehicleSeatDefinition["grips"], throttle: number, steer = 0) {
+    holdBars(grips: VehicleSeatDefinition["grips"], throttle: number, fork?: Quaternion) {
       for (const { side, hand, arm } of arms) {
         // The bike faces +Z. Only the rider's right wrist twists about its grip.
         hand.position.fromArray(grips[side < 0 ? 0 : 1]);
         hand.rotation.set(
           side < 0 ? -0.32 * throttle : 0,
-          side * 0.16 - steer,
+          side * 0.16,
           (side * Math.PI) / 2,
           "YXZ",
         );
+        if (fork) hand.quaternion.premultiply(fork);
         arm.position
           .set(side * 0.037, -0.04, -0.087)
           .applyQuaternion(hand.quaternion)

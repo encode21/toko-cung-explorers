@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 450" fill="white">
+  <defs>
+    <radialGradient id="mist">
+      <stop stop-color="#fff"/>
+      <stop offset=".28" stop-color="#d7f5ff" stop-opacity=".46"/>
+      <stop offset="1" stop-color="#b9dfff" stop-opacity="0"/>
+    </radialGradient>
+    <g id="shine">
+      <circle r="17" fill="url(#mist)" opacity=".66"/>
+      <path d="M0-11Q.8-.6 7 0 1 .5 0 11-.8.7-7 0-1-.6 0-11Z"/>
+    </g>
+    <g id="dust">
+      <path stroke="#fff" stroke-linecap="round" stroke-width="1.7" d="M8 8h.1M84 55h.1M145 20h.1M213 85h.1M246 46h.1M22 94h.1M56 123h.1M74 131h.1M108 138h.1M158 166h.1M74 179h.1M292 156h.1M187 71h.1M60 151h.1M252 14h.1M285 183h.1M111 198h.1M120 67h.1M276 96h.1M170 107h.1M35 50h.1M45 37h.1M184 18h.1M195 23h.1M259 149h.1M156 183h.1M175 180h.1M99 81h.1M218 119h.1M236 143h.1M207 131h.1"/>
+      <path stroke="#eafaff" stroke-linecap="round" stroke-width="3" d="M24 17h.1M49 108h.1M155 59h.1M112 114h.1M189 198h.1M257 134h.1M278 17h.1M158 126h.1M232 42h.1"/>
+      <circle cx="51" cy="68" r="6" fill="url(#mist)"/>
+      <circle cx="188" cy="153" r="9" fill="url(#mist)"/>
+      <circle cx="206" cy="61" r="4" fill="url(#mist)"/>
+    </g>
+  </defs>
+  <g opacity=".68">
+    <use href="#dust" transform="translate(10 5)"/>
+    <use href="#dust" transform="translate(630 240) rotate(180)"/>
+    <use href="#dust" transform="translate(4 442) scale(1.15 -1.1)"/>
+    <use href="#dust" transform="translate(340 218)"/>
+  </g>
+  <use href="#shine" transform="translate(92 73) rotate(-17) scale(.85)"/>
+  <use href="#shine" transform="translate(262 143) scale(.5)"/>
+  <use href="#shine" transform="translate(590 76) scale(.66)"/>
+  <use href="#shine" transform="translate(407 167) rotate(20)"/>
+  <use href="#shine" transform="translate(36 356) scale(.56)"/>
+  <use href="#shine" transform="translate(543 395) scale(.6)"/>
+  <use href="#shine" transform="translate(146 310) scale(.45)"/>
+  <use href="#shine" transform="translate(329 261) scale(.36)"/>
+  <use href="#shine" transform="translate(375 41) scale(.4)"/>
+  <use href="#shine" transform="translate(316 399) rotate(10) scale(.98)"/>
+  <use href="#shine" transform="translate(493 296) scale(.65)"/>
+</svg>

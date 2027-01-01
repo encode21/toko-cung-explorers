@@ -138,7 +138,7 @@ export async function worldRequest(operation: string, data: any) {
         state.balance -= item.price;
         state.owned.push(
           item.id,
-          ...Object.values(item.preset ?? {}).filter((id) => id !== "none"),
+          ...Object.values(item.setOnly ? {} : (item.preset ?? {})).filter((id) => id !== "none"),
         );
         state.receipts[data.requestId] = item.id;
       }

@@ -1,4 +1,5 @@
 /** @jsxImportSource @/game/jsx */
+import { StairFlight } from "../player/StairFlight";
 import { Text } from "@react-three/drei";
 import { RigidBody, CuboidCollider } from "@react-three/rapier";
 import { FacilityEnvironment } from "./FacilityEnvironment";
@@ -102,6 +103,7 @@ export function DungeonSceneV2() {
       <Block p={[2, 5.8, -6]} size={[6.5, 3.6, 0.25]} color="#2f5058" />
       <Block p={[10, 5.8, -6]} size={[3, 3.6, 0.25]} color="#2f5058" />
       <Block p={[16.2, 5.8, -6]} size={[1.5, 3.6, 0.25]} color="#2f5058" />
+      <StairFlight bottom={[14, 0, 7]} top={[14, 4, -1]} width={3.4} count={16} />
       {/* Smooth collider under visible stair treads: walking works without jumping. */}
       <RigidBody
         type="fixed"

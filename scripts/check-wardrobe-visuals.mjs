@@ -43,7 +43,7 @@ try {
   await page.goto("http://127.0.0.1:4221/explorer.html");
   await page.waitForFunction(() => window.qaStats?.calls > 10);
   const variants = catalog
-    .filter((i) => i.preset)
+    .filter((i) => i.preset && !i.setOnly)
     .map((i) => ({ version: 2, ...i.preset, colors: i.colors }));
   variants.push({
     version: 2,

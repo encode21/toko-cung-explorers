@@ -1,4 +1,5 @@
 /** @jsxImportSource @/game/jsx */
+import { characterNight } from "../avatar/trial-lighting";
 import { touringLight } from "../touring/atmosphere";
 import { UnderwaterView } from "../swimming/UnderwaterView";
 import { inMall } from "@/game/mall/layout";
@@ -154,6 +155,7 @@ export function SceneEnvironment({
     // The store's ceiling lights stay warm through rain and after sunset.
     const mall = inMall(...player);
     const bowling = hallAt(...player) === BOWLING;
+    characterNight(scene).value = exterior && !mall && !bowling ? night : 0;
     if (inside || mall || bowling) {
       hemisphere.current.color.lerp(storeFill, 0.75);
       hemisphere.current.intensity = Math.max(hemisphere.current.intensity, 1.55);

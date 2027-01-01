@@ -27,6 +27,7 @@ function box(
     rotation: [0, yaw, 0],
   });
 }
+export const CLUB_STAIRS: { bottom: Vec3; top: Vec3; width: number; count: number }[] = [];
 function ramp(
   x: number,
   z: number,
@@ -34,8 +35,18 @@ function ramp(
   run: number,
   start: number,
   end: number,
+  count: number,
   alongX = false,
 ) {
+  const sign = Math.sign(end - start);
+  const dx = alongX ? (sign * run) / 2 : 0;
+  const dz = alongX ? 0 : (sign * run) / 2;
+  CLUB_STAIRS.push({
+    bottom: [x - dx, Math.min(start, end), z - dz],
+    top: [x + dx, Math.max(start, end), z + dz],
+    width,
+    count,
+  });
   const angle = Math.atan((end - start) / run);
   hulls.push({
     position: [x, (start + end) / 2 - 0.08 / Math.cos(angle), z],
@@ -52,7 +63,7 @@ box(0, -9, 8.65, 4.35, 0, STAGE_Y);
 box(0, -6.2, 7.3, 1.45, 0, STAGE_Y);
 box(0, -5.25, 5.25, 3.35, 0, STAGE_Y);
 box(0, -3.39, 3.5, 0.38, 0, STAGE_Y);
-ramp(0, -2.55, 3.1, 1.6, STAGE_Y, 0);
+ramp(0, -2.55, 3.1, 1.6, STAGE_Y, 0, 4);
 box(0, -11.28, 21.6, 0.3, 0, upper);
 box(0, 15.8, 31.5, 8.8, main - 0.35, main);
 box(0, 11.39, 21.6, 0.16, 0, main + 1.35);
@@ -77,7 +88,16 @@ box(0, -13.16, 6.36, 9.04, upper, platform);
 box(0, -9.25, 1.88, 0.88, platform, platform + 0.85);
 box(0, -8.56, 4.86, 0.32, 3.1, 5.73);
 for (const side of [-1, 1]) {
-  ramp(side * 4.7, -16.16, 3, 3.2, side < 0 ? upper : platform, side < 0 ? platform : upper, true);
+  ramp(
+    side * 4.7,
+    -16.16,
+    3,
+    3.2,
+    side < 0 ? upper : platform,
+    side < 0 ? platform : upper,
+    7,
+    true,
+  );
   box(side * 4.66, -14.59, 3.04, 0.12, upper, platform);
   box(side * 2, -11, 0.9, 0.95, platform, platform + 1.7);
   box(0, 2.13 + side * 10.86, 4, 0.13, upper, upper + 1.34);
@@ -114,14 +134,14 @@ for (const side of [-1, 1]) {
   box(side * 10.87, -1.6, 0.16, 19.1, 0, main + 1.35);
   box(side * 15.86, 1.2, 0.28, 38, main, 10.56);
   box(side * 14.88, -7.47, 1.38, 3.95, upper, upper + 2.81);
-  ramp(side * 9.19, 9.48, 3.04, 3.24, side < 0 ? main : 0, side < 0 ? 0 : main, true);
+  ramp(side * 9.19, 9.48, 3.04, 3.24, side < 0 ? main : 0, side < 0 ? 0 : main, 7, true);
   box(side * 9.2, 7.9, 3.2, 0.1, 0, main);
   // Switchback: enter from the outer aisle, turn on the landing, return
   // down the inner aisle onto the balcony. Leave both doorways open.
   box(side * 14.45, -11.95, 2.55, 1.72, main - 0.35, main);
-  ramp(side * 14.45, -13.94, 2.52, 2.62, main + 1.5, main);
+  ramp(side * 14.45, -13.94, 2.52, 2.62, main + 1.5, main, 6);
   box(side * 13.23, -16.42, 5.06, 2.56, main + 1.15, main + 1.5);
-  ramp(side * 12, -13.12, 2.42, 4.06, main + 1.5, upper);
+  ramp(side * 12, -13.12, 2.42, 4.06, main + 1.5, upper, 12);
   box(side * 13.22, -13.15, 0.11, 4.12, main, upper + 0.5);
   box(side * 12, -11.23, 2.4, 0.18, main, upper - 0.13);
   box(side * 10.65, -14.4, 0.24, 6.65, main, 10.56);

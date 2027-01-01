@@ -44,6 +44,7 @@ export function ExplorerAvatar({
   remoteGroup,
   mountainOutfit,
   holdingFish,
+  holdingParcel,
   selfieCamera = false,
   sportPose,
   avatar,
@@ -172,7 +173,7 @@ export function ExplorerAvatar({
         ? rig.mixer.clipAction(preview.clip)
         : requested === "LieDown" && onLounger(world.x, world.y, world.z)
           ? rig.mixer.clipAction(loungeClip(true))
-          : (jumpWithCarryPose(rig, name, holdingFish) ??
+          : (jumpWithCarryPose(rig, name, holdingFish, holdingParcel) ??
             rig.actions.get(mealClip(name)) ??
             rig.actions.get(locomotion)!);
     if (active.current !== next) {

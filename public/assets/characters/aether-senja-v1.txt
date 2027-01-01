@@ -1,0 +1,16 @@
+Rambut Pita Senja • Toko Cung World • salon-senja
+
+Character from Aether- Genshin impact by darknessvoid403
+https://sketchfab.com/3d-models/aether-genshin-impact-ec9e6296f4e74cac9698d7a201b15314
+Hair from (Umamusume) Buena Vista Casual by symbol aughhhh
+https://sketchfab.com/yabadiba
+https://sketchfab.com/3d-models/umamusume-buena-vista-casual-23c4954783174e918a3163e74c530f96
+
+Creative Commons Attribution 4.0 International (CC BY 4.0)
+https://creativecommons.org/licenses/by/4.0/
+
+Replaced the player's hair with the fitted chestnut cut. Removed animal ears,
+ear trim and headband. Recolored the bows and moved their UV islands to
+a dedicated dye mask. Retargeted seventeen hair and ribbon pivots to the
+52 game clips. Includes the Senja WebP atlas and LOD preview adaptation.
+See aether-v1.txt for the base character.

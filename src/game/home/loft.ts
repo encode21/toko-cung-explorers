@@ -5,7 +5,7 @@ const OAK = "#c49467";
 const WALNUT = "#78553e";
 const STEEL = "#36525a";
 const LINEN = "#f0e1ca";
-const STEPS = 26;
+export const STEPS = 26;
 
 /** Match the stair support, then hand the last 15 mm to contacts at the
  * landing. Otherwise a running capsule launches upwards when the slope ends. */

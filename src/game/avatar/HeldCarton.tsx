@@ -2,6 +2,8 @@
 import { useMemo, useRef, type RefObject } from "react";
 import { useFrame } from "@react-three/fiber";
 import type { Group } from "three";
+import { getLocalParcel } from "@/net/local-pose";
+import { isHandFreeJump } from "./jump-clips";
 import type { AvatarAnimation } from "./avatar-source";
 import { CARTON_HEIGHT, createCartonGrip } from "./carton-grip";
 
@@ -16,7 +18,10 @@ export function HeldCarton({
   const grip = useMemo(createCartonGrip, []);
   useFrame(() => {
     if (box.current)
-      box.current.visible = (!animation || animation.current === "CarryBox") && grip(box.current);
+      box.current.visible =
+        (animation
+          ? animation.current === "CarryBox" || isHandFreeJump(animation.current)
+          : getLocalParcel()) && grip(box.current);
   });
   return (
     <group name={name} ref={box} visible={false}>

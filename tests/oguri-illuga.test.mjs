@@ -23,10 +23,10 @@ async function read(name, version = 1) {
   return { doc, image, scene, animations };
 }
 const before = await read("oguri");
-const oguri = await read("oguri", 2);
-const fitted = await read("oguri-illuga", 2);
-const short = await read("oguri-aether-short");
-test("Oguri removes ears, band, cuff and grey tuft while retaining the ponytail and the rest of her appearance", () => {
+const oguri = await read("oguri", 3);
+const fitted = await read("oguri-illuga", 3);
+const short = await read("oguri-aether-short", 2);
+test("Oguri removes the waist tail on every cut and keeps her face and clothing intact", () => {
   const beforeHair = before.scene.getObjectByName("Object_715");
   const hair = oguri.scene.getObjectByName("Object_715");
   assert.equal(beforeHair.geometry.index.count - hair.geometry.index.count, 714 * 3);
@@ -47,8 +47,11 @@ test("Oguri removes ears, band, cuff and grey tuft while retaining the ponytail 
   for (const variant of [oguri, fitted, short]) {
     if (variant !== oguri) assert.equal(variant.scene.getObjectByName("Object_715"), undefined);
     assert.equal(variant.animations.length, 52);
+    assert.equal(variant.scene.getObjectByName("Object_717"), undefined);
+    assert.equal(variant.doc.meshes.length, before.doc.meshes.length - 1);
+    assert.ok(!variant.doc.materials.some((m) => m.name.startsWith("mtl_tail")));
     for (const mesh of before.scene.children.filter(
-      (o) => o.isSkinnedMesh && o.name !== "Object_715",
+      (o) => o.isSkinnedMesh && o.name !== "Object_715" && o.name !== "Object_717",
     )) {
       const next = variant.scene.getObjectByName(mesh.name);
       assert.ok(next?.isSkinnedMesh, mesh.name);
@@ -66,6 +69,59 @@ test("Oguri removes ears, band, cuff and grey tuft while retaining the ponytail 
     }
   }
 });
+
+test("Oguri's two silver locks and gold ties reach the shoulders and follow the shortened pivots", () => {
+  const scene = clone(oguri.scene);
+  const hair = scene.getObjectByName("Object_715");
+  const head = scene.getObjectByName("Head_0108");
+  const { skinIndex, position } = hair.geometry.attributes;
+  const { bones, boneInverses } = hair.skeleton;
+  const moving = /^Sp_He_(Hair4|Ribbon0)_[LR]_\d\d_0\d+$/;
+  const tips = new Map();
+  scene.updateMatrixWorld(true);
+  for (const [i, bone] of bones.entries()) {
+    if (!moving.test(bone.name)) continue;
+    const pivot = bone.getWorldPosition(new Vector3());
+    assert.ok(pivot.y > 1.34, bone.name);
+    assert.ok(pivot.applyMatrix4(boneInverses[i]).length() < 1e-5, bone.name);
+  }
+  for (let i = 0; i < position.count; i++) {
+    const name = bones[skinIndex.getX(i)].name;
+    if (!moving.test(name)) continue;
+    const part = name.split(/_\d\d_/)[0];
+    if (!tips.has(part) || position.getY(i) < position.getY(tips.get(part))) tips.set(part, i);
+  }
+  assert.equal(tips.size, 4);
+  const mixer = new AnimationMixer(scene);
+  const point = new Vector3(),
+    toHead = new Matrix4();
+  const offsets = Array.from(tips.values(), (i) => ({
+    i,
+    rest: head.worldToLocal(hair.getVertexPosition(i, new Vector3())),
+    swing: 0,
+  }));
+  for (const clip of oguri.animations) {
+    const action = mixer.clipAction(clip).play();
+    for (const t of [0, 0.2, clip.duration / 2, 0.75 * clip.duration]) {
+      mixer.setTime(t);
+      scene.updateMatrixWorld(true);
+      toHead.copy(head.matrixWorld).invert().multiply(hair.matrixWorld);
+      for (const tip of offsets) {
+        hair.getVertexPosition(tip.i, point);
+        if (clip.name === "Idle" && t === 0.2) {
+          const shoulder = scene.getObjectByName("Shoulder_L_0307").matrixWorld.elements[13];
+          assert.ok(Math.abs(point.y - shoulder) < 0.035);
+        }
+        const displacement = point.applyMatrix4(toHead).distanceTo(tip.rest);
+        assert.ok(displacement < 0.22, clip.name);
+        if (clip.name === "Run") tip.swing = Math.max(tip.swing, displacement);
+      }
+    }
+    action.stop();
+  }
+  for (const tip of offsets) assert.ok(tip.swing > 0.01);
+});
+
 for (const [cut, donorId, meshName, bones] of [
   [fitted, "aether-illuga", "Illuga_Hair", 15],
   [short, "aether-short", "AetherShort_Hair", 11],

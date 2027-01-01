@@ -21,6 +21,9 @@ export function setLocalPet(look?: PetLook, flying?: boolean) {
 }
 
 let anim: string | undefined;
+let parcel = false;
+export const getLocalParcel = () => parcel;
+
 // The HUD, avatar and presence share the items that are actually in hand.
 // Special poses (vehicles, swimming, etc.) temporarily put both items away.
 export const useFishingPose = create<{ rod: RodPose | null; trophy: DisplayFish | null }>(() => ({
@@ -35,8 +38,10 @@ export function setLocalNetAnim(
   trophy: DisplayFish | null = null,
   mode: RodMode | null = null,
   rodId?: string,
+  carryingParcel = false,
 ) {
   anim = next;
+  parcel = carryingParcel && !trophy && !mode;
   const old = useFishingPose.getState();
   if (!mode || !rodId || trophy) {
     if (old.rod || old.trophy !== trophy) useFishingPose.setState({ rod: null, trophy });

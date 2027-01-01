@@ -1,15 +1,30 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
-import { AnimationMixer, Group, MeshBasicMaterial, Texture, Triangle, Vector3 } from "three";
+import {
+  AnimationMixer,
+  Group,
+  MeshBasicMaterial,
+  Quaternion,
+  Texture,
+  Triangle,
+  Vector3,
+} from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
 import { sharedAssetUrl } from "../src/game/avatar/aether-hair.ts";
 import { createMotorcyclePose } from "../src/game/avatar/motorcycle-pose.ts";
 import { trialScale, createTrialProportions } from "../src/game/avatar/trial-proportions.ts";
 import { VEHICLE_DEFINITIONS } from "../src/game/vehicles/definitions.ts";
-import { motorcycleFit, steeringGrips, supportFoot } from "../src/game/vehicles/motorcycle-fit.ts";
+import {
+  frontAxle,
+  motorcycleFit,
+  steerFork,
+  steeringGrips,
+  supportFoot,
+} from "../src/game/vehicles/motorcycle-fit.ts";
 import { motorcycleAsset } from "../src/game/vehicles/motorcycles.ts";
+import { motorcycleParts } from "../src/game/assets/motorcycle-bodies.ts";
 import { splitHandlebar } from "../src/game/assets/motorcycle-bars.ts";
 import { rideCurvature } from "../src/game/vehicles/model.ts";
 import { motorcycleVisual } from "../src/game/vehicles/visual.ts";
@@ -18,10 +33,11 @@ async function load(url) {
   const bytes = await readFile(new URL("../public" + url, import.meta.url));
   return new GLTFLoader()
     .setMeshoptDecoder(MeshoptDecoder)
-    .register(() => ({
+    .register((parser) => ({
       name: "skipImages",
       loadTexture: async () => new Texture(),
-      loadMaterial: async () => new MeshBasicMaterial(),
+      loadMaterial: async (index) =>
+        new MeshBasicMaterial({ name: parser.json.materials[index].name }),
     }))
     .parseAsync(new Uint8Array(bytes).buffer, "");
 }
@@ -45,7 +61,7 @@ test("the support foot eases down at rest, stays stable while creeping and lifts
 
 for (const [model, fit] of Object.entries(motorcycleFit)) {
   test(
-    model + " keeps both grips on moving triangles and preserves every source index on each LOD",
+    model + " steers both grips, fork and fender without losing triangles on each LOD",
     async () => {
       for (const lite of [false, true]) {
         const url = motorcycleAsset(model, lite);
@@ -54,6 +70,9 @@ for (const [model, fit] of Object.entries(motorcycleFit)) {
         scene.updateMatrixWorld(true);
         const grips = steeringGrips(model, 0).map((p) => new Vector3(...p));
         const gaps = [Infinity, Infinity];
+        const hub = new Vector3(...frontAxle(model));
+        let forkAtHub = false;
+        let fender = false;
         const tri = new Triangle(),
           point = new Vector3();
         const vertices = [tri.a, tri.b, tri.c];
@@ -70,6 +89,26 @@ for (const [model, fit] of Object.entries(motorcycleFit)) {
               v.fromBufferAttribute(bars.attributes.position, bars.index.getX(i + k)).applyMatrix4(
                 mesh.matrixWorld,
               );
+            for (const v of vertices) {
+              if (model === "scooter" || model === "viar") {
+                // The vents on the apron and the guard over the headlight attach to the body.
+                assert(v.y < 0.8 || v.z < hub.z + 0.08, url + " fixed front trim must not turn");
+              }
+              if (
+                Math.abs(v.y - hub.y) < 0.07 &&
+                Math.abs(v.z - hub.z) < 0.09 &&
+                Math.abs(v.x) < 0.17
+              )
+                forkAtHub = true;
+              if (
+                mesh.material.name.startsWith("Paint.") &&
+                v.z > hub.z + 0.13 &&
+                Math.abs(v.x) < 0.11 &&
+                v.y > hub.y + 0.12 &&
+                v.y < 1.08
+              )
+                fender = true;
+            }
             for (const [j, grip] of grips.entries())
               gaps[j] = Math.min(gaps[j], tri.closestPointToPoint(grip, point).distanceTo(grip));
           }
@@ -78,15 +117,17 @@ for (const [model, fit] of Object.entries(motorcycleFit)) {
           gaps.every((g) => g < 0.025),
           url + " " + gaps,
         );
-        const pivot = new Vector3(0, 0, fit.pivot);
+        assert(forkAtHub, url + " fork must reach the hub");
+        assert(fender, url + " mudguard must steer with the tyre");
+        const stem = new Vector3(0, fit.grip[1], fit.pivot);
         for (const steer of [-0.4, 0.4]) {
+          const rotation = steerFork(model, steer, new Quaternion());
+          const axle = new Vector3(1, 0, 0).applyQuaternion(rotation);
+          assert(Math.abs(Math.atan2(axle.z, axle.x) - steer) < 1e-6);
+          assert(stem.clone().sub(hub).applyQuaternion(rotation).add(hub).distanceTo(stem) < 1e-6);
           const turned = steeringGrips(model, steer);
           for (const [j, grip] of grips.entries()) {
-            const expected = grip
-              .clone()
-              .sub(pivot)
-              .applyAxisAngle(new Vector3(0, 1, 0), -steer)
-              .add(pivot);
+            const expected = grip.clone().sub(hub).applyQuaternion(rotation).add(hub);
             assert(expected.distanceTo(point.fromArray(turned[j])) < 1e-6);
           }
         }
@@ -94,6 +135,19 @@ for (const [model, fit] of Object.entries(motorcycleFit)) {
     },
   );
 }
+
+test("procedural front calipers follow the fork while the brake discs roll with the wheel", () => {
+  for (const model of ["motorcycle", "scooter", "viar"]) {
+    const parts = motorcycleParts(model, "#ffffff", false);
+    const moving = parts.filter((p) => p.fork);
+    assert.equal(moving.length, 1);
+    assert.equal(moving[0].wheel, undefined);
+    assert(moving[0].p[2] > 0);
+    const discs = parts.filter((p) => p.shape === "motoDisc" && p.p[2] > 0);
+    assert.equal(discs.length, 2);
+    assert(discs.every((p) => p.wheel === VEHICLE_DEFINITIONS[model].wheels.length - 1 && !p.fork));
+  }
+});
 
 for (const id of ["aether", "oguri"]) {
   test(

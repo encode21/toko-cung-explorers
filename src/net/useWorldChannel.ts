@@ -47,6 +47,7 @@ import { sharedAvatarModel } from "./avatar-model";
 import { validBoat } from "@/game/fleet/crew";
 import {
   getLocalNetAnim,
+  getLocalParcel,
   getLocalRod,
   getLocalTrophy,
   localBoat,
@@ -147,6 +148,7 @@ function presencePayload() {
       z: playerPos[2],
       ry: playerYaw,
       anim: getLocalNetAnim(),
+      parcel: getLocalParcel(),
       boat: localBoat,
       selfie: localSelfie(),
       trophy: getLocalTrophy(),

@@ -78,13 +78,12 @@
     overflow-y: auto;
   }
 
-  .game-shop-panel {
+  .game-shop-panel:not(:has(.appearance-studio)) {
     height: auto;
     min-height: 100%;
   }
 
-  .game-shop-panel .world-wardrobe,
-  .game-shop-panel .appearance-studio {
+  .game-shop-panel .world-wardrobe {
     height: auto;
     min-height: 100%;
   }

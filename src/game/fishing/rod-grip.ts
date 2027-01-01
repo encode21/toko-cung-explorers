@@ -1,4 +1,5 @@
 import * as T from "three";
+import { applyTrialRod } from "../avatar/trial-carry.ts";
 import { readParachuteGrip } from "../avatar/hand-grip.ts";
 
 // Layer a short reach on top of the carry clip for both character skeletons.
@@ -25,6 +26,19 @@ export function createRodGrip() {
   // Preserve the animated torso and the free arm even at a full sprint.
   const upperAngle = new T.Euler();
   function carry(rig: T.Object3D, space: T.Object3D, hand: T.Object3D, spin: T.Object3D) {
+    const trial = applyTrialRod(rig.getObjectByName("RightHand"), save);
+    if (trial) {
+      // Cancel the extra forward lean of a running takeoff. Preserve the
+      // elbow and wrist grip while lifting the pole above the shoulder.
+      if (!readParachuteGrip(rig, "Right", space, hand.position)) return false;
+      space.worldToLocal(trial.getWorldPosition(origin));
+      direction.subVectors(hand.position, origin);
+      const lift = Math.atan2(-direction.y, direction.z) - 0.16;
+      direction.set(1, 0, 0).applyQuaternion(space.getWorldQuaternion(world));
+      direction.applyQuaternion(trial.parent!.getWorldQuaternion(world).invert());
+      trial.quaternion.premultiply(rotate.setFromAxisAngle(direction, -lift));
+      return placeRod(rig, space, hand, spin, trial, -1);
+    }
     const elbow = rig.getObjectByName("RightElbow");
     const upper = rig.getObjectByName(elbow ? "RightArm" : "RightUpperArm");
     const forearm = elbow ?? rig.getObjectByName("RightLowerArm");
@@ -38,8 +52,17 @@ export function createRodGrip() {
     );
     forearm.rotation.set(-1.4, 0, 0);
     wrist.quaternion.identity();
+    return placeRod(rig, space, hand, spin, upper, elbow ? 1 : -1);
+  }
+  function placeRod(
+    rig: T.Object3D,
+    space: T.Object3D,
+    hand: T.Object3D,
+    spin: T.Object3D,
+    upper: T.Object3D,
+    side: number,
+  ) {
     if (!readParachuteGrip(rig, "Right", space, hand.position)) return false;
-    const side = elbow ? 1 : -1;
     // Rest the handle above the shoulder with the reel and float outside the backpack.
     upper.getWorldPosition(origin);
     space.worldToLocal(origin);

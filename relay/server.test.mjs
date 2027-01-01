@@ -195,6 +195,33 @@ test("a peer sees the equipped rod, cast, wait, reel and clear without private c
   assert.deepEqual(seen, [...modes.map((mode) => ({ rodId: "aurora", mode })), null]);
 });
 
+test("ordinary jumps show a parcel or shoulder rod without leaking cargo data", async (t) => {
+  const a = await join("world:jumpitems", "a", token("jumpitems", "a"));
+  const b = await join("world:jumpitems", "b", token("jumpitems", "b"));
+  t.after(() => {
+    a.ch.close();
+    b.ch.close();
+  });
+  const seen = [];
+  b.ch.on("broadcast", { event: "state" }, ({ payload }) => seen.push(payload));
+  const send = (payload) =>
+    a.ch.send({ type: "broadcast", event: "state", payload: { id: "a", ...payload } });
+  const rod = { mode: "carry", rodId: "bamboo" };
+  await a.ch.track({ pose: { id: "a", anim: "Jump", parcel: true } });
+  await send({ anim: "JumpFall", parcel: true });
+  await send({ anim: "Jump", rod });
+  await send({ anim: "Parachute", rod, parcel: true });
+  await send({ anim: "JumpLand", parcel: { private: "secret" } });
+  await wait(100);
+  assert.equal(b.ch.presenceState().a[0].pose.parcel, true);
+  assert.deepEqual(seen, [
+    { id: "a", anim: "JumpFall", parcel: true },
+    { id: "a", anim: "Jump", rod },
+    { id: "a", anim: "Parachute", rod: null },
+    { id: "a", anim: "JumpLand" },
+  ]);
+});
+
 test("presence shares the shoulder rod with late arrivals and clears it on incompatible poses", async (t) => {
   const a = await join("world:shoulder", "a", token("shoulder", "a"));
   const rod = { rodId: "bamboo", mode: "carry" };

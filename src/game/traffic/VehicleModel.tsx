@@ -9,6 +9,7 @@ import { isGlbCar } from "../assets/cars/car";
 import { PATROL_WAGON } from "./patrol-car";
 import { trafficVehicles } from "./traffic-runtime";
 import { RoadBeams, VehicleLights } from "./VehicleLights";
+import { steerFork } from "../vehicles/motorcycle-fit";
 import { hasMotorcycleBody, isMotorcycle } from "../vehicles/motorcycles";
 import { useCallback, useEffect, useLayoutEffect, useId, useMemo, useRef, useState } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
@@ -245,6 +246,7 @@ export function VehicleModel({
       });
     return undefined;
   }, [dent, d, type, parts, vehicle?.personal, setup, loadedBody, customPlate, three]);
+  const fork = useMemo(() => (hasMotorcycleBody(type) ? new Quaternion() : null), [type]);
   const state = useMemo(
     () => ({
       vehicle: undefined as RideVehicle | undefined,
@@ -343,6 +345,7 @@ export function VehicleModel({
     const motion = vehicle ? renderedVehicleMotion.get(vehicle.id) : undefined;
     state.wheelOffsets = motion?.wheelOffsets;
     if (motion) state.steer = motion.steer;
+    if (fork && hasMotorcycleBody(type)) steerFork(type, state.steer, fork);
     const v =
       motion ??
       rideVisual(
@@ -390,28 +393,29 @@ export function VehicleModel({
   const animate = useCallback(
     (raw: unknown, o: Object3D) => {
       const p = raw as VehiclePart;
-      if (p.handlebar) {
-        o.rotation.y = -state.steer;
-        return true;
-      }
-      if (p.wheel === undefined && p.door === undefined) return false;
+      if (p.wheel === undefined && p.door === undefined && !p.fork) return false;
       o.position.set(...p.p);
       o.scale.set(...p.s);
       o.rotation.set(p.rx ?? 0, p.ry ?? 0, p.rz ?? 0);
-      if (p.wheel !== undefined) {
-        state.pivot.set(...d.wheels[p.wheel]!);
-        // Each hub sits one tire radius above the road. Front and rear tires can differ.
-        const size = wheelSizeAt(setup?.wheelSizes, state.pivot.z);
-        const radius = state.pivot.y * (1 + size.wheelSize / 100);
-        state.q.setFromAxisAngle(state.axisX, state.wheelTravel / radius);
-        o.position.sub(state.pivot).applyQuaternion(state.q).add(state.pivot);
-        o.quaternion.premultiply(state.q);
-        if (state.pivot.z > 0) {
-          state.q.setFromAxisAngle(state.axisY, -state.steer);
-          o.position.sub(state.pivot).applyQuaternion(state.q).add(state.pivot);
+      if (p.wheel !== undefined || p.fork) {
+        const wheel = p.wheel ?? d.wheels.length - 1;
+        state.pivot.set(...d.wheels[wheel]!);
+        o.position.sub(state.pivot);
+        if (!p.fork) {
+          // Spin in the wheel's local frame before steering the whole front end.
+          const size = wheelSizeAt(setup?.wheelSizes, state.pivot.z);
+          const radius = state.pivot.y * (1 + size.wheelSize / 100);
+          state.q.setFromAxisAngle(state.axisX, state.wheelTravel / radius);
+          o.position.applyQuaternion(state.q);
           o.quaternion.premultiply(state.q);
         }
-        o.position.y += state.wheelOffsets?.[p.wheel] ?? 0;
+        if (state.pivot.z > 0) {
+          const rotation = fork ?? state.q.setFromAxisAngle(state.axisY, -state.steer);
+          o.position.applyQuaternion(rotation);
+          o.quaternion.premultiply(rotation);
+        }
+        o.position.add(state.pivot);
+        o.position.y += state.wheelOffsets?.[wheel] ?? 0;
       } else {
         const seat = d.seats[p.door!]!,
           side = seat.hinge![0] > 0 ? 1 : -1;
@@ -436,7 +440,7 @@ export function VehicleModel({
       }
       return true;
     },
-    [d, state, setup?.wheelSizes],
+    [d, state, setup?.wheelSizes, fork],
   );
   const tips = exhaustTipsFor(type, setup?.bodyKit);
   const fallback = glbCar && (

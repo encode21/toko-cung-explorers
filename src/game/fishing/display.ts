@@ -1,3 +1,4 @@
+import { isHandFreeJump } from "../avatar/jump-clips.ts";
 import { castMs, escapeMs, fightMs, flightMs } from "./float";
 import { fishingPhase, isRodId, type FishTier, type FishTrophy } from "./model";
 import type { FishingState } from "./state";
@@ -28,7 +29,9 @@ export function rodMode(s: FishingState, now: number): RodMode | null {
 export function visibleRod(rod: RodPose | null | undefined, anim?: string) {
   if (!rod || !isRodId(rod.rodId)) return null;
   if (rod.mode === "carry")
-    return !anim || anim === "Idle" || anim === "Walk" || anim === "Run" ? rod : null;
+    return !anim || anim === "Idle" || anim === "Walk" || anim === "Run" || isHandFreeJump(anim)
+      ? rod
+      : null;
   return anim === "CarryBox" && ["ready", "cast", "wait", "reel"].includes(rod.mode) ? rod : null;
 }
 

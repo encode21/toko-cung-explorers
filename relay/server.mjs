@@ -51,8 +51,9 @@ const SENDER = {
   vehicle_impact: "driver",
   vehicle_crash: "driver",
 };
-// A normal jump leaves both hands free for a fish. Parachute uses them for the canopy.
-const TROPHY_POSES = new Set(["CarryBox", "JumpAnticipation", "Jump", "JumpFall", "JumpLand"]);
+// Normal jumps leave the hands free. A parachute needs both canopy grips.
+const HAND_FREE_JUMPS = new Set(["JumpAnticipation", "Jump", "JumpFall", "JumpLand"]);
+const CARRY_POSES = new Set(["CarryBox", ...HAND_FREE_JUMPS]);
 const ROD_IDS = new Set([
   "bamboo",
   "river",
@@ -79,7 +80,9 @@ function publicRod(pose, session) {
   if (!ROD_IDS.has(rodId)) return null;
   const valid =
     mode === "carry"
-      ? pose.anim == null || ["Idle", "Walk", "Run"].includes(pose.anim)
+      ? pose.anim == null ||
+        ["Idle", "Walk", "Run"].includes(pose.anim) ||
+        HAND_FREE_JUMPS.has(pose.anim)
       : pose.anim === "CarryBox" && ["ready", "cast", "wait", "reel"].includes(mode);
   return valid ? { rodId, mode } : null;
 }
@@ -107,7 +110,21 @@ export function createRelay({
       (ws) => ws.session.player === player && ws.readyState === 1 && !ws.arena,
     ),
   );
-  const filterFishingPose = (pose, session) => {
+  const filterHeldPose = (pose, session) => {
+    // A parcel is only a visible prop. No order, cargo or inventory data is sent.
+    if (
+      pose?.parcel !== undefined &&
+      (pose.parcel !== true ||
+        pose.id !== session.connection ||
+        !CARRY_POSES.has(pose.anim) ||
+        pose.seatId ||
+        pose.boat ||
+        pose.selfie ||
+        pose.summitBoard ||
+        pose.rod ||
+        pose.trophy)
+    )
+      delete pose.parcel;
     if (pose?.rod != null) pose.rod = publicRod(pose, session);
     // Inventory signs a species record for this connection. Never forward the proof.
     if (!pose?.trophy) return;
@@ -115,7 +132,7 @@ export function createRelay({
     delete pose.trophy;
     if (
       pose.id !== session.connection ||
-      !TROPHY_POSES.has(pose.anim) ||
+      !CARRY_POSES.has(pose.anim) ||
       typeof fishId !== "string" ||
       !/^[a-z]+$/.test(fishId) ||
       !Number.isFinite(bestCm) ||
@@ -257,12 +274,12 @@ export function createRelay({
       if (m.event === "arena") return arena.command(ws, m.payload);
       if (m.event === "sports") return sports.command(ws, m.payload);
       if (m.event === "state" && ws.arena) return;
-      if (m.event === "state") filterFishingPose(m.payload, s);
+      if (m.event === "state") filterHeldPose(m.payload, s);
       const payload = stampSender(m.event, m.payload ?? null, s);
       fanout(s.topic, { t: "bc", event: m.event, payload }, ws);
     } else if (m.t === "track" && m.meta && typeof m.meta === "object") {
       applyArenaPresence(ws, m.meta);
-      filterFishingPose(m.meta.pose, s);
+      filterHeldPose(m.meta.pose, s);
       stampSender("state", m.meta.pose, s);
       if (s.player) m.meta.userId = m.meta.playerId = s.player;
       if (!presence.has(s.topic)) presence.set(s.topic, new Map());

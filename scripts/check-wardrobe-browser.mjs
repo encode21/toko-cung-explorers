@@ -4,7 +4,7 @@ import react from "@vitejs/plugin-react";
 import tailwind from "@tailwindcss/vite";
 import assert from "node:assert/strict";
 import { fileURLToPath } from "node:url";
-import { mkdir } from "node:fs/promises";
+import { mkdir, writeFile } from "node:fs/promises";
 import catalog from "../src/identity/wardrobe-catalog.json" with { type: "json" };
 const { chromium } = await import(process.env.PLAYWRIGHT_MODULE || "playwright");
 const root = fileURLToPath(new URL("..", import.meta.url));
@@ -37,11 +37,166 @@ await server.listen();
 const browser = await chromium.launch({ headless: true, channel: "chrome" });
 
 const errors = [];
+async function renderPlayerIcons() {
+  const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
+  page.on("pageerror", (e) => errors.push(e.message));
+  await page.addInitScript(() => {
+    const original = HTMLCanvasElement.prototype.getContext;
+    HTMLCanvasElement.prototype.getContext = function (type, options) {
+      return original.call(
+        this,
+        type,
+        type === "webgl2" ? { ...options, preserveDrawingBuffer: true } : options,
+      );
+    };
+  });
+  await page.goto(server.resolvedUrls.local[0]);
+  await page.waitForFunction(() => !!window.hud);
+  const click = (name) => page.getByRole("button", { name, exact: true }).click({ timeout: 10000 });
+  await click("Buka profil dan progression");
+  await click("Penampilan");
+  await click("Penampilan");
+  await click("Warna");
+  await click("Warna kulit #eac09a");
+  await page.addStyleTag({
+    content:
+      ".appearance-model > .game-avatar-preview{width: 400px!important;height: 400px!important;position:absolute;top:10%;left:0}",
+  });
+  const saveIcon = async (id) => {
+    await page.waitForTimeout(950);
+    const png = await page
+      .locator(".game-avatar-preview canvas")
+      .evaluate((c) => c.toDataURL("image/png").split(",")[1]);
+    const bytes = Buffer.from(png, "base64");
+    assert.ok(bytes.length > 5000, id);
+    await writeFile(root + "/public/assets/wardrobe/" + id + ".png", bytes);
+    console.log("render", id);
+  };
+  await click("Rambut");
+  await click("Perbesar gaya rambut");
+  await saveIcon("starter-aether");
+  await click("Tubuh");
+  await click("Wanita");
+  await click("Rambut");
+  await click("Perbesar gaya rambut");
+  await saveIcon("starter-oguri");
+  await click("Tubuh");
+  await click("Pria");
+  await click("Toko");
+  await click("Gaya rambut");
+  for (const { id, label } of catalog.filter((i) =>
+    ["salon-illuga", "salon-aether-short"].includes(i.id),
+  )) {
+    await click("Pilih " + label);
+    if (id === "salon-illuga") await click("Perbesar gaya rambut");
+    await saveIcon(id);
+  }
+  await click("Penampilan");
+  await click("Warna");
+  for (const [id, label] of [
+    ["gloomy", "Paket Gloomy Teenager"],
+    ["oasis", "Set Oasis Fantasi"],
+    ["forest", "Set Anak Hutan"],
+  ]) {
+    if (id !== "forest") {
+      if (id === "oasis") {
+        await click("Penampilan");
+        await click("Wanita");
+        await click("Warna");
+        await click("Warna kulit #f6d7bd");
+      }
+      await click("Toko");
+      await click("Set outfit");
+    }
+    await click("Pilih " + label);
+    await saveIcon("set-" + id);
+  }
+  await click("Penampilan");
+  await click("Pria");
+  await click("Warna");
+  await click("Warna kulit #eac09a");
+  await click("Toko");
+  await click("Sayap");
+  await click("Pilih Sayap Merpati Mawar");
+  const box = await page.locator(".game-avatar-preview canvas").boundingBox();
+  const x = box.x + box.width / 2,
+    y = box.y + box.height / 2;
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x + (box.height * Math.atan(1 / 2.9)) / (2 * Math.PI), y, { steps: 6 });
+  await page.mouse.up();
+  for (const { id, label } of catalog.filter((i) => i.wing)) {
+    await click("Pilih " + label);
+    await saveIcon(id);
+  }
+  await page.close();
+}
+
+async function checkPreviewLayout(page) {
+  const { width, height } = page.viewportSize();
+  assert.equal(
+    await page.locator(".appearance-studio :is(.studio-stars, .lucide-star)").count(),
+    0,
+  );
+  assert.equal(await page.locator('.appearance-stage [aria-label="Reset kamera"]').count(), 0);
+  const canvas = await page.locator(".appearance-model canvas").boundingBox();
+  assert(canvas && canvas.width > 0 && canvas.height > 0, "3D preview is visible");
+  assert(canvas.x + canvas.width / 2 < width / 2, "character stays on the left");
+  const actions = page.locator(".appearance-detail .appearance-stage-bottom").getByRole("button");
+  assert((await actions.count()) > 0, "the detail area contains an action");
+  for (const action of await actions.all()) {
+    const box = await action.boundingBox();
+    assert(
+      box &&
+        box.x >= canvas.x + canvas.width - 1 &&
+        box.x + box.width <= width + 1 &&
+        box.y >= 0 &&
+        box.y + box.height <= height + 1 &&
+        box.height >= 44,
+      "actions stay reachable to the right of the model " +
+        JSON.stringify({ canvas, box, width, height }),
+    );
+  }
+}
+
+async function checkSetTiers(cards) {
+  const tiers = await cards.evaluateAll((buttons) =>
+    buttons.map((button) => {
+      const art = button.querySelector(".appearance-item-art");
+      const rect = art.getBoundingClientRect();
+      const grid = button.closest(".wardrobe-grid").getBoundingClientRect();
+      return {
+        tier: button.dataset.tier,
+        gradient: getComputedStyle(art).backgroundImage,
+        visible:
+          rect.width > 0 &&
+          rect.height > 0 &&
+          rect.left >= grid.left - 1 &&
+          rect.right <= grid.right + 1 &&
+          rect.top >= grid.top - 1 &&
+          rect.bottom <= grid.bottom + 1,
+      };
+    }),
+  );
+  assert.deepEqual(tiers.map((t) => t.tier).sort(), ["epic", "epic", "epic", "epic", "rare"]);
+  assert(
+    tiers.slice(0, 3).every((t) => t.visible),
+    "the first row fits the catalog",
+  );
+  for (const tier of tiers) assert.match(tier.gradient, /gradient\(/);
+  assert.equal(
+    new Set(tiers.map(({ gradient }) => gradient)).size,
+    2,
+    "each tier has one gradient",
+  );
+}
+
 async function expectEquipped(page) {
-  const stage = page.locator(".appearance-stage-bottom");
+  const stage = page.locator(".appearance-detail .appearance-stage-bottom");
   await stage.getByRole("button", { name: "Lepas", exact: true }).waitFor();
   assert(await stage.getByRole("button", { name: "Simpan", exact: true }).isEnabled());
   assert.equal(await page.getByRole("button", { name: /^(Coba|Pakai|Beli)\b/ }).count(), 0);
+  await checkPreviewLayout(page);
 }
 
 async function checkNavigation(page) {
@@ -60,30 +215,49 @@ async function checkNavigation(page) {
       "presets stay on the left",
     );
   }
-  assert.equal(await page.locator(".appearance-catalog .appearance-footer").count(), 0);
+  assert.equal(await page.locator(".wardrobe-scroll .appearance-stage-bottom").count(), 0);
   const tabs = page.locator(".wardrobe-category");
   const icons = await tabs.evaluateAll((nodes) =>
     nodes.map((node) => node.querySelector("svg").innerHTML),
   );
   assert.equal(icons.length, 11);
   assert.equal(new Set(icons).size, icons.length, "category icons must all differ");
+  const palette = await tabs.evaluateAll((nodes) =>
+    nodes.flatMap((node) =>
+      Array.from(node.querySelectorAll("svg *")).flatMap((shape) => {
+        const { fill, stroke } = getComputedStyle(shape);
+        return [fill, stroke].filter((color) => color !== "none");
+      }),
+    ),
+  );
+  assert.equal(new Set(palette).size, 1, "all category icons share a single color");
   const visible = await tabs
     .first()
     .evaluate((tab) => tab.parentElement.clientWidth / tab.getBoundingClientRect().width);
   assert(Math.abs(visible - Math.round(visible)) < 0.01, "the strip shows whole category icons");
   const next = page.getByRole("button", { name: "Kategori berikutnya" });
-  if (await next.isVisible()) {
-    const previous = page.getByRole("button", { name: "Kategori sebelumnya" });
-    assert(await previous.isDisabled());
+  const previous = page.getByRole("button", { name: "Kategori sebelumnya" });
+  const strip = page.locator(".wardrobe-category-strip");
+  const overflow = await strip.evaluate((row) => row.scrollWidth > row.clientWidth + 1);
+  assert.equal(await previous.isVisible(), false);
+  assert.equal(await next.isVisible(), overflow);
+  if (!overflow) return;
+  const pages = Math.ceil(icons.length / Math.round(visible));
+  for (let i = 1; i < pages; i++) {
+    assert.equal(await previous.isVisible(), false, "return arrow only appears at the end");
     await next.click();
-    await page.waitForFunction(
-      () => document.querySelector(".wardrobe-category-strip").scrollLeft > 44,
-    );
-    await previous.click();
-    await page.waitForFunction(
-      () => document.querySelector(".wardrobe-category-strip").scrollLeft <= 1,
-    );
+    await page.waitForFunction((i) => {
+      const row = document.querySelector(".wardrobe-category-strip");
+      return row.scrollLeft >= Math.min(i * row.clientWidth, row.scrollWidth - row.clientWidth) - 2;
+    }, i);
   }
+  await previous.waitFor();
+  assert.equal(await next.isVisible(), false);
+  await previous.click();
+  await page.waitForFunction(
+    () => document.querySelector(".wardrobe-category-strip").scrollLeft <= 1,
+  );
+  assert(await next.isVisible());
 }
 
 async function presets(page) {
@@ -104,6 +278,14 @@ async function checkPresets() {
   const device = async () => {
     const page = await browser.newPage({ viewport: { width: 740, height: 360 }, hasTouch: true });
     page.on("pageerror", (e) => errors.push(e.message));
+    await page.addInitScript(() => {
+      window.wardrobeFixture = {
+        balance: 1250000,
+        owned: ["small-wings", "seraph", "orbit"],
+        calls: 0,
+        receipts: {},
+      };
+    });
     return page;
   };
   let page = await device();
@@ -112,7 +294,7 @@ async function checkPresets() {
   const open = async () => {
     await page.waitForFunction(() => !!window.hud);
     await page.evaluate(() => window.hud.getState().setSheet("shop"));
-    await button("Pilih Jaket Explorer").waitFor();
+    await button("Pilih Illuga").waitFor();
   };
   const save = async () => {
     await button("Simpan").click();
@@ -121,16 +303,14 @@ async function checkPresets() {
   const aether = page.waitForResponse("**/assets/characters/aether-valeriy-v1.glb");
   await page.goto(server.resolvedUrls.local[0]);
   await open();
-  assert.ok((await aether).ok(), "new players see Aether in the shop");
+  assert.ok((await aether).ok(), "new players see the default male model in the shop");
   assert.deepEqual(await presets(page), { active: 1, slots: {} });
-  await button("Aksesori").click();
-  for (const item of ["Headphone", "Syal pendek", "Kacamata bulat"])
-    assert(await button("Pilih " + item).isVisible(), "merged accessories include " + item);
-  await button("Pilih Kacamata bulat").click();
+  await button("Sayap").click();
+  await button("Pilih Sayap Merpati Mawar").click();
   await expectEquipped(page);
   await button("Lepas").click();
-  assert.equal((await draft()).eyewear, "none");
-  await button("Pilih Kacamata bulat").click();
+  assert.equal((await draft()).back, "none");
+  await button("Pilih Sayap Merpati Mawar").click();
   // Simulate one failed profile update. Slots must follow server acknowledgement.
   await page.evaluate(() => {
     const { save } = window.profile.getState();
@@ -146,21 +326,26 @@ async function checkPresets() {
   assert.deepEqual(await presets(page), { active: 1, slots: {} }, "failed save leaves slots empty");
   await save();
   const first = await presets(page);
-  assert.equal(first.slots[1].explorer.eyewear, "round-glasses");
+  assert.equal(first.slots[1].explorer.back, "small-wings");
   await open();
   await button("Preset 2").tap();
-  assert.equal((await draft()).eyewear, "round-glasses", "empty preset copies saved outfit");
-  await button("Aksesori").click();
-  await button("Pilih Sunglasses").click();
-  await button("Pilih Syal pendek").click();
-  assert.equal((await draft()).neck, "neck-scarf");
+  assert.equal((await draft()).back, "small-wings", "empty preset copies saved outfit");
+  await button("Sayap").click();
+  await button("Pilih Sayap Serafim").click();
+  await button("Set outfit").click();
+  await button("Pilih Set Anak Hutan").click();
+  assert.equal((await draft()).top, "forest-dress");
   await button("Preset 3").tap();
-  assert.equal((await draft()).neck, "none", "a preview is never copied into an empty preset");
-  assert.equal((await draft()).eyewear, "sunglasses");
+  assert.equal(
+    (await draft()).top,
+    "explorer-jacket",
+    "a preview is never copied into an empty preset",
+  );
+  assert.equal((await draft()).back, "seraph");
   await button("Preset 1").tap();
-  assert.equal((await draft()).eyewear, "round-glasses");
+  assert.equal((await draft()).back, "small-wings");
   await button("Preset 2").tap();
-  assert.equal((await draft()).eyewear, "sunglasses", "switching slots keeps edits until cancel");
+  assert.equal((await draft()).back, "seraph", "switching slots keeps edits until cancel");
   assert.deepEqual(await presets(page), first, "switching alone does not save");
   await save();
   await page.reload();
@@ -168,32 +353,32 @@ async function checkPresets() {
   const second = await presets(page);
   assert.equal(second.active, 2);
   assert.deepEqual(second.slots[1], first.slots[1]);
-  assert.equal(second.slots[2].explorer.eyewear, "sunglasses");
+  assert.equal(second.slots[2].explorer.back, "seraph");
   assert.equal(second.slots[3], undefined);
   assert.equal(await button("Preset 2").getAttribute("aria-pressed"), "true");
   await button("Preset 1").tap();
-  assert.equal((await draft()).eyewear, "round-glasses");
+  assert.equal((await draft()).back, "small-wings");
   await button("Reset penampilan").click();
   await button("Iya").click();
-  assert.equal((await draft()).eyewear, "sunglasses");
+  assert.equal((await draft()).back, "seraph");
   assert.equal(await button("Preset 2").getAttribute("aria-pressed"), "true");
   await button("Preset 1").tap();
   await button("Tutup toko").click();
   assert.deepEqual(await presets(page), second, "cancel leaves saved slots unchanged");
   assert.equal(
-    await page.evaluate(() => window.profile.getState().profile.avatar.explorer.eyewear),
-    "sunglasses",
+    await page.evaluate(() => window.profile.getState().profile.avatar.explorer.back),
+    "seraph",
   );
   await open();
   await button("Preset 3").tap();
-  await button("Aksesori").click();
-  await button("Pilih Headphone").click();
+  await button("Jejak").click();
+  await button("Pilih Orbit").click();
   await save();
   const third = await presets(page);
   assert.equal(third.active, 3);
   assert.deepEqual(third.slots[1], first.slots[1]);
   assert.deepEqual(third.slots[2], second.slots[2]);
-  assert.equal(third.slots[3].explorer.audio, "headphones");
+  assert.equal(third.slots[3].explorer.aura, "orbit");
   assert.equal(await page.evaluate(() => window.wardrobeFixture.calls), 0);
 
   // Simulate signing in on another device with only the mock server's account response.
@@ -214,108 +399,326 @@ async function checkPresets() {
   await page.close();
 }
 
-async function checkOutfitOffers(width, height, forest = false) {
-  const page = await browser.newPage({ viewport: { width, height }, hasTouch: true });
+async function checkCatalog(width, height) {
+  const page = await browser.newPage({ viewport: { width, height }, hasTouch: width <= 1024 });
   page.on("pageerror", (e) => errors.push(e.message));
-  page.setDefaultTimeout(24000);
-  await page.goto(server.resolvedUrls.local[0]);
-  await page.waitForFunction(() => !!window.hud);
-  await page.evaluate(() => window.hud.getState().setSheet("shop"));
+  page.on("console", (m) => {
+    if (m.text().includes("Shader Error")) errors.push(m.text());
+  });
   const button = (name) => page.getByRole("button", { name, exact: true });
+  const click = (name) => button(name).click();
   const draft = () => page.evaluate(() => window.profile.getState().appearanceDraft);
   const shot = async (name) => {
-    await page.waitForTimeout(490);
-    await page.screenshot({ path: `${output}/outfit-${name}-${width}x${height}.png` });
+    await page.waitForTimeout(560);
+    await checkPreviewLayout(page);
+    await page.screenshot({ path: output + "/" + name + "-" + width + ".png" });
   };
-  const pieces = page.locator(".outfit-piece");
-  await button("Set outfit").click();
-  const before = await draft();
-  await button("Pilih Paket Gloomy Teenager").waitFor();
-  await page.waitForTimeout(1250);
-  await shot("grid");
-  await button("Pilih Set Anak Hutan").click();
-  assert.equal(await pieces.count(), 6);
-  assert.equal(await page.locator(".outfit-piece-title").innerText(), "Mahkota Bunga Anak Hutan");
-  assert.equal((await draft()).hair, "salon-forest");
-  assert.equal((await draft()).expression, "face-forest");
-  assert.equal((await draft()).explorer.neck, "forest-lily");
-  assert.equal((await draft()).explorer.bottom, "forest-skirt");
-  assert.equal((await draft()).explorer.top, "forest-dress");
-  assert.equal((await draft()).explorer.footwear, "forest-shoes");
-  assert.match(await page.locator(".outfit-discount s").innerText(), /89\.000/);
-  const forestBuy = await button("Beli").boundingBox();
-  assert(forestBuy.y + forestBuy.height <= height && forestBuy.height >= 44);
-  await shot("forest");
-  await button("Gaun Anak Hutan").click();
-  assert.equal(await page.locator(".outfit-piece-title").innerText(), "Gaun Anak Hutan");
-  await button("Koleksi").click();
-  assert.deepEqual(await draft(), before);
-  if (forest) {
-    await button("Pilih Set Anak Hutan").click();
-    await button("Beli").click();
-    await button("Konfirmasi beli").click();
-    await expectEquipped(page);
-    assert.equal(await page.evaluate(() => window.wardrobeFixture.balance), 1250000 - 69000);
-    assert.equal(await pieces.locator('[aria-label="Dimiliki"]').count(), 6);
-    await button("Simpan").click();
-    await page.waitForFunction(
-      () => window.profile.getState().profile.avatar.hair === "salon-forest",
-    );
-    await page.reload();
-    await button("Buka profil dan progression").click();
-    const saved = await page.evaluate(() => window.profile.getState().profile.avatar);
-    assert.equal(saved.expression, "face-forest");
-    assert.equal(saved.explorer.headwear, "forest-crown");
-    assert.equal(saved.explorer.colors.hair, "#ffc3cf");
-    assert.equal(saved.explorer.footwear, "forest-shoes");
-    await page.close();
-    return;
+  const model = page.waitForResponse("**/assets/characters/aether-valeriy-v1.glb", {
+    timeout: 90000,
+  });
+  await page.goto(server.resolvedUrls.local[0]);
+  await page.waitForFunction(() => !!window.hud);
+  await page.evaluate(() => {
+    const { profile } = window.profile.getState();
+    profile.avatar.hair = "ponytail";
+    profile.avatar.explorer = {
+      gender: "male",
+      headwear: "baseball-cap",
+      back: "urban-pack",
+      top: "hoodie",
+      bottom: "cargo",
+      footwear: "sneakers",
+      build: "regular",
+      age: "adult",
+      aura: "none",
+      colors: { skin: "#eac09a" },
+    };
+    window.wardrobeFixture = {
+      balance: 1250000,
+      receipts: {},
+      calls: 0,
+      owned: ["baseball-cap", "urban-pack", "salon-ivy", "hoodie", "sneakers", "cargo"],
+    };
+    window.hud.getState().setSheet("shop");
+  });
+  await button("Pilih Illuga").waitFor();
+  const response = await model;
+  assert(response.ok(), response.url());
+  await response.finished();
+  await page.locator(".appearance-model canvas").waitFor();
+  await checkNavigation(page);
+  await shot("all");
+  const cards = page.locator(".wardrobe-card");
+  assert.equal(await cards.count(), 34);
+  const boxes = await cards.evaluateAll((nodes) =>
+    nodes.map((card) => {
+      const bounds = card.getBoundingClientRect();
+      const strip = card.querySelector(".studio-item-label").getBoundingClientRect();
+      return { x: bounds.x, top: bounds.top, bottom: bounds.bottom, price: strip.bottom };
+    }),
+  );
+  for (let i = 0; i < boxes.length; i++) {
+    const { x, top, bottom, price } = boxes[i];
+    assert(price <= bottom + 1, "price stays inside card");
+    const above = boxes.slice(0, i).findLast((box) => box.x === x);
+    if (above)
+      assert(above.bottom < top, "item rows must not overlap " + JSON.stringify({ above, top }));
   }
-  await button("Pilih Paket Gloomy Teenager").click();
-  assert.equal(await pieces.count(), 7);
-  assert.equal((await draft()).hair, "salon-gloomy");
-  assert.equal((await draft()).expression, "face-gloomy");
-  await shot("gloomy");
-  await button("Rona Malu").click();
-  assert.equal(await page.locator(".outfit-piece-title").innerText(), "Rona Malu");
-  await button("Koleksi").click();
-  assert.deepEqual(await draft(), before);
-  await button("Pilih Set Oasis Fantasi").click();
-  assert.equal(await pieces.count(), 7);
-  await shot("oasis");
-  const buy = await button("Beli").boundingBox();
-  assert(buy.y + buy.height <= height && buy.height >= 44, JSON.stringify(buy));
-  await button("Oasis Fantasi · Rambut & Ekspresi").click();
-  assert.equal(await pieces.count(), 2);
-  assert.equal((await draft()).explorer.top, before.explorer.top);
-  assert.equal((await draft()).expression, "face-oasis");
-  await shot("look");
-  await button("Oasis Fantasi · Busana").click();
-  assert.equal(await pieces.count(), 5);
-  assert.equal((await draft()).hair, before.hair);
-  assert.equal((await draft()).expression, before.expression);
-  assert.equal((await draft()).explorer.bottom, "oasis-skirt");
-  await shot("dress");
-  await button("Set Oasis Fantasi").click();
+  assert.equal((await draft()).hair, "short");
+  assert.equal((await draft()).explorer.back, "none");
+  assert.equal((await draft()).explorer.headwear, "none");
+  assert.equal((await draft()).explorer.top, "explorer-jacket");
+  for (const category of ["Atasan", "Bawahan", "Alas kaki"]) {
+    await click(category);
+    assert.equal(await cards.count(), 4, category);
+  }
+  for (const category of ["Topi & hiasan", "Aksesori", "Ekspresi"]) {
+    await click(category);
+    assert.equal(await cards.count(), 0, category);
+    assert.ok(await page.locator(".wardrobe-empty").isVisible());
+  }
+  await shot("empty");
+  await click("Penampilan");
+  await shot("body");
+  await click("Warna");
+  assert.equal(await page.locator(".wardrobe-colors fieldset").count(), 1);
+  const colors = page.locator(".wardrobe-colors button");
+  assert.equal(await colors.count(), 8);
+  const swatches = await colors.evaluateAll((nodes) =>
+    nodes.map((n) => n.getBoundingClientRect().toJSON()),
+  );
+  assert(swatches.every((s) => s.width >= 44 && Math.abs(s.width - s.height) < 1));
+  assert.equal(new Set(swatches.map((s) => s.y)).size, 2, "skin colors in two full rows");
+  const before = await draft();
+  await click("Warna kulit #603b2b");
+  assert.deepEqual(await draft(), {
+    ...before,
+    skin: "#603b2b",
+    explorer: { ...before.explorer, colors: { ...before.explorer.colors, skin: "#603b2b" } },
+  });
+  await shot("skin-aether");
+  await click("Tubuh");
+  await click("Wanita");
+  await click("Warna");
+  await shot("skin-oguri");
+  await click("Warna kulit #b97f57");
+  await click("Toko");
+  await click("Set outfit");
+  assert.deepEqual(
+    (await cards.evaluateAll((list) => list.map((c) => c.getAttribute("aria-label")))).sort(),
+    [
+      "Pilih Paket Gloomy Teenager",
+      "Pilih Set Oasis Fantasi",
+      "Pilih Set Anak Hutan",
+      "Pilih Set Midnight Comet",
+      "Pilih Set Bromo Sunrise",
+    ].sort(),
+  );
+  await shot("catalog");
+  await checkSetTiers(cards);
+  for (const name of ["Set Anak Hutan", "Paket Gloomy Teenager", "Set Oasis Fantasi"]) {
+    await click("Pilih " + name);
+    const next = await draft();
+    assert.equal(next.hair, "short");
+    assert.equal(next.explorer.colors.skin, "#b97f57");
+    assert.equal(next.explorer.headwear, "none");
+    assert.equal(await page.locator(".game-avatar-preview").getAttribute("data-model"), "oguri");
+    assert.equal(await button("Simpan").count(), 0);
+    await shot(next.explorer.top);
+  }
+  await click("Beli");
+  const order = page.getByRole("dialog", { name: "Konfirmasi Pembelian" });
+  await order.waitFor();
+  assert(await order.locator('.purchase-pay data[value="79000"]').isVisible());
+  assert(await order.locator('img[src$="/set-oasis.png"]').isVisible());
+  assert.match(await order.innerText(), /Set Oasis Fantasi/);
+  assert.match(await order.innerText(), /Sisa Rp1\.171\.000/);
+  const payment = await order.locator(".purchase-pay").boundingBox();
+  assert(payment.height >= 44 && payment.y + payment.height <= height, "payment button fits");
+  await page.screenshot({ path: output + "/order-" + width + ".png" });
+  await order.getByRole("button", { name: "Tutup Konfirmasi Pembelian" }).click();
   assert.equal(await page.evaluate(() => window.wardrobeFixture.calls), 0);
-  await button("Beli").click();
-  await shot("confirmation");
-  await button("Konfirmasi beli").click();
+  await click("Beli");
+  await page.evaluate(() => {
+    window.wardrobeFixture.loseResponse = true;
+  });
+  await click("Konfirmasi beli");
+  await page.locator(".appearance-purchase-modal [role=alert]").waitFor();
+  await click("Konfirmasi beli");
   await expectEquipped(page);
   assert.equal(await page.evaluate(() => window.wardrobeFixture.balance), 1250000 - 79000);
-  await shot("owned");
-  await button("Lepas").click();
-  assert.deepEqual(await draft(), before);
-  await button("Pilih Set Oasis Fantasi").click();
+  await click("Sayap");
+  assert.equal(await cards.count(), 8);
+  await click("Pilih Sayap Serafim");
+  await shot("wings");
+  await click("Beli");
+  await click("Konfirmasi beli");
   await expectEquipped(page);
-  await button("Simpan").click();
-  await page.waitForFunction(() => window.profile.getState().profile.avatar.hair === "salon-oasis");
+  await click("Lemari");
+  assert.equal(await cards.count(), 1);
+  await click("Set outfit");
+  assert.equal(await cards.count(), 1);
+  await click("Pilih Set Oasis Fantasi");
+  await click("Lepas");
+  assert.equal((await draft()).explorer.back, "seraph");
+  assert.equal((await draft()).explorer.top, "explorer-jacket");
+  await click("Pilih Set Oasis Fantasi");
+  await click("Simpan");
+  await page.locator(".appearance-studio").waitFor({ state: "detached" });
   await page.reload();
-  await button("Buka profil dan progression").click();
+  await page.waitForFunction(() => !!window.hud);
   const saved = await page.evaluate(() => window.profile.getState().profile.avatar);
-  assert.equal(saved.expression, "face-oasis");
-  assert.equal(saved.explorer.headwear, "oasis-veil");
-  assert.equal(saved.explorer.footwear, "oasis-sandals");
+  assert.equal(saved.explorer.top, "oasis-bodice");
+  assert.equal(saved.explorer.back, "seraph");
+  assert.equal(saved.skin, "#b97f57");
+  assert.equal(saved.explorer.colors.skin, saved.skin);
+  await page.close();
+}
+
+// Buy all eleven SKUs once, then wear the alternate cuts from the same inventory.
+// Extra render pass for art QA: node scripts/check-wardrobe-browser.mjs --collections
+async function checkCollections() {
+  const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
+  page.on("pageerror", (e) => errors.push(e.message));
+  page.on("console", (m) => {
+    if (m.text().includes("Shader Error")) errors.push(m.text());
+  });
+  const button = (name) => page.getByRole("button", { name, exact: true });
+  const click = (name) => button(name).click();
+  const draft = () => page.evaluate(() => window.profile.getState().appearanceDraft);
+  const open = async () => {
+    await page.waitForFunction(() => !!window.hud);
+    await page.evaluate(() => window.hud.getState().setSheet("shop"));
+    await page.locator(".appearance-stage-save:enabled").waitFor();
+    await page.locator(".appearance-model canvas").waitFor();
+  };
+  const turn = async (angle) => {
+    const box = await page.locator(".appearance-model canvas").boundingBox();
+    const x = box.x + box.width / 2,
+      y = box.y + box.height / 2;
+    await page.mouse.move(x, y);
+    await page.mouse.down();
+    await page.mouse.move(x + (angle * box.height) / (Math.PI * 2), y, { steps: 8 });
+    await page.mouse.up();
+    // Wait for the actual damped orbit, including on machines with software WebGL.
+    await page.evaluate(
+      () =>
+        new Promise((resolve) => {
+          let n = 80;
+          const step = () => (--n > 0 ? requestAnimationFrame(step) : resolve());
+          requestAnimationFrame(step);
+        }),
+    );
+  };
+  const slots = { top: "Atasan", bottom: "Bawahan", footwear: "Alas kaki", set: "Set outfit" };
+  const codes = ["basic-casual", "toko-cung-starter", "mampang-65"];
+  const sets = ["midnight-comet", "bromo-sunrise"];
+  const pieces = (top, bottom = top, shoes = top) => ({
+    top: top + "-top",
+    bottom: bottom + "-bottom",
+    footwear: shoes + "-footwear",
+  });
+  const assertPieces = async (expected) => {
+    const { explorer, hair } = await draft();
+    assert.equal(hair, "short");
+    assert.equal(explorer.headwear, "none");
+    for (const [slot, id] of Object.entries(expected)) assert.equal(explorer[slot], id, slot);
+  };
+  const purchased = new Set();
+  let balance = 1250000;
+  let model = "aether";
+  const pick = async (id) => {
+    const item = catalog.find((row) => row.id === id);
+    assert(item, id);
+    await click(slots[item.slot]);
+    const card = button("Pilih " + item.label);
+    await card.click();
+    const img = card.locator("img");
+    const path = `/assets/wardrobe/${id}-${model}.png`;
+    assert.equal(await img.getAttribute("src"), path);
+    await img.evaluate((el) => el.decode());
+    if (!purchased.has(id)) {
+      await click("Beli");
+      const dialog = page.getByRole("dialog", { name: "Konfirmasi Pembelian" });
+      await dialog.waitFor();
+      assert.equal(await dialog.locator("img").getAttribute("src"), path);
+      assert.equal(await dialog.locator("data").getAttribute("value"), String(item.price));
+      if (item.slot === "set" || id === "mampang-65-top")
+        await page.screenshot({ path: `${output}/order-${id}.png` });
+      await click("Konfirmasi beli");
+      purchased.add(id);
+      balance -= item.price;
+    }
+    await expectEquipped(page);
+    assert.equal(await page.evaluate(() => window.wardrobeFixture.balance), balance);
+  };
+  await page.goto(server.resolvedUrls.local[0]);
+  await open();
+  await turn(Math.atan(1 / 2.9));
+  const mixed = pieces(...codes);
+  for (model of ["aether", "oguri"]) {
+    if (model === "oguri") {
+      await click("Penampilan");
+      await click("Wanita");
+      await click("Lemari");
+      await assertPieces(mixed);
+    }
+    await page.locator(`.game-avatar-preview[data-model="${model}"]`).waitFor();
+    for (const view of ["front", "back"]) {
+      if (view === "back") await click("Lemari");
+      if (view === "back" || model === "oguri") await turn(Math.PI);
+      const shot = async (name) => {
+        await page.waitForTimeout(700);
+        await checkPreviewLayout(page);
+        await page.screenshot({ path: `${output}/${model}-${name}-${view}.png` });
+      };
+      for (const code of codes) {
+        const look = pieces(code);
+        await pick(look.footwear);
+        await pick(look.bottom);
+        await pick(look.top);
+        await assertPieces(look);
+        await shot(code);
+      }
+      for (const code of sets) {
+        await pick("set-" + code);
+        await assertPieces(pieces(code));
+        await shot(code);
+        await click("Lepas");
+        await assertPieces(pieces("mampang-65"));
+      }
+      await pick("set-midnight-comet");
+      await pick(mixed.top);
+      await assertPieces({ top: mixed.top, bottom: "jeans", footwear: "boots" });
+      await pick(mixed.bottom);
+      await pick(mixed.footwear);
+      await assertPieces(mixed);
+      await click("Semua");
+      await shot("mixed");
+      await pick(mixed.bottom);
+      await click("Lepas");
+      await assertPieces({ ...mixed, bottom: "jeans" });
+      await pick(mixed.bottom);
+      await assertPieces(mixed);
+      assert.equal(await page.evaluate(() => window.wardrobeFixture.calls), 11);
+    }
+  }
+  assert.deepEqual(
+    (await page.evaluate(() => window.wardrobeFixture.owned)).sort(),
+    [...purchased].sort(),
+    "sets grant one SKU",
+  );
+  await click("Preset 2");
+  await click("Simpan");
+  await page.locator(".appearance-studio").waitFor({ state: "detached" });
+  await page.reload();
+  await open();
+  await assertPieces(mixed);
+  assert.equal((await presets(page)).active, 2);
+  await click("Lemari");
+  await click("Semua");
+  assert.equal(await page.locator(".wardrobe-card").count(), 11);
+  assert.equal(await page.locator('.wardrobe-card[data-worn="true"]').count(), 3);
   await page.close();
 }
 
@@ -334,13 +737,13 @@ async function checkSharedBodies() {
   await page.evaluate(() => window.hud.getState().setSheet("settings"));
   const options = page.getByRole("group", { name: "Pilih karakter" });
   for (const [name, value] of [
-    ["Oguri Cap", "oguri"],
-    ["Explorer", "bawaan"],
-    ["Aether", "aether"],
+    ["Wanita", "oguri"],
+    ["Pria", "aether"],
   ]) {
     await options.getByRole("button", { name }).click();
     assert.equal(await choice(), value);
   }
+  assert.equal(await options.getByRole("button", { name: "Explorer" }).count(), 0);
   await shot("settings");
   await page.reload();
   const aether = page.waitForResponse("**/assets/characters/aether-valeriy-v1.glb");
@@ -351,13 +754,13 @@ async function checkSharedBodies() {
   await page.waitForTimeout(750);
   await shot("aether");
   await button("Rambut").click();
-  await button("Valeriy").click();
+  await button("Bawaan").click();
   await button("Perbesar gaya rambut").click();
   await shot("valeriy");
   await button("Lihat seluruh tubuh").click();
   await button("Tubuh").click();
-  const oguri = page.waitForResponse("**/assets/characters/oguri-v2.glb");
-  await button("Perempuan").click();
+  const oguri = page.waitForResponse("**/assets/characters/oguri-v3.glb");
+  await button("Wanita").click();
   assert.ok((await oguri).ok());
   await page.waitForTimeout(950);
   assert.equal((await draft()).gender, "female");
@@ -379,7 +782,7 @@ async function checkSharedBodies() {
   await button("Iya").click();
   assert.equal((await draft()).gender, "male");
   assert.equal((await draft()).age, "adult");
-  await button("Perempuan").click();
+  await button("Wanita").click();
   await button("Anak-anak").click();
   await button("Gemuk").click();
   await button("Simpan").click();
@@ -398,7 +801,7 @@ async function checkSharedBodies() {
   await page.waitForFunction(() => localStorage.getItem("toko-cung-local-avatar") === "aether");
   await page.close();
 }
-async function checkSalon(width, height, id = "salon-sun", model = null) {
+async function checkSalon(width, height, id, model) {
   const page = await browser.newPage({ viewport: { width, height }, hasTouch: true });
   page.on("pageerror", (e) => errors.push(e.message));
   await page.addInitScript(
@@ -414,7 +817,9 @@ async function checkSalon(width, height, id = "salon-sun", model = null) {
     await page.waitForTimeout(320);
     await page.screenshot({ path: `${output}/${prefix}-${name}-${width}x${height}.png` });
   };
-  const hair = catalog.filter((item) => item.slot === "hair");
+  const hair = catalog
+    .filter((item) => ["salon-illuga", "salon-aether-short", "salon-senja"].includes(item.id))
+    .map((item) => (item.id === "salon-aether-short" ? { ...item, label: "Pirang Pendek" } : item));
   const style = hair.find((item) => item.id === id);
   if (width === 844) {
     await page.waitForFunction(() => !!window.hud);
@@ -429,31 +834,25 @@ async function checkSalon(width, height, id = "salon-sun", model = null) {
   await button("Gaya rambut").click();
   const before = await draft();
   const grid = page.locator(".wardrobe-grid");
-  const filter = page.getByRole("combobox", { name: "Filter tier" });
   const cards = grid.locator("button");
   await cards.first().waitFor();
   assert.equal(await cards.count(), hair.length);
-  assert.equal(
-    await grid.evaluate((el) => getComputedStyle(el).gridTemplateColumns.split(" ").length),
-    4,
+  const columns = await grid.evaluate(
+    (el) => getComputedStyle(el).gridTemplateColumns.split(" ").length,
   );
-  for (const tier of ["common", "uncommon", "rare", "epic"]) {
-    await filter.selectOption(tier);
-    assert.equal(await cards.count(), hair.filter((item) => item.tier === tier).length);
-    assert.equal(await grid.locator(`button[data-tier="${tier}"]`).count(), await cards.count());
-  }
+  assert([3, 4].includes(columns), "responsive hair grid");
   const select = async (id) => {
     const item = hair.find((row) => row.id === id);
     await button("Pilih " + item.label).click();
-    await page
-      .locator(".appearance-stage header")
-      .getByText(item.description, { exact: true })
-      .waitFor();
+    const description = page
+      .locator(".appearance-detail header p")
+      .filter({ hasText: item.description });
+    await description.waitFor();
     const trial = await draft();
     assert.equal(trial.hair, id);
     assert.equal(trial.explorer.colors.hair, item.colors.hair);
     assert.equal(trial.explorer.headwear, "none");
-    assert.equal(await page.locator(".appearance-stage header p").innerText(), item.description);
+    assert.equal(await description.innerText(), item.description);
   };
   // The full HUD often exceeds the browser's resource timing buffer.
   const asset =
@@ -461,22 +860,25 @@ async function checkSalon(width, height, id = "salon-sun", model = null) {
       ? model === "aether"
         ? "aether-short-v1.glb"
         : model === "oguri"
-          ? "oguri-aether-short-v1.glb"
+          ? "oguri-aether-short-v2.glb"
           : "aether-short-hair-v1.webp"
       : model === "aether"
         ? "aether-illuga-v1.glb"
         : model === "oguri"
-          ? "oguri-illuga-v2.glb"
+          ? "oguri-illuga-v3.glb"
           : "illuga-hair-v1.webp";
   const loaded = fitted ? page.waitForResponse("**/assets/characters/" + asset) : null;
   await select(style.id);
-  const tile = grid.locator("[aria-pressed=true] img");
-  await tile.evaluate((img) => img.decode());
-  assert.equal(
-    await tile.evaluate((img) => getComputedStyle(img).backgroundColor),
-    "rgb(232, 154, 222)",
+  const tile = grid.locator(".wardrobe-card[aria-pressed=true]");
+  await tile.locator("img").evaluate((img) => img.decode());
+  assert.equal(await tile.getAttribute("data-tier"), style.tier);
+  assert.match(
+    await tile
+      .locator(".appearance-item-art")
+      .evaluate((art) => getComputedStyle(art).backgroundImage),
+    /gradient\(/,
   );
-  assert.equal(await tile.evaluate((img) => getComputedStyle(img).outlineStyle), "solid");
+  assert.equal(await tile.evaluate((button) => getComputedStyle(button).outlineStyle), "solid");
   if (loaded) {
     const response = await loaded;
     assert(response.ok(), response.url());
@@ -486,45 +888,17 @@ async function checkSalon(width, height, id = "salon-sun", model = null) {
   await shot(fitted ? "full" : "sun");
   await button("Perbesar gaya rambut").click();
   if (fitted) await shot("close");
-  await select("salon-scarlet");
-  await shot("scarlet");
-  await filter.selectOption("");
-  const reverted = await draft();
-  assert.equal(reverted.hair, before.hair);
-  assert.equal(reverted.explorer.colors.hair, before.explorer.colors.hair);
-  assert.equal(reverted.explorer.headwear, before.explorer.headwear);
-  await select("salon-waterfall");
-  await grid.evaluate((el) => el.scrollTo({ top: 0 }));
-  await page.waitForTimeout(180);
-  await shot("waterfall");
-  await select("salon-spiral");
-  await grid.evaluate((el) => {
-    const selected = el.querySelector('[aria-pressed="true"]');
-    el.scrollTop += selected.getBoundingClientRect().top - el.getBoundingClientRect().top - 8;
-  });
-  await shot("spiral");
-  await select("salon-antenna");
-  await shot("antenna");
   await button("Lihat seluruh tubuh").click();
-  await select("salon-waterfall");
-  await grid.evaluate((el) => el.scrollTo({ top: 0 }));
-  await shot("catalog");
   await button("Sesuaikan").click();
   assert.equal((await draft()).hair, before.hair);
   assert.equal(await page.evaluate(() => window.wardrobeFixture.calls), 0);
   await button("Toko").click();
   await select(style.id);
   assert(await grid.evaluate((el) => el.scrollWidth === el.clientWidth));
-  const buy = await page
-    .locator(".appearance-stage")
-    .getByRole("button", { name: "Beli" })
-    .boundingBox();
-  assert(buy.y + buy.height <= height && buy.height >= 44, JSON.stringify(buy));
+  await page.locator(".appearance-detail").getByRole("button", { name: "Beli" }).waitFor();
+  await checkPreviewLayout(page);
   await button("Beli").click();
-  assert.equal(
-    await page.locator(".appearance-purchase-modal .appearance-hair-tier").innerText(),
-    "Epik",
-  );
+  assert.equal(await page.locator(".appearance-order-item figcaption span").innerText(), "Epik");
   await shot("confirm");
   await button("Konfirmasi beli").click();
   await expectEquipped(page);
@@ -534,32 +908,18 @@ async function checkSalon(width, height, id = "salon-sun", model = null) {
   assert.equal((await draft()).hair, style.id);
   await button("Penampilan").click();
   await button("Rambut").click();
-  if (model === "aether") {
-    await button("Valeriy").click();
-    assert.equal((await draft()).hair, "short");
-    assert.equal(await button("Pendek").count(), 0);
-  } else {
-    assert.equal(await button("Valeriy").count(), 0);
-    assert.equal(await button("Pendek").count(), 1);
-  }
-  await button("Kuncir").click();
+  await button("Bawaan").click();
+  assert.equal((await draft()).hair, "short");
+  assert.equal(await button("Kuncir").count(), 0);
   await button(style.label).click();
   assert.equal((await draft()).hair, style.id);
-  if (fitted) await button("Perbesar gaya rambut").click();
+  await button("Perbesar gaya rambut").click();
   await shot("owned");
   await button("Warna").click();
-  if (fitted) {
-    await button("Warna rambut Biru malam").click();
-    await shot("dye");
-    await button("Warna rambut " + style.colors.hair).click();
-    assert.equal((await draft()).explorer.colors.hair, style.colors.hair);
-  }
-  await button("Warna rambut Biru malam").click();
-  await button("Toko").click();
-  await button("Pilih " + style.label).click();
-  assert.equal((await draft()).explorer.colors.hair, "#21233f", "keep custom tint on re-selection");
-  await select("salon-ivy");
-  await button("Sesuaikan").click();
+  assert.equal(await page.getByRole("button", { name: /Warna rambut/ }).count(), 0);
+  await button("Warna kulit #8d5a3b").click();
+  assert.equal((await draft()).explorer.colors.hair, style.colors.hair);
+  await shot("skin");
   await button("Simpan").click();
   await page.waitForFunction(
     (id) => window.profile.getState().profile.avatar.hair === id,
@@ -569,380 +929,16 @@ async function checkSalon(width, height, id = "salon-sun", model = null) {
   await button("Buka profil dan progression").click();
   const saved = await page.evaluate(() => window.profile.getState().profile.avatar);
   assert.equal(saved.hair, style.id);
-  assert.equal(saved.explorer.colors.hair, "#21233f");
+  assert.equal(saved.explorer.colors.hair, style.colors.hair);
+  assert.equal(saved.skin, "#8d5a3b");
   assert.equal(saved.explorer.headwear, "none");
   await page.close();
 }
-try {
-  await checkPresets();
-  await checkSharedBodies();
-  await checkOutfitOffers(740, 360, true);
-  await checkOutfitOffers(667, 375);
-  await checkOutfitOffers(844, 390);
-  await checkOutfitOffers(1024, 768);
-  for (const model of ["aether", "oguri", null])
-    await checkSalon(844, 390, "salon-aether-short", model);
-  await checkSalon(844, 390, "salon-illuga", "aether");
-  await checkSalon(844, 390, "salon-illuga", "oguri");
-  await checkSalon(844, 390, "salon-illuga");
-  await checkSalon(844, 390);
-  await checkSalon(1024, 768);
-  for (const [width, height] of [
-    [667, 375],
-    [740, 360],
-    [844, 390],
-    [1280, 720],
-  ]) {
-    const page = await browser.newPage({ viewport: { width, height }, hasTouch: width < 1280 });
-    const savings = width === 740;
-    const walletName = savings ? "Tabungan modal" : "Kas usaha";
-    await page.addInitScript((value) => (window.noWarung = value), savings);
-    page.on("pageerror", (e) => {
-      errors.push(e.message);
-      console.error(e.message);
-    });
-    await page.goto(server.resolvedUrls.local[0]);
-    const open = async () => {
-      await page.getByRole("button", { name: "Buka profil dan progression" }).click();
-      await page.getByRole("button", { name: "Penampilan", exact: true }).click();
-      await page.getByRole("button", { name: "Toko", exact: true }).click();
-    };
-    await open();
-    const topTabs = page.getByRole("navigation", { name: "Kustomisasi", exact: true });
-    const buy = page.getByRole("button", { name: "Beli", exact: true });
-    const save = page
-      .locator(".appearance-stage-bottom")
-      .getByRole("button", { name: "Simpan", exact: true });
-    assert.equal(await buy.count(), 0, "buy requires an item selection");
-    assert(await save.isEnabled(), "the shop opens with the Save action");
-    await checkNavigation(page);
-    assert.deepEqual(await topTabs.getByRole("button").allTextContents(), ["Sesuaikan", "Toko"]);
-    const wallet = page.locator(".appearance-catalog-header [data-hud-resource]");
-    assert.equal(await wallet.getAttribute("aria-label"), `${walletName} Rp1.250.000`);
-    const walletBounds = await wallet.boundingBox();
-    const shopTabBounds = await topTabs
-      .getByRole("button", { name: "Toko", exact: true })
-      .boundingBox();
-    assert(walletBounds.x >= shopTabBounds.x + shopTabBounds.width, "Kas sits beside the shop tab");
-    const sideTabs = page.getByRole("navigation", { name: "Bagian penampilan", exact: true });
-    assert.deepEqual(await sideTabs.getByRole("button").allTextContents(), ["", "", ""]);
-    assert.deepEqual(
-      await sideTabs
-        .getByRole("button")
-        .evaluateAll((buttons) => buttons.map((button) => button.getAttribute("aria-label"))),
-      ["Penampilan", "Lemari", "Emote"],
-    );
-    await sideTabs.getByRole("button", { name: "Penampilan", exact: true }).click();
-    const lookTabs = page.getByRole("navigation", { name: "Kategori penampilan" });
-    await lookTabs.getByRole("button", { name: "Rambut", exact: true }).click();
-    for (const [name, id] of [
-      ["Kuncir dua", "twintails"],
-      ["Bergelombang", "waves"],
-      ["Kepang", "braids"],
-    ]) {
-      await page.getByRole("button", { name, exact: true }).click();
-      assert.equal(await page.evaluate(() => window.profile.getState().appearanceDraft.hair), id);
-    }
-    await page.getByRole("button", { name: "Kuncir", exact: true }).click();
-    assert.equal(
-      await page.evaluate(() => window.profile.getState().appearanceDraft.hair),
-      "ponytail",
-    );
-    assert.equal(
-      await page.evaluate(() => window.profile.getState().appearanceDraft.explorer.headwear),
-      "none",
-    );
-    await page.waitForTimeout(600);
-    await page.screenshot({ path: `${output}/hair-${width}x${height}.png` });
-    await lookTabs.getByRole("button", { name: "Wajah", exact: true }).click();
-    await page.getByRole("button", { name: "Ceria", exact: true }).click();
-    await page.screenshot({ path: `${output}/face-${width}x${height}.png` });
-    await lookTabs.getByRole("button", { name: "Tubuh", exact: true }).click();
-    for (const label of ["Perempuan", "Anak-anak", "Gemuk"])
-      await page.getByRole("button", { name: label, exact: true }).click();
-    const custom = await page.evaluate(() => window.profile.getState().appearanceDraft);
-    assert.equal(custom.expression, "grin");
-    assert.equal(custom.explorer.gender, "female");
-    assert.equal(custom.explorer.age, "child");
-    assert.equal(custom.explorer.build, "heavy");
-    const targets = await page
-      .locator(".explorer-look-grid button")
-      .evaluateAll((nodes) => nodes.map((n) => n.getBoundingClientRect().height));
-    assert(
-      targets.every((height) => height >= 44),
-      "appearance choices have touch targets",
-    );
-    await page.screenshot({ path: `${output}/body-${width}x${height}.png` });
-    await lookTabs.getByRole("button", { name: "Warna", exact: true }).click();
-    const dye = page.getByRole("button", { name: "Warna rambut Biru malam", exact: true });
-    await dye.click();
-    assert.equal(await dye.getAttribute("aria-pressed"), "true");
-    await page.screenshot({ path: `${output}/dye-${width}x${height}.png` });
-    const swatch = await page.locator(".wardrobe-colors button").first().boundingBox();
-    assert(
-      Math.abs(swatch.width - swatch.height) < 1 && swatch.width === 44,
-      `compact swatches remain circular: ${JSON.stringify(swatch)}`,
-    );
-    const glow = page.getByLabel("Warna jejak bebas");
-    await glow.fill("#cc66ee");
-    assert.equal(
-      await page.evaluate(() => window.profile.getState().appearanceDraft.explorer.colors.glow),
-      "#cc66ee",
-    );
-    await page.screenshot({ path: `${output}/colors-${width}x${height}.png` });
-    const beforeEmote = await page.evaluate(() => window.profile.getState().appearanceDraft);
-    await sideTabs.getByRole("button", { name: "Emote", exact: true }).click();
-    await page.getByRole("button", { name: "Duduk", exact: true }).click();
-    assert.equal(
-      await page.getByRole("button", { name: "Duduk", exact: true }).getAttribute("aria-pressed"),
-      "true",
-    );
-    assert.deepEqual(
-      await page.evaluate(() => window.profile.getState().appearanceDraft),
-      beforeEmote,
-      "previewing an emote does not change appearance data",
-    );
-    await page.getByRole("button", { name: "Duduk", exact: true }).click();
-    assert.equal(
-      await page.getByRole("button", { name: "Duduk", exact: true }).getAttribute("aria-pressed"),
-      "false",
-    );
-    await topTabs.getByRole("button", { name: "Toko", exact: true }).click();
-    assert.equal(
-      await page.getByRole("textbox", { name: "Cari kosmetik" }).count(),
-      0,
-      "shop has no search field",
-    );
-    assert.equal(
-      await page.getByRole("combobox", { name: "Filter kepemilikan" }).count(),
-      0,
-      "shop has no ownership filter",
-    );
-    await sideTabs.getByRole("button", { name: "Lemari", exact: true }).click();
-    assert.equal(
-      await page.getByRole("textbox", { name: "Cari kosmetik" }).count(),
-      0,
-      "closet has no search field",
-    );
-    assert.equal(
-      await page.getByRole("combobox", { name: "Filter kepemilikan" }).count(),
-      0,
-      "closet has no ownership filter",
-    );
-    assert((await page.locator(".appearance-item").count()) > 0, "closet shows owned items");
-    const thumbnail = await page.locator(".appearance-item img").first().boundingBox();
-    const itemCard = await page.locator(".appearance-item").first().boundingBox();
-    assert.equal(thumbnail.width, thumbnail.height, "item thumbnails remain circular");
-    assert(itemCard.height > thumbnail.height, "item labels have room below the thumbnail");
-    await topTabs.getByRole("button", { name: "Toko", exact: true }).click();
-    const starter = page.getByRole("button", { name: "Pilih Jaket Explorer", exact: true });
-    await starter.click();
-    assert(await starter.locator(".wardrobe-mark").isVisible());
-    assert.equal(await buy.count(), 0, "owned starter items cannot be purchased");
-    assert(await save.isEnabled());
-    const tshirt = page.getByRole("button", { name: "Pilih Kaus Cung", exact: true });
-    assert.equal(
-      await tshirt.locator(".appearance-kas-price svg").count(),
-      1,
-      "item prices use the Kas banknote icon",
-    );
-    assert.equal((await tshirt.locator(".appearance-kas-price").innerText()).trim(), "Rp80.000");
-    assert.equal(await tshirt.locator(".appearance-owned-ribbon").count(), 0);
-    await tshirt.click();
-    assert.equal(
-      await page.evaluate(() => window.profile.getState().appearanceDraft.explorer.top),
-      "tshirt",
-    );
-    assert.equal(await page.evaluate(() => window.wardrobeFixture.balance), 1250000);
-    assert.equal(await save.count(), 0, "unowned previews cannot be saved");
-    assert.equal(await buy.locator(".appearance-buy-money").count(), 1);
-    assert.equal((await buy.innerText()).trim(), "80.000");
-    await buy.click();
-    const dialog = page.locator(".appearance-purchase-modal");
-    assert.equal(
-      await dialog.getByRole("button", { name: "Konfirmasi beli" }).innerText(),
-      "80.000",
-    );
-    assert((await dialog.innerText()).includes(`${walletName} Rp1.250.000 → Sisa Rp1.170.000`));
-    await page.screenshot({ path: `${output}/purchase-${width}x${height}.png` });
-    await page.getByRole("button", { name: "Konfirmasi beli", exact: true }).evaluate((el) => {
-      el.click();
-      el.click();
-    });
-    await tshirt.locator(".wardrobe-mark").waitFor();
-    await expectEquipped(page);
-    assert.equal(await page.evaluate(() => window.wardrobeFixture.balance), 1170000);
-    assert.equal(
-      await page.evaluate(() => window.core.getState().snapshot.wallet.current_balance),
-      1250,
-    );
-    assert.equal(
-      await wallet.getAttribute("aria-label"),
-      `${walletName} Rp1.170.000`,
-      "header follows the confirmed purchase balance",
-    );
-    assert.equal(
-      await page.evaluate(() => window.wardrobeFixture.calls),
-      1,
-      "double click sends one purchase",
-    );
-    await page.getByRole("button", { name: "Topi & hiasan", exact: true }).click();
-    assert(await page.getByRole("button", { name: "Pilih Pita rambut", exact: true }).isVisible());
-    await page.getByRole("button", { name: "Pilih Bando kucing", exact: true }).click();
-    await buy.click();
-    await page.evaluate(() => {
-      window.wardrobeFixture.loseResponse = true;
-    });
-    await page.getByRole("button", { name: "Konfirmasi beli", exact: true }).click();
-    await page.getByRole("alert").waitFor();
-    await page.getByRole("button", { name: "Konfirmasi beli", exact: true }).click();
-    await expectEquipped(page);
-    assert.equal(await page.evaluate(() => window.wardrobeFixture.balance), 1110000);
-    assert.equal(
-      await topTabs.getByRole("button", { name: "Toko" }).getAttribute("aria-pressed"),
-      "true",
-    );
-    await save.click();
-    await page.waitForFunction(
-      () => window.profile.getState().profile.avatar.explorer?.headwear === "cat-band",
-    );
-    await page.reload();
-    await page.getByRole("button", { name: "Buka profil dan progression" }).click();
-    assert.equal(
-      await page.evaluate(() => window.profile.getState().profile.avatar.explorer.top),
-      "tshirt",
-      "saved appearance reloads",
-    );
-    const persisted = await page.evaluate(() => window.profile.getState().profile.avatar);
-    const first = await presets(page);
-    assert.equal(first.active, 1);
-    const { explorer, hair, expression } = persisted;
-    assert.deepEqual(first.slots, { 1: { explorer, hair, expression } });
-    assert.equal(persisted.hair, "ponytail");
-    assert.equal(persisted.explorer.colors.hair, "#21233f");
-    assert.equal(persisted.expression, "grin");
-    assert.equal(persisted.explorer.colors.glow, "#cc66ee");
-    assert.equal(persisted.explorer.gender, "female");
-    assert.equal(persisted.explorer.age, "child");
-    assert.equal(persisted.explorer.build, "heavy");
-    await page.getByRole("button", { name: "Penampilan", exact: true }).click();
-    await page.getByRole("button", { name: "Toko", exact: true }).click();
-    await page.getByRole("button", { name: "Atasan", exact: true }).click();
-    await page.getByRole("button", { name: "Pilih Hoodie", exact: true }).click();
-    await page.waitForTimeout(250);
-    await page.screenshot({ path: `${output}/shop-${width}x${height}.png` });
-    assert.equal(
-      await page.evaluate(
-        () =>
-          document.documentElement.scrollHeight > innerHeight ||
-          document.documentElement.scrollWidth > innerWidth,
-      ),
-      false,
-    );
-    const grid = await page.locator(".wardrobe-grid").boundingBox();
-    assert(grid.height >= 50, "catalog remains visible");
-    const action = await buy.boundingBox();
-    assert(action.y + action.height <= height && action.height >= 44, "purchase action accessible");
-    const trialBeforeReset = await page.evaluate(() => window.profile.getState().appearanceDraft);
-    const savedBeforeReset = await page.evaluate(() => window.profile.getState().profile.avatar);
-    await page.getByRole("button", { name: "Reset penampilan", exact: true }).click();
-    assert.deepEqual(
-      await page.evaluate(() => window.profile.getState().appearanceDraft),
-      trialBeforeReset,
-      "opening reset does not change the draft",
-    );
-    await page.getByRole("button", { name: "Tidak", exact: true }).click();
-    assert.deepEqual(
-      await page.evaluate(() => window.profile.getState().appearanceDraft),
-      trialBeforeReset,
-      "declining reset preserves the draft",
-    );
-    await page.getByRole("button", { name: "Reset penampilan", exact: true }).click();
-    await page.getByRole("button", { name: "Iya", exact: true }).click();
-    assert.equal(
-      await page.evaluate(() => window.profile.getState().appearanceDraft.explorer.top),
-      "tshirt",
-      "confirmed reset restores the last saved outfit",
-    );
-    assert.deepEqual(
-      await page.evaluate(() => window.profile.getState().profile.avatar),
-      savedBeforeReset,
-      "reset does not save or mutate the profile",
-    );
-    await page.getByRole("button", { name: "Kembali ke profil", exact: true }).click();
-    assert.equal(
-      await page.evaluate(() => window.profile.getState().profile.avatar.explorer.top),
-      "tshirt",
-    );
-    assert.equal(await page.evaluate(() => window.profile.getState().appearanceDraft), null);
-    await page.getByRole("button", { name: "Penampilan", exact: true }).click();
-    await page.waitForTimeout(300);
-    await page.screenshot({ path: `${output}/closet-${width}x${height}.png` });
-    await page.getByRole("button", { name: "Toko", exact: true }).click();
-    await page.getByRole("button", { name: "Tas & sayap", exact: true }).click();
-    await page.getByRole("button", { name: "Pilih Sayap Serafim", exact: true }).click();
-    await page.waitForTimeout(350);
-    const wing = await page.evaluate(() => window.profile.getState().appearanceDraft.explorer);
-    assert.equal(wing.back, "seraph");
-    assert.equal(wing.colors.backpack, "#fbfcff");
-    await page.screenshot({ path: `${output}/wings-${width}x${height}.png` });
-    await page.getByRole("button", { name: "Jejak", exact: true }).click();
-    await page.getByRole("button", { name: "Pilih Hujan Kelopak", exact: true }).click();
-    await page.waitForTimeout(350);
-    const trail = await page.evaluate(() => window.profile.getState().appearanceDraft.explorer);
-    assert.equal(trail.aura, "sakura-rain");
-    assert.notEqual(trail.back, "seraph");
-    await page.screenshot({ path: `${output}/trail-${width}x${height}.png` });
-    await page.getByRole("button", { name: "Set outfit", exact: true }).click();
-    await page.getByRole("button", { name: "Pilih Set Festival Sakura", exact: true }).click();
-    await page.waitForTimeout(350);
-    await page.screenshot({ path: `${output}/festival-${width}x${height}.png` });
-    const preview = await page.evaluate(() => window.profile.getState().appearanceDraft.explorer);
-    assert.equal(preview.aura, "none");
-    assert.equal(preview.back, "monarch");
-    await page.getByRole("button", { name: "Pilih Set Streetwear", exact: true }).click();
-    await buy.click();
-    await page.getByRole("button", { name: "Konfirmasi beli", exact: true }).click();
-    await expectEquipped(page);
-    assert.equal(
-      await page.evaluate(() => window.profile.getState().appearanceDraft.explorer.top),
-      "hoodie",
-    );
-    await page.getByRole("button", { name: "Jejak", exact: true }).click();
-    await page.getByRole("button", { name: "Pilih Hujan Kelopak", exact: true }).click();
-    await buy.click();
-    await page.getByRole("button", { name: "Konfirmasi beli", exact: true }).click();
-    await expectEquipped(page);
-    await page.getByRole("button", { name: "Set outfit", exact: true }).click();
-    await page.getByRole("button", { name: "Pilih Set Streetwear", exact: true }).click();
-    await page.getByRole("button", { name: "Lepas", exact: true }).click();
-    assert.equal(
-      await page.evaluate(() => window.profile.getState().appearanceDraft.explorer.top),
-      "tshirt",
-    );
-    const restored = await page.evaluate(() => window.profile.getState().appearanceDraft.explorer);
-    assert.equal(restored.aura, trail.aura);
-    assert.equal(restored.colors.glow, trail.colors.glow);
-    await page.getByRole("button", { name: "Kembali ke profil", exact: true }).click();
-    assert(
-      (await page.evaluate(() => window.wardrobeFixture.owned)).includes("hoodie"),
-      "purchase survives cancel",
-    );
-    await page.evaluate(() => {
-      window.wardrobeFixture.balance = 0;
-    });
-    await page.getByRole("button", { name: "Penampilan", exact: true }).click();
-    await page.getByRole("button", { name: "Toko", exact: true }).click();
-    await page.getByRole("button", { name: "Topi & hiasan", exact: true }).click();
-    await page.getByRole("button", { name: "Pilih Mahkota mini", exact: true }).click();
-    assert(await buy.isDisabled(), "insufficient balance disables the shop purchase button");
-    assert.equal(
-      await page.locator("#appearance-stage-hint").innerText(),
-      `${walletName} kurang Rp150.000.`,
-    );
-    await page.close();
-  }
-  const offline = await browser.newPage({ viewport: { width: 740, height: 360 }, hasTouch: true });
+async function checkOffline() {
+  const offline = await browser.newPage({
+    viewport: { width: 740, height: 360 },
+    hasTouch: true,
+  });
   await offline.addInitScript(() => {
     window.failCatalog = true;
   });
@@ -950,7 +946,7 @@ try {
   await offline.getByRole("button", { name: "Buka profil dan progression" }).click();
   await offline.getByRole("button", { name: "Penampilan", exact: true }).click();
   await offline.getByRole("button", { name: "Toko", exact: true }).click();
-  await offline.getByRole("button", { name: "Pilih Kaus Cung", exact: true }).click();
+  await offline.getByRole("button", { name: "Pilih Illuga", exact: true }).click();
   assert.equal(
     await offline
       .locator(".appearance-catalog-header [data-hud-resource]")
@@ -962,20 +958,42 @@ try {
   await offline.getByRole("button", { name: "Sesuaikan", exact: true }).click();
   assert(await offline.getByRole("button", { name: "Simpan", exact: true }).isDisabled());
   await offline.getByRole("button", { name: "Toko", exact: true }).click();
-  await offline.getByRole("button", { name: "Bawahan", exact: true }).click();
+  await offline.getByRole("button", { name: "Set outfit", exact: true }).click();
+  const retry = offline.getByRole("button", { name: "Muat ulang" });
+  assert(await retry.isVisible(), "catalog errors must remain visible on a short landscape screen");
+  await checkPreviewLayout(offline);
   await offline.screenshot({ path: `${output}/category-tabs-740x360.png` });
   await offline.evaluate(() => {
     window.failCatalog = false;
   });
-  await offline.getByRole("button", { name: "Muat ulang" }).click();
-  await offline.getByRole("button", { name: "Pilih Cargo", exact: true }).click();
+  await retry.click();
+  await offline.getByRole("button", { name: "Pilih Set Anak Hutan", exact: true }).click();
   assert(await offline.getByRole("button", { name: "Beli", exact: true }).isEnabled());
   await offline.getByRole("button", { name: "Sesuaikan", exact: true }).click();
   assert(await offline.getByRole("button", { name: "Simpan", exact: true }).isEnabled());
   await offline.close();
+}
+try {
+  if (process.argv.includes("--thumbs")) await renderPlayerIcons();
+  else if (process.argv.includes("--collections")) await checkCollections();
+  else {
+    await checkOffline();
+    for (const [width, height] of [
+      [844, 390],
+      [667, 375],
+      [1024, 768],
+      [1280, 720],
+    ])
+      await checkCatalog(width, height);
+    await checkSharedBodies();
+    await checkPresets();
+    for (const model of ["aether", "oguri"])
+      for (const id of ["salon-illuga", "salon-aether-short"])
+        await checkSalon(844, 390, id, model);
+  }
   assert.deepEqual(errors, []);
   console.log(
-    "PASS all three account presets on two devices, grouped categories, direct selection and save, hair tier filters, preview, buy, equip, dye, and save; garments, accessories, retry, set restore and cancel/reset across five landscape sizes. Browser transport mocked.",
+    "PASS wardrobe, skin, fitted hair, sets, wings, presets and mocked payments in landscape.",
   );
 } finally {
   await browser.close();

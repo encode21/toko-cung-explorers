@@ -1,4 +1,5 @@
 /** @jsxImportSource @/game/jsx */
+import { StairFlight } from "../player/StairFlight";
 import { fixedCityBounds } from "./visual-matrices";
 import { useCityBody } from "./CityColliders";
 import { RigidBody, CuboidCollider } from "@react-three/rapier";
@@ -55,17 +56,25 @@ function Flight({
   const half = Math.hypot(rise, run) / 2;
   // The top of the inclined box (not its centre) joins both horizontal floors.
   return (
-    <group position={[x, y + rise / 2, start + run / 2]} rotation-x={pitch}>
-      {/* Overlap landings by 1 cm so rotated flights cannot leave a seam in Rapier. */}
-      <CuboidCollider args={[halfWidth, 0.09, half + 0.01]} position={[0, -0.09, 0]} />
-      {[-1, 1].map((side) => (
-        <CuboidCollider
-          key={side}
-          args={[0.045, 0.46, half]}
-          position={[side * (halfWidth - 0.05), 0.46, 0]}
-        />
-      ))}
-    </group>
+    <>
+      <StairFlight
+        bottom={[x, y, start]}
+        top={[x, bridge.height, landing]}
+        width={halfWidth * 2}
+        count={x === 0 ? 28 : 32}
+      />
+      <group position={[x, y + rise / 2, start + run / 2]} rotation-x={pitch}>
+        {/* Overlap landings by 1 cm so rotated flights cannot leave a seam in Rapier. */}
+        <CuboidCollider args={[halfWidth, 0.09, half + 0.01]} position={[0, -0.09, 0]} />
+        {[-1, 1].map((side) => (
+          <CuboidCollider
+            key={side}
+            args={[0.045, 0.46, half]}
+            position={[side * (halfWidth - 0.05), 0.46, 0]}
+          />
+        ))}
+      </group>
+    </>
   );
 }
 

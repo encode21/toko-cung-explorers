@@ -1,70 +1,91 @@
 import { useState, type ReactNode } from "react";
-import { RotateCcw, Scan, X } from "lucide-react";
+import { RotateCcw, Rotate3D, X } from "lucide-react";
 import { GameModal } from "@/ui/game-ui/GamePanel";
-import { WarungKasBalance } from "@/ui/hud/WarungKasBalance";
 import "./appearance-studio.css";
 
-/** Shared page frame for both avatar systems; each editor retains its own live draft. */
+type StudioProps = {
+  mode: "customize" | "shop";
+  modelName: string;
+  preview: ReactNode;
+  navigation: ReactNode;
+  balance: ReactNode;
+  sideNavigation: ReactNode;
+  children: ReactNode;
+  detail: ReactNode;
+  stageAction: ReactNode;
+  presets: ReactNode;
+  stageTool: ReactNode;
+  stageHint: ReactNode;
+  onBack: () => void;
+  onReset: () => void;
+  busy: boolean;
+  backLabel: string;
+};
+
+function StudioCrest() {
+  return (
+    <svg viewBox="0 0 52 52" aria-hidden className="studio-crest" fill="none" stroke="currentColor">
+      <path d="M26 3 49 26 26 49 3 26Z" strokeWidth="1.6" />
+      <path d="M26 10 31 21 42 26 31 31 26 42 21 31 10 26 21 21Z" fill="currentColor" />
+      <path d="M26 20 30 26 26 32 22 26Z" fill="#314470" stroke="none" />
+      <path d="M7 19 9 9 19 7M33 7 43 9 45 19M45 33 43 43 33 45M19 45 9 43 7 33" strokeWidth="2" />
+    </svg>
+  );
+}
+
 export function AppearanceStudio({
+  mode,
+  modelName,
   preview,
   navigation,
   balance,
   sideNavigation,
   children,
-  footer,
+  detail,
   stageAction,
   presets,
   stageTool,
   stageHint,
   onBack,
   onReset,
-  busy = false,
-  backLabel = "Kembali ke profil",
-  title = "Buatlah karakter yang",
-  subtitle = "sesuai dengan dirimu!",
-}: {
-  preview: ReactNode;
-  navigation: ReactNode;
-  balance?: ReactNode;
-  sideNavigation?: ReactNode;
-  children: ReactNode;
-  footer?: ReactNode;
-  /** Primary action beneath the preview, e.g. Simpan on Sesuaikan. */
-  stageAction?: ReactNode;
-  presets?: ReactNode;
-  stageTool?: ReactNode;
-  stageHint?: string | undefined;
-  onBack: () => void;
-  onReset: () => void;
-  busy?: boolean;
-  backLabel?: string;
-  title?: ReactNode;
-  subtitle?: string;
-}) {
+  busy,
+  backLabel,
+}: StudioProps) {
   const [resetOpen, setResetOpen] = useState(false);
-  const [camera, setCamera] = useState(0);
   return (
-    <div className="appearance-studio">
+    <div className="appearance-studio" data-mode={mode}>
+      <header className="appearance-catalog-header">
+        <div className="studio-identity">
+          <StudioCrest />
+          {modelName}
+        </div>
+        {navigation}
+        {sideNavigation}
+        {balance}
+        <button
+          type="button"
+          className="appearance-back"
+          data-game-close
+          aria-label={backLabel}
+          title="Kembali"
+          onClick={onBack}
+          disabled={busy}
+        >
+          <X aria-hidden />
+        </button>
+      </header>
       <section className="appearance-stage" aria-label="Pratinjau penampilan">
-        <header>
-          <h3>{title}</h3>
-          <p>{subtitle}</p>
-        </header>
-        <div className="appearance-model" key={camera}>
+        <div className="appearance-model">
+          <div className="studio-orbit" aria-hidden />
           {preview}
         </div>
         {presets}
         <div className="appearance-tools">
+          <span>
+            <Rotate3D aria-hidden />
+            Geser untuk memutar
+          </span>
           {stageTool}
-          <button
-            type="button"
-            aria-label="Reset kamera"
-            title="Reset kamera"
-            disabled={busy}
-            onClick={() => setCamera((v) => v + 1)}
-          >
-            <Scan aria-hidden />
-          </button>
           <button
             type="button"
             aria-label="Reset penampilan"
@@ -75,32 +96,20 @@ export function AppearanceStudio({
             <RotateCcw aria-hidden />
           </button>
         </div>
-        <div className="appearance-stage-bottom">
-          <p className="appearance-rotate-hint" role="status" id="appearance-stage-hint">
-            {stageHint ?? "Geser karakter untuk memutar"}
-          </p>
-          {stageAction}
-        </div>
       </section>
       <section className="appearance-catalog" aria-label="Pilihan penampilan">
-        {sideNavigation && <div className="appearance-side-navigation">{sideNavigation}</div>}
-        <header className="appearance-catalog-header">
-          {navigation}
-          {balance ?? <WarungKasBalance />}
-          <button
-            type="button"
-            className="appearance-back"
-            data-game-close
-            aria-label={backLabel}
-            title="Kembali"
-            onClick={onBack}
-            disabled={busy}
-          >
-            <X aria-hidden />
-          </button>
-        </header>
-        <div className="appearance-options">{children}</div>
-        {footer != null && <footer className="appearance-footer">{footer}</footer>}
+        {children}
+        <section className="appearance-detail" aria-label="Detail penampilan">
+          <div className="studio-detail-content" aria-live="polite">
+            {detail}
+          </div>
+          <div className="appearance-stage-bottom">
+            <div role="status" id="appearance-stage-hint">
+              {stageHint}
+            </div>
+            {stageAction}
+          </div>
+        </section>
       </section>
       {resetOpen && (
         <GameModal

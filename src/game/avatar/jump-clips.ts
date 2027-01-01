@@ -31,8 +31,9 @@ export function jumpWithCarryPose(
   rig: { actions: Map<string, T.AnimationAction>; mixer: T.AnimationMixer },
   name: string,
   holdingFish?: () => boolean,
+  holdingParcel?: () => boolean,
 ) {
-  if (!holdingFish || !isHandFreeJump(name) || !holdingFish()) return;
+  if (!isHandFreeJump(name) || !(holdingFish?.() || holdingParcel?.())) return;
   const key = `HeldFish_${name}`;
   const cached = rig.actions.get(key);
   if (cached) return cached;
