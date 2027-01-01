@@ -4,6 +4,7 @@
 
 ### Tempat istirahat touring dan Situ Patenggang
 
+- Game-Fix: Jalur touring dan Situ Patenggang kini bisa dimuat walau peramban masih menyimpan model pemandangan lama.
 - Game-Fix: Pagar kayu, bangku, tiang saung dan tiang lampu di lima tempat istirahat kini menghalangi pemain yang melintas.
 - Game-Fix: Bunga di tempat istirahat kini berkelopak dan semak di tepi Situ Patenggang terlihat berdaun.
 - Game-Fix: Riak dan pantulan di Situ Patenggang lebih jelas, dengan lereng yang lebih landai di tepi danau.

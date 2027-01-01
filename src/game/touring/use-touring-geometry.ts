@@ -1,12 +1,13 @@
 import { useGLTF } from "@react-three/drei";
 import * as T from "three";
+import { REGIONAL_MODEL_URL } from "./regions";
 
 const geometries = new WeakMap<T.Mesh, T.BufferGeometry>();
 
 // Decode the GLB once in local metres. The existing branches use float attributes,
 // and all sections share the same geometry before instancing.
 export function useTouringGeometry(name: "Batang" | "Palem" | "Pinus" | "Rumput" | "Kerikil") {
-  const { nodes } = useGLTF("/assets/touring/daerah.glb");
+  const { nodes } = useGLTF(REGIONAL_MODEL_URL);
   const mesh = nodes["GEO-" + name] as T.Mesh;
   const cached = geometries.get(mesh);
   if (cached) return cached;

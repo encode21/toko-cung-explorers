@@ -4,6 +4,7 @@ import { useFrame } from "@react-three/fiber";
 import { Suspense, useEffect, useMemo, useRef } from "react";
 import * as T from "three";
 import { streetLevel } from "../time/lighting";
+import { REGIONAL_MODEL_URL } from "./regions";
 import { CulledOutdoorBatch, OutdoorBatch } from "../world/OutdoorBatch";
 import { Plang } from "../world/Plang";
 import { LampGlow } from "../world/RoadsideProps";
@@ -47,7 +48,7 @@ windows.onBeforeCompile = (shader) => {
 };
 
 function Frontages() {
-  useGLTF("/assets/touring/daerah.glb");
+  useGLTF(REGIONAL_MODEL_URL);
   const group = useRef<T.Group>(null);
   const signs = useRef<T.Group>(null);
   const { awning, glass, towers, glow, pools } = useMemo(market, []);

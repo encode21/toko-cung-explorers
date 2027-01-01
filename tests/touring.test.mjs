@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import {
   activeBranch,
@@ -227,7 +228,8 @@ test("gravel follows the tyres on either loose shoulder and stays off asphalt an
 });
 
 test("regional cross-sections, islets and Blender scenery align with the touring routes", async () => {
-  const { seaDistance, coverAt, islands, riseAt } = await import("../src/game/touring/regions.ts");
+  const { seaDistance, coverAt, islands, riseAt, REGIONAL_MODEL_URL } =
+    await import("../src/game/touring/regions.ts");
   const coast = segments.filter((s) => s.route === "coast" && s.i > 164 && s.i < 1390);
   assert.ok(coast.every((s) => seaDistance(s.i) > 33 && seaDistance(s.i) < 135));
   const temple = islands.find((site) => site.id === 932744422);
@@ -240,7 +242,13 @@ test("regional cross-sections, islets and Blender scenery align with the touring
   assert.ok(alpine.some((s) => coverAt(s, 80) === 3));
   assert.ok(alpine.some((s) => riseAt(s, -150) > 25));
   assert.ok(alpine.some((s) => riseAt(s, 150) < -25));
-  const glb = readFileSync(new URL("../public/assets/touring/daerah.glb", import.meta.url));
+  const asset = new URL("../public" + REGIONAL_MODEL_URL, import.meta.url);
+  const glb = readFileSync(asset);
+  assert.equal(
+    asset.searchParams.get("v"),
+    createHash("sha256").update(glb).digest("hex").slice(0, 8),
+    "Refresh REGIONAL_MODEL_URL when the cached touring model changes",
+  );
   const json = JSON.parse(glb.subarray(20, 20 + glb.readUInt32LE(12)));
   for (const name of [
     "Toko",

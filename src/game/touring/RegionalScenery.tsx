@@ -23,7 +23,7 @@ import {
   type Point,
   paths,
 } from "./model";
-import { coverAt, farmland, islands, mosque, shoreX, shoreZ } from "./regions";
+import { coverAt, farmland, islands, mosque, REGIONAL_MODEL_URL, shoreX, shoreZ } from "./regions";
 import { malangNorth } from "./malang-architecture";
 
 type Kind =
@@ -299,7 +299,7 @@ islandGround.onBeforeCompile = (shader) => {
 };
 
 export function RegionalScenery({ x, z }: { x: number; z: number }) {
-  const { nodes } = useGLTF("/assets/touring/daerah.glb");
+  const { nodes } = useGLTF(REGIONAL_MODEL_URL);
   const batches = useMemo(() => {
     const local = [];
     for (const [kind, props] of models) {
