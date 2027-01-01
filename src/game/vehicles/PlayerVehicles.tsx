@@ -50,6 +50,10 @@ import {
   scrapePower,
 } from "./collision";
 import { NitroTrails } from "./NitroTrails";
+import { RideBlur } from "./RideBlur";
+import { rideHazard } from "@/game/touring/roadside/flat";
+import { carSprings, plantWheels, stepSuspension, suspension } from "./bike-feel";
+import { touchingSand } from "@/game/bromo/tire-tracks";
 import { repairVehicle, useDents } from "./damage";
 import { mobilityNow, useMobility } from "@/game/mobility/store";
 import { canPredictRideHit, predictRideHit } from "@/game/mobility/render-pose";
@@ -267,6 +271,7 @@ function ParkedVehicle({
   const recoilAt = useRef(-Infinity);
   const hops = useRef<Hop>({ vy: 0, air: 0 });
   const airPitch = useRef(0);
+  const springs = useRef(suspension());
   const trail = useRef<Trail>({ unsafe: 0 });
   const plunge = useRef<Plunge | null>(null);
   const roadTrail = useRef<RidePose[]>([]);
@@ -920,6 +925,8 @@ function ParkedVehicle({
           useGame.getState().setToast("Medan berbahaya. Mobil dipindahkan ke tepi jalan.");
         }
       }
+      if (!transitioning && !flying && rideHazard(v, { x: startX, z: startZ }, p, dt))
+        springs.current.vHeave = -0.5;
       const pays = tollCar(v, bromo);
       if (pays)
         p.speed = Math.min(p.speed, tollLimit(p, useToll.getState().paid === tollLane(p)?.id));
@@ -1173,8 +1180,18 @@ function ParkedVehicle({
         ? gravelContact(p, v.model)
         : undefined;
     const shake = reduced ? undefined : gravel;
+    const settled = reduced || airborne || fall || tip || !travelled || !visible || rocks;
+    if (settled) springs.current = suspension();
+    else
+      stepSuspension(
+        springs.current,
+        { speed: previousSpeed },
+        { speed: p.speed, rise: rawDt > 0 ? (p.y - startY) / rawDt : 0 },
+        rawDt,
+      );
+    const spring = settled ? undefined : bike ? springs.current : carSprings(springs.current);
     const chassis = leaning ?? rideVisual(p, clock.elapsedTime, bike, steer, reduced);
-    const pitch = roadAngle + (leaning?.pitch ?? 0) + (shake?.pitch ?? 0);
+    const pitch = roadAngle + (leaning?.pitch ?? 0) + (shake?.pitch ?? 0) + (spring?.dive ?? 0);
     // The shell and both seats share the bank. A crash rotates the whole bike instead.
     const roll = bike ? tip : explorer === "cung-raptor" ? 0 : bank;
     visual.current?.rotation.set(pitch + kick, p.yaw, roll, "YXZ");
@@ -1187,6 +1204,13 @@ function ParkedVehicle({
         roll: chassis.roll + shake.roll,
         wheelOffsets: shake.wheelOffsets,
       }),
+      ...(spring && {
+        lift: chassis.lift + (shake?.lift ?? 0) + spring.heave,
+        wheelOffsets: plantWheels(wheels, spring, shake?.wheelOffsets),
+        dive: spring.dive,
+      }),
+      rough:
+        gravel?.strength ?? (bike && visible && inBromo(p.x, p.z) && touchingSand(p) ? 0.5 : 0),
       ...(bank ? { roll: bank + (leaning?.roll ?? 0) } : {}),
       ...(rocks ? { lift: 0, roll: rocks.roll, wheelOffsets: rocks.wheelOffsets } : {}),
       pitch,
@@ -1463,6 +1487,7 @@ export function PlayerVehicles({
         ))}
       <TireEffects vehicles={vehicles} />
       <NitroTrails />
+      {!LOW_QUALITY && <RideBlur />}
       <ImpactBurst />
     </>
   );

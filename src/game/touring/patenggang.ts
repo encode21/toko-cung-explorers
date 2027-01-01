@@ -43,10 +43,75 @@ export function outlineDistance(x: number, z: number, polygon: number[][]) {
   return (inside ? -1 : 1) * Math.sqrt(distance);
 }
 
-// The renderer and the outboard sound follow the same server-timed circuit.
-export function launchAt(seconds: number) {
-  const angle = (seconds * Math.PI) / 32;
-  const s = Math.sin(angle),
-    c = Math.cos(angle);
-  return { x: -1909 + 12 * s, z: 8350 + 48 * c, yaw: Math.atan2(12 * c, -48 * s) };
+// A closed tour from the end of the middle pier, around the island and back.
+const tour = [
+  [-1934.3, 8354],
+  [-1926, 8384],
+  [-1893, 8428],
+  [-1842, 8466],
+  [-1817, 8516],
+  [-1768, 8536],
+  [-1708, 8518],
+  [-1698, 8462],
+  [-1742, 8420],
+  [-1806, 8402],
+  [-1868, 8374],
+  [-1906, 8340],
+  [-1926, 8324],
+] as const;
+const STEPS = 24;
+const track = tour.flatMap(([bx, bz], i) => {
+  const [ax, az] = tour.at(i - 1)!,
+    [cx, cz] = tour[(i + 1) % tour.length]!,
+    [dx, dz] = tour[(i + 2) % tour.length]!;
+  const curve = (a: number, b: number, c: number, d: number, t: number) =>
+    b + 0.5 * t * (c - a + t * (2 * a - 5 * b + 4 * c - d + t * (3 * (b - c) + d - a)));
+  return Array.from({ length: STEPS }, (_, k) => ({
+    x: curve(ax, bx, cx, dx, k / STEPS),
+    z: curve(az, bz, cz, dz, k / STEPS),
+    at: 0,
+  }));
+});
+track.push({ ...track[0]! });
+for (let i = 1; i < track.length; i++) {
+  const a = track[i - 1]!,
+    b = track[i]!;
+  b.at = a.at + Math.hypot(b.x - a.x, b.z - a.z);
+}
+const tourLength = track.at(-1)!.at;
+function along(distance: number) {
+  const s = ((distance % tourLength) + tourLength) % tourLength;
+  let low = 0,
+    high = track.length - 1;
+  while (high - low > 1) {
+    const mid = (low + high) >> 1;
+    if (track[mid]!.at <= s) low = mid;
+    else high = mid;
+  }
+  const a = track[low]!,
+    b = track[high]!,
+    t = (s - a.at) / (b.at - a.at);
+  return { x: a.x + (b.x - a.x) * t, z: a.z + (b.z - a.z) * t };
+}
+
+/** Two launches half a tour apart. The period divides the 256 s wave clock without a jump. */
+export const LAUNCHES = 2;
+export const LAUNCH_PERIOD = 128;
+export const LAUNCH_STOP = 20;
+const EASE = 9;
+// The renderer, passengers and the outboard sound follow the same server-timed tour.
+export function launchAt(seconds: number, boat = 0) {
+  const t = (seconds + (boat * LAUNCH_PERIOD) / LAUNCHES) % LAUNCH_PERIOD;
+  const sail = LAUNCH_PERIOD - LAUNCH_STOP,
+    u = Math.max(0, t - LAUNCH_STOP),
+    speed = tourLength / (sail - EASE);
+  const s =
+    u < EASE
+      ? (speed * u * u) / (2 * EASE)
+      : u > sail - EASE
+        ? tourLength - (speed * (sail - u) ** 2) / (2 * EASE)
+        : speed * (u - EASE / 2);
+  const bow = along(s + 3),
+    stern = along(s - 3);
+  return { ...along(s), yaw: Math.atan2(bow.x - stern.x, bow.z - stern.z), docked: !u };
 }

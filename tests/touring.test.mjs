@@ -328,7 +328,10 @@ test("road ribbons share tangents, clear the inside rail and stay in the server 
 
 test("highland light peaks at a low sun, fades in rain and resets on leaving the route", async () => {
   const { sceneLighting, updateSceneLighting } = await import("../src/game/time/lighting.ts");
-  const { touringLight, highland, lowSun } = await import("../src/game/touring/atmosphere.ts");
+  const { fogBank, touringLight, highland, lowSun } =
+    await import("../src/game/touring/atmosphere.ts");
+  // Drifting banks change gently from place to place. Compare the mood without them.
+  const mood = (x, y, z) => touringLight(true, x, y, z, 0) - 0.3 * fogBank(x, z) * highland.value;
   function sample(hour, rain = 0, active = true, where = paths.main[435]) {
     updateSceneLighting(hour * 60, rain);
     const base = sceneLighting.intensity;
@@ -346,6 +349,19 @@ test("highland light peaks at a low sun, fades in rain and resets on leaving the
   assert.equal(sample(7, 0, false).fog, 0);
   assert.equal(sample(7, 0, true, paths.main[0]).fog, 0);
   assert.equal(highland.value, 0);
+  // The lake keeps the mood of its bank even beyond the reach of the road.
+  updateSceneLighting(7 * 60, 0);
+  const bank = mood(...paths.main[1496]);
+  for (const [x, z] of [
+    [-1938, 8354],
+    [-1900, 8400],
+  ]) {
+    assert.equal(nearest(x, z), undefined);
+    updateSceneLighting(7 * 60, 0);
+    assert.ok(Math.abs(mood(x, 272, z) - bank) < 1e-9);
+    // Crossing a bank takes seconds, even at 200 km/h.
+    assert.ok(Math.abs(fogBank(x, z) - fogBank(x + 5, z)) < 0.08);
+  }
 });
 
 test("parking photos frame the group only on the five pull-offs and release on close", async () => {

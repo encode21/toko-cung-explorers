@@ -322,6 +322,7 @@ export function MalangGarden() {
       />
       <MountainNatureBatch
         name="MalangBeds"
+        rustle
         items={bushes}
         geometry={assets.compact}
         leafMap={assets.map}

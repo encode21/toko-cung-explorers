@@ -16,7 +16,14 @@ export function RoadCover({ grass, gravel }: { grass: OutdoorPart[]; gravel: Out
   const stones = useTouringGeometry("Kerikil");
   return (
     <>
-      <MountainNatureBatch name="Rumput" items={grass} geometry={blades} distance={40} wind />
+      <MountainNatureBatch
+        name="Rumput"
+        rustle
+        items={grass}
+        geometry={blades}
+        distance={40}
+        wind
+      />
       {!!gravel.length && (
         <MountainNatureBatch name="Kerikil" items={gravel} geometry={stones} distance={29} />
       )}

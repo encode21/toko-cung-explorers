@@ -364,8 +364,10 @@ function JeepSeats() {
 export function BromoHud() {
   const room = useChannels((s) => s.lease?.channel);
   const inside = useGame((s) => inBromo(s.playerPos[0], s.playerPos[2]));
-  const cafe = useBromoTrip((s)=>s.panel==="menu" && s.stall?.id.startsWith("malang-") ? s.stall : null);
-  if (room && cafe) return <StallMenu stall={cafe} wallet={undefined}/>;
+  const cafe = useBromoTrip((s) =>
+    s.panel === "menu" && /^(malang|jalan)-/.test(s.stall?.id ?? "") ? s.stall : null,
+  );
+  if (room && cafe) return <StallMenu stall={cafe} wallet={undefined} />;
   return room && inside ? <BromoRental key={room} room={room} /> : null;
 }
 

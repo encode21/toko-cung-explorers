@@ -4,6 +4,7 @@ import { bikeModel } from "@/game/vehicles/model";
 import { ownVehicle } from "@/game/vehicles/runtime";
 import { useGameSettings, type SteeringMode } from "@/state/game-settings";
 import { useTouchControls } from "@/hooks/use-touch";
+import { SettingsSwitch } from "./SettingsSwitch";
 
 const modes = [
   {
@@ -67,6 +68,8 @@ export function DrivingSettings() {
   });
   const touch = useTouchControls();
   const current = useGameSettings((s) => (bike ? s.bikeSteering : s.carSteering));
+  const cameraShake = useGameSettings((s) => s.cameraShake);
+  const motionBlur = useGameSettings((s) => s.motionBlur);
   const update = useGameSettings((s) => s.update);
   return (
     <section className="settings-card settings-driving" aria-label="Berkendara">
@@ -102,6 +105,16 @@ export function DrivingSettings() {
           ? modes.find((mode) => mode.value === current)?.hint
           : "Pilihan ini untuk layar sentuh. Di desktop, gunakan WASD untuk berkendara dan V untuk mengganti kamera. NOS (Shift) khusus mobil Sport."}
       </p>
+      <SettingsSwitch
+        label="Getaran kamera"
+        checked={cameraShake}
+        onChange={() => update({ cameraShake: !cameraShake })}
+      />
+      <SettingsSwitch
+        label="Blur saat kencang"
+        checked={motionBlur}
+        onChange={() => update({ motionBlur: !motionBlur })}
+      />
     </section>
   );
 }

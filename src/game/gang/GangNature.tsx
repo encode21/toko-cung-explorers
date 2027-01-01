@@ -137,6 +137,7 @@ export function GangGrass({ data, end }: { data: GangData; end: number }) {
   return (
     <MountainNatureBatch
       name="GangMeadowGrass"
+      rustle
       items={items}
       geometry={geometry}
       distance={55}

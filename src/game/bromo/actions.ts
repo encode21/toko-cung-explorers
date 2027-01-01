@@ -142,7 +142,9 @@ export async function order(stall: Stall) {
     return;
   useBromoTrip.setState({ ordering: true, orderError: "" });
   try {
-    if (stall.id.startsWith("malang-")) await syncMobilityPosition();
+    // Stalls on the touring road need no Bromo visit: "jalan-<dish>-<porch>".
+    const [, item, porch] = /^jalan-(\w+)-(.+)$/.exec(stall.id) ?? [];
+    if (porch || stall.id.startsWith("malang-")) await syncMobilityPosition();
     if (ride) {
       const synced = await syncMobilityPosition();
       if (!synced || synced.channel !== room)
@@ -151,11 +153,12 @@ export async function order(stall: Stall) {
       if (current.panel !== "horse" || current.stall !== ride.stall || !canBoardHorse(ride.stall))
         throw new Error("Dekati penuntun kuda di " + ride.origin + " dulu, ya.");
     }
-    const wallet = await worldRequest<Wallet>("bromo", {
+    const wallet = await worldRequest<Wallet>(porch ? "roadside" : "bromo", {
       action: "order",
       room,
       connectionId,
-      stall: stall.id,
+      stall: porch ?? stall.id,
+      ...(item && { item }),
       amount: stall.price,
     });
     if (useChannels.getState().lease?.channel !== room) return;
@@ -164,7 +167,7 @@ export async function order(stall: Stall) {
     if (ride) {
       startRide(ride.downhill);
     } else if ("meal" in stall && stall.meal) {
-      serveMeal(stall.meal, stall.id.startsWith("malang-") ? 1 : 5);
+      serveMeal(stall.meal, porch || stall.id.startsWith("malang-") ? 1 : 5);
       consumeMeal();
     }
     playWarungSfx("cash");
@@ -179,7 +182,7 @@ export async function order(stall: Stall) {
 
 export function bromoContextActions(): ContextAction[] {
   const [x, y, z] = useGame.getState().playerPos;
-  const cafe=Math.abs(x+6680)<10 && Math.abs(z-2206)<7;
+  const cafe = Math.abs(x + 6680) < 10 && Math.abs(z - 2206) < 7;
   if (!cafe && !inBromo(x, z)) return [];
   const actions: ContextAction[] = [];
   const { ordering, horse, panel } = useBromoTrip.getState();
@@ -195,7 +198,11 @@ export function bromoContextActions(): ContextAction[] {
     height?: number,
   ) => {
     const distance = Math.hypot(p.x - x, p.z - z);
-    if (distance > radius || Math.abs(y - 0.83 - (height ?? (cafe ? 370 : elevation(p.x, p.z)))) > 1.5) return;
+    if (
+      distance > radius ||
+      Math.abs(y - 0.83 - (height ?? (cafe ? 370 : elevation(p.x, p.z)))) > 1.5
+    )
+      return;
     actions.push({ id, label, title, distance, priority: 2, busy: ordering, execute, anchor });
   };
   for (const { stall, keeper, downhill } of horseRoutes) {
@@ -221,8 +228,13 @@ export function bromoContextActions(): ContextAction[] {
   }
   for (const s of stalls) {
     if (horseRoutes.some((route) => route.stall === s)) continue;
-    add("bromo:" + s.id, "Lihat menu", s.title, s, cafe && useGame.getState().sitting ? 4 : 2.8, () =>
-      useBromoTrip.setState({ panel: "menu", stall: s, talk: null, orderError: "" }),
+    add(
+      "bromo:" + s.id,
+      "Lihat menu",
+      s.title,
+      s,
+      cafe && useGame.getState().sitting ? 4 : 2.8,
+      () => useBromoTrip.setState({ panel: "menu", stall: s, talk: null, orderError: "" }),
     );
   }
   for (const [i, t] of tents.entries())

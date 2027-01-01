@@ -1,4 +1,5 @@
 import { lakeCell, lakeWater } from "../touring/patenggang.ts";
+import { seaWater } from "../touring/coast.ts";
 import {
   inSeribu,
   lagoonDistance,
@@ -140,6 +141,8 @@ export function surfDistance(x: number, y: number, z: number) {
 }
 export function waterAt(x: number, z: number): WaterSample | null {
   if (lakeCell(x, z)) return lakeWater(x, z);
+  const sea = seaWater(x, z);
+  if (sea) return sea;
   if (inSeribu(x, z)) {
     const pool = suitePoolWater(x, z);
     // Stand up before buoyancy holds the swimmer against the steep tiled rim.

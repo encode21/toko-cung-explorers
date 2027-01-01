@@ -92,7 +92,7 @@ export function VehicleExhaust() {
         const tail = v.kind === "motorcycle" ? 0.9 : 2.12;
         const side = v.kind === "motorcycle" ? 0.24 : 0.58;
         pool.position[i * 3] = v.x - v.dx * tail + v.dz * side;
-        pool.position[i * 3 + 1] = 0.28;
+        pool.position[i * 3 + 1] = (v.y ?? 0) + 0.28;
         pool.position[i * 3 + 2] = v.z - v.dz * tail - v.dx * side;
         pool.vx[i] = -v.dx * (0.18 + v.speed * 0.025);
         pool.vz[i] = -v.dz * (0.18 + v.speed * 0.025);

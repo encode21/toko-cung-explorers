@@ -427,6 +427,10 @@ export const renderedVehicleMotion = new Map<
     roadRoll?: number;
     wheelOffsets?: readonly number[] | undefined;
     gravel?: ReturnType<typeof gravelContact>;
+    /** Share of `pitch` that comes from the suspension, not the road. */
+    dive?: number;
+    /** 0..1 roughness under the tyres. */
+    rough?: number;
     slip?: number;
     braking?: boolean;
     nitro?: number;

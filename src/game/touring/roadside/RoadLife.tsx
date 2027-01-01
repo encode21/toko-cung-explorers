@@ -1,0 +1,529 @@
+/** @jsxImportSource @/game/jsx */
+import { useFrame } from "@react-three/fiber";
+import { CuboidCollider, RigidBody, type RapierRigidBody } from "@react-three/rapier";
+import { Suspense, useEffect, useMemo, useRef, useState } from "react";
+import * as T from "three";
+import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
+import { useGame } from "@/state/game-store";
+import { mobilityNow } from "@/game/mobility/store";
+import { LodAvatar } from "@/game/npc/LodAvatar";
+import type { AvatarAnimation } from "@/game/avatar/avatar-source";
+import { VehicleModel } from "@/game/traffic/VehicleModel";
+import { LOW_QUALITY } from "@/game/engine/quality";
+import { strandedAt } from "./actions";
+import {
+  besideRoad,
+  cowAt,
+  eventAt,
+  HERD,
+  mayPass,
+  reach,
+  sites,
+  stopLine,
+  type RoadEvent,
+} from "./events";
+import { hazards, stalls, workshops, type Hazard, type Workshop } from "./places";
+import { Landslide } from "./Landslide";
+import { eventKey, readRoadside, useRoadside } from "./store";
+
+type Piece = [T.BufferGeometry, string, [number, number, number], [number, number, number]?];
+/** Small painted props in one draw call. */
+function build(pieces: Piece[]) {
+  const parts = pieces.map(([geometry, color, p, r = [0, 0, 0]]) => {
+    const g = (geometry.index ? geometry.toNonIndexed() : geometry)
+      .clone()
+      .applyMatrix4(new T.Matrix4().makeRotationFromEuler(new T.Euler(...r)).setPosition(...p));
+    const c = new T.Color(color);
+    const n = g.getAttribute("position").count;
+    g.setAttribute(
+      "color",
+      new T.BufferAttribute(
+        new Float32Array(n * 3).map((_, i) => [c.r, c.g, c.b][i % 3]!),
+        3,
+      ),
+    );
+    return g;
+  });
+  const merged = mergeGeometries(parts)!;
+  parts.forEach((g) => g.dispose());
+  pieces.forEach(([g]) => g.dispose());
+  return merged;
+}
+const box = (x: number, y: number, z: number) => new T.BoxGeometry(x, y, z);
+const tube = (a: number, b: number, h: number, n = 12) => new T.CylinderGeometry(a, b, h, n);
+const ball = (r: number, x = 1, y = 1, z = 1) => new T.SphereGeometry(r, 12, 9).scale(x, y, z);
+const paint = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.85 });
+
+const cone = (x: number, z: number): Piece[] => [
+  [tube(0.035, 0.19, 0.66), "#ef6a24", [x, 0.37, z]],
+  [tube(0.09, 0.13, 0.13), "#f6f3ea", [x, 0.43, z]],
+  [box(0.46, 0.05, 0.46), "#2b2b2d", [x, 0.03, z]],
+];
+/** Yellow diamond on a post, as on Indonesian roads. */
+const warning = (x: number, z: number): Piece[] => [
+  [tube(0.04, 0.04, 2), "#c9ced0", [x, 1, z]],
+  [box(0.78, 0.78, 0.04), "#22252a", [x, 2.15, z], [0, 0, Math.PI / 4]],
+  [box(0.7, 0.7, 0.05), "#f7c52d", [x, 2.15, z], [0, 0, Math.PI / 4]],
+  [box(0.1, 0.34, 0.07), "#22252a", [x, 2.22, z]],
+  [box(0.1, 0.1, 0.07), "#22252a", [x, 1.96, z]],
+];
+
+function label(text: string, back: string, ink: string) {
+  const canvas = document.createElement("canvas");
+  canvas.width = 512;
+  canvas.height = 128;
+  const c = canvas.getContext("2d")!;
+  c.fillStyle = back;
+  c.fillRect(0, 0, 512, 128);
+  c.strokeStyle = ink;
+  c.lineWidth = 8;
+  c.strokeRect(10, 10, 492, 108);
+  c.fillStyle = ink;
+  c.font = "900 72px Arial, sans-serif";
+  c.textAlign = "center";
+  c.textBaseline = "middle";
+  c.fillText(text, 256, 68, 460);
+  const map = new T.CanvasTexture(canvas);
+  map.colorSpace = T.SRGBColorSpace;
+  map.anisotropy = 4;
+  return map;
+}
+
+/* Placed at the kiosk: +z faces the road. */
+const kiosk = () =>
+  build([
+    ...[-1.9, 1.9].flatMap((x): Piece[] => [
+      [tube(0.05, 0.05, 2.5), "#8a6a48", [x, 1.25, -1.1]],
+      [tube(0.05, 0.05, 2.25), "#8a6a48", [x, 1.12, 1.2]],
+    ]),
+    [box(4.2, 0.05, 2.8), "#2f6fb0", [0, 2.42, 0.05], [0.11, 0, 0]],
+    [box(3.9, 1.5, 0.06), "#b7a98c", [0, 0.95, -1.12]],
+    // Stacked and hanging tyres.
+    ...[0, 1, 2, 3].map((i): Piece => [
+      new T.TorusGeometry(0.27, 0.095, 8, 18),
+      "#26272a",
+      [1.45, 0.12 + i * 0.18, 0.5],
+      [Math.PI / 2, 0, 0],
+    ]),
+    ...[-1.2, -0.5, 0.2].map((x): Piece => [
+      new T.TorusGeometry(0.28, 0.07, 8, 18),
+      "#2c2d30",
+      [x, 1.25, -1.03],
+    ]),
+    // Compressor on two wheels, with its motor and hose.
+    [tube(0.2, 0.2, 0.95), "#d8402f", [-1.25, 0.42, 0.35], [0, 0, Math.PI / 2]],
+    [box(0.34, 0.26, 0.26), "#34373b", [-1.25, 0.74, 0.35]],
+    [tube(0.12, 0.12, 0.05), "#202124", [-1.62, 0.14, 0.58], [Math.PI / 2, 0, 0]],
+    [new T.TorusGeometry(0.22, 0.02, 6, 20), "#e7a92c", [-0.7, 0.05, 0.75], [Math.PI / 2, 0, 0]],
+    // Water basin for finding the leak, and a stool.
+    [tube(0.3, 0.24, 0.18), "#3f8bc2", [0.55, 0.1, 0.9]],
+    [tube(0.25, 0.25, 0.02), "#a7d3e0", [0.55, 0.17, 0.9]],
+    [box(0.34, 0.06, 0.34), "#cf5a33", [-0.15, 0.34, 0.2]],
+    [box(0.28, 0.32, 0.28), "#b04a29", [-0.15, 0.17, 0.2]],
+  ]);
+
+const nails = () =>
+  build([
+    [box(1.35, 0.045, 0.17), "#b98a55", [0, 0.03, -0.2], [0, 0.34, 0]],
+    [box(1.1, 0.045, 0.15), "#a3743f", [0.08, 0.06, 0.16], [0, -0.42, 0.02]],
+    ...Array.from({ length: 11 }, (_, i): Piece => {
+      const x = -0.55 + (i % 6) * 0.22,
+        z = i < 6 ? -0.2 - x * 0.35 : 0.16 + x * 0.44;
+      return [tube(0.006, 0.013, 0.11, 5), "#dfe4e6", [x, 0.11, z], [0.2 * Math.sin(i), 0, 0.2]];
+    }),
+  ]);
+const pothole = () => {
+  const rim = Array.from({ length: 15 }, (_, i): Piece => {
+    const a = (i / 15) * Math.PI * 2;
+    return [
+      new T.DodecahedronGeometry(0.06 + 0.035 * ((i * 7) % 3), 0),
+      i % 2 ? "#6d6a63" : "#8b857a",
+      [0.66 * Math.cos(a), 0.01, 0.56 * Math.sin(a)],
+    ];
+  });
+  const disc = (r: number, color: string, y: number): Piece => [
+    new T.CircleGeometry(r, 18).scale(1.15, 0.95, 1),
+    color,
+    [0, y, 0],
+    [-Math.PI / 2, 0, 0],
+  ];
+  // Locals plant a branch beside the hole so that riders see it in time.
+  return build([
+    disc(0.7, "#5b5246", 0.02),
+    disc(0.55, "#1d1a17", 0.032),
+    ...rim,
+    [tube(0.018, 0.03, 1.5, 6), "#6f4d2e", [0.1, 0.72, -0.42], [0.12, 0, 0.1]],
+    ...Array.from({ length: 16 }, (_, i): Piece => {
+      const a = i * 2.4,
+        r = 0.1 + 0.16 * Math.abs(Math.sin(i * 1.9));
+      return [
+        new T.OctahedronGeometry(0.13).scale(1, 0.32, 0.6),
+        i % 3 ? "#5f8f3c" : "#416d2c",
+        [0.05 + r * Math.cos(a), 0.8 + i * 0.045, -0.35 + r * Math.sin(a)],
+        [0.5 * Math.sin(a), -a, 0.5],
+      ];
+    }),
+  ]);
+};
+
+const cow = (coat: string, patch: string) =>
+  build([
+    [ball(0.5, 0.62, 0.66, 1.28), coat, [0, 1.02, -0.05]],
+    [ball(0.4, 0.66, 0.72, 0.9), coat, [0, 1.06, 0.48]],
+    [ball(0.3, 1.02, 0.7, 1), patch, [0.07, 1.14, -0.35]],
+    [ball(0.27, 0.64, 0.84, 1), coat, [0, 1.3, 0.82], [-0.5, 0, 0]],
+    [ball(0.2, 0.8, 0.84, 1.45), coat, [0, 1.42, 1.1], [0.42, 0, 0]],
+    [ball(0.12, 0.95, 0.8, 1), "#d9b7a0", [0, 1.31, 1.35]],
+    ...[-1, 1].flatMap((s): Piece[] => [
+      [ball(0.1, 1.5, 0.5, 0.8), patch, [0.24 * s, 1.5, 0.98]],
+      [tube(0.008, 0.035, 0.2, 7), "#e8dcc0", [0.13 * s, 1.63, 1], [0, 0, -0.5 * s]],
+      [ball(0.025), "#171311", [0.14 * s, 1.47, 1.19]],
+    ]),
+    [ball(0.13, 1, 0.8, 1), "#dba593", [0, 0.7, -0.36]],
+    [tube(0.022, 0.03, 0.75, 6), coat, [0, 0.86, -0.72], [0.14, 0, 0]],
+    [ball(0.07, 0.8, 1.4, 0.8), "#3a2b22", [0, 0.48, -0.78]],
+  ]);
+const leg = (coat: string) =>
+  build([
+    [tube(0.085, 0.055, 0.66, 8), coat, [0, -0.33, 0]],
+    [tube(0.065, 0.07, 0.1, 8), "#2b231e", [0, -0.69, 0]],
+  ]);
+const coats = [
+  ["#8b5330", "#a86a40"],
+  ["#eee7da", "#3c332d"],
+  ["#5f3d28", "#794f33"],
+] as const;
+
+/** Mount-once geometry. Small enough to keep for the session. */
+let kit: ReturnType<typeof makeKit> | undefined;
+function makeKit() {
+  return {
+    kiosk: kiosk(),
+    paku: nails(),
+    lubang: pothole(),
+    cows: coats.map(([a, b]) => ({ body: cow(a, b), leg: leg(a) })),
+    cone: build(cone(0, 0)),
+    warning: build(warning(0, 0)),
+    board: new T.MeshStandardMaterial({
+      map: label("TAMBAL BAN", "#f7c52d", "#1d2733"),
+      roughness: 0.7,
+      side: T.DoubleSide,
+    }),
+  };
+}
+const shapes = () => (kit ??= makeKit());
+
+function Person({
+  avatar,
+  at,
+  yaw,
+  pose = "Idle",
+}: {
+  avatar: string;
+  at: [number, number, number];
+  yaw: number;
+  pose?: AvatarAnimation;
+}) {
+  const speed = useRef(0);
+  const animation = useRef<AvatarAnimation | undefined>(pose);
+  return (
+    <group position={at} rotation={[0, yaw, 0]}>
+      <LodAvatar avatarId={avatar} speed={speed} animation={animation} groundToWorld={false} />
+    </group>
+  );
+}
+
+function TyreShop({ shop }: { shop: Workshop }) {
+  const { kiosk, board } = shapes();
+  return (
+    <group name="TambalBan" position={shop.p} rotation={[0, shop.yaw, 0]}>
+      <mesh geometry={kiosk} material={paint} castShadow receiveShadow />
+      <mesh material={board} position={[0, 2.42, 1.56]}>
+        <planeGeometry args={[2.9, 0.68]} />
+      </mesh>
+      <Person avatar="npc-bang-jali" at={[0.25, 0.03, 0.35]} yaw={0} />
+      <RigidBody type="fixed" colliders={false}>
+        <CuboidCollider args={[2, 1.2, 0.08]} position={[0, 1.2, -1.12]} />
+        <CuboidCollider args={[0.38, 0.4, 0.38]} position={[1.45, 0.4, 0.5]} />
+        <CuboidCollider args={[0.55, 0.45, 0.28]} position={[-1.25, 0.45, 0.35]} />
+      </RigidBody>
+    </group>
+  );
+}
+
+function Cow({ n, event }: { n: number; event: RoadEvent }) {
+  const root = useRef<T.Group>(null),
+    body = useRef<RapierRigidBody>(null);
+  const legs = useRef<(T.Mesh | null)[]>([]);
+  const { cows } = shapes();
+  const look = cows[(n * 2 + event.site.id) % cows.length]!;
+  useFrame(() => {
+    const g = root.current,
+      rb = body.current;
+    if (!g) return;
+    const now = mobilityNow() / 1000;
+    const { lateral, along, way, moving } = cowAt(n, now);
+    const { p, yaw } = event.site;
+    const sin = Math.sin(yaw),
+      cos = Math.cos(yaw);
+    const x = p[0] + lateral * cos + along * sin,
+      z = p[2] - lateral * sin + along * cos,
+      y = p[1] + along * event.site.grade - (Math.abs(lateral) > 5.3 ? 0.14 : 0);
+    g.position.set(x, y + (moving ? 0.02 * Math.abs(Math.sin(now * 5 + n)) : 0), z);
+    g.rotation.y = yaw + (way * Math.PI) / 2;
+    legs.current.forEach((m, i) => {
+      if (m) m.rotation.x = moving ? 0.42 * Math.sin(now * 5 + n + (i % 3 ? Math.PI : 0)) : 0;
+    });
+    if (!rb?.isValid()) return;
+    const q = { x: 0, y: Math.sin(g.rotation.y / 2), z: 0, w: Math.cos(g.rotation.y / 2) };
+    if (rb.translation().y < -400) {
+      // First frame: place it, a sweep from below would hit like a cannonball.
+      rb.setTranslation({ x, y, z }, true);
+      rb.setRotation(q, true);
+      return;
+    }
+    rb.setNextKinematicTranslation({ x, y, z });
+    rb.setNextKinematicRotation(q);
+  });
+  return (
+    <>
+      <RigidBody ref={body} type="kinematicPosition" colliders={false} position={[0, -500, 0]}>
+        <CuboidCollider args={[0.33, 0.7, 0.85]} position={[0, 0.85, 0.1]} />
+      </RigidBody>
+      <group ref={root}>
+        <mesh geometry={look.body} material={paint} castShadow />
+        {[
+          [-0.19, 0.45],
+          [0.19, 0.45],
+          [-0.19, -0.45],
+          [0.19, -0.45],
+        ].map(([x, z], i) => (
+          <mesh
+            key={i}
+            ref={(m) => {
+              legs.current[i] = m;
+            }}
+            geometry={look.leg}
+            material={paint}
+            position={[x!, 0.74, z!]}
+          />
+        ))}
+      </group>
+    </>
+  );
+}
+
+/** A flagman turns the lollipop sign with the same clock that releases the queue. */
+function Flagman({ event, direction }: { event: RoadEvent; direction: 1 | -1 }) {
+  const post = besideRoad(event.site, -direction * (stopLine(event.kind) - 3), direction * 5.6);
+  const [go, turn] = useState(false);
+  const scan = useRef(0);
+  const faces = useMemo(
+    () => [label("STOP", "#c9302c", "#ffffff"), label("JALAN", "#1f8a4c", "#ffffff")],
+    [],
+  );
+  useEffect(() => () => faces.forEach((f) => f.dispose()), [faces]);
+  useFrame(({ clock }) => {
+    if (clock.elapsedTime < scan.current) return;
+    scan.current = clock.elapsedTime + 0.3;
+    const open = mayPass(event, direction, mobilityNow() / 1000);
+    if (open !== go) turn(open);
+  });
+  return (
+    <group
+      position={[post.x, post.y - 0.03, post.z]}
+      rotation={[0, post.yaw + (direction > 0 ? Math.PI : 0), 0]}
+    >
+      <Person avatar={direction > 0 ? "npc-tukang" : "npc-damkar"} at={[0, -0.02, 0]} yaw={0} />
+      <mesh position={[0.5, 0.95, 0.12]} castShadow>
+        <cylinderGeometry args={[0.025, 0.025, 1.95, 8]} />
+        <meshStandardMaterial color="#d8dcdd" />
+      </mesh>
+      <mesh position={[0.5, 2.12, 0.15]}>
+        <boxGeometry args={[1.3, 0.5, 0.03]} />
+        <meshStandardMaterial map={faces[go ? 1 : 0]!} roughness={0.7} />
+      </mesh>
+    </group>
+  );
+}
+
+/** Cones with warning tape along the centre line, and the solid core of the slide. */
+function Barrier({ side }: { side: number }) {
+  const line = useMemo(() => {
+    const pieces: Piece[] = [];
+    for (let z = -12; z <= 12; z += 4) {
+      pieces.push(...cone(side * 0.55, z));
+      if (z === 12) continue;
+      for (let i = 0; i < 10; i++) {
+        const t = (i + 0.5) / 10;
+        pieces.push([
+          box(0.012, 0.09, 0.402),
+          i % 2 ? "#1d1d1f" : "#f4c81f",
+          [side * 0.55, 0.64 - 0.5 * t * (1 - t), z + 4 * t],
+          [(0.5 * (1 - 2 * t)) / 4, 0, 0],
+        ]);
+      }
+    }
+    return build(pieces);
+  }, [side]);
+  useEffect(() => () => line.dispose(), [line]);
+  return (
+    <>
+      <mesh geometry={line} material={paint} castShadow />
+      <RigidBody type="fixed" colliders={false}>
+        <CuboidCollider args={[2.9, 0.7, 8.6]} position={[side * 5.6, 0.55, 0]} />
+      </RigidBody>
+    </>
+  );
+}
+
+function Stranded({ event }: { event: RoadEvent }) {
+  const { side, p, yaw } = event.site;
+  const { cone } = shapes();
+  const at = strandedAt(event);
+  return (
+    <>
+      <group position={[side * 3.1, 0, 0]} rotation={[0, side > 0 ? 0 : Math.PI, -0.09]}>
+        <VehicleModel kind="motorcycle" color="#2f6fb0" lightsEnabled={false} />
+      </group>
+      <RigidBody type="fixed" colliders={false}>
+        <CuboidCollider args={[0.35, 0.6, 0.95]} position={[side * 3.1, 0.6, 0]} />
+      </RigidBody>
+      {[-7, -4].map((z) => (
+        <mesh
+          key={z}
+          geometry={cone}
+          material={paint}
+          position={[side * 2.6, 0, side * z]}
+          castShadow
+        />
+      ))}
+      <Person
+        avatar="npc-pedestrian-1"
+        at={[
+          (at.x - p[0]) * Math.cos(yaw) - (at.z - p[2]) * Math.sin(yaw),
+          -0.03,
+          (at.x - p[0]) * Math.sin(yaw) + (at.z - p[2]) * Math.cos(yaw),
+        ]}
+        yaw={(-side * Math.PI) / 2}
+        pose="Wave"
+      />
+    </>
+  );
+}
+
+const intro = {
+  sapi: "Ada sapi menyeberang di depan. Pelan-pelan, ya!",
+  longsor: "Longsor di depan, jalan buka-tutup. Ikuti petugas.",
+  mogok: "Ada motor mogok di depan. Kamu bisa menolong pengendaranya.",
+};
+function Incident({ event }: { event: RoadEvent }) {
+  const { site, kind } = event;
+  const { warning } = shapes();
+  const told = useRef(false);
+  useFrame(() => {
+    if (told.current) return;
+    const [x, , z] = useGame.getState().playerPos;
+    if (Math.hypot(site.p[0] - x, site.p[2] - z) > 150) return;
+    told.current = true;
+    useGame.getState().setToast(intro[kind]);
+  });
+  return (
+    <>
+      <group
+        name={"Kejadian-" + kind}
+        position={site.p}
+        rotation={[-Math.atan(site.grade), site.yaw, 0, "YXZ"]}
+      >
+        {kind === "longsor" && <Barrier side={site.side} />}
+        {kind === "mogok" && <Stranded event={event} />}
+        {kind === "sapi" && (
+          <Person avatar="npc-mang-udin" at={[7.6, -0.12, -3.4]} yaw={-Math.PI / 2} />
+        )}
+      </group>
+      {([1, -1] as const).map((d) => {
+        const sign = besideRoad(site, -d * (reach[kind] + 62), d * 6.5);
+        return (
+          <mesh
+            key={d}
+            geometry={warning}
+            material={paint}
+            position={[sign.x, sign.y - 0.12, sign.z]}
+            rotation={[0, sign.yaw + (d > 0 ? Math.PI : 0), 0]}
+          />
+        );
+      })}
+      {kind === "longsor" && <Landslide site={site} />}
+      {kind === "longsor" &&
+        ([1, -1] as const).map((d) => <Flagman key={d} event={event} direction={d} />)}
+      {kind === "sapi" &&
+        Array.from({ length: HERD }, (_, n) => <Cow key={n} n={n} event={event} />)}
+    </>
+  );
+}
+
+function RoadHazard({ hazard: h }: { hazard: Hazard }) {
+  const pieces = shapes();
+  return (
+    <mesh
+      name={"Bahaya-" + h.kind}
+      geometry={pieces[h.kind]}
+      material={paint}
+      position={h.p}
+      rotation={[0, h.yaw, 0]}
+      castShadow
+    />
+  );
+}
+
+/** Keepers, tambal ban stands, hazards and incidents near the player. */
+export function RoadLife({ x, z }: { x: number; z: number }) {
+  const close = (p: readonly number[], r: number) => Math.hypot(p[0]! - x, p[2]! - z) < r;
+  const [events, show] = useState<RoadEvent[]>([]);
+  const helped = useRoadside((s) => s.helped);
+  const scan = useRef(0);
+  useEffect(readRoadside, []);
+  useFrame(({ clock }) => {
+    if (clock.elapsedTime < scan.current) return;
+    scan.current = clock.elapsedTime + 0.7;
+    const [px, , pz] = useGame.getState().playerPos;
+    const seconds = mobilityNow() / 1000;
+    const next = sites.flatMap((site) =>
+      Math.hypot(site.p[0] - px, site.p[2] - pz) < 330 ? (eventAt(site, seconds) ?? []) : [],
+    );
+    if (next.map(eventKey).join() !== events.map(eventKey).join()) show(next);
+  });
+  return (
+    <Suspense fallback={null}>
+      {stalls
+        .filter((s) => close(s.p, LOW_QUALITY ? 70 : 105))
+        .map((s) => (
+          <Person
+            key={s.id}
+            avatar={
+              ["npc-bu-sri", "npc-mang-udin", "npc-hijab-b", "npc-pak-darman"][
+                Math.round(s.at) % 4
+              ]!
+            }
+            at={s.keeper}
+            yaw={s.yaw}
+          />
+        ))}
+      {workshops
+        .filter((w) => close(w.p, 190))
+        .map((w) => (
+          <TyreShop key={w.id} shop={w} />
+        ))}
+      {hazards
+        .filter((h) => close(h.p, 190))
+        .map((h) => (
+          <RoadHazard key={h.id} hazard={h} />
+        ))}
+      {events
+        .filter((e) => !helped.includes(eventKey(e)))
+        .map((e) => (
+          <Incident key={eventKey(e)} event={e} />
+        ))}
+    </Suspense>
+  );
+}

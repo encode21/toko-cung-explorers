@@ -1,4 +1,4 @@
-import { paths, routes, type Point, type Route } from "./model";
+import { paths, routes, type Point, type Route } from "./model.ts";
 
 // Ease sharp corners at the end of a straight lay-by before offsetting the
 // inside rail. Keep the surveyed points for routing, stops and server checks.

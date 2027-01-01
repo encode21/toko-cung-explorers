@@ -1,4 +1,4 @@
-import { LAKE_Y, lakeDistance, launchAt } from "../touring/patenggang";
+import { LAKE_Y, lakeDistance, launchAt, LAUNCHES } from "../touring/patenggang";
 import { distanceGain } from "./world-acoustics";
 import type { PlaceBed } from "./recorded-beds";
 
@@ -89,16 +89,20 @@ export function ambienceLevels(input: AmbienceInput) {
 
 const silentLake = { ripples: 0, outboard: 0 };
 
-// The launch passes about 72 m from the rail. Keep the motor audible there
-// and quieter than the shore wash when it turns away towards the island.
+// Keep the motor audible from the rail and quieter than the shore wash
+// when the launch turns away towards the island.
 export function lakeLevels(x: number, y: number, z: number, seconds: number) {
   const dy = y - LAKE_Y;
   if (Math.abs(dy) >= 122) return silentLake;
   const bank = lakeDistance(x, z);
   if (bank >= 90) return silentLake;
   const shore = Math.hypot(Math.max(0, bank), dy);
-  const boat = launchAt(seconds);
-  const range = Math.hypot(x - boat.x, dy, z - boat.z);
+  let range = Infinity;
+  for (let i = 0; i < LAUNCHES; i++) {
+    const boat = launchAt(seconds, i);
+    // The outboard idles quietly alongside the pier.
+    range = Math.min(range, Math.hypot(x - boat.x, dy, z - boat.z, boat.docked ? 60 : 0));
+  }
   return {
     ripples: 0.49 * distanceGain(shore, 74),
     outboard: 0.55 * distanceGain(range * range, 122 * 122),

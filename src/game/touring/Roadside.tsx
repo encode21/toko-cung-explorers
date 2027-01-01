@@ -1,6 +1,5 @@
 /** @jsxImportSource @/game/jsx */
 import { useGLTF } from "@react-three/drei";
-import { RigidBody, CuboidCollider } from "@react-three/rapier";
 import { useMemo } from "react";
 import * as T from "three";
 import { streetLevel } from "../time/lighting";
@@ -9,6 +8,9 @@ import { paths } from "./model";
 import { ridgeFog } from "../time/atmosphere";
 import { lots, hamlets, type House } from "./estate";
 import { reliefAt } from "./Terrain";
+import { MeshGround } from "./MeshGround";
+
+const porchSteps = [1.8, 5.75, 0.29, 6.85, -0.52] as const;
 
 export function Roadside({ x, z }: { x: number; z: number }) {
   const { nodes } = useGLTF("/assets/touring/rumah.glb");
@@ -35,7 +37,12 @@ export function Roadside({ x, z }: { x: number; z: number }) {
         1.1,
       );
     }
-    return { houses, near: local.filter(({ p }) => Math.hypot(x - p[0], z - p[2]) < 132) };
+    const near = Array.from(houses).flatMap(([kind, items]) =>
+      items
+        .filter(({ p }) => Math.hypot(x - p[0], z - p[2]) < 132)
+        .map((item) => ({ kind, ...item })),
+    );
+    return { houses, near };
   }, [x, z]);
   return (
     <>
@@ -65,16 +72,16 @@ export function Roadside({ x, z }: { x: number; z: number }) {
           />
         );
       })}
-      <RigidBody type="fixed" colliders={false}>
-        {near.map(({ p, yaw, side, segment }) => (
-          <CuboidCollider
-            key={segment.route + segment.i + "/" + side}
-            position={[p[0], p[1] + 2, p[2]]}
-            rotation={[0, yaw, 0]}
-            args={[4.62, 3, 4.1]}
-          />
-        ))}
-      </RigidBody>
+      {near.map(({ kind, p, ry, s: [k] }) => (
+        <MeshGround
+          key={p.join("/")}
+          mesh={nodes["GEO-" + kind] as T.Mesh}
+          at={p}
+          yaw={ry!}
+          scale={k}
+          steps={porchSteps}
+        />
+      ))}
     </>
   );
 }

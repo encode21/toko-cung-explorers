@@ -69,6 +69,8 @@ import { isBromoSeat } from "@/game/bromo/places";
 import { isClubSeat } from "@/game/club/venue-layout";
 import { Suspense, useCallback, useMemo, useRef, useState } from "react";
 import { Horse } from "@/game/bromo/HorseRide";
+import { isLaunchSeat, LAUNCH_SEATS } from "@/game/touring/launch";
+import { benchSitPose } from "@/game/world/street-props";
 import { sitOnJetSki, sitOnHorse } from "@/game/avatar/saddle-pose";
 import { alignRemoteHorse } from "@/game/bromo/horse";
 import { inMandalika } from "../mandalika/model";
@@ -552,6 +554,17 @@ export function RemotePlayers() {
         continue;
       }
       if (activeCarries.some((pair) => pair.passenger === id)) continue;
+      if (isLaunchSeat(s.seatId)) {
+        // Follow the local hull. Network poses arrive too late for a moving seat.
+        const bench = LAUNCH_SEATS.find((b) => b.id === s.seatId);
+        if (bench) {
+          const character = useNet.getState().roster.find((p) => p.id === id)?.character;
+          const seat = benchSitPose(bench, character ? "base" : "explorer");
+          g.position.set(seat.x, seat.y - 0.83, seat.z);
+          g.rotation.y = seat.yaw;
+          continue;
+        }
+      }
       const pose = remoteRenderPose(id, s, clock.elapsedTime, delta);
       if (remoteJetSki(s) !== null) {
         const { y, pitch, roll } = jetSkiTrim({ x: pose.x, z: pose.z, yaw: pose.ry });

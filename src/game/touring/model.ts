@@ -1,6 +1,7 @@
 import { lakeDistance, LAKE_Y } from "./patenggang.ts";
 import { atLakefront, pierRows, pierX, pierY } from "./piers.ts";
 import { onPakis } from "./pakis.ts";
+import { SEA_LIMIT, SEA_Y, seaAt } from "./coast.ts";
 import data from "./roads.json" with { type: "json" };
 
 export type Point = [number, number, number];
@@ -120,13 +121,22 @@ export function roadLevel(x: number, z: number) {
 export const onTour = (x: number, z: number) => roadLevel(x, z) !== undefined;
 const atLake = (x: number, z: number) => atLakefront(x, z) || lakeDistance(x, z) <= 8;
 export const tourRegion = (x: number, z: number) =>
-  z > 892 && (plaza(x, z) || atLake(x, z) || !!nearest(x, z));
+  z > 892 && (plaza(x, z) || atLake(x, z) || !!nearest(x, z) || !!seaAt(x, z));
 
 /** The lake extends beyond the roadside rescue limit. Recover only below the lake bed. */
 export function tourFootRecovery(x: number, y: number, z: number): Point | undefined {
   if (atLake(x, z)) {
     if (y < LAKE_Y - 5) return [pierX - 5, pierY, pierRows[1]];
     return;
+  }
+  const sea = seaAt(x, z);
+  if (sea) {
+    const { offshore, floor, road } = sea;
+    if (y < floor - 5) return [x, Math.max(floor, SEA_Y - 1), z];
+    if (offshore < SEA_LIMIT) return;
+    // Turn swimmers back at the edge of the map without sending them to the road.
+    const d = Math.hypot(road.x - x, road.z - z);
+    return [x + (road.x - x) / d, y - 0.83, z + (road.z - z) / d];
   }
   const n = nearest(x, z);
   if (n && (n.distance > 40 || y < n.y - 5)) return pointAt(n.segment, 6.1, n.t);
@@ -161,6 +171,7 @@ export function biome(s: Segment) {
 export function touringAmbience(x: number, z: number) {
   if (z <= 892 || plaza(x, z)) return;
   if (atLake(x, z)) return "highlands";
+  if (seaAt(x, z)) return "coast";
   const s = nearest(x, z)?.segment;
   if (!s || s.route === "town" || (s.route === "pakis" && s.i >= 233)) return;
   return biome(s) === "coast" ? "coast" : "highlands";

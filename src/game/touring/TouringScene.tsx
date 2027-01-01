@@ -24,7 +24,7 @@ import type { DirectionSign } from "../world/road-signs";
 import { GravelSpray, RoadCover } from "./RoadCover";
 import { conifer } from "../world/conifer";
 import { loadBromo } from "../bromo/model";
-import { useThree } from "@react-three/fiber";
+import { useFrame, useThree } from "@react-three/fiber";
 import { remoteStates } from "@/net/net-store";
 import { intoBromo, intoMalang, translate } from "./pakis";
 import { onPakisShift, shiftNearby, nearPakis, pakisOnly, junction } from "./pakis-world";
@@ -33,6 +33,12 @@ import { bumpGlsl } from "./surface";
 import { shoreField } from "./mirror";
 import { TouringWater } from "./TouringWater";
 import { Lens } from "./Lens";
+import { Puddles } from "../weather/Puddles";
+import { underWater } from "../weather/ground-mirror";
+import { puddleLevel } from "../weather/store";
+import { wetness } from "../time/atmosphere";
+import { roadWet, touringPuddles } from "./puddles";
+import { RoadLife } from "./roadside/RoadLife";
 import { fronds } from "../bromo/fronds";
 import {
   forkX,
@@ -106,6 +112,7 @@ roadMaterial.onBeforeCompile = (shader) => {
   fadeShadow(shader);
   shadeRoad(shader, "paint=stripe(w,.078);white=stripe(w-4.94,.082);tracks=wheel(w,2.6);");
   Object.assign(shader.uniforms, {
+    roadWetness: roadWet,
     highland,
     lowSun,
     morning,
@@ -184,6 +191,13 @@ function usePlants() {
   return useMemo(() => ({ shrub: { geometry, map }, fern }), [geometry, map, fern]);
 }
 
+/** React 19 runs the returned function when the mesh goes away. */
+function carriesWater(mesh: T.Mesh | null) {
+  if (!mesh) return;
+  underWater.add(mesh);
+  return () => void underWater.delete(mesh);
+}
+
 const Section = memo(function Section({
   group,
   plants,
@@ -216,7 +230,13 @@ const Section = memo(function Section({
   );
   return (
     <>
-      <mesh name="TouringRoad" geometry={ground} material={roadMaterial} receiveShadow />
+      <mesh
+        ref={carriesWater}
+        name="TouringRoad"
+        geometry={ground}
+        material={roadMaterial}
+        receiveShadow
+      />
       <RigidBody type="fixed" colliders={false} userData={{ rampDeck: true }}>
         <TrimeshCollider args={collider} />
       </RigidBody>
@@ -368,6 +388,15 @@ const Lake = memo(function Lake() {
   );
 });
 
+function RoadPuddles() {
+  const puddles = useMemo(touringPuddles, []);
+  useEffect(() => () => puddles.forEach((p) => p.geometry.dispose()), [puddles]);
+  useFrame(() => {
+    roadWet.value = Math.max(wetness.value, 0.85 * puddleLevel());
+  });
+  return <Puddles puddles={puddles} />;
+}
+
 function Corridor({ x, z }: { x: number; z: number }) {
   const plants = usePlants();
   const close = (a: number, b: number, d: number) => Math.hypot(x - a, z - b) < d;
@@ -387,6 +416,8 @@ function Corridor({ x, z }: { x: number; z: number }) {
       {(lake || !!chunks.length) && (
         <Suspense fallback={null}>
           <Roadside x={x} z={z} />
+          <RoadLife x={x} z={z} />
+          <RoadPuddles />
           <RegionalScenery x={x} z={z} />
         </Suspense>
       )}

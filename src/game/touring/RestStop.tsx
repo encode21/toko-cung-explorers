@@ -179,6 +179,7 @@ function Garden({ lake }: { lake: boolean }) {
         geometry={geometry}
         leafMap={map}
         name="ParkingGarden"
+        rustle
         skyExposure={0.68}
         shadows
         wind

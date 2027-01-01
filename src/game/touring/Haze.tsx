@@ -55,9 +55,9 @@ const haze = new T.ShaderMaterial({
       }else{
         p.x+=sin(time*.065+seed*32.)*5.;
         p.y+=sin(time*.08+seed*14.)*.66;
-        amount=highland*(1.-.94*morning)*(.12+.3*lowSun+.23*back+.15*rain+.13*night);
+        amount=highland*(1.-.94*morning)*(.19+.3*lowSun+.23*back+.15*rain+.13*night);
         float separation=distance(p.xz,origin.xz);
-        amount*=smoothstep(25.,56.,separation)*(1.-smoothstep(138.,242.,separation));
+        amount*=smoothstep(11.,34.,separation)*(1.-smoothstep(138.,242.,separation));
         amount*=1.-smoothstep(5.,14.,cameraPosition.y-origin.y)*.82;
       }
       tint=vec4(color,amount);
@@ -157,7 +157,7 @@ const shafts = new T.ShaderMaterial({
       #endif
       float mist=lowSun*(1.-.44*morning)*smoothstep(-.23,.01,dir.y)*(1.-smoothstep(.25,.7,dir.y));
       float glow=(.125+.25*pow(sun,3.)+.29*pow(sun,30.))*light;
-      gl_FragColor=vec4(1.,.925,.818,mist*(.035+glow)*(1.-smoothstep(.992,.999,sun)));
+      gl_FragColor=vec4(1.,.925,.818,mist*(.035+glow));
     }`,
 });
 

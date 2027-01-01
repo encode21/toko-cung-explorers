@@ -1,5 +1,5 @@
 /** @jsxImportSource @/game/jsx */
-import { useEffect, useMemo, useRef } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
 import * as T from "three";
 import { windTime } from "../time/atmosphere";
@@ -7,20 +7,31 @@ import { sceneLighting } from "../time/lighting";
 import { reducedMotion } from "../vehicles/visual";
 import { drawGroundMirror, freeGroundMirror, groundMirror } from "./ground-mirror";
 import { FLOOD_VISIBLE_AT } from "./flood-surface";
+import { roadBasinGlsl, standing, type Pool } from "./standing-water";
 import { currentWeather, puddleLevel } from "./store";
 
 const vertexShader = `varying vec3 spot; varying vec2 inside;
+  #ifdef ROAD
+  attribute vec3 road; varying vec3 bed;
+  #endif
   void main(){
     vec4 world=modelMatrix*vec4(position,1.);
     spot=world.xyz; inside=uv*2.-1.;
+    #ifdef ROAD
+    bed=road; inside=uv;
+    #endif
     gl_Position=projectionMatrix*viewMatrix*world;
   }`;
 const fragmentShader = `varying vec3 spot; varying vec2 inside;
+  #ifdef ROAD
+  varying vec3 bed;
+  #endif
   uniform float level,rain,time,mirrored,round;
   uniform vec3 horizon,top;
   uniform sampler2D map; uniform mat4 at;
   float hash(vec2 p){vec3 h=fract(p.xyx*vec3(.1031,.1030,.0973));h+=dot(h,h.yzx+33.33);return fract((h.x+h.y)*h.z);}
   float noise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+1.),f.x),f.y);}
+  ${roadBasinGlsl}
   // One raindrop ring per cell, restarting at its own moment.
   vec2 drop(vec2 p,float turn){
     vec2 cell=floor(p),q=fract(p)-.5;
@@ -35,8 +46,12 @@ const fragmentShader = `varying vec3 spot; varying vec2 inside;
     float reach=1.-smoothstep(38.,55.,away);
     // The same low spots that darken first in the wet asphalt.
     float basin=noise(spot.xz*vec2(.43,.63))+.1*noise(spot.xz*5.);
-    basin=mix(basin,.85-.75*dot(inside,inside)+.45*(noise(spot.xz*.9)-.5),round);
+    basin=mix(basin,.85-.75*dot(inside,inside)+.55*(noise(spot.xz*.9)-.5)+.5*(noise(spot.xz*2.3)-.5)+.12*(noise(spot.xz*9.)-.5),round);
     float line=mix(1.,.68-.28*round,level);
+    #ifdef ROAD
+    basin=roadBasin(inside,bed.x,bed.y,bed.z);
+    line=1.02-.37*level;
+    #endif
     float water=smoothstep(line,line+.05,basin)*reach*step(.01,level);
     if(water<.01) discard;
     vec2 ripple=(drop(spot.xz*2.6,0.)+drop(spot.xz*3.7+4.,9.))*.022*(1.-smoothstep(8.,22.,away));
@@ -51,84 +66,130 @@ const fragmentShader = `varying vec3 spot; varying vec2 inside;
     gl_FragColor.a=water*mix(.42,.9,grazing);
   }`;
 
-export type Puddle = {
+const ahead = new T.Vector3();
+export type Puddle = Pool & {
   geometry: T.BufferGeometry;
-  position: [number, number, number];
-  /** A lone pool that thins out from its middle, rather than wet patches along a road. */
-  round?: boolean;
+  /** A lone pool that thins out from its middle, or a strip of asphalt with ruts (`roadWater`). */
+  kind?: "round" | "road";
+  /** Shows the sky only, where the scene is too heavy to draw twice. */
+  sky?: boolean;
 };
-/** Rain puddles. Only the nearest one draws a real reflection, the others show the sky. */
+/** Rain puddles. One picture is drawn for the nearest, and shared by pools at the same height. */
 export function Puddles({ puddles, floods }: { puddles: Puddle[]; floods?: boolean }) {
   const main = useThree((s) => s.camera);
   const group = useRef<T.Group>(null);
-  const shared = useMemo(
-    () => ({ level: { value: 0 }, rain: { value: 0 }, nearest: { value: -1 } }),
+  const nearest = useRef<Puddle>(undefined);
+  /** Whether this frame has its picture. Undefined until the first pool in view is drawn. */
+  const drawn = useRef<boolean>(undefined);
+  // Only pools near the camera exist as meshes. A whole city has hundreds.
+  const [near, show] = useState<Puddle[]>([]);
+  const scan = useRef(-Infinity);
+  const { level, rain, pools } = useMemo(() => {
+    const level = { value: 0 },
+      rain = { value: 0 };
+    const water = (round: number, road = false) =>
+      new T.ShaderMaterial({
+        defines: road ? { ROAD: 1 } : {},
+        uniforms: {
+          level,
+          rain,
+          time: windTime,
+          mirrored: { value: 0 },
+          round: { value: round },
+          horizon: { value: sceneLighting.horizon },
+          top: { value: sceneLighting.top },
+          map: groundMirror.map,
+          at: groundMirror.at,
+        },
+        vertexShader,
+        fragmentShader,
+        transparent: true,
+        depthWrite: false,
+        polygonOffset: true,
+        polygonOffsetFactor: -1,
+        polygonOffsetUnits: -2,
+      });
+    return { level, rain, pools: { none: water(0), round: water(1), road: water(0, true) } };
+  }, []);
+  useEffect(() => () => Object.values(pools).forEach((m) => m.dispose()), [pools]);
+  useEffect(
+    () => () => {
+      freeGroundMirror();
+      standing.pools = [];
+    },
     [],
   );
-  const materials = useMemo(
-    () =>
-      puddles.map(
-        ({ round }) =>
-          new T.ShaderMaterial({
-            uniforms: {
-              level: shared.level,
-              rain: shared.rain,
-              time: windTime,
-              mirrored: { value: 0 },
-              round: { value: round ? 1 : 0 },
-              horizon: { value: sceneLighting.horizon },
-              top: { value: sceneLighting.top },
-              map: groundMirror.map,
-              at: groundMirror.at,
-            },
-            vertexShader,
-            fragmentShader,
-            transparent: true,
-            depthWrite: false,
-            polygonOffset: true,
-            polygonOffsetFactor: -1,
-            polygonOffsetUnits: -2,
-          }),
-      ),
-    [puddles, shared],
-  );
-  useEffect(() => () => materials.forEach((m) => m.dispose()), [materials]);
-  useEffect(() => freeGroundMirror, []);
-  useFrame(({ camera }) => {
-    const { rain, flood } = currentWeather();
-    shared.rain.value = reducedMotion() ? 0 : rain;
-    shared.level.value = puddleLevel();
+  useFrame(({ camera, clock }) => {
+    const weather = currentWeather();
+    rain.value = reducedMotion() ? 0 : weather.rain;
+    level.value = puddleLevel();
     if (!group.current) return;
-    group.current.visible = shared.level.value > 0.01 && !(floods && flood > FLOOD_VISIBLE_AT);
-    let best = Infinity;
-    puddles.forEach(({ geometry, position: [x, , z] }, i) => {
-      const d = Math.hypot(camera.position.x - x, camera.position.z - z);
+    const visible = level.value > 0.01 && !(floods && weather.flood > FLOOD_VISIBLE_AT);
+    group.current.visible = visible;
+    standing.pools = near;
+    standing.level = visible ? level.value : 0;
+    if (!visible) return;
+    const distance = ({ geometry, position: [x, , z] }: Puddle) => {
       if (!geometry.boundingSphere) geometry.computeBoundingSphere();
-      group.current!.children[i]!.visible = d < geometry.boundingSphere!.radius + 55;
-      if (d < best) {
-        best = d;
-        shared.nearest.value = i;
-      }
-    });
+      return {
+        d: Math.hypot(camera.position.x - x, camera.position.z - z),
+        radius: geometry.boundingSphere!.radius,
+      };
+    };
+    if (clock.elapsedTime > scan.current) {
+      scan.current = clock.elapsedTime + 0.3;
+      // At 300 km/h a car covers 25 m between two scans.
+      const next = puddles.filter((p) => {
+        const { d, radius } = distance(p);
+        return d < radius + 82;
+      });
+      if (next.length !== near.length || next.some((p, i) => p !== near[i])) show(next);
+    }
+    drawn.current = undefined;
+    camera.getWorldDirection(ahead);
+    let best = Infinity;
+    nearest.current = undefined;
+    for (const p of near) {
+      const { d } = distance(p);
+      // A pool already behind the camera must not keep the reflection from the next one.
+      const [x, , z] = p.position;
+      const behind =
+        d > 6 && (x - camera.position.x) * ahead.x + (z - camera.position.z) * ahead.z < 0;
+      if (p.sky || (p.kind && behind) || d >= best) continue;
+      best = d;
+      nearest.current = p;
+    }
   });
   return (
     <group ref={group} visible={false} name="Puddles">
-      {puddles.map(({ geometry, position }, i) => (
-        <mesh
-          key={i}
-          geometry={geometry}
-          material={materials[i]!}
-          position={position}
-          onBeforeRender={(gl, scene, camera) => {
-            if (camera !== main) return;
-            materials[i]!.uniforms["mirrored"]!.value =
-              shared.nearest.value === i &&
-              drawGroundMirror(gl, scene as T.Scene, camera, group.current!, position[1])
-                ? 1
-                : 0;
-          }}
-        />
-      ))}
+      {near.map((p) => {
+        const material = pools[p.kind ?? "none"];
+        return (
+          <mesh
+            key={p.position.join()}
+            geometry={p.geometry}
+            material={material}
+            position={p.position}
+            onBeforeRender={(gl, scene, camera) => {
+              if (camera !== main) return;
+              const closest = nearest.current;
+              // One picture serves every pool at about the height of the nearest one.
+              const shares =
+                !p.sky && !!closest && Math.abs(closest.position[1] - p.position[1]) < 1.2;
+              if (shares)
+                drawn.current ??= drawGroundMirror(
+                  gl,
+                  scene as T.Scene,
+                  camera,
+                  group.current!,
+                  closest.position[1],
+                );
+              material.uniforms["mirrored"]!.value = shares && drawn.current ? 1 : 0;
+              material.uniformsNeedUpdate = true;
+            }}
+          />
+        );
+      })}
     </group>
   );
 }

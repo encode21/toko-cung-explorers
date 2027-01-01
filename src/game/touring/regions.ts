@@ -1,7 +1,9 @@
 import survey from "./regions.json" with { type: "json" };
-import { segments, pointAt, type Segment } from "./model";
+import { segments, pointAt, type Segment } from "./model.ts";
+import { islets, seaDistance } from "./coast.ts";
 
-export { shoreX, shoreZ } from "./patenggang";
+export { shoreX, shoreZ } from "./patenggang.ts";
+export { seaDistance } from "./coast.ts";
 export const REGIONAL_MODEL_URL = "/assets/touring/daerah.glb";
 const clamp = (n: number, max: number) => Math.min(max, Math.max(0, n));
 const lerp = (a: number, b: number, k: number) => a + (b - a) * k;
@@ -52,20 +54,11 @@ export function riseAt(s: Segment, d: number) {
   return lerp(height(rows[Math.floor(u)]!), height(rows[Math.ceil(u)]!), u % 1);
 }
 
-export function seaDistance(i: number) {
-  const rows = survey.coast.shore;
-  const k = clamp((i - 292) / 4, rows.length - 1);
-  return lerp(rows[Math.floor(k)]!, rows[Math.ceil(k)]!, k % 1);
-}
 export const shoreLine = segments
   .filter((s) => s.route === "coast" && s.i >= 292 && s.i <= 1064 && s.i % 2 === 1)
   .map((s) => pointAt(s, -seaDistance(s.i)));
-export const islands = (survey.coast.islets as [number, number, number[][]][]).map(
-  ([id, i, shape]) => {
-    const s = segments.find((s) => s.route === "coast" && s.i === i)!;
-    const distance = seaDistance(i) + (id === 932744422 ? 78 : 112);
-    const [x, , z] = pointAt(s, -distance);
-    return { id, shape, distance, x, z, s };
-  },
-);
+export const islands = islets.map((site) => ({
+  ...site,
+  s: segments.find((s) => s.route === "coast" && s.i === site.i)!,
+}));
 export const mosque = survey.malang.mosque;

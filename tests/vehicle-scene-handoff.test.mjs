@@ -4,6 +4,7 @@ import * as pakis from "../src/game/touring/pakis.ts";
 import * as pakisWorld from "../src/game/touring/pakis-world.ts";
 import * as tour from "../src/game/touring/model.ts";
 import { gravelContact } from "../src/game/touring/gravel.ts";
+import * as bikeFeel from "../src/game/vehicles/bike-feel.ts";
 import { bend, offset } from "../src/game/touring/curve.ts";
 import * as bromo from "../src/game/bromo/model.ts";
 import * as offroad from "../src/game/bromo/offroad.ts";
@@ -138,6 +139,9 @@ function setup(inside, world = { castShape: () => null, intersectionWithShape: (
     ...pakis,
     ...pakisWorld,
     gravelContact,
+    ...bikeFeel,
+    touchingSand: () => false,
+    rideHazard: () => false,
     ...panorama,
     ...offroad,
     ...plunge,
@@ -779,7 +783,10 @@ test("Semanggi: southbound Sudirman stays at ground level below Gatot Subroto", 
   for (let i = 0; i < 260; i++) {
     scene.frame(0.05);
     assert.equal(s.renderedVehicles.get(v.id).y, 0);
-    assert.equal(s.renderedVehicleMotion.get(v.id).pitch, 0);
+    // The road is level: only the squat of the rear spring tips the bike.
+    const { pitch, dive } = s.renderedVehicleMotion.get(v.id);
+    assert.equal(pitch, dive ?? 0);
+    assert.ok(Math.abs(pitch) < 0.06);
   }
   assert.ok(s.renderedVehicles.get(v.id).z > GATSU_Z + 150);
   scene.unmount();

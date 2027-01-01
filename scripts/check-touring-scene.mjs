@@ -133,6 +133,11 @@ try {
       await page.waitForTimeout(450);
       await page.screenshot({ path: output + "/tepi-situ.jpg", quality: 94 });
       await page.waitForFunction(() => window.ready("PatenggangLaunch"));
+      // The launch waits at the pier between tours.
+      const [berth] = await page.evaluate(() => window.launch());
+      await page.waitForFunction((x) => Math.abs(window.launch()[0] - x) > 1, berth, {
+        timeout: 40000,
+      });
       const start = await page.evaluate(() => window.launch(true));
       await page.waitForTimeout(450);
       const end = await page.evaluate(() => window.launch());
