@@ -194,6 +194,17 @@ test("game gateway validates writes before forwarding and keeps the upstream pur
   const valid = { avatar: { explorer: playerLook(old245) } };
   assert((await request("profile", valid)).ok);
   assert.deepEqual(calls[1], ["profile", "PATCH", valid]);
+  const empty = { ...valid.avatar.explorer, bag: "none" };
+  const save = { avatar: { explorer: empty, hair: "short" }, revision: 7, wardrobePreset: 3 };
+  assert((await request("profile", save)).ok);
+  const [, method, body] = calls[2];
+  assert.equal(method, "PATCH");
+  assert.equal(body.revision, 7);
+  assert.equal(body.wardrobePreset, 3);
+  assert.equal(body.avatar.hair, "short");
+  assert(!Object.hasOwn(body.avatar.explorer, "bag"));
+  assert.deepEqual(normalizeAvatar(body.avatar).explorer, empty);
+  assert.equal(empty.bag, "none");
 });
 
 test("remote roster sanitizes stale saved slots and a device override cannot reuse the previous cut", async () => {

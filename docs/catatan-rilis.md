@@ -7,6 +7,7 @@
 - Game-New: Toko dan lemari kini menampilkan pakaian sesuai karakter yang dipilih. Koleksimu tetap tersimpan saat berganti karakter.
 - Game-Fix: Lengan, motif, kelim dan sepatu Basic Casual, Toko Cung Starter, Midnight Comet, Mampang ’65 dan Bromo Sunrise kini lebih rapi saat dipakai.
 - Game-Fix: Kerah bundar kaus Basic Casual kini terlihat utuh saat diam, berjalan dan berlari.
+- Game-Fix: Pakaian tanpa tas tetap bisa disimpan saat pembaruan Toko berlangsung.
 - Game-Fix: Sambungan bahu, sisi pinggang dan manset kini lebih rapi, termasuk saat bergerak memakai jaket Mampang ’65 dan atasan Awan.
 - Game-Fix: Garis pundak dan lengan kaus, polo, hoodie, jaket, dan rompi kini lebih rata saat karakter merentangkan tangan.
 

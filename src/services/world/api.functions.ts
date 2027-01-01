@@ -240,6 +240,13 @@ export const worldApi = createServerFn({ method: "POST" })
       const avatar = data.data?.["avatar"] as { explorer?: ExplorerAppearance } | undefined;
       if (avatar?.explorer !== undefined && (!avatar.explorer || !compatibleLook(avatar.explorer)))
         return { ok: false, status: 422, message: "Pilih pakaian yang sesuai dengan karakter." };
+      // Profile saves replace the entire look. An absent bag clears it, and
+      // older World servers reject the new key even when its value is "none".
+      if (avatar?.explorer?.bag === "none") {
+        const explorer: Partial<ExplorerAppearance> = { ...avatar.explorer };
+        delete explorer.bag;
+        return g.backend("profile", "PATCH", { ...data.data, avatar: { ...avatar, explorer } });
+      }
     }
     const routes = {
       sosmed: ["sosmed", "POST"],
