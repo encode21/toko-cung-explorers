@@ -58,17 +58,17 @@ try {
   for (const [name, r, i, a = 0, height = 0] of [
     ["gerbang", "main", 0],
     ["lalu-lintas", "main", 369],
-    ["cipanas", "main", 587, 0.64],
-    ["cianjur", "main", 675, 0.54],
-    ["soreang", "main", 760, -0.78],
-    ["ciwidey", "main", 875, 0.55],
-    ["kebun-apel", "high", 650, 0.85],
-    ["lembah-batu", "high", 683, 1.26, 11],
-    ["dermaga", "main", 1214, 1.56, 8],
-    ["balekambang", "coast", 499, 1.04, 6],
-    ["teluk", "coast", 703, 1.2, 6],
+    ["cipanas", "main", 629, 0.64],
+    ["cianjur", "main", 805, 0.54],
+    ["soreang", "main", 975, -0.78],
+    ["ciwidey", "main", 1157, 0.55],
+    ["kebun-apel", "high", 960, 0.85],
+    ["lembah-batu", "high", 984, 1.26, 11],
+    ["dermaga", "main", 1496, 1.56, 8],
+    ["balekambang", "coast", 847, -1.04, 6],
+    ["teluk", "coast", 1063, -1.2, 6],
     ["kayutangan", "town", 57],
-    ["jami", "town", 108, -0.2],
+    ["jami", "town", 99, -0.2],
     ["sawah-pakis", "pakis", 94, 0.92],
     ["cisarua", "main", 133],
     ["perkebunan", "main", 490, 0.48],
@@ -76,16 +76,16 @@ try {
     ["panorama-puncak", "main", 378, 0.92, 15],
     ["panorama-teh", "main", 486, 1.55, 14],
     ["lereng", "main", 369, 0.76],
-    ["kebun", "main", 1040, -0.83],
+    ["kebun", "main", 1322, -0.83],
     ["puncak", "main", 369],
     ["gunung-mas", "main", 435],
-    ["rancabali", "main", 1040],
-    ["situ", "main", 1214, 1.16],
-    ["simpang", "main", 1228],
-    ["pantai", "coast", 450, 0.51],
-    ["batu", "high", 620],
-    ["malang", "town", 108, 1.45],
-    ["alun-malang", "town", 108, -1.27],
+    ["rancabali", "main", 1322],
+    ["situ", "main", 1496, 1.16],
+    ["simpang", "main", 1510],
+    ["pantai", "coast", 818, 0.51],
+    ["batu", "high", 936],
+    ["malang", "town", 99, 1.45],
+    ["alun-malang", "town", 99, -1.27],
     ["pakis", "pakis", 146],
   ]) {
     if (name === "lalu-lintas") await page.evaluate(() => window.schedule());
@@ -128,6 +128,21 @@ try {
       );
     }
     await page.screenshot({ path: output + "/" + name + ".jpg", quality: 92 });
+    if (name === "situ") {
+      await page.evaluate(() => window.lakeside());
+      await page.waitForTimeout(450);
+      await page.screenshot({ path: output + "/tepi-situ.jpg", quality: 94 });
+      await page.waitForFunction(() => window.ready("PatenggangLaunch"));
+      const start = await page.evaluate(() => window.launch(true));
+      await page.waitForTimeout(450);
+      const end = await page.evaluate(() => window.launch());
+      assert.ok(end.every(Number.isFinite));
+      assert.ok(
+        end.every((value, i) => value !== start[i]),
+        "cruise, heave, pitch and roll",
+      );
+      await page.screenshot({ path: output + "/kapal-situ.jpg", quality: 94 });
+    }
     if (name === "alun-malang") {
       await page.waitForFunction(() => window.ready("MalangPool") && window.ready("MalangGarden"));
       await page.evaluate(() => window.sceneTime.setWorldTime("18:21"));
@@ -146,7 +161,7 @@ try {
     ["gunung-mas-sore", 435, "16:43"],
     ["gunung-mas-malam", 435, "21:00"],
     ["hutan", 195, "16:55"],
-    ["rancabali-sore", 1040, "16:55"],
+    ["rancabali-sore", 1322, "16:55"],
   ]) {
     await page.evaluate(
       ([i, time]) => {
@@ -197,6 +212,11 @@ try {
     await page.evaluate((i) => window.park(i), index);
     await page.waitForFunction(() => window.ready("Saung"));
     await page.waitForTimeout(500);
+    const hits = await page.evaluate((i) => window.restClearance(i), index);
+    for (const wood of ["bench", "post", "lamp", "rail", "seat"])
+      assert.ok(hits[wood] > 0.8 && hits[wood] < 1.6, name + " " + wood + JSON.stringify(hits));
+    for (const gap of ["entrance", "shelter", "left", "right", "pier"])
+      assert.equal(hits[gap], null, name + " " + gap);
     await page.getByRole("button", { name: "Panorama udara" }).click();
     const shutter = page.getByRole("button", { name: "Ambil foto" });
     await shutter.waitFor();

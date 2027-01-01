@@ -1,3 +1,4 @@
+import { malangX, malangZ } from "./model.ts";
 import * as T from "three";
 import { wetness } from "../time/atmosphere";
 import { fadeShadow } from "./atmosphere";
@@ -46,7 +47,7 @@ export function plazaGround(tile: T.Texture) {
       shader.vertexShader.replace(
         "#include <begin_vertex>",
         `#include <begin_vertex>
-       plaza=(modelMatrix*vec4(position,1.)).xz-vec2(-6680.,2148.);`,
+       plaza=(modelMatrix*vec4(position,1.)).xz-vec2(${malangX.toFixed(1)},${(malangZ - 32).toFixed(1)});`,
       );
     shader.fragmentShader =
       "varying vec2 plaza; uniform sampler2D pavingTile; uniform float damp;\n" +

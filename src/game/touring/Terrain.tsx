@@ -1,50 +1,54 @@
 /** @jsxImportSource @/game/jsx */
 import { RigidBody, TrimeshCollider } from "@react-three/rapier";
-import { memo, useMemo, useEffect } from "react";
+import { memo, useMemo, useEffect, useLayoutEffect, useState } from "react";
 import * as T from "three";
 import { MountainNatureBatch } from "../mountain/MountainNatureBatch";
 import type { useShrub } from "../world/BoulevardTrees";
-import { biome, nearest, paths, segments, restAreas, plaza, atStop, nearJunction } from "./model";
+import {
+  malangX,
+  malangZ,
+  biome,
+  nearest,
+  paths,
+  segments,
+  restAreas,
+  plaza,
+  atStop,
+  nearJunction,
+} from "./model";
+import { TouringTrees } from "./TouringTrees";
 import { conifer } from "../world/conifer";
 import type { OutdoorPart } from "../world/OutdoorBatch";
+import { useGame } from "@/state/game-store";
+import { usePaced } from "../engine/use-stages";
+import { leavingPakis } from "./pakis-world";
 import { ridgeFog } from "../time/atmosphere";
 import { fadeShadow } from "./atmosphere";
+import { terrain } from "../bromo/model";
 import { hollows } from "../bromo/sand-material";
 import { bumpGlsl } from "./surface";
 import { landUse, hamlets } from "./estate";
-import { coverAt, farmland, riseAt, seaDistance, shoreX, shoreZ } from "./regions";
+import { coverAt, farmland, riseAt, seaDistance } from "./regions";
 import { teaMaterial, terraceTea } from "./tea";
+import type { shoreField } from "./mirror";
+import { atLakefront, pierX, pierY, pierRows } from "./piers";
+import { LAKE_Y, lakeDistance, lakeBed } from "./patenggang";
 import relief from "./relief.json";
 
 const clamp = (t: number) => Math.max(0, Math.min(1, t));
 const mix = (a: number, b: number, t: number) => a + (b - a) * clamp(t);
 const smooth = (t: number) => clamp(t) ** 2 * (3 - 2 * clamp(t));
 const anchors = segments.filter((s) => s.i % 5 === 0);
-function inLake(x: number, z: number) {
-  if (x < -1985 || x > -1380 || z < 7970 || z > 8700) return false;
-  let inside = false;
-  let [a, b] = paths.shore.at(-1)!;
-  for (const [u, v] of paths.shore) {
-    if (
-      v! > z - shoreZ !== b! > z - shoreZ &&
-      x - shoreX < ((a! - u!) * (z - shoreZ - v!)) / (b! - v!) + u!
-    )
-      inside = !inside;
-    a = u;
-    b = v;
-  }
-  return inside;
-}
 // Bilinear sampling on the same rotated, compressed DEM as the road alignment.
 export function reliefAt(x: number, z: number, base: number) {
   for (const patch of relief) {
     const u = (x - patch.x) / 12,
       v = (z - patch.z) / 12;
-    const blend = smooth(Math.min(u, v, 138 - u, 245 - v) / 18);
+    const blend = smooth(Math.min(u, v, patch.w - 1 - u, patch.h.length / patch.w - 1 - v) / 18);
     if (!blend) continue;
-    const i = Math.floor(u) + Math.floor(v) * 139;
+    const i = Math.floor(u) + Math.floor(v) * patch.w;
     const row = (k: number) => mix(patch.h[k]!, patch.h[k + 1]!, u % 1);
-    return mix(base, mix(row(i), row(i + 139), v % 1), blend);
+    return mix(base, mix(row(i), row(i + patch.w), v % 1), blend);
   }
   return base;
 }
@@ -64,6 +68,7 @@ function tile(cx: number, cz: number) {
   const c = new T.Color();
   const shadeTrees: OutdoorPart[] = [],
     scrub: OutdoorPart[] = [];
+  const basin = new Uint8Array(p.count);
   const cover = new Float32Array(p.count);
   const beds = new Float32Array(p.count);
   for (let i = 0; i < p.count; i++) {
@@ -89,7 +94,7 @@ function tile(cx: number, cz: number) {
     if (!s) continue;
     const side = (x - s.a[0]) * s.dz - (z - s.a[2]) * s.dx > 0;
     const style = biome(s),
-      coast = style === "coast" && side;
+      coast = style === "coast" && !side;
     const lake = smooth((535 - Math.hypot((x + 1830) * 0.85, z - 8330)) / 190);
     const waves = Math.sin(x * 0.045) + Math.cos(z * 0.07);
     const foothills =
@@ -105,13 +110,13 @@ function tile(cx: number, cz: number) {
     const mapped = coverAt(s, signed);
     const farm = farmland(s, signed);
     const high = s.route === "high";
-    const orchard = high && s.i > 610 && s.i < 742 && side;
+    const orchard = high && s.i > 907 && s.i < 1025 && side;
     if (coast) {
       const beach = seaDistance(s.i);
       const cut = smooth((d - 10) / (beach - 10));
       const sand = 28 + (beach - d) * 0.12;
       y = mix(h - 0.26, sand, cut) + 0.38 * waves * cut;
-    } else if (high || style === "coast" || (s.route === "pakis" && x > -7400)) {
+    } else if (high || style === "coast" || (s.route === "pakis" && x < 8340)) {
       const dem = riseAt(s, signed);
       const delta = orchard ? -Math.min(27, d * 0.19) + dem * 0.25 : dem;
       const base = sum / weight + delta + (high ? 17 : 8) * foothills;
@@ -124,9 +129,9 @@ function tile(cx: number, cz: number) {
       // Ease the roadside bank into the surveyed hills beyond the first rows.
       const use =
         s.i < 600 ? landUse(x, z) : mapped === 5 ? 2 : mapped === 2 ? 3 : mapped === 4 ? 1 : 0;
-      const end = s.i < 600 ? Math.min(s.i - 285, 526 - s.i) : Math.min(s.i - 969, 1150 - s.i);
+      const end = s.i < 600 ? Math.min(s.i - 285, 526 - s.i) : Math.min(s.i - 1251, 1432 - s.i);
       const edge = smooth((d - 9) / 6) * smooth((235 - d) / 73) * smooth(end / 8);
-      const orchard = use === 1 || d < 74 || s.i > 960;
+      const orchard = use === 1 || d < 74 || s.i > 1242;
       // Footpaths divide the garden into plots even between mapped tracks.
       const trail = Math.abs(
         Math.sin(0.047 * x - 0.034 * z + 0.57 * Math.sin(0.057 * z + 0.024 * x)),
@@ -141,10 +146,24 @@ function tile(cx: number, cz: number) {
       y = mix(y, mix(bank, field, smooth((d - 12) / 36)), edge);
       if (use !== 3) shadeChance = orchard ? 0.021 : 0.087;
     }
-    const wet = lake > 0 && inLake(x, z);
-    if (lake) {
-      const bank = wet ? 272.3 : 275.35 + Math.max(0, d - 75) * (0.14 + foothills * 0.11);
-      y = mix(y, bank, lake * smooth((x + 2030) / 28) * smooth((d - 20) / 16));
+    const bankDistance = lakeDistance(x, z);
+    const wet = bankDistance < 0;
+    if (wet) {
+      basin[i] = 1;
+      y = lakeBed(x, z, bankDistance);
+    } else if (lake || bankDistance < 24) {
+      const bank =
+        LAKE_Y +
+        0.2 +
+        Math.min(1, bankDistance * 0.42) +
+        Math.max(0, d - 75) * (0.14 + foothills * 0.11) * smooth(bankDistance / 90);
+      y = mix(
+        y,
+        bank,
+        Math.max(lake, smooth((24 - bankDistance) / 16)) *
+          smooth((x + 2030) / 28) *
+          smooth((d - 20) / 16),
+      );
     }
     // Feather only the rotated parking footprint. Keep the opposite hillside intact.
     let gap = Infinity;
@@ -169,13 +188,28 @@ function tile(cx: number, cz: number) {
     }
     // Keep the hillside behind the northern arcade and the Jami steps. Include
     // one 4 m terrain cell beyond each footprint before blending back to the DEM.
-    const square = Math.max(Math.abs(x + 6680) - 96, Math.abs(z - 2172) - 72);
-    const forecourt = Math.max(Math.abs(x + 6790) - 28, Math.abs(z - 2147) - 24);
+    const square = Math.max(Math.abs(x - malangX) - 96, Math.abs(z - (malangZ - 8)) - 72);
+    const forecourt = Math.max(
+      Math.abs(x - (malangX - 110)) - 28,
+      Math.abs(z - (malangZ - 33)) - 24,
+    );
     const margin = Math.min(square, forecourt);
     if (margin < 24) y = mix(369.7, y, smooth(margin / 24));
-    const stop = margin < 4 || atStop(x, z) || nearJunction(x, z, 23);
+    // Keep the shore path level with all three entrances and the timber above the bank.
+    const waterfront = atLakefront(x, z);
+    if (waterfront && !wet) {
+      const approach = smooth((x + 2006) / 6) * smooth((pierX + 6 - x) / 5);
+      y = mix(y, pierY - 0.07, approach);
+      if (x >= pierX && pierRows.some((row) => Math.abs(z - row) < 6))
+        y = Math.min(y, pierY - 0.07);
+    }
+    if (s.route === "pakis" && x >= 7500) {
+      const bed = terrain(x - 16945, z - 5104);
+      y = mix(y, bed - 0.04 - smooth((x - 8000) / 55), smooth((x - 7500) / 130));
+    }
+    const stop = waterfront || margin < 4 || atStop(x, z) || nearJunction(x, z, 23);
     const random = Math.abs(Math.sin(x * 78.233 + z * 12.989) * 43758.5453) % 1;
-    if (i % 25 && i >= 25 && !wet && gap > 3) {
+    if (i % 25 && i >= 25 && !wet && !waterfront && gap > 3) {
       if (d > 25 && d < 222 && random < shadeChance) {
         const k = 0.64 + 0.45 * Math.abs(Math.sin(x + z));
         shadeTrees.push({
@@ -202,7 +236,7 @@ function tile(cx: number, cz: number) {
       !wet &&
       d > 12 &&
       d < 180 &&
-      (s.route !== "pakis" || x > -7400)
+      (s.route !== "pakis" || x < 8340)
     ) {
       if (
         (coast && y > 31 && random < 0.53) ||
@@ -249,7 +283,7 @@ function tile(cx: number, cz: number) {
       !stop &&
       !plaza(x, z) &&
       z > 930 &&
-      (s.route !== "pakis" || x > -7400);
+      (s.route !== "pakis" || x < 8340);
     if (rural && farm) beds[i] = smooth((d - 11) / 9) * smooth((230 - d) / 54);
     if (
       rural &&
@@ -280,7 +314,6 @@ function tile(cx: number, cz: number) {
     }
     if (nearJunction(x, z, 23)) y = h - 0.24;
     if (z < 920) y = Math.min(y, -0.24);
-    if (s.route === "pakis" && x < -7400) y -= Math.min(32, Math.max(0, d - 8));
     p.setY(i, y);
     c.set(
       coast
@@ -309,7 +342,7 @@ function tile(cx: number, cz: number) {
   const planted = !rows && beds.some((v) => v > 0);
   if (planted) land.setAttribute("bed", new T.BufferAttribute(beds, 1));
   land.computeVertexNormals();
-  return { geometry: land, rows, shadeTrees, scrub, planted };
+  return { geometry: land, rows, shadeTrees, scrub, planted, basin };
 }
 const material = new T.MeshStandardMaterial({ vertexColors: true, roughness: 1 });
 // Contour planting and narrow earth paths, fading to averaged colour in the distance.
@@ -388,9 +421,15 @@ function teaSurface() {
   }
   return tea;
 }
-type TerrainProps = { x: number; z: number; shrub: ReturnType<typeof useShrub> };
-const Tile = memo(function Tile({ x, z, near, shrub }: TerrainProps & { near: boolean }) {
-  const { geometry, rows, shadeTrees, scrub, planted } = useMemo(() => tile(x, z), [x, z]);
+type TerrainProps = {
+  field: ReturnType<typeof shoreField> | null;
+  x: number;
+  z: number;
+  shrub: ReturnType<typeof useShrub>;
+};
+const Tile = memo(function Tile({ x, z, near, shrub, field }: TerrainProps & { near: boolean }) {
+  const { geometry, rows, shadeTrees, scrub, planted, basin } = useMemo(() => tile(x, z), [x, z]);
+  useLayoutEffect(() => field?.update(geometry, basin), [field, geometry, basin]);
   useEffect(() => () => geometry.dispose(), [geometry]);
   const collider = useMemo(
     () =>
@@ -418,6 +457,7 @@ const Tile = memo(function Tile({ x, z, near, shrub }: TerrainProps & { near: bo
           wind
         />
       )}
+      {!!shadeTrees.length && <TouringTrees kind="Pinus" items={shadeTrees} distance={115} />}
       {!!shadeTrees.length && (
         <MountainNatureBatch
           name="TeaShade"
@@ -449,19 +489,27 @@ const Tile = memo(function Tile({ x, z, near, shrub }: TerrainProps & { near: bo
 const tiles = Array.from(
   { length: 81 },
   (_, i) => [((i % 9) - 4) * 96, (Math.floor(i / 9) - 4) * 96] as const,
-);
-export function Terrain({ x, z, shrub }: TerrainProps) {
+).sort((a, b) => Math.hypot(...a) - Math.hypot(...b));
+export function Terrain({ x, z, shrub, field }: TerrainProps) {
+  // Coming back from Bromo, this starts 400 m ahead of the driver.
+  const [gradual] = useState(() => leavingPakis(useGame.getState().playerPos));
+  const near = ([u, v]: (typeof tiles)[number]) => Math.abs(u) <= 96 && Math.abs(v) <= 96;
+  const shown = usePaced(tiles, ([u, v]) => [x + u, z + v].join("/"), near, gradual);
   return (
     <>
-      {tiles.map(([u, v]) => (
-        <Tile
-          key={[x + u, z + v].join("/")}
-          x={x + u}
-          z={z + v}
-          shrub={shrub}
-          near={Math.abs(u) <= 96 && Math.abs(v) <= 96}
-        />
-      ))}
+      {shown.map((tile) => {
+        const [u, v] = tile;
+        return (
+          <Tile
+            key={[x + u, z + v].join("/")}
+            x={x + u}
+            z={z + v}
+            shrub={shrub}
+            field={field}
+            near={near(tile)}
+          />
+        );
+      })}
     </>
   );
 }

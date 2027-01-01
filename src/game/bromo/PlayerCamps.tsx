@@ -2,8 +2,9 @@
 import { useGLTF } from "@react-three/drei";
 import { useFrame } from "@react-three/fiber";
 import { CuboidCollider, RigidBody } from "@react-three/rapier";
-import { Suspense, useEffect, useMemo } from "react";
+import { Suspense, useEffect, useLayoutEffect, useMemo } from "react";
 import { Mesh, type MeshStandardMaterial, type BufferGeometry, Vector3 } from "three";
+import { playerCampLight } from "./CampLights";
 import { useGame } from "@/state/game-store";
 import { useMobility } from "../mobility/store";
 import { Campfire } from "./Campfire";
@@ -166,20 +167,23 @@ export function PlayerCamps() {
   const [x, , z] = position ?? [0, 0, 0];
   const preview = useBromoTrip((s) => !!s.campDraft);
   const night = useSceneTime((s) => s.minutes < 360 || s.minutes >= 1080);
-  // A single stable light avoids recompiling the world shaders when tents appear.
   const nearest = camps?.reduce(
     (a, b) => (Math.hypot(x - a.x, z - a.z) < Math.hypot(x - b.x, z - b.z) ? a : b),
     camps[0]!,
   );
   const [lx, ly, lz] = nearest ? campPoint(nearest, 0.5, 3.5) : [0, 0, 0];
+  const glow = night && nearest ? 16 : 0;
+  useLayoutEffect(() => {
+    const light = playerCampLight.current;
+    if (!light) return;
+    light.position.set(lx, ly + 1.35, lz);
+    light.intensity = glow;
+    return () => {
+      light.intensity = 0;
+    };
+  }, [lx, ly, lz, glow]);
   return (
     <>
-      <pointLight
-        position={[lx, ly + 1.35, lz]}
-        intensity={night && nearest ? 16 : 0}
-        distance={9}
-        color="#ffad54"
-      />
       <Suspense fallback={null}>
         {preview && <Preview />}
         {camps?.map(

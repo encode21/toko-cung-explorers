@@ -1,3 +1,6 @@
+import { lakeDistance, LAKE_Y } from "./patenggang.ts";
+import { atLakefront, pierRows, pierX, pierY } from "./piers.ts";
+import { onPakis } from "./pakis.ts";
 import data from "./roads.json" with { type: "json" };
 
 export type Point = [number, number, number];
@@ -5,31 +8,35 @@ export type Branch = "high" | "coast";
 export type Route = "main" | Branch | "town" | "pakis";
 export const routes: Route[] = ["main", "high", "coast", "town", "pakis"];
 export const paths = data as Record<Route, Point[]> & { shore: number[][]; island: number[][] };
+export const [malangX, , malangZ] = paths.pakis[0]!;
+export const [forkX, , forkZ] = paths.town[0]!;
 export const panoramaZones = [
   ["main", 350, 514, "Puncak"],
-  ["main", 974, 1127, "Rancabali"],
-  ["main", 1162, 1199, "Situ Patenggang"],
-  ["high", 630, 738, "Batu"],
-  ["coast", 406, 535, "Pantai selatan"],
+  ["main", 1256, 1409, "Rancabali"],
+  ["main", 1444, 1481, "Situ Patenggang"],
+  ["high", 919, 1018, "Batu"],
+  ["coast", 791, 905, "Pantai selatan"],
 ] as const;
 export const stops = [
   ["gbk", "GBK Senayan", [-388, 0, -282]],
   ["mas", "Gunung Mas", paths.main[316]!],
-  ["tea", "Ciwidey", paths.main[836]!],
-  ["lake", "Situ Patenggang", paths.main[1214]!],
-  ["pass", "Gardu Pandang Batu", paths.high[706]!],
-  ["bay", "Teluk Selatan", paths.coast[703]!],
-  ["malang", "Alun-alun Malang", [-6680, 370, 2180]],
+  ["tea", "Ciwidey", paths.main[1118]!],
+  ["lake", "Situ Patenggang", paths.main[1496]!],
+  ["pass", "Gardu Pandang Batu", paths.high[987]!],
+  ["bay", "Teluk Selatan", paths.coast[1064]!],
+  ["malang", "Alun-alun Malang", paths.pakis[0]!],
 ] as const;
-export const plaza = (x: number, z: number) => Math.abs(x + 6680) <= 86 && Math.abs(z - 2180) <= 58;
-export const pakisLink = (x: number, z: number) =>
-  x >= -8496 && x <= -7300 && Math.abs(z - 2180) <= 9;
-export const atGate = (x: number, z: number) => Math.abs(x + 7400) < 120 && Math.abs(z - 2180) < 12;
+export const plaza = (x: number, z: number) =>
+  Math.abs(x - malangX) <= 86 && Math.abs(z - malangZ) <= 58;
+export const pakisLink = (x: number, z: number) => x < 0 && onPakis({ x, z }, 9);
+export const atGate = (x: number, z: number) => onPakis({ x, z });
 export const entry = (x: number, z: number) => Math.abs(x + 158) < 10 && z >= 850 && z <= 900;
 export const atStop = (x: number, z: number) =>
   stops.slice(1).find(([, , p]) => Math.hypot(p[0] - x, p[2] - z) < 33);
 export const nearJunction = (x: number, z: number, r = 25) =>
-  Math.hypot(x + 2020, z - 8530) < r || Math.hypot(x + 6950, z - 2830) < r;
+  Math.hypot(x + 2020, z - 8530) < r ||
+  Math.hypot(x - forkX, z - forkZ) < r ||
+  Math.hypot(x - 8450, z - 7284) < r;
 export const halfRoad = 5.2;
 export type Segment = {
   route: Route;
@@ -84,6 +91,10 @@ export function nearest(x: number, z: number) {
   return { segment: best, distance: Math.sqrt(d2), y: a[1] + t * (b[1] - a[1]), t };
 }
 export function roadLevel(x: number, z: number) {
+  if (pakisLink(x, z)) {
+    x += 16945;
+    z += 5104;
+  }
   if (plaza(x, z)) return 370;
   if (z < 850) return;
   const n = nearest(x, z);
@@ -107,8 +118,20 @@ export function roadLevel(x: number, z: number) {
   return undefined;
 }
 export const onTour = (x: number, z: number) => roadLevel(x, z) !== undefined;
+const atLake = (x: number, z: number) => atLakefront(x, z) || lakeDistance(x, z) <= 8;
 export const tourRegion = (x: number, z: number) =>
-  z > 892 && x < 100 && (plaza(x, z) || !!nearest(x, z));
+  z > 892 && (plaza(x, z) || atLake(x, z) || !!nearest(x, z));
+
+/** The lake extends beyond the roadside rescue limit. Recover only below the lake bed. */
+export function tourFootRecovery(x: number, y: number, z: number): Point | undefined {
+  if (atLake(x, z)) {
+    if (y < LAKE_Y - 5) return [pierX - 5, pierY, pierRows[1]];
+    return;
+  }
+  const n = nearest(x, z);
+  if (n && (n.distance > 40 || y < n.y - 5)) return pointAt(n.segment, 6.1, n.t);
+  return;
+}
 export function pointAt(s: Segment, lateral: number, t = 0): Point {
   return [
     s.a[0] + s.dx * t + (lateral * s.dz) / s.len,
@@ -119,16 +142,16 @@ export function pointAt(s: Segment, lateral: number, t = 0): Point {
 export const selectedRoute = (r: Route, branch: Branch) =>
   r === "main" || r === branch || r === "town";
 export function biome(s: Segment) {
-  if (s.route === "coast" && s.i > 164 && s.i < 1390) return "coast";
+  if (s.route === "coast" && s.i >= 292 && s.i <= 1064) return "coast";
   if (s.route === "main") {
-    if (s.i >= 1150) return "lake";
-    if ((s.i > 285 && s.i < 526) || s.i >= 970) return "tea";
+    if (s.i >= 1432) return "lake";
+    if ((s.i > 285 && s.i < 526) || s.i >= 1252) return "tea";
     if (
       s.i < 187 ||
       (s.i > 212 && s.i < 286) ||
-      (s.i > 525 && s.i < 583) ||
-      (s.i > 600 && s.i < 835) ||
-      (s.i > 845 && s.i < 909)
+      (s.i > 525 && s.i < 621) ||
+      (s.i > 655 && s.i < 1117) ||
+      (s.i > 1127 && s.i < 1191)
     )
       return "village";
   }
@@ -136,9 +159,10 @@ export function biome(s: Segment) {
 }
 
 export function touringAmbience(x: number, z: number) {
-  if (z <= 892 || x >= 100 || plaza(x, z)) return;
+  if (z <= 892 || plaza(x, z)) return;
+  if (atLake(x, z)) return "highlands";
   const s = nearest(x, z)?.segment;
-  if (!s || s.route === "town" || (s.route === "pakis" && s.i >= 338)) return;
+  if (!s || s.route === "town" || (s.route === "pakis" && s.i >= 233)) return;
   return biome(s) === "coast" ? "coast" : "highlands";
 }
 
@@ -165,9 +189,9 @@ export function routeName(s: Segment) {
   if (s.i < 240) return "Cisarua";
   if (s.i < 415) return "Gunung Mas";
   if (s.i < 540) return "Puncak Pass";
-  if (s.i < 628) return "Cipanas";
-  if (s.i < 734) return "Cianjur";
-  if (s.i < 807) return "Soreang";
-  if (s.i < 964) return "Ciwidey";
-  return s.i < 1135 ? "Rancabali" : "Situ Patenggang";
+  if (s.i < 711) return "Cipanas";
+  if (s.i < 923) return "Cianjur";
+  if (s.i < 1069) return "Soreang";
+  if (s.i < 1246) return "Ciwidey";
+  return s.i < 1417 ? "Rancabali" : "Situ Patenggang";
 }

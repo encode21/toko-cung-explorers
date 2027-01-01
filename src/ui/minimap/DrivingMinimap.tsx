@@ -1,7 +1,7 @@
 import { useLayoutEffect, useRef } from "react";
 import { useCommunity } from "@/game/social/community";
-import { drawTouringRoads } from "./touring-roads";
-import { nearest,restAreas } from "@/game/touring/model";
+import { drawTouringRoads, tourPoint } from "./touring-roads";
+import { nearest, restAreas } from "@/game/touring/model";
 import { inBromo, landmarks } from "@/game/bromo/model";
 import { gangHalte, housePose, sameGang } from "@/game/gang/model";
 import { useGang } from "@/game/gang/store";
@@ -141,10 +141,16 @@ export function DrivingMinimap({ touch }: { touch: boolean }) {
       const airport = inAirport(pose.x, pose.z);
       if (airport) drawAirport(ctx);
       else drawDrivingRoads(ctx, pose.x, pose.z, scale, gang);
-      const group=useCommunity.getState().inbox.touring;
-      const segment=nearest(pose.x,pose.z)?.segment;
-      if(segment||Math.hypot(pose.x+158,pose.z-850)<300||Math.hypot(pose.x+8495,pose.z-2180)<300){
-        drawTouringRoads(ctx,scale,segment?.route,group?.branch);
+      const group = useCommunity.getState().inbox.touring;
+      const [tx, tz] = tourPoint(pose.x, pose.z);
+      const segment = nearest(tx, tz)?.segment;
+      if (
+        segment ||
+        Math.hypot(pose.x + 158, pose.z - 850) < 300 ||
+        Math.hypot(pose.x + 8495, pose.z - 2180) < 300
+      ) {
+        ctx.translate(pose.x - tx, pose.z - tz);
+        drawTouringRoads(ctx, scale, segment?.route, group?.branch);
       }
       ctx.restore();
       if (!airport && !segment)
@@ -201,18 +207,35 @@ export function DrivingMinimap({ touch }: { touch: boolean }) {
         }
         if (lot) disc(ctx, lot.x, lot.y, 7, "#197d99", "P");
       }
-      for(const stop of restAreas){
-        const p=project(stop.spawn[0],stop.spawn[2]);
-        if(Math.hypot(p.x-middle,p.y-middle)<middle-8 && (segment || stop.id===group?.meeting))
-          disc(ctx,p.x,p.y,7,stop.id===group?.meeting?"#dc513c":ink,stop.id===group?.meeting?"★":"P");
+      for (const stop of restAreas) {
+        const p = project(stop.spawn[0], stop.spawn[2]);
+        if (
+          Math.hypot(p.x - middle, p.y - middle) < middle - 8 &&
+          (segment || stop.id === group?.meeting)
+        )
+          disc(
+            ctx,
+            p.x,
+            p.y,
+            7,
+            stop.id === group?.meeting ? "#dc513c" : ink,
+            stop.id === group?.meeting ? "★" : "P",
+          );
       }
-      const members=group && new Set(useNet.getState().roster.filter(p=>group.members.some(m=>m.id===p.userId)).map(p=>p.id));
+      const members =
+        group &&
+        new Set(
+          useNet
+            .getState()
+            .roster.filter((p) => group.members.some((m) => m.id === p.userId))
+            .map((p) => p.id),
+        );
       for (const remote of remoteStates.values()) {
         if (!sameGang(inside, remote.gangId) || remote.y < -5) continue;
         const p = project(remote.x, remote.z);
         if (members?.has(remote.id)) {
-          const k=Math.min(1,(middle-8)/Math.max(1,Math.hypot(p.x-middle,p.y-middle)));
-          disc(ctx,middle+(p.x-middle)*k,middle+(p.y-middle)*k,5,"#0ab58e");
+          const k = Math.min(1, (middle - 8) / Math.max(1, Math.hypot(p.x - middle, p.y - middle)));
+          disc(ctx, middle + (p.x - middle) * k, middle + (p.y - middle) * k, 5, "#0ab58e");
         } else if (Math.hypot(p.x - middle, p.y - middle) <= middle - 5)
           disc(ctx, p.x, p.y, 3.5, DRIVE_PALETTE.remote);
       }

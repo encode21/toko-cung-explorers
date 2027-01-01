@@ -39,7 +39,7 @@ export function startShot(id: string, p: RidePose) {
   const direction = Math.sign(facing);
   const lane = (direction * ((p.x - s.a[0]) * s.dz - (p.z - s.a[2]) * s.dx)) / s.len;
   if (lane < 0 || lane > 4.25) return "Masuk lajur kiri untuk merekam panorama.";
-  const side = s.route === "main" && s.i < 515 ? -1 : 1;
+  const side = s.route === "coast" || (s.route === "main" && s.i < 515) ? -1 : 1;
   usePanorama.setState({ shot: { id, start: performance.now(), direction, side } });
   return undefined;
 }
@@ -63,7 +63,7 @@ export function followLane(
   if (!n || n.distance > 5.05) return;
   let s = n.segment;
   const line = byRoute.get(s.route)!;
-  const look = 6 + Math.max(0, p.speed) * 0.54;
+  const look = 6 + Math.max(0, p.speed) * 0.48;
   let t = n.t + (direction * look) / s.len;
   while (t < 0 || t > 1) {
     const next = line[s.i + direction];

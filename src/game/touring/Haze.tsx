@@ -1,6 +1,7 @@
 /** @jsxImportSource @/game/jsx */
 import { useMemo, useRef, useEffect } from "react";
 import { useFrame } from "@react-three/fiber";
+import { LOW_QUALITY } from "../engine/quality";
 import { useGame } from "@/state/game-store";
 import { cloudNoise } from "../time/cloud-noise";
 import * as T from "three";
@@ -107,7 +108,7 @@ export function Haze({ x, z }: { x: number; z: number }) {
   }, [x, z]);
   return items.length ? (
     <group name="TouringHaze" userData={{ ignoreCameraCollision: true }}>
-      <Inversion />
+      {!LOW_QUALITY && <Inversion />}
       <OutdoorBatch items={items} geometry={plane} material={haze} shadows={false} />
     </group>
   ) : null;

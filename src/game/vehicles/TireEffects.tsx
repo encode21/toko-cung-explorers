@@ -1,5 +1,6 @@
 /** @jsxImportSource @/game/jsx */
 import { useEffect, useMemo, useRef } from "react";
+import { onPakisShift, shiftNearby } from "../touring/pakis-world";
 import { useFrame } from "@react-three/fiber";
 import * as T from "three";
 import { LOW_QUALITY } from "../engine/quality";
@@ -75,6 +76,9 @@ function contactBatch(smoke: boolean, capacity: number) {
       item.strength = strength;
       return item.object;
     },
+    shift(delta: { x: number; z: number }) {
+      for (const item of slots) if (item.age < 9) shiftNearby(item.object.position, delta);
+    },
     draw(dt: number, camera: T.Camera) {
       let count = 0;
       for (const item of slots) {
@@ -112,6 +116,15 @@ export function TireEffects({ vehicles }: { vehicles: RideVehicle[] }) {
   const smoke = useMemo(() => contactBatch(true, LOW_QUALITY ? 16 : 36), []);
   const previous = useMemo(() => new Map<string, T.Vector3>(), []);
   const lastImpact = useRef(-Infinity);
+  useEffect(
+    () =>
+      onPakisShift((delta) => {
+        tracks.shift(delta);
+        smoke.shift(delta);
+        for (const point of previous.values()) shiftNearby(point, delta);
+      }),
+    [tracks, smoke, previous],
+  );
   useEffect(
     () => () => {
       tracks.dispose();

@@ -85,7 +85,10 @@ if (query.has("warm") && !query.has("skipLobby"))
   for (const { url } of LOBBY_VEHICLES) useGLTF.preload(url, false);
 function Spawner() {
   const [kind, setKind] = useState<RideModel | null>(null);
+  const [traffic, setTraffic] = useState<RideModel | null>(null);
   qa.spawn = setKind;
+  qa.traffic = setTraffic;
+  if (traffic) return <VehicleModel kind={traffic} trafficId="npc-1" />;
   if (!kind) return null;
   const vehicle: RideVehicle = {
     id: "remote",

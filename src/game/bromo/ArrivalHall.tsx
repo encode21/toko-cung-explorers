@@ -1,5 +1,6 @@
 /** @jsxImportSource @/game/jsx */
-import { CuboidCollider, RigidBody } from "@react-three/rapier";
+import { CuboidCollider } from "@react-three/rapier";
+import { DelayedBody } from "./DelayedBody";
 import { CylinderGeometry } from "three";
 import { ArchitectureBatch } from "../world/ArchitectureBatch";
 import { OutdoorBatch, type OutdoorPart } from "../world/OutdoorBatch";
@@ -37,12 +38,12 @@ export function ArrivalHall() {
       <ArchitectureBatch items={glass} surface="glazing" />
       <OutdoorBatch items={frame} shadows={false} />
       <OutdoorBatch items={roof} geometry={hip} />
-      <RigidBody type="fixed" colliders={false}>
+      <DelayedBody type="fixed" colliders={false}>
         <CuboidCollider args={[15, 5, 6]} position={[0, 2, -6]} />
         {Array.from({ length: 7 }, (_, k) => (
           <CuboidCollider key={k} args={[0.37, 4.85, 0.37]} position={[-15 + 5 * k, 1.86, 2.9]} />
         ))}
-      </RigidBody>
+      </DelayedBody>
       <Plang
         text="ABDULRACHMAN SALEH"
         sub="MLG   •   MALANG    /    KEDATANGAN"

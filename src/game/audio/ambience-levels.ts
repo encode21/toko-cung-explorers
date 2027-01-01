@@ -1,3 +1,5 @@
+import { LAKE_Y, lakeDistance, launchAt } from "../touring/patenggang";
+import { distanceGain } from "./world-acoustics";
 import type { PlaceBed } from "./recorded-beds";
 
 /** Pure level/density rules per place (runtime in city-ambience.ts). */
@@ -82,5 +84,23 @@ export function ambienceLevels(input: AmbienceInput) {
     thunder: rain > 0.8,
     // BGM multiplier while raining so the weather carries the mood.
     bgmDuck: 1 - 0.3 * rain,
+  };
+}
+
+const silentLake = { ripples: 0, outboard: 0 };
+
+// The launch passes about 72 m from the rail. Keep the motor audible there
+// and quieter than the shore wash when it turns away towards the island.
+export function lakeLevels(x: number, y: number, z: number, seconds: number) {
+  const dy = y - LAKE_Y;
+  if (Math.abs(dy) >= 122) return silentLake;
+  const bank = lakeDistance(x, z);
+  if (bank >= 90) return silentLake;
+  const shore = Math.hypot(Math.max(0, bank), dy);
+  const boat = launchAt(seconds);
+  const range = Math.hypot(x - boat.x, dy, z - boat.z);
+  return {
+    ripples: 0.49 * distanceGain(shore, 74),
+    outboard: 0.55 * distanceGain(range * range, 122 * 122),
   };
 }

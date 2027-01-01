@@ -1,6 +1,10 @@
 import * as panorama from "../src/game/touring/panorama.ts";
 import { inMandalika, onCircuitLand } from "../src/game/mandalika/model.ts";
+import * as pakis from "../src/game/touring/pakis.ts";
+import * as pakisWorld from "../src/game/touring/pakis-world.ts";
 import * as tour from "../src/game/touring/model.ts";
+import { gravelContact } from "../src/game/touring/gravel.ts";
+import { bend, offset } from "../src/game/touring/curve.ts";
 import * as bromo from "../src/game/bromo/model.ts";
 import * as offroad from "../src/game/bromo/offroad.ts";
 import { rockContact } from "../src/game/bromo/rock-contact.ts";
@@ -73,6 +77,7 @@ function setup(inside, world = { castShape: () => null, intersectionWithShape: (
   const useHud = create(() => ({ sheet: null, parkingPhoto: false }));
   const useLoader = create(() => ({ loader: null }));
   let engineOn = true;
+  let reduced = false;
   const useVehicleInput = create(() => ({
     throttle: 0,
     steer: 0,
@@ -130,6 +135,9 @@ function setup(inside, world = { castShape: () => null, intersectionWithShape: (
     ...model,
     ...bromo,
     ...tour,
+    ...pakis,
+    ...pakisWorld,
+    gravelContact,
     ...panorama,
     ...offroad,
     ...plunge,
@@ -236,7 +244,7 @@ function setup(inside, world = { castShape: () => null, intersectionWithShape: (
     rideVisual: () => ({ lift: 0, roll: 0 }),
     supportFoot,
     motorcycleVisual,
-    reducedMotion: () => false,
+    reducedMotion: () => reduced,
   });
   return {
     ...maps,
@@ -251,6 +259,9 @@ function setup(inside, world = { castShape: () => null, intersectionWithShape: (
     playerPos,
     setEngine: (on) => {
       engineOn = on;
+    },
+    setReduced: (on) => {
+      reduced = on;
     },
     useGang,
     useLoader,
@@ -402,8 +413,9 @@ test("vehicle lights follow the seated driver, independently of passengers and o
 test("parking panorama holds the driver for a picture and releases on close", () => {
   for (const kind of ["sedan", "motorcycle"]) {
     const s = setup(null);
-    const [x, y, z] = tour.paths.main[316];
-    const v = { ...driver({ x: x + 9, y, z: z + 9, yaw: 0, speed: 0 }, kind), personal: true };
+    const { spawn, yaw } = tour.restAreas.find((s) => s.id === "mas");
+    const [x, y, z] = spawn;
+    const v = { ...driver({ x, y: y - 0.83, z, yaw, speed: 0 }, kind), personal: true };
     const scene = s.mount(v);
     s.useHud.setState({ sheet: "camera", parkingPhoto: true });
     s.useVehicleInput.setState({ throttle: 1, steer: 0.6 });
@@ -1641,20 +1653,64 @@ test("Bromo: recovery ignores air time, clears a brief skid, and selects a free 
   assert.notEqual(safe, occupied);
 });
 
+test("touring gravel moves the suspension and seats without changing the driving pose", () => {
+  const road = bend("coast", 508, 0.5);
+  const yaw = Math.atan2(-road.nz, road.nx);
+  for (const kind of ["sport-bike", "family-mpv"]) {
+    const bike = kind === "sport-bike";
+    const [x, y, z] = offset(road, bike ? 5.8 : 5.05);
+    const start = { x, y, z, yaw, speed: 10 };
+    function drive(reduced) {
+      const s = setup(null);
+      s.setReduced(reduced);
+      const v = driver({ ...start }, kind);
+      v.personal = true;
+      const scene = s.mount(v);
+      const heights = [];
+      for (let i = 0; i < 18; i++) {
+        scene.frame();
+        const p = s.renderedVehicles.get(v.id);
+        const m = s.renderedVehicleMotion.get(v.id);
+        assert.ok(m.gravel?.strength > 0);
+        const seat = model.rideSeatPose(v, p, "me", Infinity, m);
+        assert.equal(seat.rx, m.pitch);
+        assert.equal(seat.rz, m.roll);
+        if (reduced) {
+          assert.equal(m.wheelOffsets, undefined);
+          assert.equal(m.lift, 0);
+        } else {
+          assert.equal(m.wheelOffsets.length, bike ? 2 : 4);
+          assert.ok(m.wheelOffsets.some((dy) => Math.abs(dy) > 0.0001));
+          if (!bike) assert.ok(m.roll > 0);
+          heights.push(m.lift);
+        }
+      }
+      if (!reduced) assert.ok(Math.max(...heights) - Math.min(...heights) > 0.002);
+      const end = s.renderedVehicles.get(v.id);
+      scene.unmount();
+      return end;
+    }
+    assert.deepEqual({ ...drive(false) }, { ...drive(true) });
+  }
+});
+
 test("the same personal bike and car keep driving both ways across Cilandak and Pakis", () => {
   for (const model of ["sport-bike", "family-mpv"]) {
     for (const [x, z, yaw] of [
       [-158, 870, 0],
       [-158, 920, Math.PI],
-      [-7380, 2180, -Math.PI / 2],
-      [-7420, 2180, Math.PI / 2],
+      [7930, 7284, Math.PI / 2],
+      [-9075, 2180, -Math.PI / 2],
     ]) {
-      const s = setup(null);
+      const world = new rapier.World({ x: 0, y: -9.81, z: 0 });
+      const s = setup(null, world);
+      pakisWorld.junction.ready = true;
+      const level = (x, z) => tour.roadLevel(x, z);
       const car = {
         id: "tour",
         model,
         personal: true,
-        pose: { x, z, y: tour.roadLevel(x, z), yaw, speed: 14 },
+        pose: { x, z, y: level(x, z), yaw, speed: 14 },
         revision: 1,
         occupants: [{ seat: 0, connectionId: "me", status: "active" }],
       };
@@ -1662,10 +1718,19 @@ test("the same personal bike and car keep driving both ways across Cilandak and 
       s.useVehicleInput.setState({ throttle: 0.78 });
       for (let i = 0; i < 90; i++) scene.frame(1 / 30);
       const p = s.renderedVehicles.get(car.id);
-      assert.ok(Math.hypot(p.x - x, p.z - z) > 30, `${model} stopped near ${x}, ${z}`);
+      if (x !== -158) assert.notEqual(Math.sign(p.x), Math.sign(x));
+      assert.ok(
+        Math.hypot(
+          pakis.toTourX(p.x) - pakis.toTourX(x),
+          p.z - z + (x === -158 ? 0 : x < 0 ? -5104 : 5104),
+        ) > 30,
+        `${model} stopped near ${x}, ${z}`,
+      );
       assert.ok(p.speed > 10);
-      assert.ok(Math.abs(p.y - (tour.roadLevel(p.x, p.z) ?? 0)) < 0.25);
+      assert.ok(Math.abs(p.y - (level(p.x, p.z) ?? 0)) < 0.25);
       scene.unmount();
+      world.free();
+      pakisWorld.junction.ready = false;
     }
   }
 });
@@ -1740,4 +1805,127 @@ test("a motorcycle falls when its tyres stay overloaded, sooner in the rain", (t
   assert.equal(ride(0, 0, 2, 24, { throttle: 0, brake: true }), false, "upright braking");
   assert.equal(ride(0, 0.5, 2, 24, { throttle: 1 }), false, "a normal bend at speed");
   assert.equal(ride(1, 0.3, 2), false, "gentle riding stays up in the rain");
+});
+
+test("a seated passenger follows a Pakis driver across both seams on the same mount", () => {
+  const world = new rapier.World({ x: 0, y: -9.81, z: 0 });
+  const s = setup(null, world);
+  const pose = (x, speed) => {
+    const z = x < 0 ? 2180 : 7284;
+    return { x, y: tour.roadLevel(x, z), z, yaw: Math.PI / 2, speed, gang: null };
+  };
+  const v = {
+    id: "pakis-guest",
+    model: "family-mpv",
+    personal: true,
+    revision: 1,
+    pose: pose(7949, 14),
+    occupants: [
+      { seat: 0, connectionId: "driver", status: "active" },
+      { seat: 1, connectionId: "me", status: "active" },
+    ],
+  };
+  const scene = s.mount(v);
+  const shifts = [];
+  const off = pakisWorld.onPakisShift((delta) => shifts.push(delta.x));
+  try {
+    pakisWorld.junction.ready = true;
+    for (const [x, speed] of [
+      [-8994, 14],
+      [-8994, 0],
+      [-9094, -4],
+      [7849, -4],
+      [7849, 0],
+    ]) {
+      s.driverPoses.set(v.id, pose(x, speed));
+      for (let i = 0; i < 30; i++) scene.frame(1 / 30);
+      const p = s.renderedVehicles.get(v.id);
+      assert.ok(Math.abs(p.x - x) < 0.01);
+      assert.equal(p.z, x < 0 ? 2180 : 7284);
+    }
+    assert.deepEqual(shifts, [-16945, 16945]);
+  } finally {
+    off();
+    scene.unmount();
+    world.free();
+    pakisWorld.junction.ready = false;
+  }
+});
+
+test("two personal vehicles and a passenger stay together from Cilandak to Bromo and back on either branch", () => {
+  for (const branch of ["high", "coast"]) {
+    const world = new rapier.World({ x: 0, y: -9.81, z: 0 });
+    const s = setup(null, world);
+    const road = [
+      ...tour.paths.main,
+      ...tour.paths[branch].slice(1),
+      ...tour.paths.town.slice(1),
+      ...tour.paths.pakis.slice(1),
+    ];
+    const car = (id, guest) => ({
+      id,
+      model: "family-mpv",
+      personal: true,
+      revision: 1,
+      pose: { x: -158, y: 0, z: 850, yaw: 0, speed: 12, gang: null },
+      occupants: [
+        { seat: 0, connectionId: id, status: "active" },
+        { seat: 1, connectionId: guest, status: "active" },
+      ],
+    });
+    const leader = car("one", "me"),
+      other = car("two", "guest");
+    const seat = s.mount(leader),
+      convoy = s.mount(other);
+    const shifts = [];
+    const off = pakisWorld.onPakisShift((delta) => shifts.push(delta.x));
+    const pose = ([x, y, z], east) => {
+      const p = { x, y, z, yaw: east ? Math.PI / 2 : -Math.PI / 2, speed: 12, gang: null };
+      if (pakis.onPakis(p) && x >= (east ? 7950 : 7850)) pakis.translate(p, pakis.intoBromo);
+      return p;
+    };
+    pakisWorld.junction.ready = true;
+    try {
+      for (const east of [true, false]) {
+        const line = east ? road : road.slice().reverse();
+        for (let i = 0; i < line.length; i += 3) {
+          const a = pose(line[i], east),
+            b = pose(line[Math.max(i - 3, 0)], east);
+          s.driverPoses.set(leader.id, a);
+          s.driverPoses.set(other.id, b);
+          seat.frame();
+          const p = s.renderedVehicles.get(leader.id);
+          s.playerPos.splice(0, 3, p.x, p.y, p.z);
+          convoy.frame();
+          const q = s.renderedVehicles.get(other.id);
+          assert.ok(Math.hypot(p.x - a.x, p.z - a.z) < 8);
+          assert.ok(Math.hypot(p.x - q.x, p.z - q.z) < 50);
+          assert.equal(s.useLoader.getState().loader, null);
+        }
+        assert.equal(bromo.inBromo(s.playerPos[0], s.playerPos[2]), east);
+      }
+      assert.deepEqual(shifts, [-16945, 16945]);
+    } finally {
+      off();
+      seat.unmount();
+      convoy.unmount();
+      world.free();
+      pakisWorld.junction.ready = false;
+    }
+  }
+});
+
+test("scenery loads in steps only when driving on from a prepared Pakis junction", () => {
+  const { junction, leavingPakis } = pakisWorld;
+  const ready = junction.ready;
+  try {
+    junction.ready = true;
+    assert.equal(leavingPakis([-8600, 850, 1812]), true);
+    assert.equal(leavingPakis([-8500, 850, -1800]), false);
+    assert.equal(leavingPakis([7950, 850, 7284]), false);
+    junction.ready = false;
+    assert.equal(leavingPakis([-8600, 850, 1812]), false);
+  } finally {
+    junction.ready = ready;
+  }
 });

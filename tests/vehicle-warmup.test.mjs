@@ -71,8 +71,8 @@ test("a changed GLB invalidates only its own cache entry, preserving the model v
   const mobile = urls(true);
   const gtr = carPath("sport", false);
   const revisions = { [gtr.split("?")[0]]: "97fbcae4fd82" };
-  globalThis.__VEHICLE_GLB_REVISIONS__ = revisions;
-  t.after(() => delete globalThis.__VEHICLE_GLB_REVISIONS__);
+  globalThis.__PUBLIC_ASSET_REVISIONS__ = revisions;
+  t.after(() => delete globalThis.__PUBLIC_ASSET_REVISIONS__);
   assert.deepEqual(
     urls(false),
     desktop.map((url) => (url === gtr ? url + "&rev=97fbcae4fd82" : url)),

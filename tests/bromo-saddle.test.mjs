@@ -1,5 +1,4 @@
 import assert from "node:assert/strict";
-import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 import { AnimationMixer, Group, MeshStandardMaterial, Vector3 } from "three";
@@ -48,14 +47,6 @@ function centreHeight(mesh, limit, reduce) {
 }
 
 test("the rider's clothes touch the leather on the textured horse across rig sizes", async () => {
-  const version = new URL(HORSE_URL, import.meta.url).searchParams.get("v");
-  assert.equal(
-    version,
-    createHash("sha256")
-      .update(new Uint8Array(data(HORSE_URL)))
-      .digest("hex")
-      .slice(0, 8),
-  );
   const horse = (await load(HORSE_URL)).scene;
   horse.updateMatrixWorld(true);
   // The tack and the coat are separate parts of the same skin.

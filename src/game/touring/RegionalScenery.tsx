@@ -1,74 +1,45 @@
 /** @jsxImportSource @/game/jsx */
 import { useGLTF } from "@react-three/drei";
 import { useFrame } from "@react-three/fiber";
-import { useMemo, useRef } from "react";
+import { Suspense, useMemo, useRef, useState } from "react";
+import { CrowdAvatar } from "../npc/CrowdAvatar";
 import * as T from "three";
 import { CulledOutdoorBatch, type OutdoorPart } from "../world/OutdoorBatch";
-import { BoulevardTrees, Shrubs } from "../world/BoulevardTrees";
+import { TouringTrees } from "./TouringTrees";
+import { Shrubs } from "../world/BoulevardTrees";
+import { hollows } from "../bromo/sand-material";
+import { useOwnedInstancedMesh } from "../engine/use-owned-instanced-mesh";
+import { BoatFoam, BowSpray, HullFoam } from "../swimming/BoatWater";
+import { floatHull, lakeScale } from "../swimming/wave-contact";
+import { tideTime } from "../swimming/shoreline";
+import { pierRows, pierX, pierY } from "./piers";
+import { LAKE_Y, launchAt } from "./patenggang";
 import { lots } from "./estate";
-import { atStop, nearJunction, nearest, plaza, pointAt, segments, type Point } from "./model";
-import { coverAt, farmland, islands, mosque } from "./regions";
+import {
+  malangX,
+  malangZ,
+  atStop,
+  nearJunction,
+  nearest,
+  plaza,
+  pointAt,
+  segments,
+  type Point,
+  paths,
+} from "./model";
+import { coverAt, farmland, islands, mosque, REGIONAL_MODEL_URL, shoreX, shoreZ } from "./regions";
 import { malangNorth } from "./malang-architecture";
-import { LAKE_Y, lakeMirror } from "./mirror";
 
-export function Water({ lake = false }: { lake?: boolean }) {
-  const clock = useRef({ value: 0 });
-  useFrame(({ clock: c }) => {
-    clock.current.value = c.elapsedTime;
-  });
-  return (
-    <meshStandardMaterial
-      color={lake ? "#408884" : "#247d92"}
-      roughness={0.37}
-      onBeforeCompile={(shader) => {
-        shader.uniforms["waveTime"] = clock.current;
-        shader.uniforms["mirrorMap"] = lakeMirror.map;
-        shader.uniforms["mirrorAt"] = lakeMirror.matrix;
-        shader.uniforms["mirrored"] = lake ? lakeMirror.amount : { value: 0 };
-        shader.vertexShader =
-          "varying vec2 waterPos;\n" +
-          shader.vertexShader.replace(
-            "#include <begin_vertex>",
-            "#include <begin_vertex>\nwaterPos=(modelMatrix*vec4(position,1.)).xz;",
-          );
-        shader.fragmentShader =
-          "uniform float waveTime,mirrored; uniform sampler2D mirrorMap; uniform mat4 mirrorAt; varying vec2 waterPos;\n" +
-          shader.fragmentShader
-            .replace(
-              "#include <color_fragment>",
-              `#include <color_fragment>
-    vec2 p=waterPos*.63;
-    p.x+=sin(p.y*.16+sin(p.x*.21))*.77;
-    p.y+=sin(p.x*.41-waveTime*.3)*.65;
-    float wave=sin(p.x*1.34+p.y*.5+waveTime+sin(p.y*3.2))*.32+
-      cos(p.y*4.5+p.x*1.83-waveTime*1.1)*.28 + sin(p.x*5.2-p.y*2.6+waveTime)*.18;
-    float fresnel=pow(1.-abs(dot(normalize(vViewPosition),normalize(vNormal))),4.);
-    diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.62,.8,.89),.52*fresnel);
-    diffuseColor.rgb*=1.+(wave*.33+smoothstep(.51,.71,wave)*.94)*(1.-smoothstep(.16,1.8,fwidth(p.x)+fwidth(p.y)));`,
-            )
-            .replace(
-              "#include <fog_fragment>",
-              `// The mirror image already holds display colours, like the fragment at this point.
-    if(mirrored>0.) {
-      vec4 seen=mirrorAt*vec4(waterPos.x,${LAKE_Y.toFixed(1)},waterPos.y,1.);
-      float calm=1.-smoothstep(20.,220.,length(vViewPosition));
-      vec2 ripple=vec2(wave*.35,wave)*mix(.004,.02,calm);
-      float glance=pow(1.-abs(dot(normalize(vViewPosition),normalize(vNormal))),2.5);
-      gl_FragColor.rgb=mix(gl_FragColor.rgb,texture2D(mirrorMap,seen.xy/seen.w+ripple).rgb,.2+.62*glance);
-    }
-    #include <fog_fragment>`,
-            );
-      }}
-    />
-  );
-}
 type Kind =
   | "Jami"
   | "Toko"
   | "TokoMenara"
   | "Dermaga"
+  | "DermagaSitu"
   | "KapalMerah"
   | "KapalBiru"
+  | `Pulau${number}`
+  | "PulauSitu"
   | "Pura"
   | "Buah"
   | "Apel"
@@ -82,7 +53,7 @@ function place(kind: Kind, p: Point, ry = 0, k = 1, color = "#ffffff") {
 for (let i = 0; i < 8; i++)
   place(
     i % 3 === 0 ? "TokoMenara" : "Toko",
-    [-6750 + i * 20, 370, 2222],
+    [malangX - 70 + i * 20, 370, malangZ + 42],
     Math.PI,
     1,
     ["#ffead9", "#fffefa", "#dbf1e9"][i % 3]!,
@@ -96,17 +67,17 @@ malangNorth.forEach(({ x, z, tower }, i) =>
     ["#f7f0d9", "#e6f3ed", "#fed2b3"][i % 3]!,
   ),
 );
-place("Jami", [-6680 + mosque[0]!, 370, 2180 + mosque[1]! - 20], Math.PI / 2);
+place("Jami", [malangX + mosque[0]!, 370, malangZ + mosque[1]! - 20], Math.PI / 2);
 for (const s of segments) {
   const { route, i, dx, dz } = s;
   if (
     route === "coast" ||
-    (route === "main" && (i < 540 || i >= 970)) ||
-    (route === "pakis" && i > 336)
+    (route === "main" && (i < 540 || i >= 1252)) ||
+    (route === "pakis" && i > 231)
   )
     continue;
   for (const side of [-1, 1]) {
-    const city = route === "town" && i > 14 && i < 91;
+    const city = route === "town" && i > 14 && i < 83;
     const distance = city ? 19 : 16;
     const p = pointAt(s, side * distance, 0.5);
     const [x, , z] = p,
@@ -164,8 +135,8 @@ for (const s of segments) {
     }
   }
 }
-for (const z of [8305, 8379, 8427]) {
-  for (let i = 0; i < 6; i++) place("Dermaga", [-1984 + i * 8, 274.5, z], Math.PI / 2);
+for (const z of pierRows) {
+  place("DermagaSitu", [pierX, pierY, z], Math.PI / 2);
   for (let j = 0; j < 4; j++)
     place(
       j % 2 ? "KapalMerah" : "KapalBiru",
@@ -173,13 +144,13 @@ for (const z of [8305, 8379, 8427]) {
       1.29 + j * 0.19,
     );
 }
-for (let i = 0; i < 5; i++)
+for (let i = 1; i < 5; i++)
   place(i % 2 ? "KapalMerah" : "KapalBiru", [-1912 + i * 30, 274.44, 8318 + i * 13], i * 0.88);
 const copses: OutdoorPart[] = [];
 const rocks: OutdoorPart[] = [];
 for (const s of segments) {
-  if (s.route !== "coast" || s.i === 504 || s.i < 275 || s.i > 1285 || s.i % 56 !== 0) continue;
-  const [x, , z] = pointAt(s, 128 + 55 * Math.sin(s.i));
+  if (s.route !== "coast" || s.i === 840 || s.i < 330 || s.i > 1040 || s.i % 56 !== 0) continue;
+  const [x, , z] = pointAt(s, -128 - 55 * Math.sin(s.i));
   for (let j = 0; j < 14; j++) {
     const h = 4 + Math.abs(Math.sin(j * 1.7 + s.i)) * 17;
     const a = x + j * 2.2,
@@ -194,14 +165,33 @@ for (const s of segments) {
       copses.push({ p: [a, 26 + h * 0.45, b], s: [1.25, 1.4, 1.25], ry: j, color: "#668645" });
   }
 }
+const [lakeX, lakeZ] = paths.island[0]!;
+place("PulauSitu", [lakeX! + shoreX, LAKE_Y, lakeZ! + shoreZ], 0);
+const islandShrubs: OutdoorPart[] = [];
 for (const { id, x, z, s, shape, distance } of islands) {
-  const yaw = Math.atan2(s.dz, -s.dx);
+  place(`Pulau${id}`, [x, 28, z], 0);
+  const yaw = Math.atan2(-s.dz, s.dx);
   if (id === 932744422) {
-    place("Pura", [x, 32, z], yaw + Math.PI, 1.08);
-    for (let j = 20; j < distance - 23; j += 8)
+    place("Pura", [x, 31.91, z], yaw + Math.PI, 1.08);
+    for (let j = 18; j < distance - 23; j += 8)
       place("Dermaga", [x - j * Math.sin(yaw), 30.98, z - j * Math.cos(yaw)], yaw);
   }
-  for (const [u, v] of shape) {
+  for (let i = 0; i < shape.length; i++) {
+    const [u, v] = shape[i]!;
+    const [a, b] = shape[(i + 1) % shape.length]!;
+    for (let j = 0; j < 7; j++) {
+      const k = j / 7,
+        dx = (u! + (a! - u!) * k) * 0.87,
+        dz = (v! + (b! - v!) * k) * 0.87;
+      if (id === 932744422 && dz < 0 && Math.abs(dx * Math.cos(yaw) - dz * Math.sin(yaw)) < 3.4)
+        continue;
+      islandShrubs.push({
+        p: [x + dx, 31.64, z + dz],
+        s: [4.2, 1.8 + 0.72 * Math.sin(i + j * 3), 4.1],
+        ry: i + j,
+        color: j % 2 ? "#628436" : "#879b48",
+      });
+    }
     copses.push({
       p: [x + 0.78 * u!, 31.8, z + 0.78 * v!],
       ry: u!,
@@ -213,25 +203,170 @@ for (const { id, x, z, s, shape, distance } of islands) {
     place(k % 2 ? "KapalBiru" : "KapalMerah", [x + 58 + k * 16, 28.05, z - 5 + k * 8], k * 0.84);
 }
 
-function Islet({ site }: { site: (typeof islands)[number] }) {
-  const outline = useMemo(
-    () => new T.Shape(site.shape.map(([x, z]) => new T.Vector2(x!, -z!))),
-    [site],
-  );
+type Launch = T.Mesh<T.BufferGeometry, T.MeshStandardMaterial>;
+
+// Local coordinates on the benches in GEO-Kapal*. Keep the crew on the
+// moving hull, before the dequantization transform of the Blender mesh.
+function LaunchCrew({ skipper, sailing = false }: { skipper: string; sailing?: boolean }) {
+  const seat = useRef<T.Group>(null);
+  const eye = useMemo(() => new T.Vector3(), []);
+  const check = useRef(0);
+  const [near, setNear] = useState(false);
+  useFrame(({ camera, clock }) => {
+    if (clock.elapsedTime < check.current || !seat.current) return;
+    check.current = clock.elapsedTime + 0.25;
+    const distance = seat.current.getWorldPosition(eye).distanceTo(camera.position);
+    const visible = distance < (near ? 90 : 84);
+    if (near !== visible) setNear(visible);
+  });
   return (
-    <group position={[site.x, 27, site.z]} rotation-x={-Math.PI / 2}>
-      <mesh receiveShadow>
-        <extrudeGeometry
-          args={[outline, { depth: 4, bevelSize: 1.3, bevelThickness: 1, bevelSegments: 1 }]}
-        />
-        <meshStandardMaterial color="#75654c" flatShading />
-      </mesh>
+    <group ref={seat} name="PatenggangCrew">
+      {near && (
+        <Suspense fallback={null}>
+          <group position={[0.4, 0.66, -2.5]}>
+            <CrowdAvatar avatarId={skipper} animation={sailing ? "RideDrive" : "Sit"} speed={0} />
+          </group>
+          {sailing && (
+            <>
+              <group position={[-0.42, 0.66, 1.4]}>
+                <CrowdAvatar avatarId="npc-visitor-window" animation="Sit" speed={0} />
+              </group>
+              <group position={[0.42, 0.66, 0.1]}>
+                <CrowdAvatar avatarId="npc-shopper-2" animation="Sit" speed={0} />
+              </group>
+            </>
+          )}
+        </Suspense>
+      )}
     </group>
   );
 }
 
+// Retain one draw per paint colour. Apply the glTF dequantization after
+// buoyancy so each boat rocks about its keel, not the mesh bounds centre.
+function MooredLaunches({ mesh, items }: { mesh: Launch; items: OutdoorPart[] }) {
+  const [batch, attach] = useOwnedInstancedMesh();
+  const crews = useRef<(T.Group | null)[]>([]);
+  const pose = useMemo(() => new T.Object3D(), []);
+  const frame = useMemo(() => new T.Matrix4(), []);
+  const foam = useMemo(
+    () =>
+      items.map(({ p: [x, y, z], ry = 0 }): OutdoorPart => ({
+        p: [x, y > 100 ? LAKE_Y : 28, z],
+        ry,
+        s: [3.8, y > 100 ? lakeScale : 1, 12],
+        color: "#fff",
+      })),
+    [items],
+  );
+  useFrame(() => {
+    const boats = batch.current;
+    if (!boats) return;
+    for (let i = 0; i < items.length; i++) {
+      const {
+        p: [x, y, z],
+        ry = 0,
+      } = items[i]!;
+      floatHull(pose, x, z, ry, tideTime.value, 9.8, 2.4, foam[i]!.s[1]);
+      pose.updateMatrix();
+      frame.makeRotationY(ry).setPosition(x, y, z).multiply(pose.matrix);
+      const crew = crews.current[i];
+      if (crew) {
+        crew.matrix.copy(frame);
+        crew.matrixWorldNeedsUpdate = true;
+      }
+      boats.setMatrixAt(i, frame.multiply(mesh.matrix));
+    }
+    boats.instanceMatrix.needsUpdate = true;
+  });
+  return (
+    <>
+      <instancedMesh
+        ref={attach}
+        args={[mesh.geometry, mesh.material, items.length]}
+        castShadow
+        frustumCulled={false}
+        dispose={null}
+      />
+      {items.map(
+        ({ p: [x, y, z] }, i) =>
+          y > 100 && (
+            <group
+              key={x + "/" + z}
+              ref={(node) => {
+                crews.current[i] = node;
+              }}
+              matrixAutoUpdate={false}
+            >
+              <LaunchCrew
+                skipper={
+                  ["npc-bang-jali", "npc-mang-udin", "npc-usep", "npc-agus"][Math.abs(x + z) % 4]!
+                }
+              />
+            </group>
+          ),
+      )}
+      <HullFoam items={foam} />
+    </>
+  );
+}
+
+// One launch circuits the open stretch between the three piers and the island.
+function LakeLaunch({ mesh }: { mesh: Launch }) {
+  const root = useRef<T.Group>(null);
+  const hull = useRef<T.Group>(null);
+  useFrame(() => {
+    const t = tideTime.value;
+    const { x, z, yaw } = launchAt(t);
+    root.current!.position.set(x, LAKE_Y, z);
+    root.current!.rotation.y = yaw;
+    floatHull(hull.current!, x, z, yaw, t, 9.8, 2.4, lakeScale);
+    hull.current!.position.y += 0.04;
+  });
+  return (
+    <group ref={root} name="PatenggangLaunch">
+      <BoatFoam length={9.8} width={2.4} scale={lakeScale} />
+      <group ref={hull}>
+        <mesh
+          geometry={mesh.geometry}
+          material={mesh.material}
+          position={mesh.position}
+          scale={mesh.scale}
+          castShadow
+          dispose={null}
+        />
+        <LaunchCrew skipper="seribu-captain" sailing />
+        <BowSpray length={9.8} width={2.4} />
+      </group>
+    </group>
+  );
+}
+
+const islandGround = new T.MeshStandardMaterial({ vertexColors: true, roughness: 1 });
+islandGround.onBeforeCompile = (shader) => {
+  shader.uniforms["soil"] = { value: hollows };
+  shader.vertexShader =
+    "varying vec3 coastPoint;\n" +
+    shader.vertexShader.replace(
+      "#include <begin_vertex>",
+      `#include <begin_vertex>
+    coastPoint=(instanceMatrix*vec4(transformed,1.)).xyz;`,
+    );
+  shader.fragmentShader =
+    "uniform sampler2D soil; varying vec3 coastPoint;\n" +
+    shader.fragmentShader.replace(
+      "#include <color_fragment>",
+      `#include <color_fragment>
+    vec2 islandUV=coastPoint.xz+coastPoint.y*vec2(.42,.78);
+    float grain=texture2D(soil,islandUV*.12).r;
+    float moss=texture2D(soil,islandUV*.017).r;
+    diffuseColor.rgb*=.62+.56*grain+.36*moss;
+    diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*vec3(.65,1.,.56),smoothstep(.6,.84,moss));`,
+    );
+};
+
 export function RegionalScenery({ x, z }: { x: number; z: number }) {
-  const { nodes } = useGLTF("/assets/touring/daerah.glb");
+  const { nodes } = useGLTF(REGIONAL_MODEL_URL);
   const batches = useMemo(() => {
     const local = [];
     for (const [kind, props] of models) {
@@ -243,7 +378,14 @@ export function RegionalScenery({ x, z }: { x: number; z: number }) {
         ry = 0,
         color,
       } of props) {
-        if (Math.hypot(x - u, z - v) > (kind === "Apel" ? 198 : 405)) continue;
+        if (
+          Math.hypot(x - u, z - v) > (kind === "Apel" ? 198 : kind.startsWith("Pulau") ? 480 : 405)
+        )
+          continue;
+        if (kind === "KapalBiru" || kind === "KapalMerah") {
+          items.push({ p: [u, h, v], s, ry, color });
+          continue;
+        }
         // Meshopt stores its dequantization on the node, before instance placement.
         const k = s[0],
           a = mesh.position;
@@ -273,23 +415,26 @@ export function RegionalScenery({ x, z }: { x: number; z: number }) {
   const nearby = islands.filter((site) => Math.hypot(x - site.x, z - site.z) < 450);
   return (
     <>
-      {batches.map(({ kind, mesh, items }) => (
-        <CulledOutdoorBatch
-          key={kind}
-          geometry={mesh.geometry}
-          material={mesh.material}
-          items={items}
-          castShadow={kind !== "Apel"}
-        />
-      ))}
-      {nearby.map((site) => (
-        <Islet key={site.id} site={site} />
-      ))}
+      {Math.hypot(x + 1909, z - 8350) < 405 && (
+        <LakeLaunch mesh={nodes["GEO-KapalBiru"] as Launch} />
+      )}
+      {batches.map(({ kind, mesh, items }) =>
+        kind === "KapalBiru" || kind === "KapalMerah" ? (
+          <MooredLaunches key={kind} mesh={mesh} items={items} />
+        ) : (
+          <CulledOutdoorBatch
+            key={kind}
+            geometry={mesh.geometry}
+            material={kind.startsWith("Pulau") ? islandGround : mesh.material}
+            items={items}
+            castShadow={kind !== "Apel"}
+          />
+        ),
+      )}
+      {!!nearby.length && <Shrubs items={islandShrubs} distance={360} />}
       {!!crowns.length && <Shrubs items={crowns} />}
       {!!shore.length && <CulledOutdoorBatch shape="foliage" items={shore} />}
-      {(!!nearby.length || !!shore.length) && (
-        <BoulevardTrees items={copses} roadside={false} distance={350} />
-      )}
+      {(!!nearby.length || !!shore.length) && <TouringTrees items={copses} distance={350} />}
     </>
   );
 }

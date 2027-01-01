@@ -80,9 +80,19 @@ export function cellView(
     return run;
   });
 
+  const origin = new THREE.Vector3();
+  if (world) origin.setFromMatrixPosition(world);
+  const delta = new THREE.Vector3();
   let previous = 0;
   let lastKeep: number | undefined;
   const update = (camera: THREE.Camera, shadows = true) => {
+    // A whole stretch of road can change coordinate frames between two draws.
+    delta.setFromMatrixPosition(world ?? mesh.matrixWorld).sub(origin);
+    if (delta.lengthSq() > 0) {
+      for (const run of runs) run.box.translate(delta);
+      origin.add(delta);
+      previous = 0;
+    }
     const keep = mesh.castShadow && shadows ? CASTER_KEEP : 0;
     const view = sampleView(camera);
     if (previous === view && lastKeep === keep) return false;

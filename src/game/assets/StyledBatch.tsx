@@ -117,6 +117,16 @@ const materials = Object.fromEntries(
     }),
   ]),
 ) as Record<Finish, T.MeshStandardMaterial>;
+/**
+ * Fades out over the finished model. It always writes depth, so opacity 1 looks solid, and
+ * stays transparent throughout because changing that flag would compile a new shader.
+ */
+export const dissolvingPaint = () =>
+  new T.MeshStandardMaterial({
+    roughness: finishes.paint[0],
+    metalness: finishes.paint[1],
+    transparent: true,
+  });
 // Player rides only: clearcoat paint and clear glass reflect the scene environment map (mid/high tiers).
 const glossyPaint = new T.MeshPhysicalMaterial({
   roughness: 0.23,
@@ -260,7 +270,13 @@ function Merged({ items, material }: { items: AssetPart[]; material: T.Material 
 }
 // Reuse the existing geometry while downloading. Baking the temporary body into
 // a single mesh can itself stall the frame in which the car first appears.
-export function PendingBody({ items }: { items: AssetPart[] }) {
+export function PendingBody({
+  items,
+  material = materials.paint,
+}: {
+  items: AssetPart[];
+  material?: T.Material;
+}) {
   const groups = useMemo(() => {
     const map = new Map<Shape, AssetPart[]>();
     for (const part of items) {
@@ -271,7 +287,7 @@ export function PendingBody({ items }: { items: AssetPart[] }) {
     return [...map];
   }, [items]);
   return groups.map(([shape, parts]) => (
-    <Instances key={shape} shape={shape} items={parts} material={materials.paint} />
+    <Instances key={shape} shape={shape} items={parts} material={material} />
   ));
 }
 function Instances({

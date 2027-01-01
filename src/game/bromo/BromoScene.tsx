@@ -3,7 +3,9 @@ import { Text } from "@react-three/drei";
 import { PlayerCamps } from "./PlayerCamps";
 import { useBromoTrip } from "./trip";
 import { useFrame, useThree } from "@react-three/fiber";
-import { Suspense, useEffect, useMemo, useRef } from "react";
+import { Suspense, useEffect, useMemo, useRef, useState } from "react";
+import { junction, leavingPakis } from "../touring/pakis-world";
+import { useStages } from "../engine/use-stages";
 import * as T from "three";
 import { useShallow } from "zustand/react/shallow";
 import { useGame } from "@/state/game-store";
@@ -38,19 +40,16 @@ import { Jemplang } from "./Jemplang";
 import { BromoProps } from "./Props";
 import { puff } from "./puff";
 import { Steam } from "./Steam";
-import { PakisTerminal } from "./PakisTerminal";
 import { ngadasLand } from "./ngadas";
 import { Terrain } from "./Terrain";
 import { CemoroRoadside } from "./CemoroRoadside";
 import { GroundCover } from "./GroundCover";
 import { MalangRoadside } from "./MalangRoadside";
-import { TollCars } from "./TollCars";
 import { TollRails } from "./TollRails";
 import { SandTracks } from "./SandTracks";
 import { SeaOfMist } from "./SeaOfMist";
 import { touchingSand } from "./tire-tracks";
 import { dustStrength } from "./sand-material";
-import { TollGate } from "./TollGate";
 import { Camp } from "./Camp";
 import { HorseRide } from "./HorseRide";
 import { Obstacles } from "./Obstacles";
@@ -533,6 +532,10 @@ export default function BromoScene() {
     (s) => s.playerPos[2] < 2650 && s.playerPos[2] > -2150 && s.playerPos[0] < -7700,
   );
   // Stage each landmark on its own approach, well outside its walkable area.
+  const horizon = useGame((s) => s.playerPos[2] < 1720);
+  const people = useGame((s) => s.playerPos[2] < 1580);
+  const camp = useGame((s) => s.playerPos[2] < 1410);
+  const horse = useGame((s) => s.playerPos[2] < 1250);
   const cemoro = useGame((s) => Math.hypot(s.playerPos[0] + 4000, s.playerPos[2] + 7510) < 1100);
   const crater = useGame((s) => Math.hypot(s.playerPos[0] + 5437, s.playerPos[2] + 5750) < 800);
   const summit = useGame((s) => Math.hypot(s.playerPos[0] + 5610, s.playerPos[2] + 9650) < 1000);
@@ -560,34 +563,39 @@ export default function BromoScene() {
       z <= -9890 ||
       x >= -910 ||
       z >= 3570 ||
-      (z > -430 && x > -7430 && Math.abs(z - 2180) > 10)
+      (z > -430 && x > -7430)
     )
       game.requestTeleport([-8500, 850.83, -1800]);
   });
+  const [gradual] = useState(() => leavingPakis(useGame.getState().playerPos));
+  const [grounded, ground] = useState(!gradual);
+  const stage = useStages(grounded ? 9 : 0, gradual);
+  const open = grounded && stage > 9;
+  useEffect(() => {
+    junction.open = open;
+    return () => {
+      junction.open = false;
+    };
+  }, [open]);
   const puddles = useMemo(bromoPuddles, []);
   useEffect(() => () => puddles[0]!.geometry.dispose(), [puddles]);
   return (
     <group name="Bromo">
-      <Terrain />
-      <Puddles puddles={puddles} />
-      <SandTracks />
+      <Terrain gradual={gradual} onReady={() => ground(true)} />
       {cemoro && <CemoroRoadside />}
-      <TollRails />
+      {stage > 1 && <TollRails section="outer" />}
       <Suspense fallback={null}>
-        <TollCars />
+        {horizon && <Model url="/assets/bromo/horizon-0.glb" groundAlign={false} />}
+        {people && <Model url="/assets/bromo/horizon-1.glb" groundAlign={false} />}
       </Suspense>
-      <Suspense fallback={null}>
-        <Model url="/assets/bromo/horizon-0.glb" groundAlign={false} />
-        <Model url="/assets/bromo/horizon-1.glb" groundAlign={false} />
-      </Suspense>
-      <Roadside />
-      {malang && <MalangRoadside />}
-      <GroundCover />
-      <TollGate booth="pakis" />
-      <PakisTerminal />
+      {stage > 2 && malang && <MalangRoadside />}
+      {stage > 3 && <Roadside />}
+      {stage > 4 && <GroundCover />}
+      {stage > 5 && <Puddles puddles={puddles} />}
+      {stage > 5 && <SandTracks />}
       {summit && <SunriseTerrace />}
-      <SeaOfMist />
-      <BromoRoadSigns />
+      {stage > 6 && <SeaOfMist />}
+      {stage > 6 && <BromoRoadSigns />}
       <Sign
         x={-8452}
         z={-1844}
@@ -601,21 +609,19 @@ export default function BromoScene() {
           <Sign key={label} x={signX(x, z)} z={z} label={label} />
         ),
       )}
-      {approachingPakis && <BromoProps />}
+      {stage > 7 && approachingPakis && <BromoProps />}
       {crater && <CraterTrail />}
-      <Plume />
+      {stage > 8 && <Plume />}
       <RangeCull x={post[0]} z={post[2]} range={950}>
         <Jemplang />
       </RangeCull>
-      <BromoPeople />
-      <Steam />
-      {/* Keep both camp lights present from entry. Changing the light count recompiles
-          every lit shader mid-drive, even when both lights have zero intensity. */}
-      <Camp />
-      <PlayerCamps />
-      <HorseRide />
+      {people && <BromoPeople />}
+      {stage > 8 && <Steam />}
+      {camp && <Camp />}
+      {stage > 9 && <PlayerCamps />}
+      {horse && <HorseRide />}
       <Sign x={-4960} z={-6357} label="Naik Kuda" />
-      <Obstacles />
+      {stage > 9 && <Obstacles />}
       <group position={[-5610, elevation(-5610, -9650) + 0.02, -9650]}>
         <mesh rotation-x={-Math.PI / 2}>
           <planeGeometry args={[76, 46]} />

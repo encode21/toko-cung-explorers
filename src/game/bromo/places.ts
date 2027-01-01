@@ -1,4 +1,4 @@
-import { restAreas } from "../touring/model.ts";
+import { restAreas, malangX, malangZ } from "../touring/model.ts";
 import type { BenchSpot } from "@/game/world/street-props";
 import { elevation, nearRoad, stairsGuide } from "./model";
 import { spot, type StopName } from "./track";
@@ -80,21 +80,42 @@ const roadside: BenchSpot[] = [
     ),
 ];
 export const BROMO_SEATS: BenchSpot[] = [
-  ...restAreas.slice(1,-1).flatMap(({center:[x,y,z],id,yaw,label})=>
-    [-.72,.72].map(along=>{
-      const at=(d:number):[number,number,number]=>[x+d*Math.cos(yaw)+along*Math.sin(yaw),y,z-d*Math.sin(yaw)+along*Math.cos(yaw)];
-      return {id:`bromo-bench-tour-${id}-${along}`,benchId:`bromo-bench-tour-${id}`,label,
-        position:at(21),yaw:yaw+Math.PI/2,radius:1.3,seatHeight:.44,standPosition:at(22.2)};
-    })
+  ...restAreas.slice(1, -1).flatMap(({ center: [x, y, z], id, yaw, label }) =>
+    [-0.72, 0.72].map((along) => {
+      const at = (d: number): [number, number, number] => [
+        x + d * Math.cos(yaw) + along * Math.sin(yaw),
+        y,
+        z - d * Math.sin(yaw) + along * Math.cos(yaw),
+      ];
+      return {
+        id: `bromo-bench-tour-${id}-${along}`,
+        benchId: `bromo-bench-tour-${id}`,
+        label,
+        position: at(21),
+        yaw: yaw + Math.PI / 2,
+        radius: 1.3,
+        seatHeight: 0.44,
+        standPosition: at(22.2),
+      };
+    }),
   ),
-  ...[-6683,-6677].flatMap(x=>[-1,1].map(side=>({
-    id: `bromo-bench-malang-${x}-${side}`,
-    benchId: `bromo-bench-malang-${x}-${side}`,
-    label: "Kedai Malang",
-    position:[x,370,2203+side*.9] as [number,number,number],
-    yaw:side>0?Math.PI:0, radius:1.3,seatHeight:.46,
-    standPosition:[x+1.42,370,2203+side*.9] as [number,number,number],
-  }))),
+  ...[-3, 3].flatMap((offset) =>
+    [-1, 1].flatMap((side) => {
+      const x = malangX + offset;
+      const benchId = `bromo-bench-malang-${offset - 6680}-${side}`;
+      const z = malangZ + 23 + side * 0.9;
+      return [-0.42, 0.42].map((dx, i): BenchSpot => ({
+        id: i === 0 ? benchId : `${benchId}-2`,
+        benchId,
+        label: "Kedai Malang",
+        position: [x + dx, 370, z],
+        yaw: side > 0 ? Math.PI : 0,
+        radius: 1.3,
+        seatHeight: 0.46,
+        standPosition: [x + dx, 370, z + side * 0.9],
+      }));
+    }),
+  ),
   ...tables.flatMap(([x, z], table) =>
     [1, -1].flatMap((side) =>
       [-0.42, 0.42].map((dx) => ({
@@ -145,8 +166,16 @@ const bakso = {
   toast: "Bakso dan teh hangat siap!",
 };
 export const stalls = [
-  {id:"malang-bakso",title:"Kedai Malang",x:-6683,z:2206,...bakso},
-  {id:"malang-kopi",title:"Kedai Malang",x:-6677,z:2206,...kopi,description:"Kopi hitam hangat.",toast:"Kopi siap diminum!"},
+  { id: "malang-bakso", title: "Kedai Malang", x: malangX - 3, z: malangZ + 26, ...bakso },
+  {
+    id: "malang-kopi",
+    title: "Kedai Malang",
+    x: malangX + 3,
+    z: malangZ + 26,
+    ...kopi,
+    description: "Kopi hitam hangat.",
+    toast: "Kopi siap diminum!",
+  },
   { id: "warung", title: "Warung Jemplang", x: -8539, z: postZ + 3.5, ...mi },
   { id: "kopi", title: "Kopi Tengger", x: -8526, z: postZ + 3.5, ...kopi },
   { id: "kawah-1", title: "Warung Kawah", x: -4912, z: -6369, ...mi },

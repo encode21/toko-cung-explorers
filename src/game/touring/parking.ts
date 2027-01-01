@@ -4,7 +4,7 @@ import { restAreas } from "./model";
 // In the RestStop platform's local frame. Leave the travel lane out.
 const parking = restAreas.slice(1, -1);
 export function parkingAt(x: number, z: number) {
-  if (z < 2300) return;
+  if (z < 892) return;
   return parking.find(({ center: [a, , b], yaw }) => {
     const side = (x - a) * Math.cos(yaw) - (z - b) * Math.sin(yaw);
     return (

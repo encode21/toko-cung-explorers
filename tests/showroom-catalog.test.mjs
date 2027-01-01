@@ -90,8 +90,8 @@ test("a new catalog render invalidates cached art without losing the model versi
     "/assets/vehicles/garage/kancil.webp": "2709588920c2",
     "/assets/vehicles/garage/gtr.webp": "39dabe201718",
   };
-  globalThis.__VEHICLE_THUMBNAIL_REVISIONS__ = revisions;
-  t.after(() => delete globalThis.__VEHICLE_THUMBNAIL_REVISIONS__);
+  globalThis.__PUBLIC_ASSET_REVISIONS__ = revisions;
+  t.after(() => delete globalThis.__PUBLIC_ASSET_REVISIONS__);
   const offers = showroomVehicles(quote, null, null);
   const garage = ownedVehicles({
     catalog: { ...quote.catalog, paint: [] },

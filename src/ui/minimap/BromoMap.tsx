@@ -125,7 +125,7 @@ export function BromoMap({ current }: { current: string }) {
             {current === "bromo"
               ? Math.round(Math.hypot(player[0] - x, player[2] - z)).toLocaleString("id-ID") +
                 " m dari sini"
-              : "Lewat Tol Cawang atau naik jet dari Soekarno-Hatta."}
+              : "Lewat Malang tanpa tol, Tol Cawang, atau jet dari Soekarno-Hatta."}
           </p>
         </>
       }
@@ -134,7 +134,8 @@ export function BromoMap({ current }: { current: string }) {
           {label === "GT Pakis" && (
             <p>
               Terminal Abdulrachman Saleh ada di samping gerbang. Panggil kendaraan dan ikuti jalan
-              ke Tumpang, Ngadas, lalu Pos Jemplang.
+              ke Tumpang, Ngadas, lalu Pos Jemplang. Dari Bromo, belok kanan sebelum gerbang untuk
+              kembali ke Malang tanpa tol.
             </p>
           )}
           {current === "bromo" && (
@@ -193,6 +194,12 @@ export function BromoMap({ current }: { current: string }) {
     >
       <image href="/assets/bromo/relief.webp?v=cemoro-2" width="900" height="730" />
       {lines}
+      <polyline
+        points={[-9535, -8495].map((x) => project(x, 2180).join(",")).join(" ")}
+        stroke="#fff7dc"
+        strokeWidth={6}
+        strokeLinecap="round"
+      />
       {parked && (
         <g className="bromo-map-parked" transform={`translate(${parked.join(" ")})`}>
           <rect x="-8" y="-6" width="16" height="12" rx="3" />

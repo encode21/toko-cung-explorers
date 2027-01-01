@@ -1,6 +1,6 @@
 # Catatan rilis Toko Cung World
 
-## 1 Januari 2027
+## 01 Januari 2027
 
 ### Koleksi Senja
 
@@ -93,6 +93,51 @@ Dekati pet yang ingin kamu rawat atau tunggangi. Ia akan berhenti dan menunggumu
 - Game-Fix: Sokbreker, spakbor dan kaliper rem depan kini ikut berbelok bersama setang dan ban di semua motor, termasuk Viar.
 
 Saat motor berbelok, lihat dari depan atau samping. Spakbor tetap sejajar dengan ban dan kaliper tetap menjepit cakram saat roda berputar.
+
+### Kendaraan
+
+- Game-Fix: Mobil yang baru dimuat kini berubah halus dari bodi sederhana ke model lengkap.
+
+### Touring ke Malang dan Bromo
+
+- Game-Fix: Malang kini berada di timur Situ Patenggang, dengan Batu di barat laut Malang dan pantai di selatan.
+- Game-Fix: Jalur Puncak dan Ciwidey kini searah dengan aslinya, dan tikungan Puncak lebih berkelok.
+- Game-New: Simpang Pakis menghubungkan Malang dan Bromo lewat jalan biasa, dengan pilihan tol ke Jakarta.
+
+Dari Malang, belok kiri di Pakis ke arah Bromo. Saat pulang dari Bromo, belok kanan ke Malang lalu pilih jalur Batu atau pantai selatan untuk kembali ke Jakarta tanpa tol. Untuk lewat tol, lurus ke GT Pakis.
+
+### Tempat istirahat touring dan Situ Patenggang
+
+- Game-Fix: Kamu bisa berenang di Situ Patenggang tanpa tiba-tiba kembali ke tempat istirahat.
+- Game-New: Ada awak di perahu yang bersandar dan penumpang di perahu yang mengelilingi danau.
+
+- Game-New: Semua bangku dari GBK, lima tempat istirahat hingga taman dan kedai Malang kini bisa diduduki berdua.
+- Game-Fix: Ketiga dermaga Situ Patenggang kini tersambung ke tepian dan bisa ditelusuri tanpa tiba-tiba kembali ke tempat istirahat.
+- Game-Fix: Saat game diperbarui, model, gambar dan suara yang berubah kini dimuat otomatis tanpa perlu menghapus cache.
+
+- Game-Fix: Jalur touring dan Situ Patenggang kini bisa dimuat walau peramban masih menyimpan model pemandangan lama.
+- Game-Fix: Pagar kayu, bangku, tiang saung dan tiang lampu di lima tempat istirahat kini menghalangi pemain yang melintas.
+- Game-Fix: Bunga di tempat istirahat kini berkelopak dan semak di tepi Situ Patenggang terlihat berdaun.
+- Game-Fix: Riak dan pantulan di Situ Patenggang lebih jelas, dengan lereng yang lebih landai di tepi danau.
+- Game-Fix: Ombak di tengah laut terlihat lebih alami dan buihnya tidak lagi membentuk barisan panjang saat kamera bergerak.
+- Game-Fix: Batang pohon di jalur touring kini melengkung dan melebar di dekat akar.
+- Game-Fix: Kapal wisata di Situ Patenggang dan pantai selatan kini punya haluan melengkung, kanopi, bangku kayu dan pelampung.
+- Game-New: Kapal di danau dan laut naik turun dan miring mengikuti ombak, dengan buih di sekitar lambung dan cipratan saat melaju.
+- Game-New: Riak Situ Patenggang makin terdengar saat kamu mendekati danau, sementara suara mesin mengikuti kapal yang lewat.
+- Game-New: Ban motor dan mobil kini mengeluarkan bunyi gemeretak dan melontarkan kerikil di bahu jalan berbatu.
+- Game-Fix: Motor dan mobil kini bergetar ringan saat rodanya melindas kerikil di jalur touring.
+- Game-Fix: Rumput di bawah pembatas jalan kini lebih halus dan mengikuti kemiringan tanah.
+- Game-Fix: Tepian Pulau Ismoyo, pulau di Situ Patenggang dan pulau lain di pantai selatan kini melandai dengan bebatuan di tepi air.
+
+Dekati bangku dan pilih Duduk. Tekan lompat untuk berdiri. Di Situ Patenggang, lewati celah pagar di tengah tempat istirahat untuk berjalan ke dermaga.
+
+Di Gunung Mas, Ciwidey, Situ Patenggang, Gardu Pandang Batu dan Teluk Selatan, turun dari kendaraan untuk berjalan ke sisi luar tempat istirahat lewat ujung pagar yang terbuka. Kamu tetap bisa masuk ke saung di antara tiangnya.
+
+Dari tepi Situ Patenggang, lihat kapal yang berkeliling di depan dermaga. Saat melaut bersama teman, gerak ombak dan kapal mengikuti waktu yang sama.
+
+Coba berjalan dari parkiran ke dermaga, lalu tunggu kapal lewat untuk mendengar mesinnya mendekat dan menjauh. Saat berkendara, kerikil terlontar dari ban yang melewati bahu jalan berbatu. Debunya berkurang saat tanah basah.
+
+Getaran mengikuti roda yang menyentuh kerikil dan berhenti saat kamu kembali ke aspal atau berhenti. Jika pengurangan gerakan aktif, suara kerikil tetap terdengar tanpa getaran.
 
 ## 31 Desember 2026
 

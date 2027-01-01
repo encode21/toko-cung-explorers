@@ -3,6 +3,7 @@ import { useLayoutEffect, useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as T from "three";
 import { LOW_QUALITY } from "@/game/engine/quality";
+import { onPakisShift, shiftNearby } from "../touring/pakis-world";
 import { crashTimeScale } from "../vehicles/collision";
 
 /** One shared pool of crash sparks and debris; a new burst recycles the oldest particles. */
@@ -67,6 +68,13 @@ const SPARKS = [new T.Color("#ff982e"), new T.Color("#ffdc75"), new T.Color("#ff
 const DEBRIS = [new T.Color("#3a3f45"), new T.Color("#9fb6c2"), new T.Color("#5a5f66")];
 
 export function ImpactBurst() {
+  useLayoutEffect(
+    () =>
+      onPakisShift((delta) => {
+        for (const particle of particles) if (particle.age < LIFE) shiftNearby(particle, delta);
+      }),
+    [],
+  );
   const mesh = useRef<T.InstancedMesh>(null);
   const o = useMemo(() => new T.Object3D(), []);
   useLayoutEffect(() => {

@@ -1,4 +1,4 @@
-import { tourRegion } from "@/game/touring/model";
+import { atGate, tourRegion } from "@/game/touring/model";
 import { inSeribu } from "@/game/seribu/model";
 import { inAirport } from "@/game/airport/model";
 import { inBromo } from "@/game/bromo/model";
@@ -11,8 +11,9 @@ export function regionAt(x: number, z: number) {
   if (inSeribu(x, z)) return "seribu";
   if (inAirport(x, z)) return "bandara";
   if (inMandalika(x, z)) return "mandalika";
+  if (atGate(x, z)) return "touring";
   if (inBromo(x, z)) return "bromo";
-  if (tourRegion(x,z)) return "touring";
+  if (tourRegion(x, z)) return "touring";
   if (isMountainPosition(x, z)) return "mountain";
   return "city";
 }

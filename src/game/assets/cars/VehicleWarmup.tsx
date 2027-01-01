@@ -20,7 +20,7 @@ import { FAST_TABLET, LOW_QUALITY, MOBILE_TABLET } from "../../engine/quality";
 import { PATROL_WAGON } from "../../traffic/patrol-car";
 import { RoadBeams } from "../../traffic/VehicleLights";
 import { vehicleParts, type VehiclePart } from "../vehicles";
-import { StyledBatch, vehicleBodyPaint } from "../StyledBatch";
+import { dissolvingPaint, PendingBody, StyledBatch, vehicleBodyPaint } from "../StyledBatch";
 import { VehiclePlates } from "../VehiclePlates";
 import { makeBrakeKit } from "./brakes";
 import { carReflections, makeCar } from "./car";
@@ -207,6 +207,13 @@ function PickupShaders() {
   );
 }
 
+// Stand-ins use this shader when a car arrives. Compile it before then.
+const keptPaint = dissolvingPaint();
+function DissolveShader() {
+  const parts = useMemo(() => vehicleParts("city-car", "#fff").slice(0, 1), []);
+  return <PendingBody items={parts} material={keptPaint} />;
+}
+
 // The rental jeep needs the mountain lighting, after the city warmup has finished.
 export function WarmJeep({ urls }: { urls: string[] }) {
   const body = useGLTF(urls[0]!);
@@ -313,6 +320,7 @@ function Upload({
   return (
     <primitive object={car.root} scale={1e-4} dispose={null}>
       {MOBILE_TABLET && model === "city-car" && <PickupShaders />}
+      {model === "city-car" && <DissolveShader />}
       {model === "city-car" && <RoadBeams kind={model} warmup />}
       {model === "city-car" && <VehiclePlates model={model} warmup />}
     </primitive>

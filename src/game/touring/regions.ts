@@ -1,8 +1,8 @@
 import survey from "./regions.json" with { type: "json" };
 import { segments, pointAt, type Segment } from "./model";
 
-export const shoreX = 78,
-  shoreZ = -168;
+export { shoreX, shoreZ } from "./patenggang";
+export const REGIONAL_MODEL_URL = "/assets/touring/daerah.glb";
 const clamp = (n: number, max: number) => Math.min(max, Math.max(0, n));
 const lerp = (a: number, b: number, k: number) => a + (b - a) * k;
 
@@ -15,24 +15,24 @@ export function coverAt({ route, i }: Segment, d: number) {
   if (route === "main") {
     if (i <= 240) return sample(survey.bogor.cover, i, d);
     if (i < 540) return 0;
-    if (i < 734) return sample(survey.cianjur.cover, i - 540, d);
-    if (i < 826) return sample(survey.soreang.cover, i - 734, d);
-    return sample(survey.ciwidey.cover, i - 826, d);
+    if (i < 923) return sample(survey.cianjur.cover, i - 540, d);
+    if (i < 1108) return sample(survey.soreang.cover, i - 923, d);
+    return sample(survey.ciwidey.cover, i - 1108, d);
   }
   if (route === "high") return sample(survey.batu.cover, i, d);
-  if (route === "coast") return sample(survey.coast.cover, i - 164, d);
-  if (route === "pakis") return sample(survey.pakis.cover, i - 16, d);
+  if (route === "coast") return sample(survey.coast.cover, i - 292, d);
+  if (route === "pakis") return sample(survey.pakis.cover, i, d);
   return sample(survey.malang.cover, i, d);
 }
 
 export function farmland(s: Segment, d: number) {
   const use = coverAt(s, d);
-  if (s.route === "high" && s.i > 610 && s.i < 742 && d > 0) return true; // overlook
+  if (s.route === "high" && s.i > 907 && s.i < 1025 && d > 0) return true; // overlook
   if (use === 2 || use === 3) return false;
   if (s.route === "high")
     return use === 4 || use === 1 || (s.i > 155 && s.i < 1190 && s.i % 149 < 102);
-  if (s.route === "pakis") return s.i > 22 && s.i < 341;
-  return s.route === "main" && ((s.i > 540 && s.i < 970) || (s.i < 210 && use === 1));
+  if (s.route === "pakis") return s.i > 12 && s.i < 230;
+  return s.route === "main" && ((s.i > 540 && s.i < 1252) || (s.i < 210 && use === 1));
 }
 
 // The DEM stores relative heights across the route at 50 m intervals.
@@ -45,7 +45,7 @@ export function riseAt(s: Segment, d: number) {
       : route === "pakis"
         ? survey.pakis.relief
         : survey.coast.relief;
-  const u = clamp((i - (route === "high" ? 0 : route === "pakis" ? 16 : 164)) / 4, rows.length - 1);
+  const u = clamp((i - (route === "coast" ? 292 : 0)) / 4, rows.length - 1);
   const v = clamp(8 + d / 50, 16);
   const col = Math.floor(v);
   const height = (row: number[]) => lerp(row[col]!, row[Math.min(16, col + 1)]!, v - col);
@@ -54,17 +54,17 @@ export function riseAt(s: Segment, d: number) {
 
 export function seaDistance(i: number) {
   const rows = survey.coast.shore;
-  const k = clamp((i - 164) / 4, rows.length - 1);
+  const k = clamp((i - 292) / 4, rows.length - 1);
   return lerp(rows[Math.floor(k)]!, rows[Math.ceil(k)]!, k % 1);
 }
 export const shoreLine = segments
-  .filter((s) => s.route === "coast" && s.i >= 165 && s.i < 1390 && s.i % 2 === 1)
-  .map((s) => pointAt(s, seaDistance(s.i)));
+  .filter((s) => s.route === "coast" && s.i >= 292 && s.i <= 1064 && s.i % 2 === 1)
+  .map((s) => pointAt(s, -seaDistance(s.i)));
 export const islands = (survey.coast.islets as [number, number, number[][]][]).map(
   ([id, i, shape]) => {
     const s = segments.find((s) => s.route === "coast" && s.i === i)!;
     const distance = seaDistance(i) + (id === 932744422 ? 78 : 112);
-    const [x, , z] = pointAt(s, distance);
+    const [x, , z] = pointAt(s, -distance);
     return { id, shape, distance, x, z, s };
   },
 );

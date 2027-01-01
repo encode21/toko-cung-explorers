@@ -2,7 +2,7 @@
 import { useFrame } from "@react-three/fiber";
 import { Billboard, Text, useGLTF } from "@react-three/drei";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { MathUtils, Vector3, type Group, type Object3D } from "three";
+import { MathUtils, Vector3, type Group, type Points, type Object3D } from "three";
 import { useGame } from "@/state/game-store";
 import { useProfile } from "@/identity/profile-store";
 import { DEFAULT_AVATAR, type AvatarConfig } from "@/identity/avatar";
@@ -10,6 +10,9 @@ import { BaseAvatarV2 } from "../avatar/BaseAvatarV2";
 import { OptionalAsset } from "../engine/OptionalAsset";
 import { Model } from "../world/Model";
 import { BEACH } from "../swimming/model";
+import { BoatFoam, BowSpray } from "../swimming/BoatWater";
+import { floatHull } from "../swimming/wave-contact";
+import { tideTime } from "../swimming/shoreline";
 import { emitSurfaceSplash } from "../swimming/splash-pool";
 import { reducedMotion } from "../vehicles/visual";
 import { Moorings } from "./Moorings";
@@ -185,7 +188,7 @@ export function BoatRide() {
     if (pose.end === null && !boats.has(pose.trip)) atSea.delete(pose.model);
   return (
     <>
-      <Moorings atSea={atSea} />
+      <Moorings atSea={atSea} decks={decks} />
       {Array.from(boats, ([id, { route, riders }]) => (
         <Voyage
           key={id}
@@ -286,6 +289,7 @@ function Voyage({ route, riders, follow }: { route: BoatPose; riders: Rider[]; f
   const root = useRef<Group>(null);
   const hull = useRef<Group>(null);
   const wake = useRef(0);
+  const spray = useRef<Points>(null);
   const label = useRef<Group>(null);
   const reduced = reducedMotion();
   useFrame(({ camera, clock, size }) => {
@@ -294,9 +298,9 @@ function Voyage({ route, riders, follow }: { route: BoatPose; riders: Rider[]; f
     const y = BEACH.surface;
     root.current!.position.set(x, y, z);
     root.current!.rotation.y = yaw;
+    floatHull(hull.current!, x, z, yaw, tideTime.value, length, width);
+    if (spray.current) spray.current.visible = travel > 0.1;
     if (!reduced) {
-      hull.current!.position.y = 0.04 * Math.sin(1.9 * t);
-      hull.current!.rotation.set(0.012 * Math.sin(t * 1.5), 0, 0.015 * Math.sin(t * 1.2));
       if (travel > 0.1 && t > wake.current) {
         wake.current = t + 0.18;
         for (const side of [-1, 1]) {
@@ -356,7 +360,9 @@ function Voyage({ route, riders, follow }: { route: BoatPose; riders: Rider[]; f
           </group>
         </Billboard>
       )}
+      <BoatFoam length={length} width={width} />
       <group ref={hull}>
+        <BowSpray points={spray} length={length} width={width} />
         <OptionalAsset
           key={url}
           fallback={

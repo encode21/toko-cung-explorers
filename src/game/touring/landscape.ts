@@ -1,8 +1,10 @@
+import { looseShoulder, shoulderDrop } from "./gravel";
 import { bend, offset } from "./curve";
 import { farmland } from "./regions";
 import { lots } from "./estate";
 import * as T from "three";
 import { type OutdoorPart } from "../world/OutdoorBatch";
+import { terrain } from "../bromo/model";
 import { powerLine } from "../bromo/MalangRoadside";
 import { railBuilder, type Post } from "../bromo/guardrail";
 import {
@@ -20,14 +22,16 @@ import {
 function shoulder(p: Point, d: number, s: Segment): Point {
   const [x, y, z] = p;
   const n = nearest(x, z);
+  if (s.route === "pakis" && x > 7500 && Math.abs(d) > 9.5) {
+    const weight = T.MathUtils.smoothstep(x, 7500, 7630);
+    return [x, T.MathUtils.lerp(y, terrain(x - 16945, z - 5104), weight) - 0.16, z];
+  }
   const village = biome(s) === "town" || biome(s) === "village";
   if (plaza(x, z) || atStop(x, z) || nearJunction(x, z, 22) || (n && n.distance < Math.abs(d) - 1))
     return [x, (n?.y ?? y) - 0.09, z];
   const wave = Math.sin(x * 0.045) + Math.cos(z * 0.07);
   const rise = Math.max(0, Math.abs(d) - 8.8);
-  const water = d > 0 && biome(s) === "coast";
-  if (s.route === "pakis" && x < -7400)
-    return [x, y - 0.21 - Math.max(0, Math.abs(d) - 10) * Math.sign(d) * 0.15, z];
+  const water = d < 0 && biome(s) === "coast";
   const slope = water ? -0.72 : village ? 0.09 : (0.28 + 0.078 * wave) * (d < 0 ? 1.24 : 0.66);
   return [x, y + rise * slope - 0.19, z];
 }
@@ -40,6 +44,7 @@ export function landscape(group: Segment[]) {
   const solid: number[] = [],
     faces: number[] = [];
   const palms: OutdoorPart[] = [],
+    palmStems: OutdoorPart[] = [],
     parts: OutdoorPart[] = [],
     heads: OutdoorPart[] = [],
     pools: OutdoorPart[] = [],
@@ -47,6 +52,7 @@ export function landscape(group: Segment[]) {
     ferns: OutdoorPart[] = [],
     bushes: OutdoorPart[] = [],
     grass: OutdoorPart[] = [],
+    gravel: OutdoorPart[] = [],
     pines: OutdoorPart[] = [];
   const rails = railBuilder();
   const ink = new T.Color();
@@ -78,6 +84,8 @@ export function landscape(group: Segment[]) {
       style = biome(s);
 
     const yaw = Math.atan2(dx, dz);
+    const grade = (s.b[1] - s.a[1]) / len;
+    const stony = looseShoulder(s);
     const open = nearJunction(s.a[0], s.a[2], 32);
     let seed = (i + 71) * 13791;
     const rng = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296;
@@ -101,12 +109,12 @@ export function landscape(group: Segment[]) {
       );
     }
     for (const side of [-1, 1]) {
-      const water = side > 0 && (style === "coast" || style === "lake");
+      const water = (side < 0 && style === "coast") || (side > 0 && style === "lake");
       const flat = atStop(s.a[0], s.a[2]) || style === "town";
       function bank(k: number, d: number) {
         const p = offset(curve[k]!, side * d);
         if (d > 7.6) return shoulder(p, side * d, s);
-        p[1] -= d === halfRoad ? 0.005 : 0.11;
+        p[1] -= shoulderDrop(d);
         return p;
       }
       const verge = water ? "#9b8766" : style === "tea" ? "#708040" : flat ? "#757554" : "#505834";
@@ -121,6 +129,11 @@ export function landscape(group: Segment[]) {
       }
       const root = (distance: number, t = rng()) =>
         shoulder(offset(bend(s.route, i, t), side * distance), distance * side, s);
+      function vergeRoot(distance: number, t: number) {
+        const p = offset(bend(s.route, i, t), side * distance);
+        p[1] -= shoulderDrop(distance);
+        return p;
+      }
       const clear = ([x, , z]: Point) =>
         !plaza(x, z) &&
         (!atStop(x, z) || (side < 0 && style === "tea")) &&
@@ -142,7 +155,7 @@ export function landscape(group: Segment[]) {
       };
       if (
         s.a[2] >= 892 &&
-        (s.route !== "pakis" || s.a[0] > -8450) &&
+        (s.route !== "pakis" || s.a[0] < 8425) &&
         spans(0) &&
         spans(0.5) &&
         spans(1)
@@ -178,7 +191,7 @@ export function landscape(group: Segment[]) {
           }
         } else rails.rail(posts, steps / 2);
       }
-      if (s.a[2] < 897 || (s.route === "pakis" && s.a[0] < -8450) || !clear(root(8, 0))) {
+      if (s.a[2] < 897 || (s.route === "pakis" && s.a[0] > 8405) || !clear(root(8, 0))) {
         if (side < 0) last = undefined;
         continue;
       }
@@ -193,7 +206,6 @@ export function landscape(group: Segment[]) {
           { p: at(2.46, 5.62), s: [0.82, 0.16, 0.36], ry: yaw, color: "#373a39" },
         );
         heads.push({ p: at(2.46, 5.51), s: [0.64, 0.085, 0.29], ry: yaw, color: "#fff1c8" });
-        const grade = (s.b[1] - s.a[1]) / len;
         pools.push({
           p: at(3.75, 0.32),
           s: [13, 1, 15],
@@ -204,17 +216,27 @@ export function landscape(group: Segment[]) {
       }
       // Keep vegetation low on the shoulder so it cannot hide a reflector or an entrance.
       if (!open && (!atStop(s.a[0], s.a[2]) || (side < 0 && style === "tea"))) {
-        const n = Math.ceil(len * 2.7);
+        const n = Math.ceil(len * 3.3);
         for (let j = 0; j < n; j++) {
           const k = (j + 0.5) / n;
           const seed = Math.sin(i * 3.12 + j * 7.7 + side);
-          const p = root(6.64 + 0.46 * seed, k);
-          p[1] += 0.12;
+          const p = vergeRoot(6.69 + 0.41 * seed, k);
+          if (stony && seed > -0.62) {
+            const size = 0.64 + 0.31 * Math.sin(i * 6.7 + j * 5.33);
+            gravel.push({
+              p: vergeRoot(5.8 + 0.25 * seed, k),
+              s: [size, size, 0.84 + 0.25 * seed],
+              ry: yaw + j * 2.4,
+              rx: (-grade * dz) / len,
+              rz: (grade * dx) / len,
+              color: j % 2 ? "#c7bda8" : "#928981",
+            });
+          }
           grass.push({
             p,
-            s: [1.35, 0.47 + 0.2 * seed, 1.35],
-            ry: j,
-            color: j % 3 ? "#848347" : "#657437",
+            s: [1.03, 0.285 + 0.1 * seed, 1.03],
+            ry: i + j * 2.4,
+            color: j % 3 ? "#929b54" : "#718649",
           });
           if (j % 3 === 0 && style !== "town") {
             const pos = root(7.75 + 0.36 * seed, k);
@@ -241,10 +263,10 @@ export function landscape(group: Segment[]) {
             });
           }
         }
-        if ((style === "coast" && rng() < 0.36) || (style === "lake" && i < 1190 && rng() < 0.19)) {
+        if ((style === "coast" && rng() < 0.36) || (style === "lake" && i < 1472 && rng() < 0.19)) {
           const [x, y, z] = root(10),
             h = 7 + rng() * 5;
-          parts.push({ p: [x, y + h / 2, z], s: [0.32, h, 0.32], color: "#795841" });
+          palmStems.push({ p: [x, y, z], s: [1, h, 1], ry: i, color: "#926e4f" });
           palms.push({ p: [x, y + h, z], s: [4, 3, 4], ry: i, color: "#739044" });
         }
         continue;
@@ -297,8 +319,8 @@ export function landscape(group: Segment[]) {
         const p = root(7.3 + 1.65 * rng()),
           size = 0.48 + rng() * (style === "tea" ? 0.83 : 1.86);
         grass.push({
-          p: root(5.4 + rng() * 2.1),
-          s: [0.8, 0.36 + rng() * 0.4, 0.8],
+          p: vergeRoot(6.14 + rng() * 1.24, rng()),
+          s: [0.86, 0.22 + rng() * 0.18, 0.86],
           ry: i + j,
           color: "#908958",
         });
@@ -321,7 +343,7 @@ export function landscape(group: Segment[]) {
         }
       }
       for (const distance of [10 + rng() * 6, 20 + rng() * 10, 35 + rng() * 7]) {
-        if (s.route === "pakis" && s.a[0] < -7400 && distance > 17) continue;
+        if (s.route === "pakis" && s.a[0] > 7410 && distance > 17) continue;
         if ((field || style === "tea") && (distance > 12 || rng() < 0.8)) continue;
         const p = root(distance),
           k = 0.87 + rng() * 1.2;
@@ -355,7 +377,9 @@ export function landscape(group: Segment[]) {
     ferns,
     bushes,
     grass,
+    gravel,
     pines,
     palms,
+    palmStems,
   };
 }

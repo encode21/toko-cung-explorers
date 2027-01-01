@@ -96,10 +96,7 @@ export function setCover(geometry: BufferGeometry, broken: number[] = []) {
   if (offset > sections.start) index.addUpdateRange(sections.start, offset - sections.start);
   index.needsUpdate = true;
 }
-/**
- * Cawang grows with the team, so it has one model per size. Public assets are cached as
- * immutable: raise the version with every rebuild, or old walls stand on new colliders.
- */
+/** Cawang grows with the team, so it has one model per size. */
 export const modelOf = (field: string, size: number) =>
   "/assets/arena/field-" +
   (Object.hasOwn(fields, field) ? field : "cawang" + Math.min(5, Math.max(1, size))) +

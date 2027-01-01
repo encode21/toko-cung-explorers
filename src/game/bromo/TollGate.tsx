@@ -2,7 +2,8 @@
 import { useRef, useState } from "react";
 import { Text, useGLTF } from "@react-three/drei";
 import { useFrame } from "@react-three/fiber";
-import { CuboidCollider, RigidBody } from "@react-three/rapier";
+import { CuboidCollider } from "@react-three/rapier";
+import { DelayedBody } from "./DelayedBody";
 import { MathUtils, MeshBasicMaterial, type Group } from "three";
 import { useGame } from "@/state/game-store";
 import { OutdoorBatch, type OutdoorPart } from "../world/OutdoorBatch";
@@ -170,11 +171,11 @@ export function TollGate({ booth }: { booth: BoothId }) {
         </group>
       )}
       <OutdoorBatch items={supports} />
-      <RigidBody type="fixed" colliders={false}>
+      <DelayedBody type="fixed" colliders={false}>
         {[-6, 0, 6].map((x) => (
           <CuboidCollider key={x} args={[0.5, 2.4, 4]} position={[x, 2.4, 0]} />
         ))}
-      </RigidBody>
+      </DelayedBody>
       <Text fontSize={0.66} color="white" position={[0, 6.3, 3.1]}>
         {SIGNS[booth][0]}
       </Text>

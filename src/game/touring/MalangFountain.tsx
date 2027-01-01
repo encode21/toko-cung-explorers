@@ -1,4 +1,5 @@
 /** @jsxImportSource @/game/jsx */
+import { malangX, malangZ } from "./model.ts";
 import { useEffect, useMemo, useRef } from "react";
 import { CylinderCollider, RigidBody } from "@react-three/rapier";
 import * as T from "three";
@@ -249,7 +250,7 @@ export function MalangFountain() {
     };
   }, [stone, jets]);
   return (
-    <group position={[-6680, 370, 2148]} name="MalangFountain">
+    <group position={[malangX, 370, malangZ - 32]} name="MalangFountain">
       <mesh geometry={stone} material={masonry} castShadow receiveShadow />
       <mesh name="MalangPool" ref={surface} rotation-x={-Math.PI / 2} position-y={waterY}>
         <circleGeometry args={[4.02, 64]} />

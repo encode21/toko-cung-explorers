@@ -1,8 +1,9 @@
 /** @jsxImportSource @/game/jsx */
-import { useMemo, useEffect, useLayoutEffect } from "react";
+import { useMemo, useEffect, useLayoutEffect, useRef, useState, type ReactElement } from "react";
 import { useFrame } from "@react-three/fiber";
 import { RigidBody, TrimeshCollider } from "@react-three/rapier";
 import * as T from "three";
+import { DelayedBody } from "./DelayedBody";
 import { useGame } from "@/state/game-store";
 import { mountainTexture } from "../mountain/MountainTextures";
 import { elevation, pavedFrom, post, routes, type Point } from "./model";
@@ -14,6 +15,7 @@ import { sandWetness } from "./sand-weather";
 import { stone } from "./track";
 import { spot, stops, type StopName } from "./track";
 import { useRenderBudget, selectBudgetLow } from "../engine/AdaptiveQuality";
+import { useStages } from "../engine/use-stages";
 import { FAST_TABLET, LOW_QUALITY } from "../engine/quality";
 
 function Tile({ x, z, near }: { x: number; z: number; near: boolean }) {
@@ -331,9 +333,8 @@ function wear() {
   return parts;
 }
 /** Short pieces let the renderer skip the many kilometres behind the camera. */
-function roadMeshes() {
-  return Object.entries(routes).flatMap(([name, route]) => {
-    const parts: T.BufferGeometry[] = [];
+function* roadMeshes() {
+  for (const [name, route] of Object.entries(routes)) {
     // The first stretch can have another surface: the toll road, or sand before the asphalt.
     const first =
       name === "malang"
@@ -359,15 +360,18 @@ function roadMeshes() {
       if (section !== sections.sand && section !== sections.walk)
         piece.userData["paved"] =
           section === sections.highway ? "toll" : section === sections.malang ? "mountain" : "lane";
-      parts.push(piece);
+      yield piece;
       for (let k = 1; k < path.length; k++)
         start += Math.hypot(path[k]![0] - path[k - 1]![0], path[k]![1] - path[k - 1]![1]);
       i = end;
     }
-    return parts;
-  });
+  }
 }
-export function Terrain() {
+function* roadPieces() {
+  yield* wear();
+  yield* roadMeshes();
+}
+export function Terrain({ gradual, onReady }: { gradual: boolean; onReady: () => void }) {
   useFrame(() => {
     sandMoisture.value = sandWetness(currentWeather());
   });
@@ -378,13 +382,17 @@ export function Terrain() {
   const low = mobile && z > -8900;
   const far = useMemo(distantGround, []);
   useLayoutEffect(() => far.focus(x, z, low), [far, x, z, low]);
-  const roads = useMemo(() => [...wear(), ...roadMeshes()], []);
+  const source = useMemo(roadPieces, []);
+  const [roads, addRoads] = useState(() => (gradual ? [] : [...roadPieces()]));
+  const complete = useRef(!gradual);
   useEffect(() => () => far.geometry.dispose(), [far]);
-  useEffect(() => () => roads.forEach((g) => g.dispose()), [roads]);
+  const built = useRef(roads);
+  built.current = roads;
+  useEffect(() => () => built.current.forEach((g) => g.dispose()), []);
   // At Penanjakan the entire road network fits in the frustum. Drop distant decals
   // on mobile using the same 500 m cells as the terrain. Keep the full skyline.
 
-  const tiles = [];
+  const tiles: ReactElement<{ x: number; z: number }>[] = [];
   const { west, east, north, south } = terrainWindow(x, z);
   for (let i = west; i < east; i += 500)
     for (let j = north; j < south; j += 500) {
@@ -398,6 +406,25 @@ export function Terrain() {
           />,
         );
     }
+  // The ground under the player comes first.
+  const from = (tile: (typeof tiles)[number]) => Math.hypot(tile.props.x - x, tile.props.z - z);
+  if (gradual) tiles.sort((a, b) => from(a) - from(b));
+  const shown = useStages(tiles.length, gradual);
+  useFrame(() => {
+    if (complete.current || shown < tiles.length) return;
+    const pieces: T.BufferGeometry[] = [];
+    const start = performance.now();
+    while (performance.now() - start < 3) {
+      const next = source.next();
+      if (next.done) {
+        complete.current = true;
+        onReady();
+        break;
+      }
+      pieces.push(next.value);
+    }
+    addRoads((roads) => [...roads, ...pieces]);
+  });
   return (
     <>
       <mesh geometry={far.geometry}>
@@ -407,7 +434,7 @@ export function Terrain() {
           onBeforeCompile={(shader) => shadeSand(shader, true)}
         />
       </mesh>
-      {tiles}
+      {tiles.slice(0, shown)}
       {roads.map((geometry, i) => {
         if (mobile || LOW_QUALITY || FAST_TABLET) {
           if (!geometry.boundingSphere) geometry.computeBoundingSphere();
@@ -428,6 +455,53 @@ export function Terrain() {
           />
         );
       })}
+    </>
+  );
+}
+
+// The rest of the 13.5 km map stays unloaded on the approach from Malang.
+export function NearPakisRoad() {
+  const patch = useMemo(() => ground(-8920, 1410, 92, 154, 10), []);
+  const spans = useMemo(() => {
+    const road = routes.malang;
+    const split = road.findIndex(([, z]) => z <= 2300);
+    const pieces = [];
+    for (let i = 87; i < 254;) {
+      const end = Math.min(i + 8, i < split ? split : 254);
+      const toll = i < split;
+      const geometry = ribbon(
+        road.slice(i, end + 1),
+        toll ? sections.highway : sections.malang,
+        i,
+        10,
+      );
+      pieces.push({ geometry, material: toll ? paved.toll : paved.mountain });
+      i = end;
+    }
+    return pieces;
+  }, []);
+  useEffect(
+    () => () => {
+      patch.geometry.dispose();
+      spans.forEach(({ geometry }) => geometry.dispose());
+    },
+    [patch, spans],
+  );
+  return (
+    <>
+      <mesh geometry={patch.geometry} receiveShadow>
+        <meshStandardMaterial vertexColors roughness={0.98} />
+      </mesh>
+      <DelayedBody
+        type="fixed"
+        colliders={false}
+        userData={{ rampDeck: true, mountainTrail: true }}
+      >
+        <TrimeshCollider args={[patch.positions, patch.triangles]} friction={0.92} />
+      </DelayedBody>
+      {spans.map(({ geometry, material }) => (
+        <mesh key={geometry.uuid} geometry={geometry} material={material} receiveShadow />
+      ))}
     </>
   );
 }

@@ -15,9 +15,9 @@ import { useCallback, useEffect, useLayoutEffect, useId, useMemo, useRef, useSta
 import { useFrame, useThree } from "@react-three/fiber";
 import { Group, Object3D, Quaternion, Vector3 } from "three";
 import { LegacyCabin } from "../assets/cars/LegacyCabin";
-import { DistantVehicle, TabletDetail } from "../world/TabletDetail";
+import { DISSOLVE, DissolvingVehicle, DistantVehicle, TabletDetail } from "../world/TabletDetail";
 import { VehicleBatch } from "../assets/cars/VehicleBatch";
-import { PendingBody } from "../assets/StyledBatch";
+import { dissolvingPaint, PendingBody } from "../assets/StyledBatch";
 import type { AnimateCar } from "../assets/cars/GlbCar";
 import { OptionalAsset } from "../engine/OptionalAsset";
 import type { WheelSetup } from "../assets/cars/rims";
@@ -89,6 +89,38 @@ function CarFallback({
       )}
     </>
   );
+}
+
+/** Runs on every show and hide, including when Suspense hides an already mounted model. */
+function Presence({ set }: { set: (shown: boolean) => void }) {
+  useLayoutEffect(() => {
+    set(true);
+    return () => set(false);
+  }, [set]);
+  return null;
+}
+
+/** The simple body holds the place of a download, then dissolves over the finished car. */
+function ArrivingBody({
+  kind,
+  color,
+  arrived,
+  onGone,
+}: {
+  kind: VehicleKind;
+  color: string;
+  arrived: boolean;
+  onGone: () => void;
+}) {
+  const parts = useMemo(() => vehicleParts(kind, color).filter((p) => !p.detail), [kind, color]);
+  const material = useMemo(dissolvingPaint, []);
+  useEffect(() => () => material.dispose(), [material]);
+  useFrame((_, dt) => {
+    // A slow first frame of the finished car must not skip the dissolve.
+    material.opacity = arrived ? material.opacity - Math.min(dt, 0.05) / DISSOLVE : 1;
+    if (material.opacity <= 0) onGone();
+  });
+  return <PendingBody items={parts} material={material} />;
 }
 
 /** +Z forward. Moving parts stay in the same instanced batches as the body. */
@@ -191,7 +223,7 @@ export function VehicleModel({
           type === "cung-mini" ||
           type === "cung-velocity" ||
           !!vehicle ||
-          (type === "truck" && (near || cargoOpen)));
+          (type === "truck" && (near || cargoOpen || !LOW_QUALITY)));
   const parts = useMemo(() => {
     if (glbCar) return rider && near && type !== "angkot" ? trafficDriverParts(d, false) : [];
     return vehicleParts(type, color, rider, emptyBed).filter(
@@ -422,6 +454,13 @@ export function VehicleModel({
       setup={setup}
     />
   );
+  // First person keeps its own temporary cabin, and the patrol wagon its light bar.
+  const dissolves = glbCar && !cabin && !patrol;
+  const [arrived, setArrived] = useState(false);
+  const [loading, setLoading] = useState(false);
+  const [standIn, setStandIn] = useState(false);
+  if ((waiting || loading) && dissolves && !standIn) setStandIn(true);
+  const removeStandIn = useCallback(() => setStandIn(false), []);
   const glossy = !!vehicle && !LOW_QUALITY;
   const cityTraffic = npcTraffic && glbCar && type !== "angkot";
   const parkedBike = streamDetails && isMotorcycle(type) && !vehicle?.occupants.length;
@@ -447,13 +486,28 @@ export function VehicleModel({
           setup={glbCar ? undefined : setup}
         />
       )}
+      {standIn && dissolves && (
+        <ArrivingBody
+          kind={type}
+          color={trafficCar?.color ?? color}
+          arrived={arrived}
+          onGone={removeStandIn}
+        />
+      )}
       {waiting ? (
-        fallback
+        !dissolves && fallback
       ) : (
         <OptionalAsset
           key={patrol ? "patrol" : `${type}:${setup?.bodyKit ?? 0}`}
-          fallback={fallback}
+          fallback={
+            <>
+              {dissolves && <Presence set={setArrived} />}
+              {fallback}
+            </>
+          }
+          loading={dissolves ? <Presence set={setLoading} /> : fallback}
         >
+          {dissolves && <Presence set={setArrived} />}
           <group ref={dent ? setLoadedBody : null}>
             <VehicleLights
               enabled={lightsEnabled}
@@ -502,11 +556,15 @@ export function VehicleModel({
   return (
     <group ref={root} name={`vehicle-${type}`} userData={{ trafficDriver: rider }}>
       {lightsEnabled && !waiting && <RoadBeams kind={type} headlights={d.headlights} />}
-      {LOW_QUALITY && (cityTraffic || parkedBike) ? (
+      {LOW_QUALITY && cityTraffic ? (
+        <DissolvingVehicle distance={19} model={type} color={trafficCar?.color ?? color}>
+          {body}
+        </DissolvingVehicle>
+      ) : LOW_QUALITY && parkedBike ? (
         <TabletDetail
           phones
-          distance={parkedBike ? 36 : 19}
-          busyDistance={parkedBike ? 13 : 19}
+          distance={36}
+          busyDistance={13}
           far={<DistantVehicle model={type} color={trafficCar?.color ?? color} />}
         >
           {body}

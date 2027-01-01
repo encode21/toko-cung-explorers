@@ -1,11 +1,18 @@
+import { swellFunction, waveShader } from "../swimming/wave-contact";
+
 // Both surfaces use the same sunset direction and haze at the horizon.
 export const crossingVertex = `
   varying vec3 point;
   void main() {
     point = (modelMatrix * vec4(position, 1.)).xyz;
+    #ifdef SEA
+      point.y += surfaceHeight(point.xz);
+    #endif
     gl_Position = projectionMatrix * viewMatrix * vec4(point, 1.);
   }
 `;
+
+export const seaVertex = waveShader + "\n#define SEA\n" + crossingVertex;
 
 const weather = `
   varying vec3 point;
@@ -44,17 +51,20 @@ export const crossingSky =
 export const crossingWater =
   weather +
   `
+  ${swellFunction}
+  uniform float tideTime;
   uniform vec3 craft;
   uniform bool sailing;
   uniform float wakeScale;
   void main() {
     vec3 ray = normalize(point - cameraPosition);
     vec2 p = point.xz;
+    vec2 gradient = swellAt(p,tideTime).yz*(1.-smoothstep(1.,6.,length(fwidth(p))));
     float t = seconds;
     float ripple = noise2d(p*vec2(.75,2.)+vec2(t*.7,t)) - .5;
     float chop = noise2d(p*vec2(1.7,5.)+vec2(-t,2.*t)) - .5;
     float swell = sin(.69*p.x + .87*p.y - 2.*t + ripple + 7.*noise2d(p*.092)) * .5;
-    vec3 normal = normalize(vec3(ripple*.28 + chop*.13,1.,swell*.09 + chop*.3));
+    vec3 normal = normalize(vec3(ripple*.28 + chop*.13-gradient.x,1.,swell*.09 + chop*.3-gradient.y));
     float glint = max(0., dot(reflect(ray,normal),sun));
     float depth = noise2d(p*.017) + .16*swell + .27*ripple;
     vec3 sea = mix(vec3(.022,.255,.405),vec3(.045,.67,.71),depth);

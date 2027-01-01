@@ -9,7 +9,7 @@ import {
 import { highland, lowSun, morning } from "../time/atmosphere";
 import { sceneLighting as light } from "../time/lighting";
 import { smoothRange } from "../time/model";
-import { biome, nearest, paths, routes, segments } from "./model";
+import { forkX, forkZ, malangX, biome, nearest, paths, routes, segments } from "./model";
 
 const pearl = new Color("#fff0d7");
 const honey = new Color("#ffe4ad");
@@ -23,7 +23,12 @@ export { highland, lowSun };
 export const weatherVeil = { value: 1 };
 
 export function touringLight(active: boolean, x: number, y: number, z: number, rain: number) {
-  const route = active && z > 892 && x < 100 ? nearest(x, z)?.segment.route : undefined;
+  if (x < -7400 && Math.abs(z - 2180) <= 32) {
+    x += 16945;
+    z += 5104;
+    active = true;
+  }
+  const route = active && z > 892 ? nearest(x, z)?.segment.route : undefined;
   // The clock puts the sun at 12–20° during the peak, with soft shoulders.
   const elevation = light.direction.y;
   const dawn =
@@ -34,9 +39,9 @@ export function touringLight(active: boolean, x: number, y: number, z: number, r
       : 0;
   const height =
     route === "main" || route === "high" || route === "coast"
-      ? smoothRange(8, 68, y) * smoothRange(0, 320, Math.hypot(x + 6950, z - 2830))
+      ? smoothRange(8, 68, y) * smoothRange(0, 320, Math.hypot(x - forkX, z - forkZ))
       : route === "pakis"
-        ? smoothRange(120, 360, -6680 - x) * dawn
+        ? smoothRange(120, 360, x - malangX) * dawn
         : 0;
   highland.value = height;
   const golden = height * light.sunVisibility * (1 - smoothRange(0.23, 0.86, elevation));
@@ -82,28 +87,30 @@ const basins = [
   {
     route: "main",
     anchors: [
-      120, 193, 260, 315, 370, 450, 524, 602, 668, 729, 790, 850, 918, 1001, 1058, 1116, 1190,
+      120, 193, 260, 315, 370, 450, 524, 602, 659, 725, 791, 857, 913, 974, 1035, 1083, 1132, 1200,
+      1283, 1340, 1398, 1472,
     ],
   },
   {
     route: "high",
     anchors: [
       37, 108, 171, 225, 293, 350, 417, 481, 543, 600, 661, 722, 776, 846, 925, 995, 1055, 1115,
-      1194, 1258, 1322,
+      1194, 1258,
     ],
   },
-  { route: "coast", anchors: [43, 93, 1426, 1496, 1560, 1624] },
-  { route: "pakis", anchors: [98, 209, 300] },
+  { route: "coast", anchors: [43, 93, 184, 247, 1105, 1178, 1245] },
+  { route: "pakis", anchors: [98, 154, 209] },
 ] as const;
 export function valleyMap() {
   // One RG8 texel per 12 m. R = world level in 2.5 m units, G = coverage.
-  const size = 800;
-  const pixels = new Uint8Array(size * size * 2);
+  const size = 960,
+    height = 800;
+  const pixels = new Uint8Array(size * height * 2);
   function around(x: number, z: number, r: number, write: (k: number, d: number) => void) {
-    const u = (x + 9216) / 12 - 0.5,
+    const u = (x + 2520) / 12 - 0.5,
       v = (z - 800) / 12 - 0.5;
     const n = r / 12;
-    for (let j = Math.max(0, Math.ceil(v - n)); j <= Math.min(size - 1, v + n); j++)
+    for (let j = Math.max(0, Math.ceil(v - n)); j <= Math.min(height - 1, v + n); j++)
       for (let i = Math.max(0, Math.ceil(u - n)); i <= Math.min(size - 1, u + n); i++) {
         const d = Math.hypot(u - i, v - j) * 12;
         if (d < r) write(2 * (i + j * size), d);
@@ -119,7 +126,7 @@ export function valleyMap() {
       around(x, z, 370, (k, d) => {
         // The tea road cuts across the slope. Fog spills into the lower
         // orchard and fades out before the bank on the uphill side.
-        const dx = (((k / 2) % size) + 0.5) * 12 - 9216 - x;
+        const dx = (((k / 2) % size) + 0.5) * 12 - 2520 - x;
         const dz = (Math.floor(k / 2 / size) + 0.5) * 12 + 800 - z;
         const across = (dx * (v - z) - dz * (u - x)) / len;
         const flank = tea ? smoothRange(-8, 31, across) : 1;
@@ -140,7 +147,7 @@ export function valleyMap() {
       });
     }
   }
-  const map = new DataTexture(pixels, size, size, RGFormat);
+  const map = new DataTexture(pixels, size, height, RGFormat);
   map.magFilter = map.minFilter = LinearFilter;
   map.needsUpdate = true;
   return map;
