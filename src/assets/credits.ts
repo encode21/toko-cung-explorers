@@ -461,6 +461,12 @@ export const ASSET_CREDITS: readonly { group: string; items: readonly Credit[] }
         "https://sketchfab.com/3d-models/umamusume-oguri-cap-anime-9a0be3afd69b40099129093a394a8015",
       ],
       [
+        "(Umamusume) Buena Vista Casual",
+        "symbol aughhhh",
+        "BY",
+        "https://sketchfab.com/3d-models/umamusume-buena-vista-casual-23c4954783174e918a3163e74c530f96",
+      ],
+      [
         "Illuga (Rigged)",
         "Aether36",
         "BY",
