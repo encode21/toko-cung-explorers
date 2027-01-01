@@ -11,6 +11,7 @@ import { useOwnedInstancedMesh } from "../engine/use-owned-instanced-mesh";
 import { BoatFoam, BowSpray, HullFoam } from "../swimming/BoatWater";
 import { floatHull, lakeScale } from "../swimming/wave-contact";
 import { tideTime } from "../swimming/shoreline";
+import { pierRows, pierX, pierY } from "./piers";
 import { LAKE_Y, launchAt } from "./patenggang";
 import { lots } from "./estate";
 import {
@@ -31,6 +32,7 @@ type Kind =
   | "Toko"
   | "TokoMenara"
   | "Dermaga"
+  | "DermagaSitu"
   | "KapalMerah"
   | "KapalBiru"
   | `Pulau${number}`
@@ -130,8 +132,8 @@ for (const s of segments) {
     }
   }
 }
-for (const z of [8305, 8379, 8427]) {
-  for (let i = 0; i < 6; i++) place("Dermaga", [-1984 + i * 8, 274.5, z], Math.PI / 2);
+for (const z of pierRows) {
+  place("DermagaSitu", [pierX, pierY, z], Math.PI / 2);
   for (let j = 0; j < 4; j++)
     place(
       j % 2 ? "KapalMerah" : "KapalBiru",

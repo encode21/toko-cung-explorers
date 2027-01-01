@@ -2,8 +2,7 @@ import survey from "./regions.json" with { type: "json" };
 import { segments, pointAt, type Segment } from "./model";
 
 export { shoreX, shoreZ } from "./patenggang";
-// Public assets are immutable. Use the first eight SHA-256 digits of each export.
-export const REGIONAL_MODEL_URL = "/assets/touring/daerah.glb?v=325af1e1";
+export const REGIONAL_MODEL_URL = "/assets/touring/daerah.glb";
 const clamp = (n: number, max: number) => Math.min(max, Math.max(0, n));
 const lerp = (a: number, b: number, k: number) => a + (b - a) * k;
 

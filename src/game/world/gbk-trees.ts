@@ -1,3 +1,4 @@
+import type { BenchSpot } from "./street-props";
 import type { OutdoorPart } from "./OutdoorBatch.tsx";
 import { GBK, GBK_ARENAS, GBK_FIELDS, GBK_WALKS } from "./gbk-layout.ts";
 
@@ -57,3 +58,11 @@ for (let i = 0; i < 32; i++) {
     trees.push({ p: [x + 3 * sx, 0, z + 3 * sz], s: [1.2, 1.7, 1.2], ry: a, color: "#9abb80" });
 }
 export const GBK_TREES = trees;
+export const GBK_BENCHES: BenchSpot[] = GBK_LAMPS.map(({ x, z, a }, i) => ({
+  id: `bench-gbk-walk-${i}`,
+  label: "GBK Senayan",
+  position: [x + 1.7 * Math.cos(a), 0, z - 1.7 * Math.sin(a)],
+  yaw: a + Math.PI,
+  seatHeight: 0.515,
+  radius: 1.5,
+}));

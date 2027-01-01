@@ -87,14 +87,22 @@ export const BROMO_SEATS: BenchSpot[] = [
         position:at(21),yaw:yaw+Math.PI/2,radius:1.3,seatHeight:.44,standPosition:at(22.2)};
     })
   ),
-  ...[-6683,-6677].flatMap(x=>[-1,1].map(side=>({
-    id: `bromo-bench-malang-${x}-${side}`,
-    benchId: `bromo-bench-malang-${x}-${side}`,
-    label: "Kedai Malang",
-    position:[x,370,2203+side*.9] as [number,number,number],
-    yaw:side>0?Math.PI:0, radius:1.3,seatHeight:.46,
-    standPosition:[x+1.42,370,2203+side*.9] as [number,number,number],
-  }))),
+  ...[-6683, -6677].flatMap((x) =>
+    [-1, 1].flatMap((side) => {
+      const benchId = `bromo-bench-malang-${x}-${side}`;
+      const z = 2203 + side * 0.9;
+      return [-0.42, 0.42].map((dx, i): BenchSpot => ({
+        id: i === 0 ? benchId : `${benchId}-2`,
+        benchId,
+        label: "Kedai Malang",
+        position: [x + dx, 370, z],
+        yaw: side > 0 ? Math.PI : 0,
+        radius: 1.3,
+        seatHeight: 0.46,
+        standPosition: [x + dx, 370, z + side * 0.9],
+      }));
+    }),
+  ),
   ...tables.flatMap(([x, z], table) =>
     [1, -1].flatMap((side) =>
       [-0.42, 0.42].map((dx) => ({

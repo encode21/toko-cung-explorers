@@ -14,8 +14,7 @@ import {
 } from "./tuning.ts";
 import { truckThumbnail } from "./engkel.ts";
 import { motorThumbnail } from "./motorcycles.ts";
-
-declare const __VEHICLE_THUMBNAIL_REVISIONS__: Record<string, string>;
+import { assetUrl } from "../../lib/asset-url.ts";
 
 // Some screens have only a model, others have an ownership ID or a dealer
 // variant. Resolve all of them to the same stock art, including legacy IDs.
@@ -39,10 +38,7 @@ function catalogImage(modelOrId: string, variant?: string) {
 
 export function vehicleThumbnail(modelOrId: string, variant?: string) {
   const url = catalogImage(modelOrId, variant);
-  // Standalone Node tools use the source paths without the Vite build manifest.
-  if (!url || typeof __VEHICLE_THUMBNAIL_REVISIONS__ === "undefined") return url;
-  const revision = __VEHICLE_THUMBNAIL_REVISIONS__[url.split("?", 1)[0]!];
-  return revision ? url + (url.includes("?") ? "&" : "?") + "rev=" + revision : url;
+  return url && assetUrl(url);
 }
 
 /** Only saved finishes belong here. Workshop drafts are for the interactive preview. */

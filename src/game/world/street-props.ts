@@ -1,5 +1,7 @@
 import { CAFE_SEATS } from "../mall/layout.ts";
 import { CINEMA_SEATS, FOYER_SEATS } from "../entertainment/layout.ts";
+import { TOURING_BENCHES } from "../touring/benches.ts";
+import { GBK_BENCHES } from "./gbk-trees.ts";
 import { PARK_BENCHES } from "./pocket-parks.ts";
 import { VISITOR_PARKING } from "./jakarta.ts";
 import { VENUE_BENCHES } from "../venues/seats.ts";
@@ -100,7 +102,13 @@ export const BENCH_SEATS: BenchSpot[] = [
   ...CAFE_SEATS,
   ...clubSeats,
   ...CONCERT_SEATS,
-  ...[...CITY_BENCHES, ...PARK_BENCHES, ...VENUE_BENCHES].flatMap((bench) =>
+  ...[
+    ...CITY_BENCHES,
+    ...PARK_BENCHES,
+    ...VENUE_BENCHES,
+    ...GBK_BENCHES,
+    ...TOURING_BENCHES,
+  ].flatMap((bench) =>
     [-0.48, 0.48].map((offset, index): BenchSpot => ({
       ...bench,
       id: index === 0 ? bench.id : `${bench.id}-2`,

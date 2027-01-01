@@ -1,3 +1,4 @@
+import { atLakefront, pierX, pierY } from "./piers.ts";
 import data from "./roads.json" with { type: "json" };
 
 export type Point = [number, number, number];
@@ -108,7 +109,18 @@ export function roadLevel(x: number, z: number) {
 }
 export const onTour = (x: number, z: number) => roadLevel(x, z) !== undefined;
 export const tourRegion = (x: number, z: number) =>
-  z > 892 && x < 100 && (plaza(x, z) || !!nearest(x, z));
+  z > 892 && x < 100 && (plaza(x, z) || atLakefront(x, z) || !!nearest(x, z));
+
+/** The pier decks and dry bank extend beyond the roadside rescue limit. */
+export function tourFootRecovery(x: number, y: number, z: number): Point | undefined {
+  if (atLakefront(x, z)) {
+    if (y < pierY - 0.85) return [pierX - 5, pierY, z];
+    return;
+  }
+  const n = nearest(x, z);
+  if (n && (n.distance > 40 || y < n.y - 5)) return pointAt(n.segment, 6.1, n.t);
+  return;
+}
 export function pointAt(s: Segment, lateral: number, t = 0): Point {
   return [
     s.a[0] + s.dx * t + (lateral * s.dz) / s.len,
@@ -137,6 +149,7 @@ export function biome(s: Segment) {
 
 export function touringAmbience(x: number, z: number) {
   if (z <= 892 || x >= 100 || plaza(x, z)) return;
+  if (atLakefront(x, z)) return "highlands";
   const s = nearest(x, z)?.segment;
   if (!s || s.route === "town" || (s.route === "pakis" && s.i >= 338)) return;
   return biome(s) === "coast" ? "coast" : "highlands";

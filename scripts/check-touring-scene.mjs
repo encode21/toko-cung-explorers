@@ -215,7 +215,7 @@ try {
     const hits = await page.evaluate((i) => window.restClearance(i), index);
     for (const wood of ["bench", "post", "lamp", "rail", "seat"])
       assert.ok(hits[wood] > 0.8 && hits[wood] < 1.6, name + " " + wood + JSON.stringify(hits));
-    for (const gap of ["entrance", "shelter", "left", "right"])
+    for (const gap of ["entrance", "shelter", "left", "right", "pier"])
       assert.equal(hits[gap], null, name + " " + gap);
     await page.getByRole("button", { name: "Panorama udara" }).click();
     const shutter = page.getByRole("button", { name: "Ambil foto" });

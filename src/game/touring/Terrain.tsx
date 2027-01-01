@@ -16,6 +16,7 @@ import { landUse, hamlets } from "./estate";
 import { coverAt, farmland, riseAt, seaDistance } from "./regions";
 import { teaMaterial, terraceTea } from "./tea";
 import type { shoreField } from "./mirror";
+import { atLakefront, pierX, pierY, pierRows } from "./piers";
 import { LAKE_Y, lakeDistance } from "./patenggang";
 import relief from "./relief.json";
 
@@ -169,9 +170,17 @@ function tile(cx: number, cz: number) {
     const forecourt = Math.max(Math.abs(x + 6790) - 28, Math.abs(z - 2147) - 24);
     const margin = Math.min(square, forecourt);
     if (margin < 24) y = mix(369.7, y, smooth(margin / 24));
-    const stop = margin < 4 || atStop(x, z) || nearJunction(x, z, 23);
+    // Keep the shore path level with all three entrances and the timber above the bank.
+    const waterfront = atLakefront(x, z);
+    if (waterfront && !wet) {
+      const approach = smooth((x + 2006) / 6) * smooth((pierX + 6 - x) / 5);
+      y = mix(y, pierY - 0.07, approach);
+      if (x >= pierX && pierRows.some((row) => Math.abs(z - row) < 6))
+        y = Math.min(y, pierY - 0.07);
+    }
+    const stop = waterfront || margin < 4 || atStop(x, z) || nearJunction(x, z, 23);
     const random = Math.abs(Math.sin(x * 78.233 + z * 12.989) * 43758.5453) % 1;
-    if (i % 25 && i >= 25 && !wet && gap > 3) {
+    if (i % 25 && i >= 25 && !wet && !waterfront && gap > 3) {
       if (d > 25 && d < 222 && random < shadeChance) {
         const k = 0.64 + 0.45 * Math.abs(Math.sin(x + z));
         shadeTrees.push({

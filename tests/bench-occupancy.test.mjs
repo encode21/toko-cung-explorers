@@ -6,7 +6,13 @@ import {
   CITY_BENCHES,
   benchSitPose,
 } from "../src/game/world/street-props.ts";
-import { availableBenchSeat, benchSeatClaims } from "../src/game/world/bench-occupancy.ts";
+import { GBK_BENCHES } from "../src/game/world/gbk-trees.ts";
+import { restAreas } from "../src/game/touring/model.ts";
+import {
+  availableBenchSeat,
+  benchSeatClaims,
+  SHARED_SEATS,
+} from "../src/game/world/bench-occupancy.ts";
 import { SITES, siteAt } from "../src/game/venues/layout.ts";
 import { VENUE_BENCHES, venueFurniture } from "../src/game/venues/seats.ts";
 
@@ -61,6 +67,61 @@ test("each rendered padel and Ragunan bench has two usable seats inside the same
           assert.equal(siteAt(seat.standPosition[0], seat.standPosition[2]), site);
       }
       assert.equal(availableBenchSeat(pair[0], benchSeatClaims([claim("A", pair[0])])), pair[1]);
+    }
+  }
+});
+
+test("the GBK–Malang route has two usable places per bench, with clear exits", () => {
+  function pair(id) {
+    const seats = SHARED_SEATS.filter((seat) => seat.benchId === id);
+    assert.equal(seats.length, 2, id);
+    const [a, b] = seats;
+    assert.equal(availableBenchSeat(a, benchSeatClaims([claim("A", a)])), b);
+    assert.equal(availableBenchSeat(a, benchSeatClaims([claim("A", a), claim("B", b)])), undefined);
+    return seats;
+  }
+  assert.equal(GBK_BENCHES.length, 17);
+  for (const bench of GBK_BENCHES) pair(bench.id);
+  for (const {
+    id,
+    center: [x, y, z],
+    yaw,
+  } of restAreas.slice(1, -1)) {
+    const c = Math.cos(yaw),
+      s = Math.sin(yaw);
+    for (const v of [-15, -9, 0, 9, 15]) {
+      const name = v ? `bench-tour-${id}-${v}` : `bromo-bench-tour-${id}`;
+      for (const seat of pair(name)) {
+        const [u, h, w] = seat.position;
+        close((u - x) * c - (w - z) * s, v ? 23.53 : 21);
+        close(Math.abs((u - x) * s + (w - z) * c - v), v ? 0.48 : 0.72);
+        close(h, y);
+        close(seat.yaw, yaw + Math.PI / 2);
+        close(seat.seatHeight, v ? 0.57 : 0.44);
+        const [sx, , sz] = seat.standPosition ?? [u + c * 1.05, h, w - s * 1.05];
+        const exit = (sx - x) * c - (sz - z) * s;
+        assert.ok(exit > (v ? 24.2 : 21.7) && exit < 26);
+      }
+    }
+  }
+  for (const side of [-1, 1]) {
+    for (const [x, z] of [
+      [side * 12, 2132],
+      [side * 12, 2168],
+      [side * 28, 2168],
+    ]) {
+      for (const seat of pair(`bench-park-malang-${x}-${z}`)) {
+        close(seat.position[1], z === 2132 ? 370.035 : 370);
+        close(seat.seatHeight, 0.489);
+        close(seat.yaw, 0);
+      }
+    }
+    for (const x of [-6683, -6677]) {
+      for (const seat of pair(`bromo-bench-malang-${x}-${side}`)) {
+        close(Math.abs(seat.position[0] - x), 0.42);
+        close(Math.cos(seat.yaw), -side);
+        close(seat.standPosition[2], 2203 + side * 1.8);
+      }
     }
   }
 });

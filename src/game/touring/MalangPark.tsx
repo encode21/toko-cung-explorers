@@ -9,6 +9,7 @@ import { wetness } from "../time/atmosphere";
 import { OutdoorBatch, type OutdoorPart } from "../world/OutdoorBatch";
 import { LampGlow } from "../world/RoadsideProps";
 import { pavingTile, plazaGround } from "./malang-ground";
+import { malangParkBenches } from "./benches";
 import { parkLetters } from "./malang-lettering";
 
 const iron = "#21443e",
@@ -85,8 +86,7 @@ function streetFurniture() {
     part(x, 0.071, z, w + 0.05, 0.14, 1.54, iron);
     part(x, h, z, w - 0.17, 0.015, 1.33, "#59483b");
   }
-  function bench(x: number, z: number) {
-    const y = z < 2167 ? 0.035 : 0;
+  for (const { x, y, z } of malangParkBenches) {
     for (const side of sides) {
       const a = x + side * 0.88;
       part(a, y + 0.22, z, 0.105, 0.44, 0.59, iron);
@@ -119,8 +119,6 @@ function streetFurniture() {
     lamp(side * 2.52, 2166.42, 0.81);
     lamp(side * 18, 2196, 0.87);
     for (const dz of sides) lamp(side * 6.2, 2148 + dz * 6.2, 0.73);
-    for (const d of [12, 28]) bench(side * d, 2168);
-    bench(side * 12, 2132);
     const x = side * 7;
     part(x, 0.19, 2166.42, 7.8, 0.38, 0.72, iron);
     solids.push({ p: [x - 6680, 370.75, 2166.42], s: [7.8, 1.5, 0.72], color: iron });

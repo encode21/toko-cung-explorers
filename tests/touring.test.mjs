@@ -1,6 +1,5 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import {
   activeBranch,
@@ -244,11 +243,6 @@ test("regional cross-sections, islets and Blender scenery align with the touring
   assert.ok(alpine.some((s) => riseAt(s, 150) < -25));
   const asset = new URL("../public" + REGIONAL_MODEL_URL, import.meta.url);
   const glb = readFileSync(asset);
-  assert.equal(
-    asset.searchParams.get("v"),
-    createHash("sha256").update(glb).digest("hex").slice(0, 8),
-    "Refresh REGIONAL_MODEL_URL when the cached touring model changes",
-  );
   const json = JSON.parse(glb.subarray(20, 20 + glb.readUInt32LE(12)));
   for (const name of [
     "Toko",
@@ -263,6 +257,7 @@ test("regional cross-sections, islets and Blender scenery align with the touring
     "Palem",
     "Pinus",
     "Dermaga",
+    "DermagaSitu",
     "Jami",
     "Pura",
     "Buah",

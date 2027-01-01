@@ -13,6 +13,7 @@ import { LampGlow } from "../world/RoadsideProps";
 import { MalangArchitecture } from "./MalangArchitecture";
 import { MalangFountain } from "./MalangFountain";
 import { FlowerBed, MalangGarden } from "./MalangGarden";
+import { lookoutBenches } from "./benches";
 import { MalangPark } from "./MalangPark";
 import { malangShops } from "./malang-architecture";
 import { fadeShadow } from "./atmosphere";
@@ -124,13 +125,6 @@ for (const side of [-1, 1]) {
     solids.push({ p: [18.7, 0.1, z], half: [0.12, 0.11, 1.225] });
     timber.push({ p: [18.7, 0.1, z], s: [0.24, 0.22, 2.45], color: "#d7c6a1" });
   }
-  for (const z of [side * 9, side * 15]) {
-    solids.push({ p: [23.53, 0.28, z], half: [0.3, 0.29, 1.3] });
-    for (const x of [23.32, 23.53, 23.74])
-      timber.push({ p: [x, 0.52, z], s: [0.18, 0.1, 2.6], color: "#ae7247" });
-    for (const k of [-1, 1])
-      timber.push({ p: [23.5, 0.24, z + k * 0.9], s: [0.44, 0.5, 0.2], color: "#665648" });
-  }
   for (let i = 0; i < 46; i++) {
     const k = 1.56 + 0.54 * Math.cos(i * 4.6) + 0.54 * Math.sin(i * 0.63 + side);
     const p: Point =
@@ -139,6 +133,13 @@ for (const side of [-1, 1]) {
         : [11 + (i - 24) * 0.75, 0.24, side * (20.7 + Math.cos(i))];
     border.push({ p, s: [2.85, k, 2.9], ry: i, color: i % 3 ? "#788835" : "#4d652e" });
   }
+}
+for (const { x, z } of lookoutBenches) {
+  solids.push({ p: [x, 0.28, z], half: [0.3, 0.29, 1.3] });
+  for (const dx of [-0.21, 0, 0.21])
+    timber.push({ p: [x + dx, 0.52, z], s: [0.18, 0.1, 2.6], color: "#ae7247" });
+  for (const k of [-1, 1])
+    timber.push({ p: [x - 0.03, 0.24, z + k * 0.9], s: [0.44, 0.5, 0.2], color: "#665648" });
 }
 const lanterns = [
   [24.8, 1.62, -11.7],
@@ -153,6 +154,11 @@ for (const [x, y, z] of lanterns) {
     { p: [x, y - 0.2, z], s: [0.38, 0.09, 0.38], color: "#564936" },
   );
 }
+// Leave room for the central pier and both paths along the bank.
+const lakeBorder = border.filter(({ p: [x, , z] }) => {
+  if (Math.abs(z) > 19 && Math.abs(x - 20) < 2.75) return false;
+  return x < 26 || Math.abs(z) > 3.5;
+});
 function Garden({ lake }: { lake: boolean }) {
   const { geometry, map } = useShrub();
   return (
@@ -169,7 +175,7 @@ function Garden({ lake }: { lake: boolean }) {
       <FlowerBed name="RestFlowers" items={blossoms} />
       <TouringTrees items={canopy} distance={170} />
       <MountainNatureBatch
-        items={border}
+        items={lake ? lakeBorder : border}
         geometry={geometry}
         leafMap={map}
         name="ParkingGarden"

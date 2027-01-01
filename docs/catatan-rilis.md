@@ -4,6 +4,10 @@
 
 ### Tempat istirahat touring dan Situ Patenggang
 
+- Game-New: Semua bangku dari GBK, lima tempat istirahat hingga taman dan kedai Malang kini bisa diduduki berdua.
+- Game-Fix: Ketiga dermaga Situ Patenggang kini tersambung ke tepian dan bisa ditelusuri tanpa tiba-tiba kembali ke tempat istirahat.
+- Game-Fix: Saat game diperbarui, model, gambar dan suara yang berubah kini dimuat otomatis tanpa perlu menghapus cache.
+
 - Game-Fix: Jalur touring dan Situ Patenggang kini bisa dimuat walau peramban masih menyimpan model pemandangan lama.
 - Game-Fix: Pagar kayu, bangku, tiang saung dan tiang lampu di lima tempat istirahat kini menghalangi pemain yang melintas.
 - Game-Fix: Bunga di tempat istirahat kini berkelopak dan semak di tepi Situ Patenggang terlihat berdaun.
@@ -17,6 +21,8 @@
 - Game-Fix: Motor dan mobil kini bergetar ringan saat rodanya melindas kerikil di jalur touring.
 - Game-Fix: Rumput di bawah pembatas jalan kini lebih halus dan mengikuti kemiringan tanah.
 - Game-Fix: Tepian Pulau Ismoyo, pulau di Situ Patenggang dan pulau lain di pantai selatan kini melandai dengan bebatuan di tepi air.
+
+Dekati bangku dan pilih Duduk. Tekan lompat untuk berdiri. Di Situ Patenggang, lewati celah pagar di tengah tempat istirahat untuk berjalan ke dermaga.
 
 Di Gunung Mas, Ciwidey, Situ Patenggang, Gardu Pandang Batu dan Teluk Selatan, turun dari kendaraan untuk berjalan ke sisi luar tempat istirahat lewat ujung pagar yang terbuka. Kamu tetap bisa masuk ke saung di antara tiangnya.
 

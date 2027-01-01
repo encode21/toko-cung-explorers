@@ -5,7 +5,7 @@ import { bench, slab } from "../venues/parts";
 import { BuildingDetail } from "./BuildingDetail";
 import { BoulevardTrees } from "./BoulevardTrees";
 import { GBK, GBK_ARENAS, GBK_FIELDS, GBK_FLAGPOLES } from "./gbk-layout";
-import { GBK_LAMPS, GBK_TREES } from "./gbk-trees";
+import { GBK_BENCHES, GBK_LAMPS, GBK_TREES } from "./gbk-trees";
 import { IndonesianFlagCloth } from "./IndonesianFlagCloth";
 import { Model, OptionalModel } from "./Model";
 import { OutdoorBatch, type OutdoorPart } from "./OutdoorBatch";
@@ -17,15 +17,19 @@ const furniture: OutdoorPart[] = [],
   lights: OutdoorPart[] = [],
   pools: OutdoorPart[] = [];
 const rails: OutdoorPart[] = [];
-for (const { x, z, a } of GBK_LAMPS) {
+for (const { x, z } of GBK_LAMPS) {
   furniture.push(
     slab([x, 2.32, z], [0.11, 4.65, 0.11], "#344444"),
     slab([x, 4.75, z], [0.74, 0.12, 0.74], "#344444"),
   );
   lights.push(slab([x, 4.55, z], [0.49, 0.28, 0.49], "#fff0cf"));
   pools.push({ p: [x, 0.1, z], s: [13, 1, 13], color: "#b4b4b4" });
-  furniture.push(...bench(x + 1.7 * Math.cos(a), z - 1.7 * Math.sin(a), a + Math.PI));
 }
+for (const {
+  position: [x, , z],
+  yaw,
+} of GBK_BENCHES)
+  furniture.push(...bench(x, z, yaw));
 // Floodlit forecourt, from the south gate to the doors.
 // Pale paving needs far less light than asphalt.
 for (const z of [-286, -298, -310])
@@ -47,16 +51,15 @@ function Landmark({
   yaw?: number;
   radius: number;
 }) {
-  const url = "/assets/world/gbk-" + name;
   return (
     <group position={[x, 0, z]} rotation-y={yaw}>
       <BuildingDetail
         x={x}
         z={z}
         radius={radius}
-        fallback={<Model url={url + "-lite.glb"} groundAlign={false} />}
+        fallback={<Model url={`/assets/world/gbk-${name}-lite.glb`} groundAlign={false} />}
       >
-        <Model url={url + ".glb"} groundAlign={false} />
+        <Model url={`/assets/world/gbk-${name}.glb`} groundAlign={false} />
       </BuildingDetail>
     </group>
   );

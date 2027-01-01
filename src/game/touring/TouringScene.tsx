@@ -26,6 +26,7 @@ import { Lens } from "./Lens";
 import { fronds } from "../bromo/fronds";
 import { biome, nearest, paths, restAreas, segments, type Segment } from "./model";
 import { Terrain } from "./Terrain";
+import { bankRails, pierFloors, pierRails, pierX } from "./piers";
 import { LAKE_Y, outlineDistance, shoreX, shoreZ } from "./patenggang";
 import { RegionalScenery } from "./RegionalScenery";
 import { TouringCars } from "./TouringCars";
@@ -274,19 +275,26 @@ const Section = memo(function Section({
 
 const waterfront: OutdoorPart[] = [];
 const fence: OutdoorPart[] = [];
-for (let i = -12; i <= 12; i++) {
-  const z = 8354 + 3 * i;
-  fence.push({ p: [-1993, 276.34, z], s: [0.17, 1.2, 0.17], color: "#785438" });
-  if (i < 12)
-    for (const y of [276.28, 276.86])
-      fence.push({ p: [-1993, y, z + 1.5], s: [0.13, 0.12, 3.1], color: "#91653e" });
-  for (let j = 0; j < 3; j++)
-    waterfront.push({
-      p: [-1991 + Math.sin(i + j), 275.87, z + j],
-      s: [1.8, 1.2 + Math.cos(i * 0.8) * 0.5, 2],
-      ry: i,
-      color: j % 2 ? "#7d8a3e" : "#4e702f",
+for (const [start, end] of bankRails) {
+  for (const y of [276.28, 276.86])
+    fence.push({
+      p: [pierX, y, (start + end) / 2],
+      s: [0.13, 0.12, end - start],
+      color: "#91653e",
     });
+  for (let i = 0; i <= 12; i++) {
+    const z = start + ((end - start) * i) / 12;
+    fence.push({ p: [pierX, 276.34, z], s: [0.17, 1.2, 0.17], color: "#785438" });
+    for (let j = 0; j < 3; j++) {
+      if (Math.abs(z + j - 8354) < 3 || z + j > end) continue;
+      waterfront.push({
+        p: [-1991 + Math.sin(i + j), 275.87, z + j],
+        s: [1.8, 1.2 + Math.cos(i * 0.8) * 0.5, 2],
+        ry: i,
+        color: j % 2 ? "#7d8a3e" : "#4e702f",
+      });
+    }
+  }
 }
 const bankTrees = [-36, -28, -19, -8, 12, 19, 25, 32].map(
   (dz, i) =>
@@ -321,8 +329,15 @@ const Lake = memo(function Lake() {
   return (
     <>
       <OutdoorBatch items={fence} />
+      <RigidBody type="fixed" colliders={false} userData={{ rampDeck: true }}>
+        {pierFloors.map(({ p, half }) => (
+          <CuboidCollider key={p[2]} position={p} args={half} />
+        ))}
+      </RigidBody>
       <RigidBody type="fixed" colliders={false}>
-        <CuboidCollider position={[-1993, 276.34, 8354]} args={[0.085, 0.6, 36.085]} />
+        {pierRails.map(({ p, half }, i) => (
+          <CuboidCollider key={i} position={p} args={half} />
+        ))}
         {bankTrees.map(({ p: [x, y, z] }) => (
           <CylinderCollider key={z} position={[x, y + 1.6, z]} args={[1.6, 0.3]} />
         ))}

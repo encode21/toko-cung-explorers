@@ -4,10 +4,11 @@
 //     nitro (build-only using cloudflare as a default target), VITE_* env injection, @ path alias,
 //     React/TanStack dedupe, error logger plugins, and sandbox detection (port/host/strictPort).
 // You can pass additional config via defineConfig({ vite: { ... }, etc... }) if needed.
-import { createHash, randomUUID } from "node:crypto";
-import { readdirSync, readFileSync } from "node:fs";
+import { randomUUID } from "node:crypto";
+import { readFileSync } from "node:fs";
 import { defineConfig } from "@lovable.dev/vite-tanstack-config";
 import { loadEnv, type Plugin } from "vite";
+import { publicAssets } from "./scripts/public-assets";
 import glbBaseline from "./scripts/vehicle-glb-baseline.json";
 import { parseReleaseHistory } from "./src/lib/game-release-history";
 
@@ -27,31 +28,9 @@ function serverEnvFromDotenv(): Plugin {
   };
 }
 
-// Keep the original URLs of previously shipped GLBs so returning players reuse their cache.
-function vehicleRevisions(
-  groups: string[],
-  pattern: RegExp,
-  baseline: Record<string, string> = {},
-) {
-  const revisions: Record<string, string> = {};
-  for (const group of groups) {
-    const dir = `/assets/vehicles/${group}/`;
-    for (const file of readdirSync("public" + dir)) {
-      if (!pattern.test(file)) continue;
-      const path = dir + file;
-      const revision = createHash("sha256")
-        .update(readFileSync("public" + path))
-        .digest("hex")
-        .slice(0, 12);
-      if (baseline[path] !== revision) revisions[path] = revision;
-    }
-  }
-  return revisions;
-}
-
 export default defineConfig({
   vite: {
-    plugins: [serverEnvFromDotenv()],
+    plugins: [serverEnvFromDotenv(), publicAssets("public", glbBaseline)],
     // Build output and browser-check pages are not part of the game. Their changes reload open tabs.
     server: { watch: { ignored: ["**/.output/**", "**/tests/fixtures/**"] } },
     // Prebundle the dialogue with the renderer so a late import cannot load a second React URL.
@@ -61,16 +40,6 @@ export default defineConfig({
       __GAME_BUILD_ID__: JSON.stringify(randomUUID()),
       __GAME_RELEASE_HISTORY__: JSON.stringify(
         parseReleaseHistory(readFileSync("docs/catatan-rilis.md", "utf8")),
-      ),
-      __VEHICLE_THUMBNAIL_REVISIONS__: JSON.stringify(
-        vehicleRevisions(["dealer", "fleet", "garage", "showroom"], /\.(webp|png)$/),
-      ),
-      __VEHICLE_GLB_REVISIONS__: JSON.stringify(
-        vehicleRevisions(
-          ["fleet", "garage", "showroom", "motorcycles", "rims", "brakes", "tablet"],
-          /\.glb$/,
-          glbBaseline,
-        ),
       ),
     },
   },

@@ -286,6 +286,21 @@ for x in [-1.55, 1.55]:
     block(x, 0, 1.93, 0.17, 8, 0.15, wood)
 save("Dermaga")
 
+# Patenggang. The origin is the entrance at the level of the paved terrace.
+# Blender -Y runs along world +X. Keep the landward end open.
+for j in range(112):
+    block(0, -0.25 - j * 0.5, -0.1, 3.6, 0.485, 0.2, ("a8724b", "b48057", wood, "a16b43")[j % 4])
+for x in [-1.55, 1.55]:
+    block(x, -28, -0.29, 0.21, 56, 0.23, dark)
+    for j in range(15):
+        roundel(x, -4 * j, -5, 0.13, 6.13, dark, n=10)
+        roundel(x, -4 * j, 1.11, 0.15, 0.12, cream, ((0, 1), (0.7, 1), (1, 0.75)))
+    for h in [0.48, 1.02]:
+        block(x, -28, h, 0.15, 56, 0.12, wood)
+for h in [0.48, 1.02]:
+    block(0, -56, h, 3.1, 0.15, 0.12, wood)
+save("DermagaSitu")
+
 # Balekambang island courtyard, split entrance gate and tiered meru.
 block(0, 0, 0.3, 21, 19, 0.6, "998877")
 for side in [-1, 1]:
