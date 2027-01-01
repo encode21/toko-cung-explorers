@@ -26,6 +26,11 @@ export function bromoPuddles(): Puddle[] {
         heights.push(elevation(x + r * Math.cos(a), z + r * Math.sin(a)));
       }
     heights.sort((a, b) => a - b);
-    return { geometry, round: true, position: [x, heights[60]! + 0.015, z] };
+    return {
+      geometry,
+      kind: "round",
+      position: [x, heights[60]! + 0.015, z],
+      wet: (a, b, level) => level > 0.3 && Math.hypot(a - x, b - z) < 3.2 * level,
+    };
   });
 }

@@ -254,6 +254,42 @@ export function playFootstepSfx(intensity = 1, surface: FootSurface = "asphalt")
   thump(ctx, out, base + jitter, amp, 0.07);
 }
 
+/** Leaves brushing past: a few dry, airy strokes of uneven length. */
+export function playRustleSfx(intensity = 1) {
+  if (!getAudioContext() || !audioAudible()) return;
+  const { ctx, bus: out } = bus();
+  const level = 0.5 + 0.5 * Math.min(1, intensity);
+  // Keep only the hiss. The low half of the noise would read as another footstep.
+  const hiss = ctx.createBiquadFilter();
+  hiss.type = "highpass";
+  hiss.frequency.value = 1900 + Math.random() * 700;
+  hiss.connect(out);
+  for (const [duration, delay, peak] of [
+    [0.24, 0, 0.1],
+    [0.16, 0.07, 0.07],
+    [0.31, 0.13, 0.055],
+  ] as const)
+    noiseBurst(
+      ctx,
+      hiss,
+      duration,
+      peak * level * (0.7 + 0.6 * Math.random()),
+      5200 + 2600 * Math.random(),
+      delay + 0.03 * Math.random(),
+    );
+  setTimeout(() => hiss.disconnect(), 700);
+}
+
+/** A tyre letting go: a dull bang, then the air hissing out. */
+export function playBurstSfx() {
+  const ctx = getAudioContext();
+  if (!ctx || !worldAudioAudible()) return;
+  const out = audioBus("vehicle");
+  thump(ctx, out, 120, 0.5, 0.16);
+  noiseBurst(ctx, out, 0.09, 0.42, 2600);
+  for (let i = 0; i < 4; i++) noiseBurst(ctx, out, 0.3, 0.13 - i * 0.028, 7000, 0.06 + i * 0.22);
+}
+
 /** One hoof on packed sand: a dull knock with a little grit. Fore and hind hooves differ in pitch. */
 export function playHoofSfx(level: number, fore: boolean) {
   if (!getAudioContext() || !audioAudible() || level < 0.03) return;

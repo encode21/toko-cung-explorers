@@ -1,4 +1,5 @@
-import { onTour } from "../touring/model.ts";
+import { closestRoad, onTour, pointAt, tourRegion } from "../touring/model.ts";
+import { landAt, onPier } from "../touring/land.ts";
 import { HI, hiDistance } from "../world/bundaran-hi.ts";
 import { BEACH, coastDistance, waterAt } from "../swimming/model.ts";
 import { CITY_LAKE, playOutside } from "../world/expansion-plan.ts";
@@ -13,13 +14,16 @@ const SEA_REACH = 150;
 const SAFE_SHORE = 12;
 
 export function tooDeep(x: number, z: number) {
-  if (onTour(x,z)) return false;
+  if (onTour(x, z) || onPier(x, z)) return false;
+  if (tourRegion(x, z)) return (waterAt(x, z)?.depth ?? 0) > 0.5;
+  // The touring land overlaps the coast just outside the city.
+  if ((landAt(x, z) ?? -Infinity) > -0.6) return false;
   if (hiDistance(x, z) < HI.pool) return true;
   const outside = playOutside(x, z);
   return (outside > 0 && outside < SEA_REACH) || (waterAt(x, z)?.depth ?? 0) > 0.5;
 }
 export const overCityWater = (x: number, z: number) =>
-  playOutside(x, z) < SEA_REACH && tooDeep(x, z);
+  (playOutside(x, z) < SEA_REACH || tourRegion(x, z)) && tooDeep(x, z);
 
 // Ride up the grass and stone lip. Clamp a long frame at entry so even a fast
 // car touches the water before reaching the plinth.
@@ -81,7 +85,9 @@ const shore = (x: number, z: number) =>
 /** Remember the last few places on an ordinary road, well clear of any water. */
 export function trackRoad(trail: RidePose[], p: RidePose) {
   const last = trail.at(-1);
-  if (
+  if (p.z > 892) {
+    if (!onTour(p.x, p.z) || (last && Math.hypot(p.x - last.x, p.z - last.z) < 8)) return;
+  } else if (
     Math.abs(p.y) > 0.3 ||
     (last && Math.hypot(p.x - last.x, p.z - last.z) < 8) ||
     shore(p.x, p.z) < SAFE_SHORE ||
@@ -100,6 +106,13 @@ export function leaveWater(
   from: RidePose,
   clear: (p: RidePose) => boolean,
 ): RidePose {
+  if (from.z > 892) {
+    const s = closestRoad(from.x, from.z);
+    const [x, y, z] = pointAt(s, 2.6);
+    const near = { x, y, z, yaw: Math.atan2(s.dx, s.dz), speed: 0, gang: null };
+    const choices = [...trail.filter((p) => p.z > 892).reverse(), near];
+    return { ...(choices.find(clear) ?? near) };
+  }
   const roads = JAKARTA_GROUND_ROADS.flatMap(({ bounds: b }) => {
     const alongX = b.maxX - b.minX > b.maxZ - b.minZ;
     const [ix, iz] = alongX ? [15, 3] : [3, 15];

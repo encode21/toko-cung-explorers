@@ -26,11 +26,12 @@ test("water surrounds the city and never covers its roads or Bromo", () => {
   for (const [x, z] of [
     [726, 20],
     [-30, -1562],
-    [-30, 894],
+    [-230, 850],
     [-552, -90],
     [CITY_LAKE.x, CITY_LAKE.z],
   ])
     assert(overCityWater(x, z), `${x},${z}`);
+  assert(!overCityWater(-30, 894), "the touring land starts here");
 });
 
 for (const speed of [3, 30, 94, -4]) {

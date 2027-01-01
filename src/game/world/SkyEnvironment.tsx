@@ -1,9 +1,9 @@
 /** @jsxImportSource @/game/jsx */
 import { useFrame } from "@react-three/fiber";
-import { useEffect, useMemo } from "react";
+import { useEffect, useMemo, useRef } from "react";
 import * as THREE from "three";
 import { LOW_QUALITY } from "@/game/engine/quality";
-import { highland, morning, stormLight, windTime } from "../time/atmosphere";
+import { highland, lowSun, morning, stormLight, windTime } from "../time/atmosphere";
 import { rainLevel, sceneLighting as light } from "@/game/time/lighting";
 
 import { cloudNoise } from "../time/cloud-noise";
@@ -17,7 +17,10 @@ export function SkyEnvironment() {
         side: THREE.BackSide,
         depthWrite: false,
         fog: false,
+        // Solid at alpha 1. Shares one program with the sun patch below.
+        blending: THREE.CustomBlending,
         uniforms: {
+          patchOnly: { value: 0 },
           topColor: { value: light.top },
           horizonColor: { value: light.horizon },
           cloudColor: { value: light.cloud },
@@ -50,7 +53,7 @@ export function SkyEnvironment() {
           uniform vec3 horizonColor,topColor,cloudColor,sunColor,moonColor,sunDirection;
           uniform vec2 visibility,discCos;
           uniform sampler2D noiseMap;
-          uniform float drift, rain, flash, highland, morning;
+          uniform float drift, rain, flash, highland, morning, patchOnly;
           float coverage(vec2 p){
             float v=0., weight=.52;
             for(int i=0;i<${LOW_QUALITY ? 3 : 5};i++){
@@ -64,6 +67,7 @@ export function SkyEnvironment() {
             vec3 dir=normalize(ray);
             float h=max(0.,dir.y);
             float alignment=dot(dir,sunDirection);
+            if(patchOnly>0. && alignment<.992) discard;
             float sun=max(0.,alignment);
             float daylight=smoothstep(-.08,.13,sunDirection.y);
             float direct=daylight*(1.-rain);
@@ -152,11 +156,22 @@ export function SkyEnvironment() {
             gl_FragColor.rgb=mix(gl_FragColor.rgb,mix(sunColor,vec3(1.,1.,.986),smoothstep(0.,.46,lowSun)),discs.x);
             gl_FragColor.rgb=mix(gl_FragColor.rgb,moonColor,discs.y);
             #include <colorspace_fragment>
+            if(patchOnly>0.) gl_FragColor.a=smoothstep(.992,.999,alignment);
           }`,
       }),
     }),
     [noise],
   );
+  // Morning mist covers the whole view. Redraw the bare sky around the sun at the far plane,
+  // so the disc stays crisp without cutting a dark hole into a hill in front of it.
+  const patch = useMemo(() => {
+    const material = resources.sky.clone();
+    material.uniforms = { ...resources.sky.uniforms, patchOnly: { value: 1 } };
+    material.transparent = true;
+    return material;
+  }, [resources]);
+  const sunPatch = useRef<THREE.Mesh>(null);
+  useEffect(() => () => patch.dispose(), [patch]);
   useEffect(() => {
     return () => {
       noise.dispose();
@@ -169,15 +184,30 @@ export function SkyEnvironment() {
       light.sunVisibility,
       light.moonVisibility * 0.75,
     );
+    if (sunPatch.current) sunPatch.current.visible = lowSun.value > 0.02;
   });
   return (
-    <mesh
-      name="TimeOfDaySky"
-      geometry={resources.dome}
-      material={resources.sky}
-      frustumCulled={false}
-      renderOrder={-100}
-      userData={{ ignoreCameraCollision: true }}
-    />
+    <>
+      <mesh
+        name="TimeOfDaySky"
+        geometry={resources.dome}
+        material={resources.sky}
+        frustumCulled={false}
+        renderOrder={-100}
+        userData={{ ignoreCameraCollision: true }}
+      />
+      {!LOW_QUALITY && (
+        <mesh
+          ref={sunPatch}
+          name="SunPatch"
+          visible={false}
+          geometry={resources.dome}
+          material={patch}
+          frustumCulled={false}
+          renderOrder={4}
+          userData={{ ignoreCameraCollision: true }}
+        />
+      )}
+    </>
   );
 }

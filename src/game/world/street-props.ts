@@ -1,6 +1,7 @@
 import { CAFE_SEATS } from "../mall/layout.ts";
 import { CINEMA_SEATS, FOYER_SEATS } from "../entertainment/layout.ts";
 import { TOURING_BENCHES } from "../touring/benches.ts";
+import { LAUNCH_SEATS } from "../touring/launch.ts";
 import { GBK_BENCHES } from "./gbk-trees.ts";
 import { PARK_BENCHES } from "./pocket-parks.ts";
 import { VISITOR_PARKING } from "./jakarta.ts";
@@ -102,6 +103,7 @@ export const BENCH_SEATS: BenchSpot[] = [
   ...CAFE_SEATS,
   ...clubSeats,
   ...CONCERT_SEATS,
+  ...LAUNCH_SEATS,
   ...[
     ...CITY_BENCHES,
     ...PARK_BENCHES,

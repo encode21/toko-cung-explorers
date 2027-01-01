@@ -1,6 +1,7 @@
 import { endCinemaIntro, useCinemaIntro } from "@/game/entertainment/cinema-intro";
 import { CommunityRuntime } from "./community/CommunityRuntime";
 import { BromoHud } from "./BromoHud";
+import { RoadsideHud } from "./RoadsideHud";
 import { JetCharterPanel } from "./JetCharterPanel";
 import { TollRoutePicker } from "./TollRoutePicker";
 import { MonasLift } from "./MonasLift";
@@ -276,6 +277,7 @@ export function Hud() {
         </div>
         {/* The guide's dialogue portals out of the hidden gameplay layer. */}
         {overlay === "none" && !visiting && !inWarung && <BromoHud />}
+        {overlay === "none" && !visiting && !inWarung && !sheet && <RoadsideHud />}
         {overlay === "none" && !visiting && !inWarung && <JetCharterPanel />}
         <BusRideCaption />
         <LrtHud />

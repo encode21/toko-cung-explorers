@@ -3,7 +3,9 @@ import { inMandalika, onCircuitLand } from "../src/game/mandalika/model.ts";
 import * as pakis from "../src/game/touring/pakis.ts";
 import * as pakisWorld from "../src/game/touring/pakis-world.ts";
 import * as tour from "../src/game/touring/model.ts";
+import * as land from "../src/game/touring/land.ts";
 import { gravelContact } from "../src/game/touring/gravel.ts";
+import * as bikeFeel from "../src/game/vehicles/bike-feel.ts";
 import { bend, offset } from "../src/game/touring/curve.ts";
 import * as bromo from "../src/game/bromo/model.ts";
 import * as offroad from "../src/game/bromo/offroad.ts";
@@ -128,6 +130,9 @@ function setup(inside, world = { castShape: () => null, intersectionWithShape: (
   const effects = [];
   const contacts = [];
   let held = false;
+  let now = 1000;
+  // Other tests only ask whether the bike falls. Their shared ids must not stay down.
+  let slides = false;
   const exports = {};
   vm.runInNewContext(compiled, {
     exports,
@@ -137,7 +142,11 @@ function setup(inside, world = { castShape: () => null, intersectionWithShape: (
     ...tour,
     ...pakis,
     ...pakisWorld,
+    ...land,
     gravelContact,
+    ...bikeFeel,
+    touchingSand: () => false,
+    rideHazard: () => false,
     ...panorama,
     ...offroad,
     ...plunge,
@@ -179,7 +188,7 @@ function setup(inside, world = { castShape: () => null, intersectionWithShape: (
       effects.push({ speed, dents, npc, patrol, shove }),
     busted: () => held,
     witnessContact: (id, vehicle) => contacts.push([id, vehicle]),
-    mobilityNow: () => 1000,
+    mobilityNow: () => now,
     ...maps,
     VEHICLE_DEFINITIONS,
     rampHeightAt,
@@ -199,10 +208,16 @@ function setup(inside, world = { castShape: () => null, intersectionWithShape: (
       current.frame = fn;
     },
     useRapier: () => ({ world, rapier }),
-    startBikeFall: (v, p, speed, exits) => {
-      p.speed = 0;
+    startBikeFall: (v, p, speed, exits, slide) => {
       effects.push({ ejected: true, speed, exits });
+      if (slide === undefined || !slides) p.speed = 0;
+      else
+        bikeCrash.bikeFalls.set(v.id, {
+          ...{ id: v.id, driver: "me", revision: v.revision, at: now, speed, exits, slide },
+          origin: [p.x, p.y, p.z],
+        });
     },
+    endBikeSlide: (v, p, exits) => effects.push({ rested: { ...p }, exits }),
     rideCrash: () => {
       if (!world.expectCrash) assert.fail("unexpected vehicle crash");
       effects.push("crash");
@@ -250,6 +265,10 @@ function setup(inside, world = { castShape: () => null, intersectionWithShape: (
     ...maps,
     effects,
     contacts,
+    setNow: (ms) => {
+      slides = true;
+      now = ms;
+    },
     setHeld: (on) => {
       held = on;
     },
@@ -714,6 +733,70 @@ for (const kind of ["car", "motorcycle"]) {
   });
 }
 
+for (const kind of ["family-mpv", "motorcycle"]) {
+  test(`${kind}: leaves the touring road, climbs the verge and only stops at a real house`, () => {
+    const s0 = tour.segments.find((s) => s.route === "main" && s.i === 150);
+    const [x, y, z] = tour.pointAt(s0, 0, 0.5);
+    const height = (u, w) => y - 0.3 + 0.3 * Math.max(0, (tour.nearest(u, w)?.distance ?? 48) - 9);
+    const releases = [];
+    for (const i of [-1, 0, 1])
+      for (const j of [-1, 0, 1]) {
+        const cx = Math.round(x / 96) + i,
+          cz = Math.round(z / 96) + j;
+        const points = [];
+        for (let v = 0; v <= 24; v++)
+          for (let u = 0; u <= 24; u++) {
+            const a = cx * 96 - 48 + u * 4,
+              b = cz * 96 - 48 + v * 4;
+            points.push(a, height(a, b), b);
+          }
+        releases.push(land.registerLand(cx * 96, cz * 96, points));
+      }
+    let house = false;
+    const s = setup(null, {
+      expectCrash: true,
+      intersectionWithShape: () => null,
+      // The house stands ahead of the bumper. Riders may still land beside it.
+      castShape: (from, _, direction, shape) =>
+        house && !(shape instanceof rapier.Capsule)
+          ? {
+              time_of_impact: 0,
+              normal1: { x: -direction.x, y: 0, z: -direction.z },
+              witness1: from,
+              collider: { parent: () => ({ userData: {} }) },
+            }
+          : null,
+    });
+    const yaw = Math.atan2(s0.dz, -s0.dx);
+    const v = { ...driver({ x, y, z, yaw, speed: 9, gang: null }, kind), personal: true };
+    const scene = s.mount(v);
+    s.useVehicleInput.setState({ throttle: 1 });
+    const pose = () => s.renderedVehicles.get(v.id);
+    const away = () => tour.nearest(pose().x, pose().z)?.distance ?? 48;
+    scene.frame();
+    for (let i = 0; i < 60 * 12 && away() < 35; i++) {
+      scene.frame();
+      if (away() > 10)
+        assert(Math.abs(pose().y - height(pose().x, pose().z)) < 0.7, "wheels stay on the ground");
+    }
+    assert(away() >= 35, `stopped ${away()} m from the road`);
+    assert.equal(s.useVehicleInput.getState().boundaryWarning, false);
+    const speed = pose().speed;
+    assert(speed >= 7, `too slow for the crash: ${speed}`);
+    assert(!s.effects.includes("crash"), "nothing invisible on the way");
+    house = true;
+    for (let i = 0; i < 3; i++) scene.frame();
+    assert(pose().speed < 1, "a house is solid");
+    assert.equal(
+      s.effects.some((e) => e.ejected),
+      kind === "motorcycle",
+      "the rider falls",
+    );
+    scene.unmount();
+    for (const release of releases) release();
+  });
+}
+
 for (const direction of [-1, 1]) {
   test(`Semanggi: Gatot Subroto ${direction === 1 ? "east" : "west"} at 100 km/h`, () => {
     let uphill = false;
@@ -779,7 +862,10 @@ test("Semanggi: southbound Sudirman stays at ground level below Gatot Subroto", 
   for (let i = 0; i < 260; i++) {
     scene.frame(0.05);
     assert.equal(s.renderedVehicles.get(v.id).y, 0);
-    assert.equal(s.renderedVehicleMotion.get(v.id).pitch, 0);
+    // The road is level: only the squat of the rear spring tips the bike.
+    const { pitch, dive } = s.renderedVehicleMotion.get(v.id);
+    assert.equal(pitch, dive ?? 0);
+    assert.ok(Math.abs(pitch) < 0.06);
   }
   assert.ok(s.renderedVehicles.get(v.id).z > GATSU_Z + 150);
   scene.unmount();
@@ -1805,6 +1891,48 @@ test("a motorcycle falls when its tyres stay overloaded, sooner in the rain", (t
   assert.equal(ride(0, 0, 2, 24, { throttle: 0, brake: true }), false, "upright braking");
   assert.equal(ride(0, 0.5, 2, 24, { throttle: 1 }), false, "a normal bend at speed");
   assert.equal(ride(1, 0.3, 2), false, "gentle riding stays up in the rain");
+});
+
+test("a low-side slides to rest with its rider instead of stopping in one frame", (t) => {
+  const s = setup(null);
+  const v = driver({ ...city, speed: 20 }, "motorcycle");
+  const scene = s.mount(v);
+  t.after(() => {
+    scene.unmount();
+    bikeCrash.bikeFalls.delete(v.id);
+  });
+  s.useVehicleInput.setState({ throttle: 1, steer: 1 });
+  const dt = 1 / 60;
+  let now = 1000,
+    bike,
+    rider;
+  for (let i = 0; i < 400 && !s.effects.some((e) => e.rested); i++) {
+    s.setNow((now += dt * 1000));
+    scene.frame(dt);
+    const p = { ...s.renderedVehicles.get(v.id) };
+    const seat = model.rideSeatPose(v, p, "me", now);
+    if (bike && bikeCrash.bikeFalls.has(v.id)) {
+      const step = Math.hypot(p.x - bike.x, p.z - bike.z) / dt;
+      assert.ok(Math.abs(step - bike.step) < 1.5, `bike ${bike.step} to ${step}`);
+      const moved = Math.hypot(seat.x - rider.x, seat.z - rider.z) / dt;
+      assert.ok(Math.abs(moved - rider.moved) < 7, `rider ${rider.moved} to ${moved}`);
+      p.step = step;
+      seat.moved = moved;
+    } else {
+      p.step = bike ? Math.hypot(p.x - bike.x, p.z - bike.z) / dt : 20;
+      seat.moved = rider ? Math.hypot(seat.x - rider.x, seat.z - rider.z) / dt : 20;
+    }
+    bike = p;
+    rider = seat;
+  }
+  const fall = bikeCrash.bikeFalls.get(v.id);
+  const { rested, exits } = s.effects.find((e) => e.rested);
+  const slid = Math.hypot(rested.x - fall.origin[0], rested.z - fall.origin[2]);
+  assert.ok(slid > 8, `slid ${slid} m`);
+  // The server only accepts exits within 4 m of the resting bike.
+  assert.ok(Math.hypot(exits[0][0] - rested.x, exits[0][2] - rested.z) <= 4);
+  assert.ok(Math.hypot(rider.x - rested.x, rider.z - rested.z) <= 4);
+  assert.equal(model.rideAnimation(v, "me", now), "Fall");
 });
 
 test("a seated passenger follows a Pakis driver across both seams on the same mount", () => {

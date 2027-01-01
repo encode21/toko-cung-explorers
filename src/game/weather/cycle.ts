@@ -4,6 +4,8 @@ export type Weather = { rain: number; flood: number; rainbow: number; phase: Wea
 export const CLEAR_WEATHER: Weather = { rain: 0, flood: 0, rainbow: 0, phase: "clear" };
 export const WEATHER_SLOT_MS = 15 * 60_000;
 export const RAINY_CHANCE = 0.07;
+/** Extra showers in the hills along the touring road, so that it rains there twice as often. */
+const HILLS_CHANCE = 0.1;
 
 function hash(n: number) {
   const x = Math.sin(n * 127.1 + 311.7) * 43758.5453;
@@ -12,12 +14,17 @@ function hash(n: number) {
 const ramp = (p: number, a: number, b: number) => Math.min(1, Math.max(0, (p - a) / (b - a)));
 
 const rolled = (slot: number) => hash(slot) < RAINY_CHANCE;
+// About six showers a day, never one right after another.
+const shower = (slot: number) => rolled(slot) && !rolled(slot - 1);
+const hillRoll = (slot: number) => hash(slot + 0.37) < HILLS_CHANCE;
+/** Every shower of the city also falls in the hills, and the extra ones never touch it. */
+const hillShower = (slot: number) =>
+  shower(slot) || (hillRoll(slot) && !hillRoll(slot - 1) && !shower(slot - 1) && !shower(slot + 1));
 
-/** Drizzle → moderate → heavy → clearing → rainbow, shared by city and mountain. */
-export function weatherAt(now: number): Weather {
+/** Drizzle → moderate → heavy → clearing → rainbow, in the city or along the touring road. */
+export function weatherAt(now: number, hills = false): Weather {
   const slot = Math.floor(now / WEATHER_SLOT_MS);
-  // About six showers a day, never one right after another.
-  if (!rolled(slot) || rolled(slot - 1)) return { ...CLEAR_WEATHER };
+  if (!(hills ? hillShower : shower)(slot)) return { ...CLEAR_WEATHER };
   const p = (now - slot * WEATHER_SLOT_MS) / WEATHER_SLOT_MS;
   const rising = 0.28 * ramp(p, 0, 0.2) + 0.44 * ramp(p, 0.2, 0.4) + 0.28 * ramp(p, 0.4, 0.48);
   const rain = rising * (1 - ramp(p, 0.6, 0.8));
@@ -38,11 +45,11 @@ export function weatherAt(now: number): Weather {
   return { rain, flood, rainbow, phase };
 }
 /** Standing water fills with the shower and shrinks away over the following slot. Pure. */
-export function puddlesAt(now: number) {
+export function puddlesAt(now: number, hills = false) {
   const p = (now % WEATHER_SLOT_MS) / WEATHER_SLOT_MS;
   const start = now - p * WEATHER_SLOT_MS;
   // Halfway through its slot, any shower is raining.
-  const wet = (slot: number) => weatherAt(slot + WEATHER_SLOT_MS / 2).rain > 0;
+  const wet = (slot: number) => weatherAt(slot + WEATHER_SLOT_MS / 2, hills).rain > 0;
   if (wet(start)) return ramp(p, 0.05, 0.35);
   return wet(start - WEATHER_SLOT_MS) ? 1 - p : 0;
 }

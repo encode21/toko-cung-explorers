@@ -29,11 +29,13 @@ import { hollows } from "../bromo/sand-material";
 import { bumpGlsl } from "./surface";
 import { landUse, hamlets } from "./estate";
 import { coverAt, farmland, riseAt, seaDistance } from "./regions";
+import { beachHeight, seabed } from "./coast";
 import { teaMaterial, terraceTea } from "./tea";
 import type { shoreField } from "./mirror";
 import { atLakefront, pierX, pierY, pierRows } from "./piers";
 import { LAKE_Y, lakeDistance, lakeBed } from "./patenggang";
 import relief from "./relief.json";
+import { registerLand } from "./land";
 
 const clamp = (t: number) => Math.max(0, Math.min(1, t));
 const mix = (a: number, b: number, t: number) => a + (b - a) * clamp(t);
@@ -113,9 +115,7 @@ function tile(cx: number, cz: number) {
     const orchard = high && s.i > 907 && s.i < 1025 && side;
     if (coast) {
       const beach = seaDistance(s.i);
-      const cut = smooth((d - 10) / (beach - 10));
-      const sand = 28 + (beach - d) * 0.12;
-      y = mix(h - 0.26, sand, cut) + 0.38 * waves * cut;
+      y = seabed(x, z, beachHeight(x, z, h, d, beach));
     } else if (high || style === "coast" || (s.route === "pakis" && x < 8340)) {
       const dem = riseAt(s, signed);
       const delta = orchard ? -Math.min(27, d * 0.19) + dem * 0.25 : dem;
@@ -431,6 +431,10 @@ const Tile = memo(function Tile({ x, z, near, shrub, field }: TerrainProps & { n
   const { geometry, rows, shadeTrees, scrub, planted, basin } = useMemo(() => tile(x, z), [x, z]);
   useLayoutEffect(() => field?.update(geometry, basin), [field, geometry, basin]);
   useEffect(() => () => geometry.dispose(), [geometry]);
+  useLayoutEffect(
+    () => registerLand(x, z, geometry.getAttribute("position").array),
+    [x, z, geometry],
+  );
   const collider = useMemo(
     () =>
       [
@@ -442,6 +446,7 @@ const Tile = memo(function Tile({ x, z, near, shrub, field }: TerrainProps & { n
   return (
     <>
       <mesh
+        name="TouringLand"
         geometry={geometry}
         material={rows ? teaSurface() : planted ? fields : material}
         receiveShadow
@@ -449,6 +454,7 @@ const Tile = memo(function Tile({ x, z, near, shrub, field }: TerrainProps & { n
       {!!scrub.length && (
         <MountainNatureBatch
           name="Orchard"
+          rustle
           skyExposure={0.62}
           items={scrub}
           geometry={shrub.geometry}
@@ -457,7 +463,9 @@ const Tile = memo(function Tile({ x, z, near, shrub, field }: TerrainProps & { n
           wind
         />
       )}
-      {!!shadeTrees.length && <TouringTrees kind="Pinus" items={shadeTrees} distance={115} />}
+      {!!shadeTrees.length && (
+        <TouringTrees kind="Pinus" items={shadeTrees} distance={115} solid={near} />
+      )}
       {!!shadeTrees.length && (
         <MountainNatureBatch
           name="TeaShade"
@@ -470,6 +478,7 @@ const Tile = memo(function Tile({ x, z, near, shrub, field }: TerrainProps & { n
       {!!rows?.length && (
         <MountainNatureBatch
           name="TeaRows"
+          rustle
           skyExposure={0.6}
           items={rows}
           geometry={shrub.geometry}

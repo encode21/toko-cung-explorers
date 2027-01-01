@@ -2,6 +2,9 @@
 import { useEffect, useMemo, useRef } from "react";
 import * as T from "three";
 import { WaveGrid } from "../swimming/WaveGrid";
+import { WaterEffects } from "../swimming/WaterEffects";
+import { lakeScale, waveContacts } from "../swimming/wave-contact";
+import { tideTime } from "../swimming/shoreline";
 import { applyWaves } from "../swimming/wave-surface";
 import { LAKE_Y, lakeMirror, type shoreField } from "./mirror";
 
@@ -85,14 +88,24 @@ export function TouringWater({
     return m;
   }, [lake, map]);
   useEffect(() => () => material.dispose(), [material]);
+  const waveAt = useMemo(() => {
+    const contact = waveContacts(level, tideTime);
+    return (px: number, y: number, pz: number) => {
+      const wave = contact(px, y, pz);
+      return wave && (() => wave() * (lake ? lakeScale : 1));
+    };
+  }, [level, lake]);
   return (
-    <WaveGrid
-      surface={surface}
-      name={lake ? "SituPatenggang" : "PantaiSelatan"}
-      position={[x, level, z]}
-      reach={950}
-    >
-      <primitive object={material} attach="material" />
-    </WaveGrid>
+    <>
+      <WaveGrid
+        surface={surface}
+        name={lake ? "SituPatenggang" : "PantaiSelatan"}
+        position={[x, level, z]}
+        reach={950}
+      >
+        <primitive object={material} attach="material" />
+      </WaveGrid>
+      <WaterEffects waveAt={waveAt} renderOrder={0} />
+    </>
   );
 }

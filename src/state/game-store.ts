@@ -19,6 +19,7 @@ import { HOME_COMPUTER_SEAT, HOME_SOFA_SEATS } from "@/game/home/seats";
 import { useHud } from "@/state/hud-store";
 import { availableBenchSeat, benchSeatClaims, SHARED_SEATS } from "@/game/world/bench-occupancy";
 import { remoteStates } from "@/net/net-store";
+import { isLaunchSeat } from "@/game/touring/launch";
 
 export type Overlay = "none" | "dialogue" | "shelf" | "pos" | "payment" | "success" | "kiosk";
 
@@ -199,7 +200,9 @@ export const useGame = create<GameState>((set, get) => ({
           ? null
           : HOME_SOFA_SEATS.some((entry) => entry.id === nearby.id)
             ? "Duduk di sofa · tekan lompat untuk berdiri"
-            : "Duduk di bangku · tekan lompat untuk berdiri",
+            : isLaunchSeat(nearby.id)
+              ? "Perahu keliling pulau · tekan lompat untuk kembali ke dermaga"
+              : "Duduk di bangku · tekan lompat untuk berdiri",
       });
       if (computer) useHud.getState().setSheet("home-computer");
       return;

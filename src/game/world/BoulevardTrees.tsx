@@ -259,6 +259,7 @@ export function Shrubs({
       leafMap={map}
       distance={distance}
       wind
+      rustle
     />
   );
 }

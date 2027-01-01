@@ -63,7 +63,7 @@ import { BoulevardTrees, Shrubs } from "./BoulevardTrees";
 import { OptionalModel } from "./Model";
 import { GbkPark } from "./GbkPark";
 import { BundaranHI } from "./BundaranHI";
-import { hiPuddles } from "./hi-puddles";
+import { cityPuddles } from "./hi-puddles";
 import { Puddles } from "../weather/Puddles";
 import { HI, hiDistance } from "./bundaran-hi";
 import { OptionalAsset } from "../engine/OptionalAsset";
@@ -131,7 +131,10 @@ function edgeRuns(b: Bounds, outside: (x: number, z: number) => boolean, step = 
 /** Invisible walls on every play-area edge that is not shared with another area. */
 export function PlayAreaWalls() {
   const walls = useMemo(
-    () => PLAY_AREAS.flatMap((b) => edgeRuns(b, (x, z) => playOutside(x, z) > 0 && !(z > 892 && Math.abs(x + 158) < 8))),
+    () =>
+      PLAY_AREAS.flatMap((b) =>
+        edgeRuns(b, (x, z) => playOutside(x, z) > 0 && !(z > 892 && Math.abs(x + 158) < 8)),
+      ),
     [],
   );
   return (
@@ -690,7 +693,7 @@ export function Jakarta() {
       <Monas />
       <Semanggi />
       <BundaranHI />
-      <Puddles puddles={hiPuddles} />
+      <Puddles puddles={cityPuddles} />
       <CityPlazas />
       <TransJakarta />
       <LrtLine />

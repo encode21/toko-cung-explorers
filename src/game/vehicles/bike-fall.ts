@@ -16,7 +16,13 @@ export type BikeFall = {
   at: number;
   speed: number;
   exits: Record<number, Point>;
+  /** A low-side: how long the bike slides on its side, in ms. Without it the bike stops dead. */
+  slide?: number;
+  /** Where the bike was when the exits were chosen. They travel along with it until it rests. */
+  origin?: Point;
 };
+/** Friction of a bike on its side, in m/s². No slide lasts longer than 2.6 s. */
+export const slideRate = (speed: number) => Math.max(11, speed / 2.6);
 export const bikeFalls = new Map<string, BikeFall>();
 
 // The driver leaves once for the whole bike. That changes the seat revision while the
@@ -26,7 +32,7 @@ export function bikeFall(v: RideVehicle, now: number) {
   if (!fall || !Number.isFinite(now)) return;
   const driver = v.occupants.find((s) => s.seat === 0);
   if (
-    now > fall.at + 3200 ||
+    now > fall.at + 3200 + (fall.slide ?? 0) ||
     driver?.connectionId !== fall.driver ||
     (v.revision !== fall.revision && driver.transition?.phase !== "exiting")
   ) {
@@ -41,7 +47,10 @@ export function validBikeFall(f: BikeFall, v: RideVehicle, p: RidePose, now: num
     f.id === v.id &&
     isMotorcycle(v.model) &&
     Number.isFinite(f.at) &&
-    Math.abs(now - f.at) < 2500 &&
+    Math.abs(now - f.at) < 2500 + (f.slide ?? 0) &&
+    (f.slide === undefined || (f.slide >= 0 && f.slide <= 6000)) &&
+    (f.origin === undefined ||
+      (Array.isArray(f.origin) && f.origin.length === 3 && f.origin.every(Number.isFinite))) &&
     Number.isFinite(f.speed) &&
     f.speed >= THROW_SPEED &&
     f.speed <= 70 &&
@@ -73,6 +82,7 @@ export function bikeLandings(
   passenger: boolean,
   clear: (x: number, z: number) => number | null,
   speed = THROW_SPEED,
+  sliding = false,
 ) {
   const exits: BikeFall["exits"] = {};
   // The server accepts exits within 4 m. Try a longer slide only with a clear sweep.
@@ -91,7 +101,7 @@ export function bikeLandings(
       [0, -2.6],
       [1.05, 0],
       [-1.05, 0],
-    ] as const) {
+    ].sort(([, a], [, b]) => (sliding ? Math.sign(a!) - Math.sign(b!) : 0)) as [number, number][]) {
       const x = p.x + sign * side * Math.cos(p.yaw) + ahead * Math.sin(p.yaw);
       const z = p.z - sign * side * Math.sin(p.yaw) + ahead * Math.cos(p.yaw);
       if (Object.values(exits).some(([a, , b]) => Math.hypot(x - a, z - b) < 1)) continue;
@@ -114,7 +124,14 @@ export function fallenBikeRoll(age: number, start = 0) {
   return start * (1 - tip * tip) + side * (1.41 * tip * tip - 0.09 * rebound);
 }
 
-export function fallAnimation(age: number) {
+/** Riders stay down while the bike still slides, then get up. */
+const downAge = (fall: BikeFall, now: number) => {
+  const age = now - fall.at;
+  return age < 700 ? age : Math.max(700, age - (fall.slide ?? 0));
+};
+
+export function fallAnimation(fall: BikeFall, now: number) {
+  const age = downAge(fall, now);
   if (age < 280) return "Hit" as const;
   if (age < 1160) return "Fall" as const;
   return age < 1760 ? ("GetUp" as const) : ("Idle" as const);
@@ -125,15 +142,20 @@ export function thrownRider(
   seat: number,
   from: { x: number; y: number; z: number; ry: number },
   now: number,
-  roadY: number,
+  bike: { x: number; y: number; z: number },
 ) {
-  const [x, y, z] = fall.exits[seat]!;
+  const roadY = bike.y;
+  const [ox, oy, oz] = fall.origin ?? [bike.x, bike.y, bike.z];
+  const exit = fall.exits[seat]!;
+  const x = exit[0] + bike.x - ox,
+    y = exit[1] + bike.y - oy,
+    z = exit[2] + bike.z - oz;
   const age = now - fall.at;
   // Keep horizontal velocity continuous at touchdown, then brake to rest by 1.1 s.
   const flight = clamp(age / 420);
   const slide = clamp((age - 420) / 680);
   const distance = (420 * flight + 340 * slide * (2 - slide)) / 760;
-  const up = clamp((age - 1160) / 640);
+  const up = clamp((downAge(fall, now) - 1160) / 640);
   const arc = arcHeight(flight);
   const lean = flight * (1 - up * up * (3 - 2 * up));
   const force = clamp((fall.speed - THROW_SPEED) / 18);
@@ -147,11 +169,11 @@ export function thrownRider(
       ground +
       (y - ground) * distance +
       (from.y - ground) * (1 - flight) +
-      arc * (0.24 + 0.16 * force) +
+      arc * (fall.slide === undefined ? 0.24 + 0.16 * force : 0.05) +
       0.18 * lean * lean +
       0.08 * bounce,
     z: from.z + (z - from.z) * distance,
-    rx: (0.5 + 0.4 * force) * arc + 0.2 * bounce,
+    rx: (fall.slide === undefined ? 0.5 + 0.4 * force : 0) * arc + 0.2 * bounce,
     ry: from.ry + side * (0.45 + 0.72 * slide) * lean,
     rz: -side * (1.36 * lean - 0.14 * bounce),
   };

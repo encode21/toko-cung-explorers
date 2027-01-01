@@ -8,6 +8,7 @@ import { cellView, gridCells } from "@/game/world/batch-culler";
 import { useRenderBudget } from "@/game/engine/AdaptiveQuality";
 import { ridgeFog } from "../time/atmosphere";
 import { sceneLighting } from "../time/lighting";
+import { growFoliage } from "../world/foliage-contact";
 import { reducedMotion } from "@/game/vehicles/visual";
 import { snowTop } from "../world/snow";
 import { mountainSurfaceMaterial } from "./MountainMaterials";
@@ -24,6 +25,7 @@ export function MountainNatureBatch({
   leafMap,
   skyExposure = 1,
   snow = false,
+  rustle = false,
 }: {
   items: OutdoorPart[];
   geometry: THREE.BufferGeometry;
@@ -38,6 +40,8 @@ export function MountainNatureBatch({
   skyExposure?: number;
   /** City winter: white on top of the foliage. */
   snow?: boolean;
+  /** Plants at walking height that brush against the player. */
+  rustle?: boolean;
 }) {
   const [mesh, attachMesh] = useOwnedInstancedMesh();
   const nextCull = useRef(0);
@@ -72,6 +76,11 @@ export function MountainNatureBatch({
       phase: 0.75 * (Math.abs(x * 0.37 + z * 0.11) % 1),
     };
   }, [items]);
+  useEffect(() => {
+    if (!rustle) return;
+    if (!geometry.boundingBox) geometry.computeBoundingBox();
+    return growFoliage(source.cells, geometry.boundingBox!.max.x * 0.8);
+  }, [rustle, geometry, source]);
   const uniforms = useMemo(
     () => ({ time: { value: 0 }, strength: { value: 0 }, sky: { value: 1 } }),
     [],

@@ -3,6 +3,7 @@ import { useGLTF } from "@react-three/drei";
 import { useFrame } from "@react-three/fiber";
 import { Suspense, useMemo, useRef, useState } from "react";
 import { CrowdAvatar } from "../npc/CrowdAvatar";
+import { ConvexHullCollider, CuboidCollider, RigidBody } from "@react-three/rapier";
 import * as T from "three";
 import { CulledOutdoorBatch, type OutdoorPart } from "../world/OutdoorBatch";
 import { TouringTrees } from "./TouringTrees";
@@ -10,10 +11,13 @@ import { Shrubs } from "../world/BoulevardTrees";
 import { hollows } from "../bromo/sand-material";
 import { useOwnedInstancedMesh } from "../engine/use-owned-instanced-mesh";
 import { BoatFoam, BowSpray, HullFoam } from "../swimming/BoatWater";
-import { floatHull, lakeScale } from "../swimming/wave-contact";
+import { floatHull, lakeScale, waveSeconds } from "../swimming/wave-contact";
 import { tideTime } from "../swimming/shoreline";
 import { pierRows, pierX, pierY } from "./piers";
-import { LAKE_Y, launchAt } from "./patenggang";
+import { LAKE_Y, launchAt, LAUNCHES } from "./patenggang";
+import { LAUNCH, launchPose } from "./launch";
+import { MeshGround } from "./MeshGround";
+import { mobilityNow } from "../mobility/store";
 import { lots } from "./estate";
 import {
   malangX,
@@ -137,7 +141,8 @@ for (const s of segments) {
 }
 for (const z of pierRows) {
   place("DermagaSitu", [pierX, pierY, z], Math.PI / 2);
-  for (let j = 0; j < 4; j++)
+  // Keep the berth at the end of the middle pier free for the lake tour.
+  for (let j = 0; j < (z === pierRows[1] ? 2 : 4); j++)
     place(
       j % 2 ? "KapalMerah" : "KapalBiru",
       [-1944 + Math.floor(j / 2) * 14, 274.44, z + (j % 2 ? 6 : -6)],
@@ -149,7 +154,15 @@ for (let i = 1; i < 5; i++)
 const copses: OutdoorPart[] = [];
 const rocks: OutdoorPart[] = [];
 for (const s of segments) {
-  if (s.route !== "coast" || s.i === 840 || s.i < 330 || s.i > 1040 || s.i % 56 !== 0) continue;
+  if (
+    s.route !== "coast" ||
+    s.i === 840 ||
+    s.i === 448 ||
+    s.i < 330 ||
+    s.i > 1040 ||
+    s.i % 56 !== 0
+  )
+    continue;
   const [x, , z] = pointAt(s, -128 - 55 * Math.sin(s.i));
   for (let j = 0; j < 14; j++) {
     const h = 4 + Math.abs(Math.sin(j * 1.7 + s.i)) * 17;
@@ -168,12 +181,21 @@ for (const s of segments) {
 const [lakeX, lakeZ] = paths.island[0]!;
 place("PulauSitu", [lakeX! + shoreX, LAKE_Y, lakeZ! + shoreZ], 0);
 const islandShrubs: OutdoorPart[] = [];
+/** Solid boards and handrails of the long pier to the temple. */
+const templePier = { at: [0, 0, 0] as Point, yaw: 0, half: 0 };
 for (const { id, x, z, s, shape, distance } of islands) {
   place(`Pulau${id}`, [x, 28, z], 0);
   const yaw = Math.atan2(-s.dz, s.dx);
   if (id === 932744422) {
     place("Pura", [x, 31.91, z], yaw + Math.PI, 1.08);
-    for (let j = 18; j < distance - 23; j += 8)
+    const last = 18 + 8 * (Math.ceil((distance - 41) / 8) - 1);
+    const mid = 9 + last / 2;
+    Object.assign(templePier, {
+      at: [x - mid * Math.sin(yaw), 30.98, z - mid * Math.cos(yaw)],
+      yaw,
+      half: (last - 18) / 2 + 4.1,
+    });
+    for (let j = 18; j <= last; j += 8)
       place("Dermaga", [x - j * Math.sin(yaw), 30.98, z - j * Math.cos(yaw)], yaw);
   }
   for (let i = 0; i < shape.length; i++) {
@@ -311,21 +333,22 @@ function MooredLaunches({ mesh, items }: { mesh: Launch; items: OutdoorPart[] })
   );
 }
 
-// One launch circuits the open stretch between the three piers and the island.
-function LakeLaunch({ mesh }: { mesh: Launch }) {
+// Calls at the middle pier, then tours the island. Players ride on LAUNCH_SEATS.
+function LakeLaunch({ mesh, boat }: { mesh: Launch; boat: number }) {
   const root = useRef<T.Group>(null);
   const hull = useRef<T.Group>(null);
   useFrame(() => {
-    const t = tideTime.value;
-    const { x, z, yaw } = launchAt(t);
+    const t = waveSeconds(mobilityNow());
+    const { x, z, yaw } = launchAt(t, boat);
     root.current!.position.set(x, LAKE_Y, z);
     root.current!.rotation.y = yaw;
-    floatHull(hull.current!, x, z, yaw, t, 9.8, 2.4, lakeScale);
-    hull.current!.position.y += 0.04;
+    const pose = launchPose(boat, t, tideTime.value);
+    hull.current!.position.y = pose.position.y - LAKE_Y;
+    hull.current!.rotation.set(pose.rotation.x, 0, pose.rotation.z);
   });
   return (
     <group ref={root} name="PatenggangLaunch">
-      <BoatFoam length={9.8} width={2.4} scale={lakeScale} />
+      <BoatFoam {...LAUNCH} scale={lakeScale} />
       <group ref={hull}>
         <mesh
           geometry={mesh.geometry}
@@ -335,8 +358,8 @@ function LakeLaunch({ mesh }: { mesh: Launch }) {
           castShadow
           dispose={null}
         />
-        <LaunchCrew skipper="seribu-captain" sailing />
-        <BowSpray length={9.8} width={2.4} />
+        <LaunchCrew skipper={boat ? "npc-agus" : "seribu-captain"} sailing />
+        <BowSpray {...LAUNCH} />
       </group>
     </group>
   );
@@ -364,6 +387,12 @@ islandGround.onBeforeCompile = (shader) => {
     diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*vec3(.65,1.,.56),smoothstep(.6,.84,moss));`,
     );
 };
+
+const templeSteps = [1.6, 9.4, 0.6, 11.2, -0.05] as const;
+// The same faceted ball that CulledOutdoorBatch stretches into a boulder.
+const ball = new T.IcosahedronGeometry(0.5, 1).getAttribute("position");
+const boulder = (s: OutdoorPart["s"]) =>
+  Float32Array.from({ length: ball.count * 3 }, (_, i) => ball.array[i]! * s[i % 3]!);
 
 export function RegionalScenery({ x, z }: { x: number; z: number }) {
   const { nodes } = useGLTF(REGIONAL_MODEL_URL);
@@ -412,12 +441,26 @@ export function RegionalScenery({ x, z }: { x: number; z: number }) {
     () => rocks.filter(({ p }) => Math.hypot(p[0] - x, p[2] - z) < 406),
     [x, z],
   );
+  const solid = useMemo(
+    () =>
+      (["Toko", "TokoMenara", "Jami", "Pura", "Buah"] as const).flatMap((kind) =>
+        (models.get(kind) ?? [])
+          .filter(({ p }) => Math.hypot(p[0] - x, p[2] - z) < 132)
+          .map((item) => ({ kind, ...item })),
+      ),
+    [x, z],
+  );
   const nearby = islands.filter((site) => Math.hypot(x - site.x, z - site.z) < 450);
   return (
     <>
-      {Math.hypot(x + 1909, z - 8350) < 405 && (
-        <LakeLaunch mesh={nodes["GEO-KapalBiru"] as Launch} />
-      )}
+      {Math.hypot(x + 1909, z - 8350) < 405 &&
+        Array.from({ length: LAUNCHES }, (_, i) => (
+          <LakeLaunch
+            key={i}
+            boat={i}
+            mesh={nodes[i ? "GEO-KapalMerah" : "GEO-KapalBiru"] as Launch}
+          />
+        ))}
       {batches.map(({ kind, mesh, items }) =>
         kind === "KapalBiru" || kind === "KapalMerah" ? (
           <MooredLaunches key={kind} mesh={mesh} items={items} />
@@ -430,6 +473,54 @@ export function RegionalScenery({ x, z }: { x: number; z: number }) {
             castShadow={kind !== "Apel"}
           />
         ),
+      )}
+      {nearby
+        .filter((site) => Math.hypot(x - site.x, z - site.z) < 210)
+        .map((site) => (
+          <MeshGround
+            key={site.id}
+            mesh={nodes[`GEO-Pulau${site.id}`] as T.Mesh}
+            at={[site.x, 28, site.z]}
+          />
+        ))}
+      {solid.map(({ kind, p, ry, s: [k] }) => (
+        <MeshGround
+          key={p.join("/")}
+          mesh={nodes["GEO-" + kind] as T.Mesh}
+          at={p}
+          yaw={ry!}
+          scale={k}
+          steps={kind === "Pura" ? templeSteps : undefined}
+        />
+      ))}
+      <RigidBody type="fixed" colliders={false}>
+        {shore
+          .filter(({ p }) => Math.hypot(p[0] - x, p[2] - z) < 160)
+          .map(({ p, s, ry }) => (
+            <ConvexHullCollider
+              key={p.join("/")}
+              position={p}
+              rotation={[0, ry!, 0]}
+              args={[boulder(s)]}
+            />
+          ))}
+      </RigidBody>
+      {Math.hypot(templePier.at[0] - x, templePier.at[2] - z) < 240 && (
+        <RigidBody
+          type="fixed"
+          colliders={false}
+          position={templePier.at}
+          rotation={[0, templePier.yaw, 0]}
+        >
+          <CuboidCollider position={[0, 0.8, 0]} args={[1.8, 0.1, templePier.half]} />
+          {[-1.7, 1.7].map((side) => (
+            <CuboidCollider
+              key={side}
+              position={[side, 1.55, 0]}
+              args={[0.08, 0.65, templePier.half]}
+            />
+          ))}
+        </RigidBody>
       )}
       {!!nearby.length && <Shrubs items={islandShrubs} distance={360} />}
       {!!crowns.length && <Shrubs items={crowns} />}

@@ -2,9 +2,10 @@
 import { supportFoot } from "./motorcycle-fit";
 import { useHud } from "@/state/hud-store";
 import { endPanorama, followLane, usePanorama } from "../touring/panorama";
-import { onPakis, pakisApproach, localPakisPose } from "../touring/pakis";
+import { onPakis, PAKIS_SIDE, pakisApproach, localPakisPose } from "../touring/pakis";
 import { crossPakis, junction, onPakisShift, shiftNearby } from "../touring/pakis-world";
 import { entry, onTour, roadLevel, tourRegion } from "../touring/model";
+import { offRoadLevel } from "../touring/land";
 import { gravelContact } from "../touring/gravel";
 import { inMandalika, onCircuitLand } from "../mandalika/model";
 import {
@@ -36,7 +37,14 @@ import {
   type RapierRigidBody,
 } from "@react-three/rapier";
 import { Quaternion, type Group } from "three";
-import { bikeFall, bikeLandings, fallenBikeRoll, lowSide, THROW_SPEED } from "./bike-fall";
+import {
+  bikeFall,
+  bikeLandings,
+  fallenBikeRoll,
+  lowSide,
+  slideRate,
+  THROW_SPEED,
+} from "./bike-fall";
 import {
   contactMotion,
   crashExchange,
@@ -50,6 +58,10 @@ import {
   scrapePower,
 } from "./collision";
 import { NitroTrails } from "./NitroTrails";
+import { RideBlur } from "./RideBlur";
+import { rideHazard } from "@/game/touring/roadside/flat";
+import { carSprings, plantWheels, stepSuspension, suspension } from "./bike-feel";
+import { touchingSand } from "@/game/bromo/tire-tracks";
 import { repairVehicle, useDents } from "./damage";
 import { mobilityNow, useMobility } from "@/game/mobility/store";
 import { canPredictRideHit, predictRideHit } from "@/game/mobility/render-pose";
@@ -103,6 +115,7 @@ import {
   publishVehiclePose,
   publishImpact,
   rideCrash,
+  endBikeSlide,
   startBikeFall,
   rideJolt,
   shoves,
@@ -142,8 +155,12 @@ import { TireEffects } from "./TireEffects";
 
 /** +Z is forward. Sample both axles so the car also tilts correctly when reversing or stopped. */
 function roadHeight(x: number, z: number, y: number) {
-  return roadLevel(x, z) ?? (inBromo(x, z) ? elevation(x, z) : rampHeightAt(x, z, y));
+  return (
+    roadLevel(x, z) ??
+    (inBromo(x, z) ? elevation(x, z) : (offRoadLevel(x, z) ?? rampHeightAt(x, z, y)))
+  );
 }
+const offRoad = (x: number, z: number) => tourRegion(x, z) && !onTour(x, z);
 function roadPitch(p: RidePose, run: number) {
   if (p.y <= 0) return 0;
   const dx = run * Math.sin(p.yaw);
@@ -252,6 +269,9 @@ function ParkedVehicle({
   /** 0..1 progress of an overloaded tyre towards a fall. */
   const letGo = useRef(0);
   const fallenFrom = useRef<number | undefined>(undefined);
+  /** The fall whose slide is over, and when it last threw sparks. */
+  const slideEnded = useRef(-1);
+  const sparkedAt = useRef(0);
   const remoteBrake = useRef(0);
   const gearbox = useRef<RideGearbox | undefined>(undefined);
   const remoteGas = useRef(0);
@@ -267,6 +287,7 @@ function ParkedVehicle({
   const recoilAt = useRef(-Infinity);
   const hops = useRef<Hop>({ vy: 0, air: 0 });
   const airPitch = useRef(0);
+  const springs = useRef(suspension());
   const trail = useRef<Trail>({ unsafe: 0 });
   const plunge = useRef<Plunge | null>(null);
   const roadTrail = useRef<RidePose[]>([]);
@@ -299,7 +320,7 @@ function ParkedVehicle({
     const local = v.occupants.some((s) => s.seat === 0 && s.connectionId === connectionId);
     const passenger =
       !local && v.occupants.some((s) => s.connectionId === connectionId && s.status === "active");
-    if ((local || passenger) && onPakis(p))
+    if ((local || passenger) && onPakis(p, PAKIS_SIDE))
       crossPakis(world, p, passenger ? remoteVehiclePose(v) : undefined);
     if (offStreet.current && !local) Object.assign(p, remoteRideSample(v) ?? v.pose);
     if (!local && (hiddenAtWorkshop(v) || (offStreet.current && workshopExitOccupied(v, p)))) {
@@ -499,13 +520,14 @@ function ParkedVehicle({
           bikeSlip: corner?.slip ?? 0,
           grip: bikeGrip(wetness.value),
           brake: stopping || braking,
+          drag: fall?.slide === undefined ? undefined : slideRate(fall.speed),
         },
         dt * crashTimeScale(clock.elapsedTime - recoilAt.current),
         nos,
         bike,
         spec,
       );
-      if (onPakis(p) && p.x > 0 && !junction.ready && next.x > p.x) {
+      if (onPakis(p, PAKIS_SIDE) && p.x > 0 && !junction.ready && next.x > p.x) {
         const limit = pakisApproach(p, Math.abs(next.speed), false);
         if (limit < Math.abs(next.speed)) {
           const fraction = Math.min((limit * dt) / (next.x - p.x), 1);
@@ -524,7 +546,8 @@ function ParkedVehicle({
       next.z += slide.current.z * dt;
       const grip = Math.exp(-4 * dt);
       slide.current = { x: slide.current.x * grip, z: slide.current.z * grip };
-      if (transitioning) {
+      // A bike on its side keeps moving until friction or an obstacle stops it.
+      if (transitioning && (fall?.slide === undefined || vehicleTransitioning(v))) {
         slide.current = { x: 0, z: 0 };
         next.x = p.x;
         next.z = p.z;
@@ -556,7 +579,18 @@ function ParkedVehicle({
           rideJolt.level = Math.max(rideJolt.level, Math.min(0.75, step.thud / 11));
           next.speed *= 1 - Math.min(0.3, step.thud * 0.03);
         }
-      } else if (ramp !== null) next.y = ramp;
+      } else if (ramp !== null) {
+        next.y = ramp;
+        // Grass and soil slow the wheels, and a steep bank more, but never to a standstill.
+        if (offRoad(next.x, next.z) && Math.abs(next.speed) > 3) {
+          const climb = Math.max(0, ramp - p.y) / Math.max(0.01, Math.abs(next.speed) * dt);
+          const slowed =
+            Math.abs(next.speed) * Math.exp(-0.3 * dt) -
+            (9.8 * dt * Math.min(1, climb)) / Math.hypot(1, Math.min(1, climb));
+          next.speed = Math.sign(next.speed) * Math.max(3, slowed);
+        }
+      } else if (tourRegion(next.x, next.z))
+        next.y = p.y; // The land is still loading.
       else {
         // Both ends must clear the slope, or the tail would sink into the sand.
         const floor = onRoad
@@ -614,7 +648,7 @@ function ParkedVehicle({
             );
           },
         );
-      const throwRiders = (speed: number) => {
+      const landings = (speed: number, sliding: boolean) => {
         const capsule = new rapier.Capsule(0.42, 0.32);
         const passenger =
           v.occupants.some((s) => s.status === "active" && s.seat === 1) ||
@@ -646,19 +680,21 @@ function ParkedVehicle({
           );
           return obstacle ? null : floor + 0.83;
         };
-        const exits = bikeLandings(p, passenger, clearLanding, speed);
-        if (exits) {
-          startBikeFall(v, p, speed, exits);
-          fall = bikeFall(v, mobilityNow());
-        }
+        return bikeLandings(p, passenger, clearLanding, speed, sliding);
+      };
+      const throwRiders = (speed: number, sliding = false) => {
+        const exits = landings(speed, sliding);
+        if (!exits) return;
+        startBikeFall(v, p, speed, exits, sliding ? (speed / slideRate(speed)) * 1000 : undefined);
+        fall = bikeFall(v, mobilityNow());
       };
       const hit = distance > 0.0001 ? sweep(dx, dz, distance) : null;
-      const touring = tourRegion(p.x, p.z) || entry(p.x, p.z);
+      const touring = tourRegion(p.x, p.z) || entry(p.x, p.z) || tourRegion(next.x, next.z);
+      // No invisible edges: private vehicles may leave the road anywhere.
+      const roams = touring && !!v.personal && v.model !== "truck" && v.model !== "viar";
       const allowed = touring
         ? (x: number, z: number) =>
-            (z <= 892 && !inBromo(x, z)) ||
-            (!!v.personal && v.model !== "truck" && v.model !== "viar" && onTour(x, z)) ||
-            (inBromo(x, z) && canTraverse(x, z, v))
+            (z <= 892 && !inBromo(x, z)) || (inBromo(x, z) && canTraverse(x, z, v))
         : inBromo(p.x, p.z)
           ? (x: number, z: number) => canTraverse(x, z, v)
           : inMandalika(p.x, p.z)
@@ -673,12 +709,13 @@ function ParkedVehicle({
         !inMandalika(p.x, p.z) &&
         !inAirport(p.x, p.z) &&
         !isGangPosition(p.x, p.z);
-      if (city) trackRoad(roadTrail.current, p);
-      const depth = (at: RidePose) => (city ? -1 : boundaryDepth(at, bounds.half, allowed));
+      if (city || touring) trackRoad(roadTrail.current, p);
+      const depth = (at: RidePose) =>
+        city || roams ? -1 : boundaryDepth(at, bounds.half, allowed);
       const nextDepth = depth(next);
       const blocked = nextDepth > 0 && nextDepth >= depth(p);
       // Railings have gaps at forks. Only take a raised exit if another surface continues it.
-      const leavesDeck = ramp === null && p.y > 0.3 && roadHeight(p.x, p.z, p.y) !== null;
+      const leavesDeck = !roams && ramp === null && p.y > 0.3 && roadHeight(p.x, p.z, p.y) !== null;
       const contact =
         !blocked && !leavesDeck ? roadsideHit(p, dx, dz, distance, bounds.half) : null;
       const obstacle = contact && (!hit || contact.distance <= hit.time_of_impact) ? contact : null;
@@ -894,8 +931,32 @@ function ParkedVehicle({
         letGo.current = transitioning ? 0 : lowSide(letGo.current, corner?.load ?? 0, p.speed, dt);
         if (letGo.current >= 1) {
           letGo.current = 0;
-          throwRiders(p.speed);
+          throwRiders(p.speed, true);
         }
+      }
+      if (
+        fall?.slide !== undefined &&
+        slideEnded.current !== fall.at &&
+        (Math.abs(p.speed) < 0.3 || mobilityNow() - fall.at > fall.slide + 600)
+      ) {
+        // Nowhere clear to stand: get up right where the bike lies.
+        endBikeSlide(
+          v,
+          p,
+          landings(THROW_SPEED, true) ?? { 0: [p.x, p.y + 0.83, p.z], 1: [p.x, p.y + 0.83, p.z] },
+        );
+        fall = bikeFall(v, mobilityNow());
+        slideEnded.current = fall?.at ?? 0;
+      }
+      if (roams && p.z > 892 && !tourRegion(p.x, p.z) && !entry(p.x, p.z)) {
+        Object.assign(p, leaveWater(roadTrail.current, p, vacant));
+        rb.setTranslation(p, true);
+        recovered = true;
+        steering.current = 0;
+        gearbox.current = undefined;
+        crashBrakeUntil.current = clock.elapsedTime + 0.5;
+        cancelVehicleBoost();
+        useGame.getState().setToast("Ini ujung peta. Kamu diantar kembali ke jalan.");
       }
       if (explorer && !touring && needsRecovery(trail.current, p, hops.current, dt)) {
         const safe = recoverOnRoad(trail.current.road ?? p, v, (candidate) => {
@@ -920,6 +981,8 @@ function ParkedVehicle({
           useGame.getState().setToast("Medan berbahaya. Mobil dipindahkan ke tepi jalan.");
         }
       }
+      if (!transitioning && !flying && rideHazard(v, { x: startX, z: startZ }, p, dt))
+        springs.current.vHeave = -0.5;
       const pays = tollCar(v, bromo);
       if (pays)
         p.speed = Math.min(p.speed, tollLimit(p, useToll.getState().paid === tollLane(p)?.id));
@@ -944,7 +1007,7 @@ function ParkedVehicle({
         useGame.getState().setToast("Bayar di Gerbang Tol Pakis dahulu untuk kembali ke Jakarta.");
       }
       const boundaryWarning = touring
-        ? false
+        ? blocked && "edge"
         : inBromo(p.x, p.z)
           ? bromoWarning(p, bounds.half, v)
           : inMandalika(p.x, p.z) || inAirport(p.x, p.z)
@@ -1085,12 +1148,24 @@ function ParkedVehicle({
           : (rocks?.pitch ?? roadPitch(p, bounds.half[2] * 0.7));
     airPitch.current = roadAngle;
     const age = fall ? Math.max(0, mobilityNow() - fall.at) : 0;
+    if (
+      fall?.slide !== undefined &&
+      visible &&
+      age > 260 &&
+      age < fall.slide &&
+      clock.elapsedTime - sparkedAt.current > 0.09
+    ) {
+      sparkedAt.current = clock.elapsedTime;
+      const left = 1 - age / fall.slide;
+      spawnImpactBurst(p.x, p.y + 0.08, p.z, Math.sin(p.yaw), Math.cos(p.yaw), left, p.y, true);
+      if (local || passenger) playScrapeSfx(0.3 + 0.6 * left);
+    }
     const bank =
-      visible && !airborne && inBromo(p.x, p.z)
+      visible && !airborne && (inBromo(p.x, p.z) || offRoad(p.x, p.z))
         ? (rocks?.roll ??
           Math.atan2(
-            elevation(p.x + Math.cos(p.yaw), p.z - Math.sin(p.yaw)) -
-              elevation(p.x - Math.cos(p.yaw), p.z + Math.sin(p.yaw)),
+            (roadHeight(p.x + Math.cos(p.yaw), p.z - Math.sin(p.yaw), p.y) ?? p.y) -
+              (roadHeight(p.x - Math.cos(p.yaw), p.z + Math.sin(p.yaw), p.y) ?? p.y),
             2,
           ))
         : 0;
@@ -1109,7 +1184,9 @@ function ParkedVehicle({
     }
     // The rear wheel kicks up around the front contact patch before the bike flops over.
     const kick =
-      fall && age < 520 ? Math.sin((Math.PI * age) / 520) * Math.min(0.43, fall.speed * 0.021) : 0;
+      fall && fall.slide === undefined && age < 520
+        ? Math.sin((Math.PI * age) / 520) * Math.min(0.43, fall.speed * 0.021)
+        : 0;
     const lift = 0.26 * (Math.abs(tip) / 1.41) ** 4 + Math.sin(kick) * wheelbase * 0.5;
     visual.current?.position.set(p.x, p.y + lift, p.z);
     renderedVehicles.set(v.id, { ...p });
@@ -1173,8 +1250,18 @@ function ParkedVehicle({
         ? gravelContact(p, v.model)
         : undefined;
     const shake = reduced ? undefined : gravel;
+    const settled = reduced || airborne || fall || tip || !travelled || !visible || rocks;
+    if (settled) springs.current = suspension();
+    else
+      stepSuspension(
+        springs.current,
+        { speed: previousSpeed },
+        { speed: p.speed, rise: rawDt > 0 ? (p.y - startY) / rawDt : 0 },
+        rawDt,
+      );
+    const spring = settled ? undefined : bike ? springs.current : carSprings(springs.current);
     const chassis = leaning ?? rideVisual(p, clock.elapsedTime, bike, steer, reduced);
-    const pitch = roadAngle + (leaning?.pitch ?? 0) + (shake?.pitch ?? 0);
+    const pitch = roadAngle + (leaning?.pitch ?? 0) + (shake?.pitch ?? 0) + (spring?.dive ?? 0);
     // The shell and both seats share the bank. A crash rotates the whole bike instead.
     const roll = bike ? tip : explorer === "cung-raptor" ? 0 : bank;
     visual.current?.rotation.set(pitch + kick, p.yaw, roll, "YXZ");
@@ -1187,6 +1274,13 @@ function ParkedVehicle({
         roll: chassis.roll + shake.roll,
         wheelOffsets: shake.wheelOffsets,
       }),
+      ...(spring && {
+        lift: chassis.lift + (shake?.lift ?? 0) + spring.heave,
+        wheelOffsets: plantWheels(wheels, spring, shake?.wheelOffsets),
+        dive: spring.dive,
+      }),
+      rough:
+        gravel?.strength ?? (bike && visible && inBromo(p.x, p.z) && touchingSand(p) ? 0.5 : 0),
       ...(bank ? { roll: bank + (leaning?.roll ?? 0) } : {}),
       ...(rocks ? { lift: 0, roll: rocks.roll, wheelOffsets: rocks.wheelOffsets } : {}),
       pitch,
@@ -1378,7 +1472,7 @@ export function PlayerVehicles({
         heading,
         previous?.id,
         tourRegion(playerPos[0], playerPos[2])
-          ? onTour
+          ? (x, z) => tourRegion(x, z) && !tooDeep(x, z)
           : inMandalika(playerPos[0], playerPos[2])
             ? onCircuitLand
             : inAirport(playerPos[0], playerPos[2])
@@ -1387,7 +1481,7 @@ export function PlayerVehicles({
                 ? (x, z) => canSummon(x, z, model)
                 : isGangPosition,
         tourRegion(playerPos[0], playerPos[2])
-          ? (x, z) => roadLevel(x, z) ?? playerPos[1] - 0.83
+          ? (x, z) => roadLevel(x, z) ?? offRoadLevel(x, z) ?? playerPos[1] - 0.83
           : inBromo(playerPos[0], playerPos[2])
             ? elevation
             : undefined,
@@ -1463,6 +1557,7 @@ export function PlayerVehicles({
         ))}
       <TireEffects vehicles={vehicles} />
       <NitroTrails />
+      {!LOW_QUALITY && <RideBlur />}
       <ImpactBurst />
     </>
   );

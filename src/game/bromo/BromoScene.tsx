@@ -310,8 +310,14 @@ function mistAt(x: number, y: number, z: number, minutes: number, t: number) {
   const bank = 0.5 + 0.5 * Math.sin(x * 0.0021 + t * 0.011) * Math.cos(z * 0.0017 - t * 0.007);
   // The sand sea lies near 650 m. Viewpoints above it look down on the mist.
   const valley = z < -1300 ? T.MathUtils.clamp((1010 - y) / 260, 0, 1) : 0;
-  const forest = z >= -1300 ? T.MathUtils.clamp((y - 480) / 200, 0, 0.55) : y < 1150 ? 0.3 : 0.05;
-  return Math.max(valley, forest) * (0.35 + 0.4 * morning + 0.2 * bank);
+  // The road up from Pakis runs through drifting fog banks, thicker in the forest higher up.
+  const climb = T.MathUtils.clamp((y - 340) / 260, 0, 1);
+  const road = z >= -1300 && y < 1150 ? 0.5 + 0.2 * climb + 0.25 * bank : 0;
+  const rim = z < -1300 && y < 1150 ? 0.3 : 0.05;
+  return Math.max(
+    Math.max(valley, rim) * (0.35 + 0.4 * morning + 0.2 * bank),
+    road * (0.85 + 0.15 * morning),
+  );
 }
 
 /** Veils the sky with the fog colour; drawn right after the sky dome, behind everything else. */

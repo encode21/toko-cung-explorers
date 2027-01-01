@@ -25,9 +25,10 @@ test("forecast periods match outdoor weather and only Kampung receives flood per
   const { start, end, rows } = buildWeatherTimeline(Date.parse("2026-11-27T07:40:20+07:00"));
   assert.deepEqual(
     rows.map(({ id }) => id),
-    ["city", "gang", "mountain"],
+    ["city", "gang", "touring", "mountain"],
   );
-  const [city, kampung, mountain] = rows;
+  const [city, kampung, touring, mountain] = rows;
+  assert.ok(touring.periods.length);
   assert.ok(kampung.periods.some(({ condition }) => condition === "flood"));
   assert.deepEqual(mountain.periods, []);
 

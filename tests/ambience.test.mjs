@@ -94,17 +94,19 @@ test("each place has its own recording, and only city places hear the city", () 
 test("Situ ripples follow the shore while the motor follows the passing launch", () => {
   for (const name of ["situ-ripples", "situ-outboard"])
     assert.ok(existsSync(new URL(`../public/assets/audio/ambience/${name}.mp3`, import.meta.url)));
-  const listen = (x, t = 48, y = 277) => lakeLevels(x, y, 8354, t);
+  const listen = (x, t = 24, y = 277) => lakeLevels(x, y, 8354, t);
   const rail = listen(-1993);
-  const away = listen(-1993, 16);
+  const away = listen(-1993, 112);
+  const idle = listen(-1993, 8);
   assert.ok(listen(-2020).ripples < listen(-2008).ripples);
   assert.ok(listen(-2008).ripples < rail.ripples && rail.ripples < listen(-1944).ripples);
   assert.equal(rail.ripples, away.ripples);
   assert.ok(rail.outboard > 2 * away.outboard && away.outboard > 0);
-  assert.ok(Math.abs(rail.outboard - listen(-1993, 112).outboard) < 1e-8);
-  assert.equal(listen(-1780).outboard, 0);
+  assert.ok(idle.outboard > 0 && idle.outboard < rail.outboard / 2, "quiet at the pier");
+  assert.ok(Math.abs(rail.outboard - listen(-1993, 24 + 128).outboard) < 1e-8);
+  assert.equal(listen(-1640, 40).outboard, 0);
   assert.deepEqual(listen(-2100), { ripples: 0, outboard: 0 });
-  assert.deepEqual(listen(-1993, 48, 405), { ripples: 0, outboard: 0 });
+  assert.deepEqual(listen(-1993, 24, 405), { ripples: 0, outboard: 0 });
 });
 
 test("touring meadows have no city horns, birds at dawn and crickets after dark", async () => {

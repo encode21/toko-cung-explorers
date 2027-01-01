@@ -2,7 +2,10 @@
 import { useFrame } from "@react-three/fiber";
 import { useMemo, useRef } from "react";
 import { AdditiveBlending, BufferAttribute, BufferGeometry, Mesh, ShaderMaterial } from "three";
-import { renderedVehicleMotion, renderedVehicles, useVehicleInput } from "./runtime";
+import { LOW_QUALITY } from "../engine/quality";
+import { useGameSettings } from "@/state/game-settings";
+import { windRush } from "./bike-feel";
+import { ownVehicle, renderedVehicleMotion, renderedVehicles, useVehicleInput } from "./runtime";
 import { petFlight } from "../pets/ride";
 import { reducedMotion } from "./visual";
 
@@ -56,7 +59,9 @@ export function NitroTrails() {
     const id = useVehicleInput.getState().boostVehicleId;
     const boost = id ? renderedVehicleMotion.get(id)?.nitro : 0;
     const velocity = id && boost ? (renderedVehicles.get(id)?.speed ?? 0) : 0;
-    const wind = id ? 0 : petFlight.wind;
+    const ride = LOW_QUALITY && !id && useGameSettings.getState().motionBlur && ownVehicle();
+    const rush = ride ? windRush(renderedVehicles.get(ride.id)?.speed ?? 0) * 0.5 : 0;
+    const wind = id ? 0 : Math.max(petFlight.wind, rush);
     mesh.visible = ((!!boost && velocity > 1) || wind > 0.04) && !reducedMotion();
     if (!mesh.visible) return;
     const intensity = wind || Math.min(1, (velocity - 1) / 30) ** 0.5;

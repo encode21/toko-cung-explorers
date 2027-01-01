@@ -49,6 +49,7 @@ import { horseRide } from "@/game/bromo/horse";
 import { inMandalika, MANDALIKA_DOCK } from "../mandalika/model";
 import { inAirport } from "../airport/model";
 import { plaza as inMalang, tourFootRecovery, tourRegion } from "../touring/model";
+import { landAt } from "../touring/land";
 import { elevation, inBromo } from "@/game/bromo/model";
 import { gravel } from "@/game/bromo/track";
 import { useWorkshop, workshopCamera } from "@/game/vehicles/workshop";
@@ -100,6 +101,8 @@ import { CHASE_PITCH, chaseCarSize, rearCabView, setChaseView } from "./chase-ca
 import { CrashCamera } from "./crash-camera";
 import { carDriveInput, useCarControls } from "@/game/vehicles/car-controls";
 import { useGameSettings } from "@/state/game-settings";
+import { roadTremor, speedLens } from "@/game/vehicles/bike-feel";
+import { vehiclePerformance } from "@/game/vehicles/performance";
 import { useLocalAvatar, modelForGender } from "@/state/local-avatar";
 import {
   bikeModel,
@@ -233,6 +236,9 @@ import { dynamicInteractables } from "@/game/interactions/dynamic";
 import { isStoreInterior, SPAWN, STORE } from "@/game/world/layout";
 import { travelBlocksTeleport, useLoader, useTravelScene } from "@/ui/hud/travel-loader";
 import { BENCH_SEATS, benchSitPose, PLAYER_VISUAL_DROP } from "@/game/world/street-props";
+import { isLaunchSeat, placeLaunchSeats } from "@/game/touring/launch";
+import { tideTime } from "@/game/swimming/shoreline";
+import { waveSeconds } from "@/game/swimming/wave-contact";
 import { availableBenchSeat, benchSeatClaims, SHARED_SEATS } from "@/game/world/bench-occupancy";
 import { useKeyboard } from "@/game/player/useKeyboard";
 import { useMouseDrive } from "@/game/player/useMouseDrive";
@@ -294,7 +300,8 @@ import { LOW_QUALITY, MOBILE_TABLET } from "@/game/engine/quality";
 import { cityColliders } from "@/game/world/near-colliders";
 import { updateVisible } from "@/game/world/visual-matrices";
 import { footSurfaceAt, footTravel } from "@/game/audio/world-acoustics";
-import { playFootstepSfx } from "@/game/audio/sfx";
+import { playFootstepSfx, playRustleSfx } from "@/game/audio/sfx";
+import { inFoliage } from "@/game/world/foliage-contact";
 import { updateRideAudio } from "@/game/audio/ride-engine";
 import { useBusRide } from "@/game/world/bus-ride";
 import { isLrtLanding, useLrtRide } from "@/game/world/lrt-ride";
@@ -419,6 +426,7 @@ export function Player() {
     ),
   );
   const driveLens = useRef<number | null>(null);
+  const bikeLens = useRef(0);
   const cabinCamera = useMemo(() => new CabinCamera(), []);
   const crashCamera = useMemo(() => new CrashCamera(), []);
   const kioskCamera = useMemo(() => new KioskCameraFocus(), []);
@@ -831,6 +839,7 @@ export function Player() {
       camera.fov = driveLens.current;
       camera.updateProjectionMatrix();
       driveLens.current = null;
+      bikeLens.current = 0;
     }
     if (service && !useGame.getState().pendingTeleport) {
       if (rideMotion.current) {
@@ -1823,7 +1832,7 @@ export function Player() {
         useCameraZoom.getState().distance,
         size.width / size.height,
         desiredYaw,
-        vehicleMotion?.pitch,
+        (vehicleMotion?.pitch ?? 0) - (vehicleMotion?.dive ?? 0),
         size.height,
       );
       // Sweep the interpolated camera itself so it cannot lag into the underside of a bridge.
@@ -1926,7 +1935,8 @@ export function Player() {
       )
         visual.current.visible = false;
       // Crash shake: a decaying jitter on the rendered camera only (the follow state stays smooth).
-      if (rideJolt.level > 0.01 && !reducedCameraMotion.current) {
+      const shakes = !reducedCameraMotion.current && useGameSettings.getState().cameraShake;
+      if (rideJolt.level > 0.01 && shakes) {
         const s = rideJolt.level * rideJolt.level * 0.35;
         camera.position.x += (Math.random() - 0.5) * s;
         camera.position.y += (Math.random() - 0.5) * s;
@@ -1940,9 +1950,25 @@ export function Player() {
       }
       camera.lookAt(lookAt.current);
       if (!boarding && pitch.current < 0) camera.rotateX(-pitch.current);
+      const bike = !!ridingVehicle && bikeModel(ridingVehicle.model);
+      if (ridingVehicle && !boarding && shakes) {
+        const tremor = roadTremor(now / 1000, t.speed, vehicleMotion?.rough ?? 0);
+        // A car filters most of the road before it reaches the driver.
+        const felt = bike ? 1 : 0.6;
+        camera.rotateX(tremor.pitch * felt);
+        camera.rotateZ(tremor.roll * felt);
+      }
       if (carSize && !reducedCameraMotion.current && camera instanceof THREE.PerspectiveCamera) {
         driveLens.current ??= camera.fov;
-        const fov = driveLens.current + Math.min(6, speed * 0.21);
+        const wide =
+          ridingVehicle && !boarding
+            ? speedLens(
+                speed,
+                vehiclePerformance(ridingVehicle.model, ridingVehicle.stockColor).topKmh,
+              )
+            : 0;
+        bikeLens.current += (wide - bikeLens.current) * (1 - Math.exp(-3.5 * delta));
+        const fov = driveLens.current + bikeLens.current;
         if (camera.fov !== fov) {
           camera.fov = fov;
           camera.updateProjectionMatrix();
@@ -2253,6 +2279,7 @@ export function Player() {
       useGame.getState().interact();
     }
 
+    placeLaunchSeats(waveSeconds(mobilityNow()), tideTime.value);
     const claims = benchSeatClaims(peers);
     const seatId = useGame.getState().sittingBenchId;
     const camp = seatId?.startsWith("camp-")
@@ -2554,6 +2581,11 @@ export function Player() {
           sittingBench.id.startsWith("cinema-") ||
           sittingBench.id.startsWith("mall-seat-"),
       );
+      // A sailing thwart would leave the eased capsule and its interpolated model behind.
+      if (isLaunchSeat(sittingBench.id)) {
+        rb.setTranslation(seat, true);
+        visual.current?.parent?.position.set(seat.x, seat.y, seat.z);
+      }
       if (visual.current) {
         const diff = Math.atan2(
           Math.sin(seat.yaw - visual.current.rotation.y),
@@ -2815,6 +2847,8 @@ export function Player() {
         // WaterSplash owns wet contacts; dry thumps must not layer over puddle steps.
         if (!wading && (!water || footPos.y - STAND_Y >= water.surface + 0.025))
           playFootstepSfx(Math.min(1, travel / delta / RUN), footSurfaceAt(footPos.x, footPos.z));
+        if (inFoliage(footPos.x, footPos.y - STAND_Y, footPos.z))
+          playRustleSfx(Math.min(1, travel / delta / RUN));
       }
     } else if (
       !moving ||
@@ -2838,9 +2872,16 @@ export function Player() {
       !inBromo(mountainPosition.x, mountainPosition.z) &&
       !inMalang(mountainPosition.x, mountainPosition.z)
     ) {
-      const safe = tourFootRecovery(mountainPosition.x, mountainPosition.y, mountainPosition.z);
+      const safe = tourFootRecovery(
+        mountainPosition.x,
+        mountainPosition.y,
+        mountainPosition.z,
+        landAt(mountainPosition.x, mountainPosition.z),
+      );
       if (safe) {
         const [x, y, z] = safe;
+        if (!tourRegion(mountainPosition.x, mountainPosition.z))
+          game.setToast("Ini ujung peta. Kamu diantar kembali ke jalan.");
         rb.setTranslation({ x, y: y + STAND_Y, z }, true);
         rb.setLinvel({ x: 0, y: 0, z: 0 }, true);
       }

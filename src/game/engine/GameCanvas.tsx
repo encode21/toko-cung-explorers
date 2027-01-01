@@ -488,7 +488,7 @@ export function GameCanvas() {
           {city && (
             <>
               <Waypoint />
-              {!LOW_QUALITY && <VehicleExhaust />}
+              <VehicleExhaust />
             </>
           )}
         </Suspense>

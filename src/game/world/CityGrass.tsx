@@ -77,6 +77,7 @@ export function CityGrass() {
   useEffect(() => () => geometry.dispose(), [geometry]);
   return (
     <MountainNatureBatch
+      rustle
       name="CityMeadowGrass"
       items={items}
       geometry={geometry}

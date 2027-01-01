@@ -2,7 +2,14 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { waterAt, swimPhase } from "../src/game/swimming/model.ts";
-import { LAKE_Y, launchAt } from "../src/game/touring/patenggang.ts";
+import {
+  LAKE_Y,
+  launchAt,
+  LAUNCHES,
+  LAUNCH_PERIOD,
+  LAUNCH_STOP,
+} from "../src/game/touring/patenggang.ts";
+import { LAUNCH_SEATS, placeLaunchSeats } from "../src/game/touring/launch.ts";
 import RAPIER from "@dimforge/rapier3d-compat";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
@@ -82,7 +89,7 @@ test("all three piers support walkers past 40 m, block the sides and preserve dr
   world.free();
   assert.equal(tourFootRecovery(-1976, 276.4, 8379), undefined);
   assert.deepEqual(tourFootRecovery(-1955, 260, 8354), [-1998, 276, 8354]);
-  assert.ok(tourFootRecovery(-2062, 276.83, 8354), "opposite roadside still recovers");
+  assert.equal(tourFootRecovery(-2062, 276.83, 8354), undefined, "the opposite hillside is open");
 });
 
 test("leaving any pier enters the lake, without recovering to the bank or swimming on deck", () => {
@@ -108,9 +115,42 @@ test("leaving any pier enters the lake, without recovering to the bank or swimmi
   assert.equal(waterAt(-1760, 8476), null);
   assert.ok(waterAt(-1540, 8354));
   assert.ok(tourRegion(-1540, 8354));
-  for (let i = 0; i < 64; i++) {
-    const { x, z } = launchAt(i);
-    assert.ok(waterAt(x, z));
-    assert.equal(tourFootRecovery(x, LAKE_Y - 0.1, z), undefined);
+});
+
+test("both launches stop at the middle pier and tour the island in open water", () => {
+  assert.equal(256 % LAUNCH_PERIOD, 0, "no jump when the wave clock wraps");
+  const gap = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
+  const end = { x: pierX + pierLength, z: pierRows[1] };
+  for (let boat = 0; boat < LAUNCHES; boat++) {
+    let docked = 0,
+      around = 0,
+      bearing;
+    for (let t = 0; t < 256; t += 0.5) {
+      const pose = launchAt(t, boat);
+      const next = launchAt((t + 0.5) % 256, boat);
+      assert.ok(gap(pose, next) < 5, "slower than the server's 14 m/s limit");
+      for (const reach of [-4.6, 0, 4.6]) {
+        const x = pose.x + reach * Math.sin(pose.yaw),
+          z = pose.z + reach * Math.cos(pose.yaw);
+        assert.ok(waterAt(x, z)?.depth > 1, `afloat at ${t}`);
+        for (const row of pierRows)
+          assert.ok(x > end.x + 1.2 || Math.abs(z - row) > 3, "clear of the piers");
+      }
+      assert.equal(tourFootRecovery(pose.x, LAKE_Y + 1.6, pose.z), undefined);
+      const angle = Math.atan2(pose.x + 1769, pose.z - 8479);
+      if (bearing !== undefined)
+        around += Math.atan2(Math.sin(angle - bearing), Math.cos(angle - bearing));
+      bearing = angle;
+      if (!pose.docked) continue;
+      docked += 0.5;
+      placeLaunchSeats(t, t);
+      const seats = LAUNCH_SEATS.filter((seat) => seat.benchId === `launch-${boat}`);
+      assert.ok(
+        seats.some((s) => gap(end, { x: s.position[0], z: s.position[2] }) < s.radius),
+        "within reach of the pier end",
+      );
+    }
+    assert.ok(Math.abs(docked - 2 * LAUNCH_STOP) <= 1.5);
+    assert.ok(Math.abs(Math.abs(around) - 4 * Math.PI) < 0.2, "once around the island per tour");
   }
 });

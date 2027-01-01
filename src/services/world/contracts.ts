@@ -68,6 +68,7 @@ export type WorldOperation =
   | "jobs"
   | "events"
   | "flights"
+  | "roadside"
   | "charters"
   | "bus"
   | "community"

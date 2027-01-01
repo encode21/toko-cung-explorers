@@ -378,8 +378,9 @@ export function startBikeFall(
   p: RidePose,
   speed: number,
   exits: BikeFall["exits"],
+  slide?: number,
 ) {
-  p.speed = 0;
+  if (slide === undefined) p.speed = 0;
   cancelVehicleBoost();
   useVehicleInput.setState({ throttle: 0, steer: 0, brake: true });
   const fall = {
@@ -389,13 +390,32 @@ export function startBikeFall(
     at: mobilityNow(),
     speed: Math.min(70, speed),
     exits,
+    ...(slide !== undefined && { slide, origin: [p.x, p.y, p.z] as [number, number, number] }),
   };
+  sendBikeFall(v, fall);
+  // A sliding bike keeps its riders until it rests, because the server checks their exits there.
+  if (slide === undefined) leaveFallenBike(p, exits);
+}
+/** The slide is over: fix the exits around the resting bike and let both riders off. */
+export function endBikeSlide(v: RideVehicle, p: RidePose, exits: BikeFall["exits"]) {
+  const fall = bikeFalls.get(v.id);
+  if (!fall) return;
+  p.speed = 0;
+  // Receivers only accept a newer fall, and the animation must not jump.
+  const at = fall.at + 1;
+  const origin: [number, number, number] = [p.x, p.y, p.z];
+  sendBikeFall(v, { ...fall, at, exits, origin, slide: Math.max(0, mobilityNow() - at) });
+  leaveFallenBike(p, exits);
+}
+function sendBikeFall(v: RideVehicle, fall: BikeFall) {
   bikeFalls.set(v.id, fall);
   void getActiveChannel()?.send({
     type: "broadcast",
     event: "vehicle_crash",
     payload: { ...fall, room: useChannels.getState().lease?.channel },
   });
+}
+function leaveFallenBike(p: RidePose, exits: BikeFall["exits"]) {
   void mobilityCommand("vehicle-leave", {
     vehicleAccess: exits[0],
     vehicleExits: exits,
@@ -427,6 +447,10 @@ export const renderedVehicleMotion = new Map<
     roadRoll?: number;
     wheelOffsets?: readonly number[] | undefined;
     gravel?: ReturnType<typeof gravelContact>;
+    /** Share of `pitch` that comes from the suspension, not the road. */
+    dive?: number;
+    /** 0..1 roughness under the tyres. */
+    rough?: number;
     slip?: number;
     braking?: boolean;
     nitro?: number;

@@ -6,10 +6,20 @@ import {
   ShaderChunk,
   type WebGLProgramParametersWithUniforms,
 } from "three";
-import { highland, lowSun, morning } from "../time/atmosphere";
+import { highland, lowSun, morning, windTime } from "../time/atmosphere";
 import { sceneLighting as light } from "../time/lighting";
 import { smoothRange } from "../time/model";
-import { forkX, forkZ, malangX, biome, nearest, paths, routes, segments } from "./model";
+import {
+  forkX,
+  forkZ,
+  malangX,
+  biome,
+  nearest,
+  paths,
+  routes,
+  segments,
+  touringAmbience,
+} from "./model";
 
 const pearl = new Color("#fff0d7");
 const honey = new Color("#ffe4ad");
@@ -22,13 +32,26 @@ const moon = new Color("#587296");
 export { highland, lowSun };
 export const weatherVeil = { value: 1 };
 
+/** Fog drifts over the road in banks some 300 m long, with clear air between them. */
+export const fogBank = (x: number, z: number, time = windTime.value) =>
+  smoothRange(
+    -0.1,
+    1.1,
+    Math.sin(x * 0.0093 + z * 0.0041 + time * 0.021) +
+      0.5 * Math.sin(z * 0.0127 - x * 0.0036 - time * 0.013),
+  );
+
 export function touringLight(active: boolean, x: number, y: number, z: number, rain: number) {
   if (x < -7400 && Math.abs(z - 2180) <= 32) {
     x += 16945;
     z += 5104;
     active = true;
   }
-  const route = active && z > 892 ? nearest(x, z)?.segment.route : undefined;
+  // The piers and the lake lie beyond the reach of the road lookup.
+  const route =
+    active && z > 892
+      ? (nearest(x, z)?.segment.route ?? (touringAmbience(x, z) ? "main" : undefined))
+      : undefined;
   // The clock puts the sun at 12–20° during the peak, with soft shoulders.
   const elevation = light.direction.y;
   const dawn =
@@ -63,7 +86,13 @@ export function touringLight(active: boolean, x: number, y: number, z: number, r
   light.top.lerp(clearSky, morning.value * 0.84);
   light.sun.lerp(pearl, morning.value * 0.63);
   light.intensity *= 1 + 0.24 * morning.value;
-  return 0.04 * height + 0.21 * golden + 0.13 * blue + 0.09 * height * rain;
+  return (
+    0.3 * fogBank(x, z) * height +
+    0.04 * height +
+    0.21 * golden +
+    0.13 * blue +
+    0.09 * height * rain
+  );
 }
 
 // Taper shadows over the outer metres of the sun camera instead of

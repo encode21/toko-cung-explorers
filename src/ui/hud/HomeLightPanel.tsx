@@ -5,7 +5,7 @@ import { lightRooms, deviceOn, homeInteractions } from "@/game/home/interaction-
 import { setPower, useHome } from "@/game/home/store";
 import { useHud } from "@/state/hud-store";
 import { GameModal } from "@/ui/game-ui/GamePanel";
-import { SettingsSwitch } from "@/ui/game-ui/GameSettingsPanel";
+import { SettingsSwitch } from "@/ui/game-ui/SettingsSwitch";
 import "./home-game.css";
 
 export function HomeLightShortcut() {

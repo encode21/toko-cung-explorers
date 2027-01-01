@@ -1,3 +1,4 @@
+import { isLaunchSeat } from "@/game/touring/launch";
 import { mallActions } from "@/game/mall/actions";
 import { ARCADE, BOWLING, CABINETS, LANES, hallAt } from "@/game/entertainment/layout";
 import { rack } from "@/game/entertainment/bowling";
@@ -9,6 +10,7 @@ import { usePhoto } from "@/game/photo/photo-store";
 import { charterContextActions } from "@/game/airport/charter";
 import { campActions } from "@/game/bromo/camp-actions";
 import { bromoContextActions } from "@/game/bromo/actions";
+import { roadsideContextActions } from "@/game/touring/roadside/actions";
 import { GBK_ARENAS } from "@/game/world/gbk-layout";
 import { monasStop, MONAS_LEVELS, useLift, visitMonas } from "@/game/venues/monas-lift";
 import { SITES, siteAt, HABITATS, boardX } from "@/game/venues/layout";
@@ -229,7 +231,7 @@ export function contextActions(): ContextAction[] {
     const actions: ContextAction[] = [
       {
         id: `world:stand:${seat.id}`,
-        label: "Berdiri",
+        label: isLaunchSeat(seat.id) ? "Ke dermaga" : "Berdiri",
         title: seat.label,
         priority: 4,
         distance: 0,
@@ -238,6 +240,7 @@ export function contextActions(): ContextAction[] {
       },
     ];
     if (seat.id.startsWith("bromo-bench-malang-")) actions.push(...bromoContextActions());
+    if (seat.id.startsWith("bench-jalan-")) actions.push(...roadsideContextActions());
     if (seat.id === HOME_COMPUTER_SEAT.id) {
       actions.push({
         id: "home:computer",
@@ -284,6 +287,7 @@ export function contextActions(): ContextAction[] {
   const actions: ContextAction[] = [
     ...entryActions(g.playerPos),
     ...bromoContextActions(),
+    ...roadsideContextActions(),
     ...campActions(),
     ...charterContextActions(),
     ...prologContextActions(),
@@ -724,7 +728,12 @@ export function contextActions(): ContextAction[] {
         player: "Sapa",
         shelf: "Lihat rak",
         cashier: "Kasir",
-        bench: target.id === HOME_COMPUTER_SEAT.id ? "Pakai PC" : "Duduk",
+        bench:
+          target.id === HOME_COMPUTER_SEAT.id
+            ? "Pakai PC"
+            : isLaunchSeat(target.id)
+              ? "Naik perahu"
+              : "Duduk",
         kiosk: "Lihat Kerja Sambilan",
         world: "Lihat info",
       };

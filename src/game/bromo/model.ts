@@ -222,9 +222,9 @@ export function canTraverse(x: number, z: number, vehicle: BromoVehicle) {
     return !!vehicle.personal && !["truck", "viar", "bromo-jeep"].includes(vehicle.model);
   if (atPost(x, z)) return true;
   // The server keeps rental jeeps north of z = -1740 here.
-  if (z > -1745 && x < -8000)
-    return vehicle.model !== "bromo-jeep" && nearRoad(x, z, z > 2200 ? 13 : 12);
-  if (!canExploreBromo(vehicle)) return false;
+  if (z > -1745 && x < -8000) {
+    if (vehicle.model === "bromo-jeep") return false;
+  } else if (!canExploreBromo(vehicle)) return false;
   return !solids.some(([a, b, w, d]) => Math.abs(x - a) < w && Math.abs(z - b) < d);
 }
 

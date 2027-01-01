@@ -1,0 +1,67 @@
+.roadside-hud,
+.roadside-patch {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  z-index: 30;
+}
+.roadside-hud {
+  top: calc(max(8px, env(safe-area-inset-top)) + 52px);
+  pointer-events: none;
+}
+.roadside-card {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 8px 6px 14px;
+  border-radius: 18px;
+  background: #fffdf5;
+  color: #173c50;
+  box-shadow: 0 5px 18px #152e4540;
+  font-size: 14px;
+  pointer-events: auto;
+}
+.roadside-card[data-alert] > svg {
+  color: #d2482f;
+}
+.roadside-card > span {
+  display: grid;
+  line-height: 1.25;
+}
+.roadside-card small {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.roadside-card .game-button {
+  min-height: 44px;
+  padding: 6px 12px;
+  font-size: 13px;
+  white-space: nowrap;
+}
+.roadside-patch {
+  top: 50%;
+  transform: translate(-50%, -50%);
+  z-index: 40;
+  pointer-events: auto;
+}
+.roadside-patch .timing-ring {
+  position: relative;
+  inset: auto;
+  transform: none;
+}
+.roadside-patch > div:last-child {
+  display: flex;
+  gap: 8px;
+}
+@media (max-height: 500px) {
+  .roadside-hud {
+    top: calc(max(6px, env(safe-area-inset-top)) + 44px);
+  }
+}

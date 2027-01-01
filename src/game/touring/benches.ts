@@ -1,4 +1,5 @@
 import type { BenchSpot } from "../world/street-props";
+import { stalls } from "./roadside/places.ts";
 import { restAreas, malangX, malangZ } from "./model.ts";
 
 export const lookoutBenches = [-9, -15, 9, 15].map((z) => ({ x: 23.53, z }));
@@ -21,6 +22,17 @@ export const TOURING_BENCHES: BenchSpot[] = [
       radius: 1.5,
     }));
   }),
+  // Porch benches face the tables against the house.
+  ...stalls.flatMap(({ id, title, benches, yaw }) =>
+    benches.map((position, i): BenchSpot => ({
+      id: `bench-jalan-${id}-${i}`,
+      label: title,
+      position,
+      yaw: yaw + Math.PI,
+      seatHeight: 0.495,
+      radius: 1.2,
+    })),
+  ),
   ...malangParkBenches.map(({ x, y, z }): BenchSpot => ({
     id: `bench-park-malang-${x}-${z - malangZ + 2180}`,
     label: "Alun-alun Malang",

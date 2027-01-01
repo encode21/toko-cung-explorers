@@ -1,4 +1,4 @@
-import { coverAt, farmland } from "./regions";
+import { coverAt, farmland } from "./regions.ts";
 import data from "./estate.json" with { type: "json" };
 import {
   atStop,
@@ -10,7 +10,7 @@ import {
   segments,
   type Segment,
   type Point,
-} from "./model";
+} from "./model.ts";
 
 // Eight-metre cells, projected with the Cisarua–Puncak Pass road.
 // 1 = tea orchard, 2 = mapped path, 3 = building centre.
@@ -20,7 +20,16 @@ export const hamlets = data.homes;
 export type House = "Vila" | "Pondok" | "Warung" | "Kedai" | "Teh";
 export type Lot = { kind: House; p: Point; yaw: number; side: number; segment: Segment };
 export const lots: Lot[] = [];
+// Six stalls face the sea from the inland side. The coast survey has no buildings of its own.
+const seaside = [330, 452, 580, 706, 838, 968];
 for (const s of segments) {
+  if (s.route === "coast" && seaside.includes(s.i)) {
+    const p = pointAt(s, 16, 0.5);
+    p[1] += 0.94;
+    const kind = s.i % 4 ? "Warung" : "Kedai";
+    lots.push({ kind, p, side: 1, yaw: Math.atan2(s.dx, s.dz) - Math.PI / 2, segment: s });
+    continue;
+  }
   const style = biome(s);
   const tea = style === "tea";
   const high = s.route === "high";

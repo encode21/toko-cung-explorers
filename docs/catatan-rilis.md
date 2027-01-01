@@ -12,6 +12,13 @@
 
 Lihat hasilnya di Penampilan pada Basic Casual, Toko Cung Starter, Midnight Comet, Mampang ’65 dan Bromo Sunrise.
 
+### Touring ke Malang dan Bromo
+
+- Game-New: Motor, mobil dan pejalan kaki kini bebas keluar jalan touring ke rumput, kebun dan bukit tanpa batas tak terlihat.
+- Game-Fix: Motor yang menabrak rumah atau pohon di luar jalan kini menjatuhkan pengendaranya, tidak lagi tersangkut.
+
+Coba belok dari aspal ke rumput di jalur touring. Rumput dan tanjakan memperlambat kendaraan. Kalau sampai di ujung peta, kamu diantar kembali ke jalan.
+
 ## 01 Januari 2027
 
 ### Koleksi Awan dan penyesuaian bahu
@@ -129,9 +136,26 @@ Saat motor berbelok, lihat dari depan atau samping. Spakbor tetap sejajar dengan
 
 ### Kendaraan
 
+- Game-Fix: Motor yang tergelincir kini rebah dan meluncur sampai berhenti, tidak lagi berhenti mendadak.
+- Game-New: Naik motor kini lebih terasa. Suspensi depan menukik saat mengerem, belakang turun saat digas, dan motor memantul di jalan rusak.
+- Game-New: Mobil dan motor di kota mendapat efek yang sama. Badan mobil mengangguk saat rem dan gas, dan ban menyemburkan air di jalan basah.
+- Game-New: Saat motor atau mobil melaju kencang, pandangan melebar halus, pinggir layar kabur, dan kamera sedikit bergetar.
+- Game-New: Getaran kamera dan blur bisa dimatikan di Pengaturan, bagian Berkendara.
+- Game-New: Ban mengeluarkan asap dan debu di jalur touring dan Bromo, serta cipratan air saat hujan.
 - Game-Fix: Mobil yang baru dimuat kini berubah halus dari bodi sederhana ke model lengkap.
 
 ### Touring ke Malang dan Bromo
+
+- Game-New: Warung di sepanjang jalur touring kini buka. Beli kopi, mi rebus atau sate maranggi, lalu duduk di bangku terasnya.
+- Game-New: Awas papan berpaku dan lubang di jalan. Kalau ban bocor, pelan-pelan ke tambal ban terdekat atau tambal sendiri di pinggir jalan.
+- Game-New: Warga menitipkan barang di warung. Antar ke warung lain di jalur yang sama untuk dapat upah.
+- Game-New: Di jalan bisa ada sapi menyeberang, longsor dengan buka-tutup, atau pengendara mogok. Mobil akan mengantre, dan kamu dibayar kalau menolong pengendaranya.
+- Game-New: Longsor kini turun dari lereng, dengan batu, pohon tumbang, lumpur di aspal, dan garis pembatas.
+- Game-New: Sehabis hujan, genangan di jalan kota dan jalur touring memantulkan sekitarnya, dan aspal touring tetap becek.
+- Game-New: Jalur touring kini lebih sering hujan daripada kota, dan punya baris sendiri di Ramalan cuaca.
+- Game-Fix: Mobil di jalan buka-tutup kini bergiliran dan tidak lagi berhadap-hadapan.
+- Game-New: Ban yang melindas genangan menyiprat dan meninggalkan jejak basah di jalan.
+- Game-New: Kabut kini turun bergantian di jalur touring dan jalan naik ke Bromo.
 
 - Game-Fix: Malang kini berada di timur Situ Patenggang, dengan Batu di barat laut Malang dan pantai di selatan.
 - Game-Fix: Jalur Puncak dan Ciwidey kini searah dengan aslinya, dan tikungan Puncak lebih berkelok.
@@ -140,6 +164,13 @@ Saat motor berbelok, lihat dari depan atau samping. Spakbor tetap sejajar dengan
 Dari Malang, belok kiri di Pakis ke arah Bromo. Saat pulang dari Bromo, belok kanan ke Malang lalu pilih jalur Batu atau pantai selatan untuk kembali ke Jakarta tanpa tol. Untuk lewat tol, lurus ke GT Pakis.
 
 ### Tempat istirahat touring dan Situ Patenggang
+
+- Game-New: Perahu di Situ Patenggang kini bisa dinaiki dari ujung dermaga tengah untuk berkeliling pulau.
+- Game-New: Laut pantai selatan kini bisa direnangi dan empat pulaunya bisa didatangi, termasuk pura lewat jembatan kayu.
+- Game-New: Semak dan rumput berbunyi gemerisik saat dilewati.
+- Game-Fix: Cipratan air kini muncul saat masuk dan berenang di Situ Patenggang dan laut selatan.
+- Game-Fix: Teras, tangga dan bangku warung serta rumah di jalur touring tidak lagi tembus.
+- Game-Fix: Suasana di dermaga dan tengah danau tidak lagi mendadak gelap, dan bulatan gelap di bukit saat pagi hilang.
 
 - Game-Fix: Kamu bisa berenang di Situ Patenggang tanpa tiba-tiba kembali ke tempat istirahat.
 - Game-New: Ada awak di perahu yang bersandar dan penumpang di perahu yang mengelilingi danau.

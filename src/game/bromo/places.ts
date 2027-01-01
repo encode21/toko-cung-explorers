@@ -134,7 +134,10 @@ export const BROMO_SEATS: BenchSpot[] = [
 ];
 
 export const isBromoSeat = (id: string | null | undefined) =>
-  !!id && (id.startsWith("bromo-bench-") || /^camp-.*-(left|right)$/.test(id));
+  !!id &&
+  (id.startsWith("bromo-bench-") ||
+    id.startsWith("bench-jalan-") ||
+    /^camp-.*-(left|right)$/.test(id));
 
 /** Food stalls. WorldBromo::STALLS on the server holds the same spots and prices. */
 const mi = {

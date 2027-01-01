@@ -250,7 +250,8 @@ test("boundary warnings stay quiet on winding roads and explain the closed road 
       },
       mpv,
     ),
-    "edge",
+    false,
+    "open land beside the access road",
   );
 });
 

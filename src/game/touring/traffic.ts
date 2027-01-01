@@ -1,5 +1,5 @@
-import { bend } from "./curve";
-import { paths, type Route } from "./model";
+import { bend } from "./curve.ts";
+import { paths, type Route } from "./model.ts";
 
 function road(route: Route) {
   const points = paths[route];
@@ -30,6 +30,15 @@ export const touringFleet = Array.from({ length: count * 2 }, (_, i) => ({
   color: ["#c8d0d2", "#ad3d34", "#394b5b", "#f1eee7", "#739eab"][i % 5]!,
 }));
 export type Car = (typeof touringFleet)[number];
+/** Where a survey point of a route lies on the shared line of both branches. */
+export function travelAt(route: Route, i: number) {
+  const at = { main, high, coast, town, pakis }[route].lengths[i]!;
+  if (route === "main") return at;
+  if (route === "high") return main.total + at;
+  if (route === "coast") return main.total + (at * high.total) / coast.total;
+  return main.total + high.total + (route === "pakis" ? town.total : 0) + at;
+}
+export const lineLength = length;
 export const scheduled = (car: Car, seconds: number) => (car.offset + seconds * 10) % length;
 function centre(at: number, seaside: boolean) {
   let line = main;
@@ -58,7 +67,7 @@ function centre(at: number, seaside: boolean) {
   const t = (at - lengths[lo]!) / (lengths[hi]! - lengths[lo]!);
   return bend(route, lo, t);
 }
-export function carAt(car: Car, travel: number) {
+export function carAt(car: Pick<Car, "direction" | "seaside">, travel: number, lane = 2.55) {
   const at = car.direction > 0 ? travel : length - travel;
   if (at < 61 || at > length - 80) return;
   const p = centre(at, car.seaside),
@@ -67,9 +76,9 @@ export function carAt(car: Car, travel: number) {
   const yaw = Math.atan2(b.x - a.x, b.z - a.z);
   const pitch = -Math.atan2(b.y - a.y, Math.hypot(b.x - a.x, b.z - a.z));
   return {
-    x: p.x + 2.55 * Math.cos(yaw),
+    x: p.x + lane * Math.cos(yaw),
     y: p.y + 0.025,
-    z: p.z - 2.55 * Math.sin(yaw),
+    z: p.z - lane * Math.sin(yaw),
     yaw,
     pitch,
   };

@@ -1,4 +1,4 @@
-import { atGate } from "../touring/model";
+import { onPakis, PAKIS_SIDE } from "../touring/pakis";
 import { arenaGate, returnPoint } from "../arena/gates";
 import { inSeribu } from "@/game/seribu/model";
 import { inMandalika } from "../mandalika/model";
@@ -196,11 +196,16 @@ export function useSceneTravel() {
         const next = s.pendingTeleport ?? s.playerPos,
           before = old.pendingTeleport ?? old.playerPos;
         // A continuous crossing must keep the current Rapier world and the rider's inputs.
-        if (!s.pendingTeleport && !old.pendingTeleport && atGate(next[0],next[2]) &&
-            atGate(before[0],before[2]) && inBromo(next[0],next[2]) !== inBromo(before[0],before[2]) &&
-            !travelRequestPending()) {
+        if (
+          !s.pendingTeleport &&
+          !old.pendingTeleport &&
+          onPakis({ x: next[0], z: next[2] }, PAKIS_SIDE) &&
+          onPakis({ x: before[0], z: before[2] }, PAKIS_SIDE) &&
+          inBromo(next[0], next[2]) !== inBromo(before[0], before[2]) &&
+          !travelRequestPending()
+        ) {
           const place = currentPlace();
-          useTravelScene.setState({mounted:place,target:place});
+          useTravelScene.setState({ mounted: place, target: place });
           return;
         }
         if (inBromo(next[0], next[2]) !== inBromo(before[0], before[2]) && ownVehicle())

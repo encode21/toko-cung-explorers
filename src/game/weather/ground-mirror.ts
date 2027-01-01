@@ -15,6 +15,12 @@ export function freeGroundMirror() {
   groundMirror.map.value = null;
 }
 
+/**
+ * Surfaces that carry the water themselves. Where the road climbs past the level of the picture it
+ * would show its own asphalt instead of the sky.
+ */
+export const underWater = new Set<T.Object3D>();
+
 const size = new T.Vector2();
 /**
  * Draws the world below the plane y = level. Call from the surface's `onBeforeRender`, so nothing
@@ -48,6 +54,7 @@ export function drawGroundMirror(
   gl.shadowMap.autoUpdate = false;
   scene.matrixWorldAutoUpdate = false;
   surface.visible = false;
+  for (const o of underWater) o.visible = false;
   // Other water in view must not read the picture while it is being drawn.
   groundMirror.map.value = null;
   gl.setRenderTarget(target);
@@ -55,6 +62,7 @@ export function drawGroundMirror(
   gl.render(scene, eye);
   gl.setRenderTarget(current);
   surface.visible = true;
+  for (const o of underWater) o.visible = true;
   groundMirror.map.value = target.texture;
   scene.matrixWorldAutoUpdate = matrixWorldAutoUpdate;
   gl.shadowMap.autoUpdate = autoUpdate;

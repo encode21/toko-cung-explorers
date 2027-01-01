@@ -6,6 +6,7 @@ import * as T from "three";
 import { type OutdoorPart } from "../world/OutdoorBatch";
 import { terrain } from "../bromo/model";
 import { powerLine } from "../bromo/MalangRoadside";
+import { entrances } from "./roadside/places";
 import { railBuilder, type Post } from "../bromo/guardrail";
 import {
   type Point,
@@ -110,6 +111,8 @@ export function landscape(group: Segment[]) {
     }
     for (const side of [-1, 1]) {
       const water = (side < 0 && style === "coast") || (side > 0 && style === "lake");
+      // No barrier or shrubs between the road and a warung or tambal ban.
+      const entrance = entrances.has(s.route + i + side);
       const flat = atStop(s.a[0], s.a[2]) || style === "town";
       function bank(k: number, d: number) {
         const p = offset(curve[k]!, side * d);
@@ -154,6 +157,7 @@ export function landscape(group: Segment[]) {
         );
       };
       if (
+        !entrance &&
         s.a[2] >= 892 &&
         (s.route !== "pakis" || s.a[0] < 8425) &&
         spans(0) &&
@@ -238,7 +242,7 @@ export function landscape(group: Segment[]) {
             ry: i + j * 2.4,
             color: j % 3 ? "#929b54" : "#718649",
           });
-          if (j % 3 === 0 && style !== "town") {
+          if (j % 3 === 0 && style !== "town" && !entrance) {
             const pos = root(7.75 + 0.36 * seed, k);
             if (!clear(pos)) continue;
             pos[1] += 0.46;
@@ -280,7 +284,7 @@ export function landscape(group: Segment[]) {
           Math.hypot(lot.p[0] - s.a[0], lot.p[2] - s.a[2]) < 22,
       );
       if (frontage) {
-        if (style !== "tea" && i % 2 === 1) {
+        if (style !== "tea" && i % 2 === 1 && !entrance) {
           const flowers = root(9.4, 0.16);
           bushes.push({
             p: [flowers[0], flowers[1] + 0.46, flowers[2]],
@@ -300,6 +304,7 @@ export function landscape(group: Segment[]) {
           trees.push({ p, s: [1.3, 1.6, 1.3], ry: i, color: "#99a865" });
         continue;
       }
+      if (entrance) continue;
       if (style === "tea") {
         for (const d of [10.2, 12.5]) {
           for (let j = 0; j < Math.ceil(len / 2.3); j++) {

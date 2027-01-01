@@ -19,6 +19,8 @@ export interface GameSettings {
   showOtherPetVfx: boolean;
   hiddenKalderaBlades: string[];
   showDrivingShortcuts: boolean;
+  cameraShake: boolean;
+  motionBlur: boolean;
   diagnostics: boolean;
 }
 export const useGameSettings = create<
@@ -39,6 +41,8 @@ export const useGameSettings = create<
       showOtherPetVfx: true,
       hiddenKalderaBlades: [],
       showDrivingShortcuts: false,
+      cameraShake: true,
+      motionBlur: true,
       diagnostics: false,
       update: (patch) => set(patch),
     }),
