@@ -14,6 +14,8 @@ export type PlaceBed =
   | "ambience/padel"
   | "ambience/zoo"
   | "ambience/airport"
+  | "ambience/situ-ripples"
+  | "ambience/situ-outboard"
   | "ambience/bromo-wind";
 export type BedName = (typeof PATHS)[number] | PlaceBed;
 

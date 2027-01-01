@@ -362,6 +362,10 @@ Saat aset atau kursi berubah, jalankan juga `node --import tsx scripts/check-veh
 
 ## Riwayat perubahan
 
+- **1 Januari 2027** — Suspensi motor dan mobil di bahu jalan touring mengikuti tinggi kerikil di tiap roda dengan rumus Bromo. Bodi, jok dan kamera kabin ikut bergerak tanpa mengubah posisi kendaraan di server. Pengurangan gerakan mematikan getaran dan tetap mengizinkan suara ban. Uji lewat `tests/vehicle-scene-handoff.test.mjs` dan `tests/touring.test.mjs`.
+- **1 Januari 2027** — Bunyi ban dan lontaran kerikil di bahu jalan touring mengikuti posisi roda pada tikungan. Debu berkurang saat hujan dan efek visual mengikuti pengaturan pengurangan gerak. Traksi, kecepatan dan batas berkendara tetap sama. Periksa lewat `tests/touring.test.mjs` dan `tests/ride-engine.test.mjs`.
+- **1 Januari 2027** — Tumbukan pagar, bangku, pembatas parkir, tiang lampu dan saung mengikuti denah lima tempat istirahat. Situ Patenggang memakai satu pagar tepi danau. Jalur masuk dan ujung pagar tetap terbuka, dengan batas berkendara dan titik kembali yang sama. Periksa lewat `tests/touring.test.mjs` dan `node scripts/check-touring-scene.mjs`.
+
 - **31 Desember 2026** — Posisi duduk Aether dan Oguri mengikuti jok tiap motor. Setang berputar bersama roda depan di model standar dan ringan. Pengendara motor roda dua menurunkan satu kaki saat berhenti. ID kendaraan, kecepatan dan aturan server tetap sama.
 
 - **31 Desember 2026** — [Penumpang motor](../src/game/vehicles/boarding.ts) memegang sisi badan pengendara lewat `hold`, di titik `grips` jok belakang. Aether di jok belakang kembali memakai pose penumpang. Uji dengan `tests/boarding-avatar.test.mjs`.

@@ -1,6 +1,8 @@
 import * as panorama from "../src/game/touring/panorama.ts";
 import { inMandalika, onCircuitLand } from "../src/game/mandalika/model.ts";
 import * as tour from "../src/game/touring/model.ts";
+import { gravelContact } from "../src/game/touring/gravel.ts";
+import { bend, offset } from "../src/game/touring/curve.ts";
 import * as bromo from "../src/game/bromo/model.ts";
 import * as offroad from "../src/game/bromo/offroad.ts";
 import { rockContact } from "../src/game/bromo/rock-contact.ts";
@@ -73,6 +75,7 @@ function setup(inside, world = { castShape: () => null, intersectionWithShape: (
   const useHud = create(() => ({ sheet: null, parkingPhoto: false }));
   const useLoader = create(() => ({ loader: null }));
   let engineOn = true;
+  let reduced = false;
   const useVehicleInput = create(() => ({
     throttle: 0,
     steer: 0,
@@ -130,6 +133,7 @@ function setup(inside, world = { castShape: () => null, intersectionWithShape: (
     ...model,
     ...bromo,
     ...tour,
+    gravelContact,
     ...panorama,
     ...offroad,
     ...plunge,
@@ -236,7 +240,7 @@ function setup(inside, world = { castShape: () => null, intersectionWithShape: (
     rideVisual: () => ({ lift: 0, roll: 0 }),
     supportFoot,
     motorcycleVisual,
-    reducedMotion: () => false,
+    reducedMotion: () => reduced,
   });
   return {
     ...maps,
@@ -251,6 +255,9 @@ function setup(inside, world = { castShape: () => null, intersectionWithShape: (
     playerPos,
     setEngine: (on) => {
       engineOn = on;
+    },
+    setReduced: (on) => {
+      reduced = on;
     },
     useGang,
     useLoader,
@@ -1639,6 +1646,47 @@ test("Bromo: recovery ignores air time, clears a brief skid, and selects a free 
   });
   assert.ok(safe && bromo.drivable(safe.x, safe.z, jeep));
   assert.notEqual(safe, occupied);
+});
+
+test("touring gravel moves the suspension and seats without changing the driving pose", () => {
+  const road = bend("coast", 508, 0.5);
+  const yaw = Math.atan2(-road.nz, road.nx);
+  for (const kind of ["sport-bike", "family-mpv"]) {
+    const bike = kind === "sport-bike";
+    const [x, y, z] = offset(road, bike ? 5.8 : 5.05);
+    const start = { x, y, z, yaw, speed: 10 };
+    function drive(reduced) {
+      const s = setup(null);
+      s.setReduced(reduced);
+      const v = driver({ ...start }, kind);
+      v.personal = true;
+      const scene = s.mount(v);
+      const heights = [];
+      for (let i = 0; i < 18; i++) {
+        scene.frame();
+        const p = s.renderedVehicles.get(v.id);
+        const m = s.renderedVehicleMotion.get(v.id);
+        assert.ok(m.gravel?.strength > 0);
+        const seat = model.rideSeatPose(v, p, "me", Infinity, m);
+        assert.equal(seat.rx, m.pitch);
+        assert.equal(seat.rz, m.roll);
+        if (reduced) {
+          assert.equal(m.wheelOffsets, undefined);
+          assert.equal(m.lift, 0);
+        } else {
+          assert.equal(m.wheelOffsets.length, bike ? 2 : 4);
+          assert.ok(m.wheelOffsets.some((dy) => Math.abs(dy) > 0.0001));
+          if (!bike) assert.ok(m.roll > 0);
+          heights.push(m.lift);
+        }
+      }
+      if (!reduced) assert.ok(Math.max(...heights) - Math.min(...heights) > 0.002);
+      const end = s.renderedVehicles.get(v.id);
+      scene.unmount();
+      return end;
+    }
+    assert.deepEqual({ ...drive(false) }, { ...drive(true) });
+  }
 });
 
 test("the same personal bike and car keep driving both ways across Cilandak and Pakis", () => {

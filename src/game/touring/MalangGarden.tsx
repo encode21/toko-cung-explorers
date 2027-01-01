@@ -6,6 +6,7 @@ import { LOW_QUALITY } from "../engine/quality";
 import { MountainNatureBatch } from "../mountain/MountainNatureBatch";
 import { OutdoorBatch, type OutdoorPart } from "../world/OutdoorBatch";
 import { cutoutTexture } from "../world/conifer";
+import { useTouringGeometry } from "./use-touring-geometry";
 import { contactShadowMaterial } from "../world/contact-shadows";
 
 function seeded(seed: number) {
@@ -88,22 +89,35 @@ function blossom() {
   return g.rotateX(-0.78);
 }
 
-function tree() {
+export function FlowerBed({
+  name,
+  items,
+  distance = 0,
+}: {
+  name: string;
+  items: OutdoorPart[];
+  distance?: number;
+}) {
+  const geometry = useMemo(blossom, []);
+  useEffect(() => () => geometry.dispose(), [geometry]);
+  return <MountainNatureBatch name={name} items={items} geometry={geometry} distance={distance} />;
+}
+
+function tree(trunk: T.BufferGeometry) {
   const random = seeded(815);
   const wood: T.BufferGeometry[] = [],
     tips: T.Vector3[] = [];
   const up = new T.Vector3(0, 1, 0);
   function limb(a: T.Vector3, b: T.Vector3, r: number, tip: number) {
     const d = b.clone().sub(a);
-    const g = new T.CylinderGeometry(tip, r, d.length() + 0.065, r > 0.18 ? 9 : 5, 1, r < 0.18);
+    const g = new T.CylinderGeometry(tip, r, d.length() + 0.065, r > 0.09 ? 8 : 5, 1, true);
     const mid = a.clone().lerp(b, 0.5);
     g.applyQuaternion(new T.Quaternion().setFromUnitVectors(up, d.normalize()));
     wood.push(g.translate(mid.x, mid.y, mid.z));
   }
   const shoulder = new T.Vector3(-0.15, 2.18, 0.12);
   const leader = new T.Vector3(0.28, 5.38, -0.21);
-  limb(new T.Vector3(0, -0.09, 0), shoulder, 0.32, 0.22);
-  limb(shoulder, leader, 0.22, 0.065);
+  wood.push(trunk.clone().rotateY(Math.PI).scale(1.38, 1.04, 1.38));
   for (let i = 0; i < 11; i++) {
     const a = i * 2.4;
     const r = (2.55 + random() * 0.66) * Math.sqrt(1 - i / 11);
@@ -119,9 +133,9 @@ function tree() {
   return { bark: mergeGeometries(wood)!, tips };
 }
 
-function garden() {
+function garden(trunk: T.BufferGeometry) {
   const random = seeded(1965);
-  const { bark, tips } = tree();
+  const { bark, tips } = tree(trunk);
   const trunks: OutdoorPart[] = [],
     canopy: OutdoorPart[] = [],
     bushes: OutdoorPart[] = [],
@@ -237,7 +251,6 @@ function garden() {
       bark,
       crown: cluster(5),
       compact: cluster(3),
-      bloom: blossom(),
       plane: new T.PlaneGeometry(),
       map: leaves(),
     },
@@ -245,7 +258,8 @@ function garden() {
 }
 
 export function MalangGarden() {
-  const { trunks, canopy, bushes, flowers, shade, assets } = useMemo(garden, []);
+  const trunk = useTouringGeometry("Batang");
+  const { trunks, canopy, bushes, flowers, shade, assets } = useMemo(() => garden(trunk), [trunk]);
   useEffect(() => () => Object.values(assets).forEach((item) => item.dispose()), [assets]);
   return (
     <group name="MalangGarden">
@@ -290,12 +304,7 @@ export function MalangGarden() {
         distance={145}
         wind
       />
-      <MountainNatureBatch
-        name="MalangFlowers"
-        items={flowers}
-        geometry={assets.bloom}
-        distance={95}
-      />
+      <FlowerBed name="MalangFlowers" items={flowers} distance={95} />
     </group>
   );
 }

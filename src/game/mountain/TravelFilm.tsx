@@ -8,6 +8,7 @@ import {
   Float32BufferAttribute,
   Group,
   MathUtils,
+  type Mesh,
   MeshBasicMaterial,
   PerspectiveCamera,
   PlaneGeometry,
@@ -20,7 +21,13 @@ import { BaseAvatarV2 } from "../avatar/BaseAvatarV2";
 import { CrowdAvatar } from "../npc/CrowdAvatar";
 import { OptionalAsset } from "@/game/engine/OptionalAsset";
 import { CROSSING_MS, useMountain, type MountainFlight } from "./store";
-import { crossingSky, crossingVertex, crossingWater } from "./crossing-water";
+import { LOW_QUALITY } from "../engine/quality";
+import { BowSpray } from "../swimming/BoatWater";
+import { floatHull, waterGrid, waveSeconds } from "../swimming/wave-contact";
+import { tideTime } from "../swimming/shoreline";
+import { mobilityNow } from "../mobility/store";
+import { reducedMotion } from "../vehicles/visual";
+import { crossingSky, crossingVertex, crossingWater, seaVertex } from "./crossing-water";
 
 const { smoothstep } = MathUtils;
 
@@ -160,12 +167,16 @@ function Shot({ trip, model }: { trip: MountainFlight; model?: Group }) {
       uniforms: {
         craft: { value: new Vector3() },
         seconds: { value: 0 },
+        tideTime,
         sailing: { value: sailing },
         wakeScale: { value: fast ? 0.6 : 1 },
       },
     };
   }, [model, sailing, fast]);
+  const sea = useMemo(() => waterGrid(1100, LOW_QUALITY), []);
+  useEffect(() => () => sea.dispose(), [sea]);
   const craft = useRef<Group>(null);
+  const water = useRef<Mesh>(null);
   useFrame(({ gl, size, scene: world }) => {
     const vehicle = craft.current;
     if (!vehicle) return;
@@ -174,14 +185,12 @@ function Shot({ trip, model }: { trip: MountainFlight; model?: Group }) {
     const sweep = smoothstep(u, 0, 1);
     const lift = smoothstep(u, 0, 0.36);
     const turn = smoothstep(u, 0.43, 0.96);
+    tideTime.value = reducedMotion() ? 0 : waveSeconds(mobilityNow());
     if (sailing) {
-      const wave = fast ? t * 3.9 : t * 2.3;
-      vehicle.position.set(0, 0.092 * Math.sin(wave), (fast ? 1.46 : 1) * (60 * u + 39 * u * u));
-      vehicle.rotation.set(
-        (fast ? -0.072 : -0.026) + 0.016 * Math.sin(wave + 0.8),
-        0,
-        0.025 * Math.sin(t * 1.6),
-      );
+      const z = (fast ? 1.46 : 1) * (60 * u + 39 * u * u);
+      vehicle.position.z = z;
+      floatHull(vehicle, 0, z, 0, tideTime.value, fast ? 8.18 : 16.4, 3.6);
+      vehicle.rotation.x -= fast ? 0.072 : 0.026;
     } else {
       vehicle.position.set(17 * turn, 2.03 + lift * 9 + u * u * 26, 172 * u * u);
       vehicle.rotation.set(
@@ -206,6 +215,7 @@ function Shot({ trip, model }: { trip: MountainFlight; model?: Group }) {
     camera.updateProjectionMatrix();
     camera.position.set(x + Math.sin(angle) * radius, y + rise, z + Math.cos(angle) * radius);
     camera.lookAt(x, y + (fast ? 1.1 : sailing ? 1.85 : 1.48), z + (sailing ? 0.3 : -0.7));
+    water.current!.position.z = z;
     scene.environment = world.environment;
     gl.render(scene, camera);
   }, 1);
@@ -224,17 +234,17 @@ function Shot({ trip, model }: { trip: MountainFlight; model?: Group }) {
           fragmentShader={crossingSky}
         />
       </mesh>
-      <mesh rotation-x={-Math.PI / 2}>
-        <planeGeometry args={[2000, 2000]} />
+      <mesh ref={water} rotation-x={-Math.PI / 2} geometry={sea}>
         <shaderMaterial
           uniforms={uniforms}
-          vertexShader={crossingVertex}
+          vertexShader={seaVertex}
           fragmentShader={crossingWater}
         />
       </mesh>
       <Coast trip={trip} />
       {!sailing && <DeparturePad startedAt={trip.startedAt} />}
       <group ref={craft}>
+        {sailing && <BowSpray length={fast ? 8.18 : 16.4} width={3.6} />}
         {body ? (
           <primitive
             object={body}

@@ -1,10 +1,11 @@
 /** @jsxImportSource @/game/jsx */
 import { RigidBody, TrimeshCollider } from "@react-three/rapier";
-import { memo, useMemo, useEffect } from "react";
+import { memo, useMemo, useEffect, useLayoutEffect } from "react";
 import * as T from "three";
 import { MountainNatureBatch } from "../mountain/MountainNatureBatch";
 import type { useShrub } from "../world/BoulevardTrees";
 import { biome, nearest, paths, segments, restAreas, plaza, atStop, nearJunction } from "./model";
+import { TouringTrees } from "./TouringTrees";
 import { conifer } from "../world/conifer";
 import type { OutdoorPart } from "../world/OutdoorBatch";
 import { ridgeFog } from "../time/atmosphere";
@@ -12,29 +13,16 @@ import { fadeShadow } from "./atmosphere";
 import { hollows } from "../bromo/sand-material";
 import { bumpGlsl } from "./surface";
 import { landUse, hamlets } from "./estate";
-import { coverAt, farmland, riseAt, seaDistance, shoreX, shoreZ } from "./regions";
+import { coverAt, farmland, riseAt, seaDistance } from "./regions";
 import { teaMaterial, terraceTea } from "./tea";
+import type { shoreField } from "./mirror";
+import { LAKE_Y, lakeDistance } from "./patenggang";
 import relief from "./relief.json";
 
 const clamp = (t: number) => Math.max(0, Math.min(1, t));
 const mix = (a: number, b: number, t: number) => a + (b - a) * clamp(t);
 const smooth = (t: number) => clamp(t) ** 2 * (3 - 2 * clamp(t));
 const anchors = segments.filter((s) => s.i % 5 === 0);
-function inLake(x: number, z: number) {
-  if (x < -1985 || x > -1380 || z < 7970 || z > 8700) return false;
-  let inside = false;
-  let [a, b] = paths.shore.at(-1)!;
-  for (const [u, v] of paths.shore) {
-    if (
-      v! > z - shoreZ !== b! > z - shoreZ &&
-      x - shoreX < ((a! - u!) * (z - shoreZ - v!)) / (b! - v!) + u!
-    )
-      inside = !inside;
-    a = u;
-    b = v;
-  }
-  return inside;
-}
 // Bilinear sampling on the same rotated, compressed DEM as the road alignment.
 export function reliefAt(x: number, z: number, base: number) {
   for (const patch of relief) {
@@ -64,6 +52,7 @@ function tile(cx: number, cz: number) {
   const c = new T.Color();
   const shadeTrees: OutdoorPart[] = [],
     scrub: OutdoorPart[] = [];
+  const basin = new Uint8Array(p.count);
   const cover = new Float32Array(p.count);
   const beds = new Float32Array(p.count);
   for (let i = 0; i < p.count; i++) {
@@ -141,9 +130,16 @@ function tile(cx: number, cz: number) {
       y = mix(y, mix(bank, field, smooth((d - 12) / 36)), edge);
       if (use !== 3) shadeChance = orchard ? 0.021 : 0.087;
     }
-    const wet = lake > 0 && inLake(x, z);
+    const bankDistance = lake ? lakeDistance(x, z) : 90;
+    const wet = bankDistance < 0;
+    if (wet) basin[i] = 1;
     if (lake) {
-      const bank = wet ? 272.3 : 275.35 + Math.max(0, d - 75) * (0.14 + foothills * 0.11);
+      const bank = wet
+        ? Math.max(LAKE_Y - 2.1, LAKE_Y + bankDistance * 0.42)
+        : LAKE_Y +
+          0.2 +
+          Math.min(1, bankDistance * 0.42) +
+          Math.max(0, d - 75) * (0.14 + foothills * 0.11) * smooth(bankDistance / 90);
       y = mix(y, bank, lake * smooth((x + 2030) / 28) * smooth((d - 20) / 16));
     }
     // Feather only the rotated parking footprint. Keep the opposite hillside intact.
@@ -309,7 +305,7 @@ function tile(cx: number, cz: number) {
   const planted = !rows && beds.some((v) => v > 0);
   if (planted) land.setAttribute("bed", new T.BufferAttribute(beds, 1));
   land.computeVertexNormals();
-  return { geometry: land, rows, shadeTrees, scrub, planted };
+  return { geometry: land, rows, shadeTrees, scrub, planted, basin };
 }
 const material = new T.MeshStandardMaterial({ vertexColors: true, roughness: 1 });
 // Contour planting and narrow earth paths, fading to averaged colour in the distance.
@@ -388,9 +384,15 @@ function teaSurface() {
   }
   return tea;
 }
-type TerrainProps = { x: number; z: number; shrub: ReturnType<typeof useShrub> };
-const Tile = memo(function Tile({ x, z, near, shrub }: TerrainProps & { near: boolean }) {
-  const { geometry, rows, shadeTrees, scrub, planted } = useMemo(() => tile(x, z), [x, z]);
+type TerrainProps = {
+  field: ReturnType<typeof shoreField> | null;
+  x: number;
+  z: number;
+  shrub: ReturnType<typeof useShrub>;
+};
+const Tile = memo(function Tile({ x, z, near, shrub, field }: TerrainProps & { near: boolean }) {
+  const { geometry, rows, shadeTrees, scrub, planted, basin } = useMemo(() => tile(x, z), [x, z]);
+  useLayoutEffect(() => field?.update(geometry, basin), [field, geometry, basin]);
   useEffect(() => () => geometry.dispose(), [geometry]);
   const collider = useMemo(
     () =>
@@ -418,6 +420,7 @@ const Tile = memo(function Tile({ x, z, near, shrub }: TerrainProps & { near: bo
           wind
         />
       )}
+      {!!shadeTrees.length && <TouringTrees kind="Pinus" items={shadeTrees} distance={115} />}
       {!!shadeTrees.length && (
         <MountainNatureBatch
           name="TeaShade"
@@ -450,7 +453,7 @@ const tiles = Array.from(
   { length: 81 },
   (_, i) => [((i % 9) - 4) * 96, (Math.floor(i / 9) - 4) * 96] as const,
 );
-export function Terrain({ x, z, shrub }: TerrainProps) {
+export function Terrain({ x, z, shrub, field }: TerrainProps) {
   return (
     <>
       {tiles.map(([u, v]) => (
@@ -459,6 +462,7 @@ export function Terrain({ x, z, shrub }: TerrainProps) {
           x={x + u}
           z={z + v}
           shrub={shrub}
+          field={field}
           near={Math.abs(u) <= 96 && Math.abs(v) <= 96}
         />
       ))}

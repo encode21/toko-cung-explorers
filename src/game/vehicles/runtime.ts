@@ -2,6 +2,7 @@ import { hasMotorcycleBody } from "./motorcycles";
 import { steeringGrips } from "./motorcycle-fit";
 import type { BoundaryWarning } from "./boundary";
 import { tourRegion } from "../touring/model";
+import type { gravelContact } from "../touring/gravel";
 import { inBromo } from "@/game/bromo/model";
 import { useBromoTrip } from "@/game/bromo/trip";
 import { setCarIgnition, useCarControls } from "./car-controls";
@@ -425,6 +426,7 @@ export const renderedVehicleMotion = new Map<
     footDown?: number;
     roadRoll?: number;
     wheelOffsets?: readonly number[] | undefined;
+    gravel?: ReturnType<typeof gravelContact>;
     slip?: number;
     braking?: boolean;
     nitro?: number;

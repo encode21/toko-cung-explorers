@@ -7,11 +7,12 @@ import { MeshStandardMaterial, type Group } from "three";
 import { LodAvatar } from "../npc/LodAvatar";
 import { OutdoorBatch, type OutdoorPart } from "../world/OutdoorBatch";
 import { MountainNatureBatch } from "../mountain/MountainNatureBatch";
-import { BoulevardTrees, useShrub } from "../world/BoulevardTrees";
+import { TouringTrees } from "./TouringTrees";
+import { useShrub } from "../world/BoulevardTrees";
 import { LampGlow } from "../world/RoadsideProps";
 import { MalangArchitecture } from "./MalangArchitecture";
 import { MalangFountain } from "./MalangFountain";
-import { MalangGarden } from "./MalangGarden";
+import { FlowerBed, MalangGarden } from "./MalangGarden";
 import { MalangPark } from "./MalangPark";
 import { malangShops } from "./malang-architecture";
 import { fadeShadow } from "./atmosphere";
@@ -37,11 +38,9 @@ function Sign({ name, p, width = 10 }: { name: string; p: Point; width?: number 
 function Saung() {
   const { scene } = useGLTF("/assets/touring/saung.glb");
   return (
-    <primitive
-      object={useMemo(() => scene.clone(), [scene])}
-      position={[21, 0, 0]}
-      rotation-y={Math.PI / 2}
-    />
+    <RigidBody type="fixed" colliders="trimesh" position={[21, 0, 0]} rotation-y={Math.PI / 2}>
+      <primitive object={useMemo(() => scene.clone(), [scene])} />
+    </RigidBody>
   );
 }
 const pavers = new MeshStandardMaterial({ color: "#756f61", roughness: 0.85 });
@@ -71,9 +70,11 @@ pavers.onBeforeCompile = (shader) => {
   `,
     );
 };
-const timber: OutdoorPart[] = [],
+const fence: OutdoorPart[] = [],
+  timber: OutdoorPart[] = [],
   border: OutdoorPart[] = [],
   blossoms: OutdoorPart[] = [];
+const solids: { p: Point; half: Point }[] = [];
 const canopy: OutdoorPart[] = [
   { p: [28.5, -0.38, 12.5], s: [1.18, 1.56, 1.16], ry: 0.6, color: "#8e9957" },
   { p: [29.2, -0.4, 17.6], s: [0.78, 0.92, 0.73], ry: 2.3, color: "#718b48" },
@@ -94,13 +95,16 @@ function flowers(x: number, z: number, n: number) {
       ry: a,
       color: i % 2 ? "#526b30" : "#77903c",
     });
-    for (let j = 0; j < 3; j++)
+    for (let j = 0; j < 3; j++) {
+      const angle = j * 2.09 + a;
+      const w = 0.22 + 0.065 * Math.sin(j + x + a);
       blossoms.push({
-        p: [u + 0.26 * Math.sin(j * 2 + a), h + 0.04, v + 0.26 * Math.cos(j * 2 + a)],
-        s: [0.27, 0.23, 0.29],
-        ry: j,
+        p: [u + 0.26 * Math.sin(angle), h * 0.91, v + 0.26 * Math.cos(angle)],
+        s: [w, w * 0.86, w],
+        ry: angle,
         color: i % 5 === 0 ? "#fff0c8" : z > 0 ? "#f58477" : "#ba9cdc",
       });
+    }
   }
 }
 flowers(20.2, -4.1, 11);
@@ -109,17 +113,19 @@ flowers(25.8, -11.7, 12);
 flowers(25.2, 6, 9);
 flowers(25.5, 17.7, 10);
 for (let i = -6; i <= 6; i++) {
-  timber.push({ p: [26.7, 0.33, 3 * i], s: [0.18, 1.3, 0.18], color: "#64402d" });
+  fence.push({ p: [26.7, 0.33, 3 * i], s: [0.18, 1.3, 0.18], color: "#64402d" });
   if (i < 6)
     for (const y of [0.4, 0.87])
-      timber.push({ p: [26.7, y, 3 * i + 1.5], s: [0.14, 0.13, 3.1], color: "#926e48" });
+      fence.push({ p: [26.7, y, 3 * i + 1.5], s: [0.14, 0.13, 3.1], color: "#926e48" });
 }
 for (const side of [-1, 1]) {
   for (let i = 0; i < 4; i++) {
     const z = side * (6 + 4 * i);
+    solids.push({ p: [18.7, 0.1, z], half: [0.12, 0.11, 1.225] });
     timber.push({ p: [18.7, 0.1, z], s: [0.24, 0.22, 2.45], color: "#d7c6a1" });
   }
   for (const z of [side * 9, side * 15]) {
+    solids.push({ p: [23.53, 0.28, z], half: [0.3, 0.29, 1.3] });
     for (const x of [23.32, 23.53, 23.74])
       timber.push({ p: [x, 0.52, z], s: [0.18, 0.1, 2.6], color: "#ae7247" });
     for (const k of [-1, 1])
@@ -140,19 +146,28 @@ const lanterns = [
   [25.2, 1.62, 11.7],
 ] as const;
 for (const [x, y, z] of lanterns) {
+  solids.push({ p: [x, y / 2, z], half: [0.07, y / 2, 0.07] });
   timber.push(
     { p: [x, y / 2 - 0.09, z], s: [0.14, y - 0.18, 0.14], color: "#634531" },
     { p: [x, y + 0.22, z], s: [0.51, 0.09, 0.51], color: "#363b31" },
     { p: [x, y - 0.2, z], s: [0.38, 0.09, 0.38], color: "#564936" },
   );
 }
-function Garden() {
+function Garden({ lake }: { lake: boolean }) {
   const { geometry, map } = useShrub();
   return (
     <>
       <OutdoorBatch items={timber} />
-      <OutdoorBatch items={blossoms} shape="foliage" shadows={false} />
-      <BoulevardTrees items={canopy} roadside={false} distance={170} />
+      {/* Patenggang already has a longer rail following the waterfront. */}
+      {!lake && <OutdoorBatch items={fence} />}
+      <RigidBody type="fixed" colliders={false}>
+        {!lake && <CuboidCollider position={[26.7, 0.48, 0]} args={[0.09, 0.5, 18.09]} />}
+        {solids.map(({ p, half }, i) => (
+          <CuboidCollider key={i} position={p} args={half} />
+        ))}
+      </RigidBody>
+      <FlowerBed name="RestFlowers" items={blossoms} />
+      <TouringTrees items={canopy} distance={170} />
       <MountainNatureBatch
         items={border}
         geometry={geometry}
@@ -207,7 +222,7 @@ export function RestStop({ stop }: { stop: (typeof restAreas)[number] }) {
       <LampGlow {...lights} />
       <group position={[x, y, z]} rotation-y={stop.yaw}>
         <Platform p={[16, -0.089, 0]} w={22} d={39} />
-        <Garden />
+        <Garden lake={stop.id === "lake"} />
         {[-16, -12, -8, 8, 12, 16].map((a) => (
           <Box key={a} p={[15, 0.006, a]} s={[6, 0.02, 0.12]} color="#e3e1c9" />
         ))}
@@ -261,7 +276,9 @@ export function Malang() {
   return (
     <>
       <MalangPark />
-      <MalangGarden />
+      <Suspense fallback={null}>
+        <MalangGarden />
+      </Suspense>
       <MalangFountain />
       <MalangArchitecture />
       <RigidBody type="fixed" colliders={false}>

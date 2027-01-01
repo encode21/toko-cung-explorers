@@ -1,7 +1,12 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { existsSync } from "node:fs";
-import { ambienceLevels, birdIntervalMs, PLACE_SOUND } from "../src/game/audio/ambience-levels.ts";
+import {
+  ambienceLevels,
+  birdIntervalMs,
+  lakeLevels,
+  PLACE_SOUND,
+} from "../src/game/audio/ambience-levels.ts";
 
 const base = { rain: 0, indoor: false, hour: 12, place: "city" };
 
@@ -84,6 +89,22 @@ test("each place has its own recording, and only city places hear the city", () 
   assert(station > 0 && station < ambienceLevels(base).trafficGain);
   assert(birdIntervalMs({ ...base, place: "bromo" }) < Infinity);
   assert.equal(ambienceLevels({ ...base, hour: 23, place: "bromo" }).cricketGain, 1);
+});
+
+test("Situ ripples follow the shore while the motor follows the passing launch", () => {
+  for (const name of ["situ-ripples", "situ-outboard"])
+    assert.ok(existsSync(new URL(`../public/assets/audio/ambience/${name}.mp3`, import.meta.url)));
+  const listen = (x, t = 48, y = 277) => lakeLevels(x, y, 8354, t);
+  const rail = listen(-1993);
+  const away = listen(-1993, 16);
+  assert.ok(listen(-2020).ripples < listen(-2008).ripples);
+  assert.ok(listen(-2008).ripples < rail.ripples && rail.ripples < listen(-1944).ripples);
+  assert.equal(rail.ripples, away.ripples);
+  assert.ok(rail.outboard > 2 * away.outboard && away.outboard > 0);
+  assert.ok(Math.abs(rail.outboard - listen(-1993, 112).outboard) < 1e-8);
+  assert.equal(listen(-1780).outboard, 0);
+  assert.deepEqual(listen(-2100), { ripples: 0, outboard: 0 });
+  assert.deepEqual(listen(-1993, 48, 405), { ripples: 0, outboard: 0 });
 });
 
 test("touring meadows have no city horns, birds at dawn and crickets after dark", async () => {

@@ -3,6 +3,7 @@ import { supportFoot } from "./motorcycle-fit";
 import { useHud } from "@/state/hud-store";
 import { endPanorama, followLane, usePanorama } from "../touring/panorama";
 import { entry, onTour, roadLevel, tourRegion } from "../touring/model";
+import { gravelContact } from "../touring/gravel";
 import { inMandalika, onCircuitLand } from "../mandalika/model";
 import {
   inBromo,
@@ -1141,13 +1142,25 @@ function ParkedVehicle({
     const leaning = bikeModel(v.model)
       ? motorcycleVisual(v.model, reduced ? 0 : lean.current - planted * 0.095, wheelbase)
       : undefined;
-    const pitch = roadAngle + (leaning?.pitch ?? 0);
+    const gravel =
+      visible && !airborne && !fall && !tip && !plunge.current && !rocks
+        ? gravelContact(p, v.model)
+        : undefined;
+    const shake = reduced ? undefined : gravel;
+    const chassis = leaning ?? rideVisual(p, clock.elapsedTime, bike, steer, reduced);
+    const pitch = roadAngle + (leaning?.pitch ?? 0) + (shake?.pitch ?? 0);
     // The shell and both seats share the bank. A crash rotates the whole bike instead.
     const roll = bike ? tip : explorer === "cung-raptor" ? 0 : bank;
     visual.current?.rotation.set(pitch + kick, p.yaw, roll, "YXZ");
     renderedVehicleMotion.set(v.id, {
       gearbox: gearbox.current,
-      ...(leaning ?? rideVisual(p, clock.elapsedTime, bike, steer, reduced)),
+      gravel,
+      ...chassis,
+      ...(shake && {
+        lift: chassis.lift + shake.lift,
+        roll: chassis.roll + shake.roll,
+        wheelOffsets: shake.wheelOffsets,
+      }),
       ...(bank ? { roll: bank + (leaning?.roll ?? 0) } : {}),
       ...(rocks ? { lift: 0, roll: rocks.roll, wheelOffsets: rocks.wheelOffsets } : {}),
       pitch,

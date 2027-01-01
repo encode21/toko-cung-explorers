@@ -265,13 +265,17 @@ const small = [
 ] as const;
 export const bumpy = (o: Obstacle) =>
   o.kind === "hump" || o.kind === "whoops" || o.kind === "cross";
+// Sample by world position so each axle rolls over the same small stones.
+export function gravelLift(x: number, z: number, strength: number) {
+  return 0.011 * strength * (2 + Math.sin(x * 7.1 + z * 2.3) + Math.sin(z * 5.3 - x * 3.7));
+}
 /** Lift over gravel and small rocks. Apart from `bump`, so that it tips the car but never launches it. */
 export function stone(x: number, z: number) {
   const at = local(x, z);
   // Humps keep their smooth profile, or the chatter would throw cars off them.
   if ((at && bumpy(at.o)) || washboard(x, z)) return 0;
   // Centimetres of chatter: enough to shake a car on stones.
-  let lift = 0.011 * gravel(x, z) * (2 + Math.sin(x * 7.1 + z * 2.3) + Math.sin(z * 5.3 - x * 3.7));
+  let lift = gravelLift(x, z, gravel(x, z));
   if (at?.o.kind !== "rocks") return lift;
   for (const [u, v, w] of small) {
     const r = Math.hypot(at.u - u, at.v - v) / (w * 2.1);

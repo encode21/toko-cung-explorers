@@ -7,7 +7,15 @@ import { createExplorerRig, EXPLORER_SCALE } from "../src/game/avatar/explorer-r
 import { createAvatarSource } from "../src/game/avatar/avatar-source.ts";
 import { createSwimClips } from "../src/game/avatar/swim-clips.ts";
 import { GANG_SHORE, LAND_HALF } from "../src/game/gang/beach.ts";
-import { waveContacts } from "../src/game/swimming/wave-contact.ts";
+import {
+  floatHull,
+  gridStep,
+  lakeScale,
+  waterGrid,
+  waveContacts,
+  waveHeight,
+  waveSeconds,
+} from "../src/game/swimming/wave-contact.ts";
 import { MOUNTAIN_COAST, YACHT_DOCKS } from "../src/game/mountain/model.ts";
 import {
   WATER_BODIES,
@@ -266,22 +274,56 @@ test("surf is near both piers but distant at altitude, inland seams, and the cit
   assert(surfDistance(106, 0, 88) > 46);
   assert(surfDistance(1000, 64, MOUNTAIN_COAST.shoreZ) > 46);
 });
-test("a ripple follows the animated ocean triangle while flood and pond contacts stay flat", () => {
-  const grid = new T.PlaneGeometry(1000, 1000);
-  grid.morphTargetsRelative = true;
-  grid.morphAttributes.position = [
-    new T.Float32BufferAttribute([0, 0, 0, 0, 0, 10, 0, 0, 20, 0, 0, 30], 3),
-  ];
-  const mesh = new T.Mesh(grid);
-  const ocean = new T.Group();
-  ocean.position.set(-567, -1.2, -42);
-  ocean.add(mesh);
-  const bind = waveContacts(mesh, 500);
-  const height = bind(-567, -1.175, -42);
-  assert.equal(height(), 0);
-  mesh.morphTargetInfluences[0] = 1;
-  assert(Math.abs(height() - 0.045) < 1e-6);
+test("ripples and boats share the server wave, while flood and pond contacts stay flat", () => {
+  const now = 1_800_000_221_000;
+  const time = { value: waveSeconds(now) };
+  const bind = waveContacts(BEACH.surface, time);
+  const height = bind(-567, BEACH.surface + 0.025, -42);
   assert.equal(bind(-567, 0.1, -42), undefined);
+  const hull = new T.Group();
+  for (const seconds of [0, 1, 2, 3]) {
+    time.value = waveSeconds(now + seconds * 1000);
+    floatHull(hull, -567, -42, 0, time.value, 8, 3);
+    assert.equal(hull.position.y, height());
+    assert.equal(
+      Math.sign(hull.rotation.x),
+      Math.sign(waveHeight(-567, -44.88, time.value) - waveHeight(-567, -39.12, time.value)),
+    );
+    assert.equal(
+      Math.sign(hull.rotation.z),
+      Math.sign(waveHeight(-565.74, -42, time.value) - waveHeight(-568.26, -42, time.value)),
+    );
+  }
+  assert.notEqual(height(), waveHeight(-567, -42, waveSeconds(now)));
+  assert.ok(Math.abs(waveHeight(-567, -42, 256) - waveHeight(-567, -42, 0)) < 1e-10);
+  floatHull(hull, -1944, 8311, Math.PI / 2, time.value, 9.8, 2.4, lakeScale);
+  assert.equal(hull.position.y, lakeScale * waveHeight(-1944, 8311, time.value));
+  assert.equal(
+    Math.sign(hull.rotation.z),
+    Math.sign(waveHeight(-1944, 8309.992, time.value) - waveHeight(-1944, 8312.008, time.value)),
+  );
+});
+
+test("water cells widen to the horizon and the phone uses fewer vertices", () => {
+  const counts = [];
+  for (const mobile of [false, true]) {
+    const grid = waterGrid(650, mobile);
+    const p = grid.getAttribute("position");
+    const steps = Math.sqrt(p.count) - 1;
+    assert.equal(p.getX(steps / 2), 0);
+    // Keep all displaced vertices on the same regular grid as the camera moves.
+    const step = gridStep(mobile);
+    for (let i = 0; i * step <= 36; i++) {
+      assert.equal(p.getX(steps / 2 + i), i * step);
+      assert.equal(p.getX(steps / 2 - i) + i * step, 0);
+    }
+    assert.equal(p.getX(steps), 650);
+    assert.ok(p.getX(steps) - p.getX(steps - 1) > p.getX(steps / 2 + 1) * 10);
+    for (let i = 1; i <= steps; i++) assert.ok(p.getX(i) > p.getX(i - 1));
+    counts.push(p.count);
+    grid.dispose();
+  }
+  assert.ok(counts[1] < counts[0] / 2);
 });
 test("Gang ankle-deep water emits contacts without triggering city swimming, and clears on exit", () => {
   const origin = [6000, 0, 3000];

@@ -140,6 +140,45 @@ function GateCheck() {
   const { world, rapier, step } = useRapier();
   useLayoutEffect(() => {
     Object.assign(window, {
+      restClearance: (i: number) => {
+        step(1 / 60);
+        const {
+          center: [x, y, z],
+          yaw,
+        } = restAreas[i]!;
+        const c = Math.cos(yaw),
+          s = Math.sin(yaw);
+        function across(u: number, v: number, length: number) {
+          return (
+            world.castShape(
+              { x: x + u * c + v * s, y: y + 0.85, z: z - u * s + v * c },
+              { x: 0, y: 0, z: 0, w: 1 },
+              { x: c, y: 0, z: -s },
+              new rapier.Capsule(0.45, 0.38),
+              0,
+              length,
+              true,
+              undefined,
+              undefined,
+              undefined,
+              undefined,
+              (collider) => !(collider.parent()?.userData as { rampDeck?: boolean })?.rampDeck,
+            )?.time_of_impact ?? null
+          );
+        }
+        const edge = i === 3 ? 36.65 : 18.9;
+        return {
+          bench: across(22, 9, 2),
+          post: across(21, 2.4, 2),
+          lamp: across(23, -11.7, 2),
+          rail: across(25, 0, 3),
+          entrance: across(6, 0, 13),
+          shelter: across(19, 0, 1.2),
+          seat: across(19, 0, 4),
+          left: across(26, -edge, 1.6),
+          right: across(26, edge, 1.6),
+        };
+      },
       clearance: (i: number) => {
         step(1 / 60);
         const s = segments[i]!;
@@ -193,6 +232,21 @@ function View() {
     }
     Object.assign(window, {
       move,
+      launch: (follow = false) => {
+        const boat = scene.getObjectByName("PatenggangLaunch")!;
+        const { x, z } = boat.position;
+        if (follow) {
+          camera.position.set(x - 12, 279.8, z - 8);
+          camera.lookAt(x, 275, z);
+        }
+        const hull = boat.children.find((child) => child.getObjectByName("BowSpray"))!;
+        return [x, z, hull.position.y, hull.rotation.x, hull.rotation.z];
+      },
+      lakeside: () => {
+        move("main", 1214);
+        camera.position.set(-1999.6, 277.72, 8360);
+        camera.lookAt(-1948, 271.7, 8365);
+      },
       estate: (index: number, drone = false, angle = 0, rise = 0) => {
         const p = sample(index);
         setHill(index);

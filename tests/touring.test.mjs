@@ -13,6 +13,7 @@ import {
   onTour,
 } from "../src/game/touring/model.ts";
 import { bend, offset } from "../src/game/touring/curve.ts";
+import { gravelContact, looseShoulder, shoulderDrop } from "../src/game/touring/gravel.ts";
 import { VEHICLE_DEFINITIONS } from "../src/game/vehicles/definitions.ts";
 import { overCityWater } from "../src/game/vehicles/plunge.ts";
 import { inMandalika } from "../src/game/mandalika/model.ts";
@@ -197,6 +198,34 @@ test("panorama stays in the left lane through each shot in either direction", as
   }
 });
 
+test("gravel follows the tyres on either loose shoulder and stays off asphalt and parking", () => {
+  function contact(d, model = "sport-bike", speed = 12, road = bend("coast", 508, 0.5)) {
+    const [x, y, z] = offset(road, d);
+    const yaw = Math.atan2(-road.nz, road.nx);
+    return gravelContact({ x, y, z, yaw, speed }, model);
+  }
+  for (const side of [-1, 1]) {
+    assert.equal(contact(side * 2.6, "family-mpv"), undefined);
+    assert.equal(contact(side * 5.1), undefined);
+    assert.ok(contact(side * 5.1, "family-mpv").strength > 0);
+    const bike = contact(side * 5.85);
+    assert.ok(bike.strength > 0 && bike.z < 0);
+    assert.ok(contact(side * 5.85, "sport-bike", -4).z > 0);
+    assert.equal(contact(side * 5.85, "sport-bike", 0), undefined);
+    assert.equal(contact(side * 5.85, "sport-bike", 12, bend("main", 1214, 0)), undefined);
+  }
+  for (const { route, i } of segments.filter(looseShoulder)) {
+    const road = bend(route, i, 0.5);
+    for (const side of [-1, 1]) {
+      const bike = contact(side * 5.8, "sport-bike", 12, road);
+      assert.ok(bike, `${route} ${i} shoulder ${side}`);
+      const ground = road.y + road.grade * bike.z - shoulderDrop(5.8);
+      assert.ok(Math.abs(bike.y - ground) < 0.05, `${route} ${i} slope`);
+      assert.equal(contact(side * 2.6, "family-mpv", 12, road), undefined);
+    }
+  }
+});
+
 test("regional cross-sections, islets and Blender scenery align with the touring routes", async () => {
   const { seaDistance, coverAt, islands, riseAt } = await import("../src/game/touring/regions.ts");
   const coast = segments.filter((s) => s.route === "coast" && s.i > 164 && s.i < 1390);
@@ -218,6 +247,13 @@ test("regional cross-sections, islets and Blender scenery align with the touring
     "TokoMenara",
     "KapalMerah",
     "KapalBiru",
+    "Batang",
+    "Rumput",
+    "Kerikil",
+    "PulauSitu",
+    ...islands.map(({ id }) => `Pulau${id}`),
+    "Palem",
+    "Pinus",
     "Dermaga",
     "Jami",
     "Pura",

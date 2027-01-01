@@ -1,8 +1,7 @@
 import survey from "./regions.json" with { type: "json" };
 import { segments, pointAt, type Segment } from "./model";
 
-export const shoreX = 78,
-  shoreZ = -168;
+export { shoreX, shoreZ } from "./patenggang";
 const clamp = (n: number, max: number) => Math.min(max, Math.max(0, n));
 const lerp = (a: number, b: number, k: number) => a + (b - a) * k;
 

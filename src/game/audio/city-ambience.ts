@@ -5,7 +5,13 @@ import { audioBus, worldAudioAudible } from "./audio-manager";
 import { sharedNoise } from "./sound-palette";
 import { audioZoneAt } from "./world-acoustics";
 import { playWildlife } from "./mountain-ambience";
-import { ambienceLevels, birdIntervalMs, PLACE_SOUND, type AmbiencePlace } from "./ambience-levels";
+import {
+  ambienceLevels,
+  birdIntervalMs,
+  lakeLevels,
+  PLACE_SOUND,
+  type AmbiencePlace,
+} from "./ambience-levels";
 import { createStreetSounds } from "./street-sounds";
 import { setAmbientRainDuck } from "./ambient-music";
 import { currentWeather } from "@/game/weather/store";
@@ -14,6 +20,7 @@ import { useSceneTime } from "@/game/time/scene-time";
 import { siteAt } from "@/game/venues/layout";
 import { isHomeRoom } from "@/game/home/model";
 import { isMountainPosition } from "@/game/mountain/model";
+import { tideTime } from "../swimming/shoreline";
 import { surfDistance } from "@/game/swimming/model";
 import { isGangPosition } from "@/game/gang/store";
 import { useWarung } from "@/game/warung/store";
@@ -199,7 +206,11 @@ function placeAt(x: number, y: number, z: number): AmbiencePlace {
         : "arena";
   return atStation(x, y, z) ? "station" : "city";
 }
-const PLACE_BEDS = [...new Set(Object.values(PLACE_SOUND).flatMap((s) => (s.bed ? [s.bed] : [])))];
+const PLACE_BEDS = [
+  ...new Set(Object.values(PLACE_SOUND).flatMap((s) => (s.bed ? [s.bed] : []))),
+  "ambience/situ-ripples",
+  "ambience/situ-outboard",
+] as const;
 const CRATER = { x: -5423, z: -5499 };
 
 /** Rain, birds, crickets, traffic and gang extras. One 250 ms observer; no per-frame nodes. */
@@ -246,7 +257,10 @@ export function startCityAmbience() {
     const [x, y, z] = useGame.getState().playerPos;
     const weather = currentWeather();
     const time = useSceneTime.getState();
-    const place = placeAt(x, y, z);
+    const lake = lakeLevels(x, y, z, tideTime.value);
+    const local = placeAt(x, y, z);
+    // The piers extend beyond the 48 m road lookup.
+    const place = local === "city" && lake.ripples ? "highlands" : local;
     const mountain = place === "mountain",
       gang = place === "gang";
     const sound = PLACE_SOUND[place];
@@ -307,8 +321,11 @@ export function startCityAmbience() {
     const outdoors =
       area === "" ? 0 : (gang ? 1 : sound.city) * (1 - 0.5 * weather.rain) * (1 - 0.72 * wash);
     const morning = time.hour >= 5 && time.hour < 9;
+    const lakeside = !input.indoor && place === "highlands" ? lake : undefined;
     for (const name of PLACE_BEDS) {
       let target = sound.bed === name ? sound.level : 0;
+      if (name === "ambience/situ-ripples") target = lakeside?.ripples ?? 0;
+      if (name === "ambience/situ-outboard") target = lakeside?.outboard ?? 0;
       const { trip } = useLrtRide.getState();
       // Quieter while the doors are open, full at line speed; gusts pick up on the open sand.
       if (place === "cabin" && trip)

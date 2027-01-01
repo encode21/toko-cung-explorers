@@ -1685,7 +1685,7 @@ export function Player() {
               ? controls.brake && (k.forward || useCarControls.getState().gas)
               : undefined,
             slip: vehicleMotion?.slip,
-            gravel: inBromo(t.x, t.z) ? gravel(t.x, t.z) : 0,
+            gravel: inBromo(t.x, t.z) ? gravel(t.x, t.z) : vehicleMotion?.gravel?.strength,
             gearbox: departure ? undefined : vehicleMotion?.gearbox,
           },
           delta,

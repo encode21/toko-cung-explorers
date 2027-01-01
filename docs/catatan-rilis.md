@@ -1,5 +1,30 @@
 # Catatan rilis Toko Cung World
 
+## 01 Januari 2027
+
+### Tempat istirahat touring dan Situ Patenggang
+
+- Game-Fix: Pagar kayu, bangku, tiang saung dan tiang lampu di lima tempat istirahat kini menghalangi pemain yang melintas.
+- Game-Fix: Bunga di tempat istirahat kini berkelopak dan semak di tepi Situ Patenggang terlihat berdaun.
+- Game-Fix: Riak dan pantulan di Situ Patenggang lebih jelas, dengan lereng yang lebih landai di tepi danau.
+- Game-Fix: Ombak di tengah laut terlihat lebih alami dan buihnya tidak lagi membentuk barisan panjang saat kamera bergerak.
+- Game-Fix: Batang pohon di jalur touring kini melengkung dan melebar di dekat akar.
+- Game-Fix: Kapal wisata di Situ Patenggang dan pantai selatan kini punya haluan melengkung, kanopi, bangku kayu dan pelampung.
+- Game-New: Kapal di danau dan laut naik turun dan miring mengikuti ombak, dengan buih di sekitar lambung dan cipratan saat melaju.
+- Game-New: Riak Situ Patenggang makin terdengar saat kamu mendekati danau, sementara suara mesin mengikuti kapal yang lewat.
+- Game-New: Ban motor dan mobil kini mengeluarkan bunyi gemeretak dan melontarkan kerikil di bahu jalan berbatu.
+- Game-Fix: Motor dan mobil kini bergetar ringan saat rodanya melindas kerikil di jalur touring.
+- Game-Fix: Rumput di bawah pembatas jalan kini lebih halus dan mengikuti kemiringan tanah.
+- Game-Fix: Tepian Pulau Ismoyo, pulau di Situ Patenggang dan pulau lain di pantai selatan kini melandai dengan bebatuan di tepi air.
+
+Di Gunung Mas, Ciwidey, Situ Patenggang, Gardu Pandang Batu dan Teluk Selatan, turun dari kendaraan untuk berjalan ke sisi luar tempat istirahat lewat ujung pagar yang terbuka. Kamu tetap bisa masuk ke saung di antara tiangnya.
+
+Dari tepi Situ Patenggang, lihat kapal yang berkeliling di depan dermaga. Saat melaut bersama teman, gerak ombak dan kapal mengikuti waktu yang sama.
+
+Coba berjalan dari parkiran ke dermaga, lalu tunggu kapal lewat untuk mendengar mesinnya mendekat dan menjauh. Saat berkendara, kerikil terlontar dari ban yang melewati bahu jalan berbatu. Debunya berkurang saat tanah basah.
+
+Getaran mengikuti roda yang menyentuh kerikil dan berhenti saat kamu kembali ke aspal atau berhenti. Jika pengurangan gerakan aktif, suara kerikil tetap terdengar tanpa getaran.
+
 ## 31 Desember 2026
 
 ### Posisi berkendara di motor

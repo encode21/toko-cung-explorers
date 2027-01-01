@@ -1,6 +1,50 @@
 import * as T from "three";
+import { LAKE_Y, outlineDistance, shoreX, shoreZ } from "./patenggang";
+import { islands } from "./regions";
+import { paths } from "./model";
 
-export const LAKE_Y = 274.4;
+export { LAKE_Y };
+
+// One texel per terrain vertex. The 9x9 streamed tiles wrap in world space,
+// so moving one cell only replaces the newly visible strip of shoreline.
+export function shoreField(lake: boolean) {
+  const size = 24 * 9;
+  const pixels = new Uint8Array(size * size);
+  const map = new T.DataTexture(pixels, size, size, T.RedFormat);
+  map.minFilter = map.magFilter = T.LinearFilter;
+  map.wrapS = map.wrapT = T.RepeatWrapping;
+  const index = (v: number) => (((v / 4) % size) + size) % size;
+  const level = lake ? LAKE_Y : 28;
+  const shores = lake ? [{ x: shoreX, z: shoreZ, shape: paths.island }] : islands;
+  return {
+    map,
+    lake,
+    level,
+    update(land: T.BufferGeometry, basin: Uint8Array) {
+      const p = land.getAttribute("position");
+      // Only tiles near an island need the shallow shelf and breaking foam.
+      const mid = (p.count - 1) / 2;
+      const site = shores.find(
+        ({ x, z, shape }) =>
+          Math.hypot(p.getX(mid) - x - shape[0]![0]!, p.getZ(mid) - z - shape[0]![1]!) < 166,
+      );
+      for (let i = 0; i < p.count; i++) {
+        let depth = lake && !basin[i] ? -1 : level - p.getY(i);
+        if (site && depth > 0) {
+          const d = outlineDistance(p.getX(i) - site.x, p.getZ(i) - site.z, site.shape);
+          depth = Math.min(depth, (d - 1.7) * 0.32);
+        }
+        pixels[index(p.getX(i)) + size * index(p.getZ(i))] = T.MathUtils.clamp(
+          64 + depth * 40,
+          0,
+          255,
+        );
+      }
+      map.needsUpdate = true;
+    },
+  };
+}
+
 /** The lake and fountain stream in disjoint cells and share one display-colour reflection. */
 export const lakeMirror = {
   mesh: null as T.Mesh | null,

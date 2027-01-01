@@ -128,6 +128,21 @@ try {
       );
     }
     await page.screenshot({ path: output + "/" + name + ".jpg", quality: 92 });
+    if (name === "situ") {
+      await page.evaluate(() => window.lakeside());
+      await page.waitForTimeout(450);
+      await page.screenshot({ path: output + "/tepi-situ.jpg", quality: 94 });
+      await page.waitForFunction(() => window.ready("PatenggangLaunch"));
+      const start = await page.evaluate(() => window.launch(true));
+      await page.waitForTimeout(450);
+      const end = await page.evaluate(() => window.launch());
+      assert.ok(end.every(Number.isFinite));
+      assert.ok(
+        end.every((value, i) => value !== start[i]),
+        "cruise, heave, pitch and roll",
+      );
+      await page.screenshot({ path: output + "/kapal-situ.jpg", quality: 94 });
+    }
     if (name === "alun-malang") {
       await page.waitForFunction(() => window.ready("MalangPool") && window.ready("MalangGarden"));
       await page.evaluate(() => window.sceneTime.setWorldTime("18:21"));
@@ -197,6 +212,11 @@ try {
     await page.evaluate((i) => window.park(i), index);
     await page.waitForFunction(() => window.ready("Saung"));
     await page.waitForTimeout(500);
+    const hits = await page.evaluate((i) => window.restClearance(i), index);
+    for (const wood of ["bench", "post", "lamp", "rail", "seat"])
+      assert.ok(hits[wood] > 0.8 && hits[wood] < 1.6, name + " " + wood + JSON.stringify(hits));
+    for (const gap of ["entrance", "shelter", "left", "right"])
+      assert.equal(hits[gap], null, name + " " + gap);
     await page.getByRole("button", { name: "Panorama udara" }).click();
     const shutter = page.getByRole("button", { name: "Ambil foto" });
     await shutter.waitFor();

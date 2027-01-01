@@ -1,9 +1,8 @@
 /** @jsxImportSource @/game/jsx */
-import { useMemo, useRef } from "react";
+import { useMemo } from "react";
 import { useSceneryModel } from "../engine/model-memory";
-import { useFrame } from "@react-three/fiber";
+import { MooredHull } from "../swimming/BoatWater";
 import { CuboidCollider, RigidBody } from "@react-three/rapier";
-import type { Group } from "three";
 import { OptionalAsset } from "@/game/engine/OptionalAsset";
 import { RangeCull } from "../world/RangeCull";
 import { CONSTRAINED } from "../engine/quality";
@@ -22,17 +21,10 @@ const positions: Record<YachtPort, [number, number, number]> = {
 function Hull() {
   const { scene } = useSceneryModel("/assets/world/yacht.glb");
   const hull = useMemo(() => scene.clone(), [scene]);
-  const boat = useRef<Group>(null);
-  useFrame(({ clock }) => {
-    if (!boat.current) return;
-    const t = clock.elapsedTime;
-    boat.current.position.y = Math.sin(t * 1.3) * 0.055;
-    boat.current.rotation.z = Math.sin(t * 0.9) * 0.018;
-  });
   return (
-    <group ref={boat}>
+    <MooredHull length={16.4} width={3.52}>
       <primitive object={hull} scale={0.46} position={[0, 5.25, 0.57]} dispose={null} />
-    </group>
+    </MooredHull>
   );
 }
 

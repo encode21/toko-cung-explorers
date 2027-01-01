@@ -47,7 +47,7 @@ function leafSpray(random: () => number) {
   return cutoutTexture(canvas, [126, 146, 88]);
 }
 
-function treeGeometry() {
+function treeGeometry(trunk?: T.BufferGeometry) {
   let seed = 752;
   const random = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296;
   const wood: T.BufferGeometry[] = [],
@@ -114,7 +114,7 @@ function treeGeometry() {
     }
   }
   const tree = {
-    bark: mergeGeometries(wood)!,
+    bark: mergeGeometries(trunk ? [trunk, ...wood.slice(2)] : wood)!,
     distantBark: mergeGeometries(wood.slice(0, 2))!,
     leaves: mergeGeometries(leaves)!,
     distant: mergeGeometries(distant)!,
@@ -127,11 +127,13 @@ function treeGeometry() {
 /** One instanced tree per spot. Near and far batches share the same crown and branch positions. */
 export function BoulevardTrees({
   items: all,
+  trunk,
   roadside = true,
   snow = false,
   distance = 255,
 }: {
   items: OutdoorPart[];
+  trunk?: T.BufferGeometry;
   roadside?: boolean;
   snow?: boolean;
   distance?: number;
@@ -143,7 +145,7 @@ export function BoulevardTrees({
     () => (roadside && byId.size ? all.filter((_, i) => !byId.has(bases[i]!.id)) : all),
     [all, bases, byId, roadside],
   );
-  const tree = useMemo(treeGeometry, []);
+  const tree = useMemo(() => treeGeometry(trunk), [trunk]);
   const trunks = useMemo(() => items.map((item) => ({ ...item, color: "#695641" })), [items]);
   useEffect(() => () => Object.values(tree).forEach((part) => part.dispose()), [tree]);
   return (
