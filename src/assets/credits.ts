@@ -473,6 +473,12 @@ export const ASSET_CREDITS: readonly { group: string; items: readonly Credit[] }
         "https://sketchfab.com/3d-models/umamusume-biwa-hayahide-casual-fa8337a90a3c456b90032d3f53eeaad3",
       ],
       [
+        "(Umamusume) Etsuko Otonashi",
+        "symbol aughhhh",
+        "BY",
+        "https://sketchfab.com/3d-models/umamusume-etsuko-otonashi-f0c3f2b701164d19811347d8dddc8d37",
+      ],
+      [
         "Illuga (Rigged)",
         "Aether36",
         "BY",
