@@ -12,6 +12,7 @@ export function batchWheels(pivots: Object3D[]) {
         Array.isArray(mesh.material) ||
         mesh.morphTargetInfluences ||
         mesh.name.endsWith("-rubber") ||
+        mesh.name === "wheel-blur" ||
         (mesh as InstancedMesh).isInstancedMesh
       )
         return;

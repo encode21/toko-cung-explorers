@@ -16,6 +16,7 @@ import {
 import { VEHICLE_DEFINITIONS } from "../vehicles/definitions";
 import { carReflections } from "./cars/car";
 import { makeRims, type WheelSetup } from "./cars/rims";
+import { useWheelBlur } from "./cars/wheel-blur";
 import { useVehicleAsset } from "./cars/vehicle-memory";
 import { VehiclePaint } from "./StyledBatch";
 
@@ -26,7 +27,9 @@ function BikeWheel({
   setup,
   wheel,
   animate,
+  rideId,
 }: {
+  rideId?: string | undefined;
   source?: Object3D;
   model: MotorcycleModel | "viar";
   setup?: WheelSetup | undefined;
@@ -73,6 +76,8 @@ function BikeWheel({
     };
   }, [model, p, source, setup, wheel]);
   useEffect(() => dispose, [dispose]);
+  const wheels = useMemo(() => [hub], [hub]);
+  useWheelBlur(wheels, rideId, true);
   const joint = useMemo<VehiclePart>(() => ({ wheel, p, s: [1, 1, 1], color: "" }), [wheel, p]);
   useFrame(() => {
     animate?.(joint, hub);
@@ -87,7 +92,9 @@ export function MotorcycleBody({
   setup,
   lights,
   animate,
+  rideId,
 }: {
+  rideId?: string | undefined;
   animate?: AnimateCar | undefined;
   model: MotorcycleModel | "viar";
   color: string;
@@ -114,7 +121,14 @@ export function MotorcycleBody({
       {setup?.source &&
         !hasIntegratedBikeWheels(model) &&
         VEHICLE_DEFINITIONS[model].wheels.map((_, wheel) => (
-          <BikeWheel key={wheel} model={model} setup={setup} wheel={wheel} animate={animate} />
+          <BikeWheel
+            key={wheel}
+            model={model}
+            setup={setup}
+            wheel={wheel}
+            animate={animate}
+            rideId={rideId}
+          />
         ))}
       {scene.children.map((part) => {
         if (part.name === "RearWheel" || part.name === "FrontWheel")
@@ -126,6 +140,7 @@ export function MotorcycleBody({
               source={part}
               wheel={part.name === "FrontWheel" ? 1 : 0}
               animate={animate}
+              rideId={rideId}
             />
           );
         if (!(part instanceof Mesh)) return null;

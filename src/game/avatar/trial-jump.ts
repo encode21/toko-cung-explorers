@@ -30,6 +30,8 @@ export function jumpPose(lead: JumpLead, falling: boolean, t: number) {
     lean: still ? advance(5, 2, 4, 4) : advance(12, 10, 8, 12.7),
     twist: side * advance(0.66, 0.92, 0.83, 0.91) * (still ? 0.28 : 1),
     shift: 0,
+    // Shoulders in degrees: down in the push, up through the flight, then they sink on touchdown.
+    shrug: advance(-4, 14, 10, -8),
     spread: 12 * open + 4 * tuck * (1 - down),
     limb(sign: number) {
       const front = sign === side;

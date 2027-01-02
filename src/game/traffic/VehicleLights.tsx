@@ -263,6 +263,7 @@ export function VehicleLights({
           lamps={{ front, rear }}
           occupants={occupants}
           animate={carMotion}
+          rideId={rideId}
         />
       </>
     );
@@ -296,6 +297,7 @@ export function VehicleLights({
           color={color}
           glossy={glossy}
           lights={{ front, rear }}
+          rideId={rideId}
         />
       </>
     );

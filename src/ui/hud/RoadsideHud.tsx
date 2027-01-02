@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { MoveUp, Package, Wrench, X } from "lucide-react";
+import { Camera, Flag, MoveUp, Package, Wrench, X } from "lucide-react";
 import { PATCH_PRICE, nearestWorkshop, stallById } from "@/game/touring/roadside/places";
 import {
   PATCH_ROUNDS,
@@ -10,12 +10,14 @@ import {
   startPatch,
   stopPatch,
   useRoadside,
+  visitTripStop,
 } from "@/game/touring/roadside/store";
 import { connectionId } from "@/net/channel-store";
 import { useMobility } from "@/game/mobility/store";
 import { vehicleFor } from "@/game/vehicles/model";
 import { renderedVehicles } from "@/game/vehicles/runtime";
 import { useGame } from "@/state/game-store";
+import { useHud } from "@/state/hud-store";
 import { GameButton, GameIconButton } from "@/ui/game-ui/GamePanel";
 import { TimingRing } from "./TimingRing";
 import "./roadside.css";
@@ -33,11 +35,15 @@ function Way({ to }: { to: readonly number[] }) {
 
 /** Flat tyre, emergency patch and the parcel in hand on the touring road. */
 export function RoadsideHud() {
-  return useRoadside((s) => !!(s.flat || s.patch || s.parcel)) ? <Cards /> : null;
+  useEffect(() => {
+    const timer = setInterval(() => void visitTripStop(), 1000);
+    return () => clearInterval(timer);
+  }, []);
+  return useRoadside((s) => !!(s.flat || s.patch || s.parcel || s.tripDone)) ? <Cards /> : null;
 }
 
 function Cards() {
-  const { flat, tyres, patch, wheel, parcel, busy, helping } = useRoadside();
+  const { flat, tyres, patch, wheel, parcel, busy, helping, tripDone } = useRoadside();
   const ride = useMobility((s) => vehicleFor(s.vehicles ?? [], connectionId));
   const [x, , z] = useGame((s) => s.playerPos);
   const [, tick] = useState(0);
@@ -102,8 +108,30 @@ function Cards() {
         </div>
       </div>
     );
+  const closeTrip = () => useRoadside.setState({ tripDone: null });
   return (
     <div className="roadside-hud">
+      {tripDone && (
+        <div className="roadside-card" role="status">
+          <Flag size={18} aria-hidden />
+          <span>
+            <b>Touring tuntas!</b>
+            <small>{rupiah(tripDone)} masuk</small>
+          </span>
+          <GameButton
+            disabled={speed > 1}
+            onClick={() => {
+              closeTrip();
+              useHud.getState().setSheet("camera");
+            }}
+          >
+            <Camera size={16} aria-hidden /> Foto bareng
+          </GameButton>
+          <GameIconButton label="Tutup" onClick={closeTrip}>
+            <X size={16} aria-hidden />
+          </GameIconButton>
+        </div>
+      )}
       {flat && beside && !wheel && (
         <div className="roadside-card" data-alert role="status">
           <Wrench size={18} aria-hidden />

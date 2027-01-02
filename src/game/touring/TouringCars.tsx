@@ -11,74 +11,72 @@ import { renderedVehicles } from "../vehicles/runtime";
 import { trafficVehicles } from "../traffic/traffic-runtime";
 import { VehicleModel } from "../traffic/VehicleModel";
 import { LOW_QUALITY } from "../engine/quality";
-import { carAt, followingSpeed, lineLength, scheduled, touringFleet, type Car } from "./traffic";
-import { eventAt, holdBefore, laneAt, sites, stopLine, type RoadEvent } from "./roadside/events";
+import { carAt, followingSpeed, type Car } from "./traffic";
+import { ahead, createTrafficPlan, cruise } from "./traffic-plan";
+import { eventAt, holdBefore, laneAt, sites, type RoadEvent } from "./roadside/events";
 import { eventKey, useRoadside } from "./roadside/store";
 
-/** Cars near an incident, queue included. */
-const JAM = LOW_QUALITY ? 4 : 8;
-const active = (seconds: number, x: number, z: number, r: number) =>
-  sites.flatMap((site) => {
-    if (Math.hypot(site.p[0] - x, site.p[2] - z) > r) return [];
+/** Cars shown at once, queues included. */
+const SHOWN = LOW_QUALITY ? 4 : 8;
+const plan = createTrafficPlan();
+const helped = (event: RoadEvent) => useRoadside.getState().helped.includes(eventKey(event));
+const eventNear = (seconds: number, x: number, z: number, r: number) => {
+  for (const site of sites) {
+    if (Math.hypot(site.p[0] - x, site.p[2] - z) > r) continue;
     const event = eventAt(site, seconds);
-    return event && !useRoadside.getState().helped.includes(eventKey(event)) ? event : [];
-  });
-/** Metres from the car to the incident in its direction of travel, on its own branch. */
-const ahead = ({ site }: RoadEvent, car: Car, travel: number) =>
-  (site.route === "coast" && !car.seaside) || (site.route === "high" && car.seaside)
-    ? undefined
-    : car.direction > 0
-      ? site.travel - travel
-      : lineLength - site.travel - travel;
+    if (event) return event;
+  }
+  return undefined;
+};
+
+/** Parked rides and cars held up by this player may stand where the plan puts a car. */
+const free = (at: { x: number; z: number }, offset: { x: number; z: number }) =>
+  ![...renderedVehicles.values(), ...trafficVehicles.values()].some(
+    (v) => Math.hypot(v.x - at.x - offset.x, v.z - at.z - offset.z) < 9,
+  );
 
 type Slot = { car: Car; travel: number; speed: number };
-let queued = 0;
 export function TouringCars() {
   const [slots, show] = useState<Slot[]>([]);
   const scan = useRef(0);
-  const jam = useRef("");
+  const last = useRef<[number, number]>(undefined);
   useFrame(({ clock }) => {
-    if (clock.elapsedTime < scan.current) return;
+    const time = mobilityNow() / 1000;
+    // Joining late replays a few minutes of traffic, spread over some frames.
+    if (!plan.update(time, 3) || clock.elapsedTime < scan.current) return;
     scan.current = clock.elapsedTime + 0.45;
     const [x, , z] = useGame.getState().playerPos;
     const offset = x < -7400 ? intoBromo : { x: 0, z: 0 };
-    const distance = (p: ReturnType<typeof carAt>) =>
-      p ? Math.hypot(p.x + offset.x - x, p.z + offset.z - z) : Infinity;
-    const next = slots.filter((s) => distance(carAt(s.car, s.travel)) < 355);
-    const time = mobilityNow() / 1000;
-    const event = x < -7400 ? undefined : active(time, x, z, 320)[0];
-    if (event) {
-      const fresh = jam.current !== eventKey(event);
-      jam.current = eventKey(event);
-      // The closed lane first. A queue is already standing when the player first sees it.
-      for (let n = 0; n < 12 && next.length < JAM; n++) {
-        const direction = n % 2 ? -event.site.side : event.site.side;
-        const back = fresh ? stopLine(event.kind) + 3 + (n >> 1) * 8.4 : 190 + 24 * (n >> 1);
-        const travel = (direction > 0 ? event.site.travel : lineLength - event.site.travel) - back;
-        const car: Car = {
-          ...touringFleet[queued % touringFleet.length]!,
-          id: `touring-antre-${queued}`,
-          direction,
-          seaside: event.site.route === "coast",
-        };
-        const at = carAt(car, travel);
-        if (!at || distance(at) < (fresh ? 45 : 130)) continue;
-        const taken = [...renderedVehicles.values(), ...trafficVehicles.values()].some(
-          (v) => Math.hypot(v.x - at.x, v.z - at.z) < 9,
-        );
-        if (taken) continue;
-        queued++;
-        next.push({ car, travel, speed: fresh ? 0 : 10 });
-        if (!fresh) break;
-      }
-    } else jam.current = "";
-    for (const car of touringFleet) {
-      if (next.length >= 2) break;
-      if (next.some((s) => s.car === car)) continue;
-      const travel = scheduled(car, time);
-      const d = distance(carAt(car, travel));
-      if (d > 80 && d < 295) next.push({ car, travel, speed: 10 });
+    const distance = (car: Car, travel: number) => {
+      const p = carAt(car, travel);
+      return p ? Math.hypot(p.x + offset.x - x, p.z + offset.z - z) : Infinity;
+    };
+    // After a jump to another place the cars there may already stand close by.
+    const arrived = !last.current || Math.hypot(last.current[0] - x, last.current[1] - z) > 120;
+    last.current = [x, z];
+    const shown = slots
+      .map((slot) => ({ slot, d: distance(slot.car, slot.travel) }))
+      .filter((s) => s.d < 355);
+    const fresh: typeof shown = [];
+    for (const { car, speed } of plan.cars.values()) {
+      if (shown.some((s) => s.slot.car.id === car.id)) continue;
+      const travel = plan.travelOf(car.id, time)!;
+      const d = distance(car, travel);
+      if (d > (arrived ? 12 : 80) && d < 295 && free(carAt(car, travel)!, offset))
+        fresh.push({ slot: { car, travel, speed }, d });
     }
+    fresh.sort((a, b) => a.d - b.d);
+    for (const car of fresh) {
+      if (shown.length < SHOWN) {
+        shown.push(car);
+        continue;
+      }
+      // Cars driving away make room for the queue ahead.
+      const far = shown.reduce((a, b) => (b.d > a.d ? b : a));
+      if (far.d < Math.max(150, car.d + 20)) break;
+      shown[shown.indexOf(far)] = car;
+    }
+    const next = shown.map((s) => s.slot);
     if (next.length !== slots.length || next.some((s, i) => s !== slots[i])) show(next);
   });
   return (
@@ -109,7 +107,9 @@ function PassingCar({ slot }: { slot: Slot }) {
       g = group.current;
     if (!g || !rb?.isValid()) return;
     const seconds = mobilityNow() / 1000;
-    const event = near.current;
+    // A rider this player already helped is gone here, so the cars drive on at once.
+    const around = near.current;
+    const event = around && !helped(around) ? around : undefined;
     const left = event && ahead(event, car, slot.travel);
     const wanted =
       event && left !== undefined && Math.abs(left) < 60
@@ -136,7 +136,7 @@ function PassingCar({ slot }: { slot: Slot }) {
       (1 - Math.exp(-5 * dt));
     if (seconds - looked.current > 1) {
       looked.current = seconds;
-      near.current = active(seconds, p.x, p.z, 140)[0];
+      near.current = eventNear(seconds, p.x, p.z, 140);
     }
     const dx = Math.sin(p.yaw),
       dz = Math.cos(p.yaw);
@@ -160,7 +160,13 @@ function PassingCar({ slot }: { slot: Slot }) {
     check(x, z);
     for (const v of renderedVehicles.values()) check(v.x, v.z);
     for (const [other, v] of trafficVehicles) if (other !== id) check(v.x, v.z);
-    slot.speed = Math.min(slot.speed + dt * 2.5, followingSpeed(gap));
+    const planned = around && !event ? undefined : plan.travelOf(id, seconds);
+    const wantedSpeed = cruise(planned === undefined ? 0 : planned - slot.travel);
+    slot.speed = Math.min(
+      slot.speed + dt * 2.5,
+      wantedSpeed,
+      gap < 30 ? followingSpeed(gap) : Infinity,
+    );
     slot.travel += slot.speed * Math.min(0.1, dt);
     g.position.set(p.x, p.y, p.z);
     g.rotation.set(p.pitch, p.yaw, roll.current, "YXZ");

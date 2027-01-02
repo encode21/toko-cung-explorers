@@ -19,6 +19,7 @@ import { useRenderBudget } from "../../engine/AdaptiveQuality";
 import { useGameSettings } from "@/state/game-settings";
 import { isVehicleMesh, type WheelSetup } from "./rims";
 import { batchWheels } from "./wheel-batches";
+import { useWheelBlur } from "./wheel-blur";
 import { useVehicleAsset } from "./vehicle-memory";
 import { carPath, carDoors, makeCar, trafficCarPath, type Lamps, type GlbCarModel } from "./car";
 
@@ -45,7 +46,10 @@ export function GlbCar({
   occupants = false,
   cargoOpen = false,
   lamps,
+  rideId,
 }: {
+  /** A player's ride, whose wheels blur at speed. */
+  rideId?: string | undefined;
   model: GlbCarModel;
   color: string;
   stockColor?: string | undefined;
@@ -191,6 +195,7 @@ export function GlbCar({
       wheels.dispose();
     };
   }, [car, animate, wheelSizes, lift, lightShadows, distant, cabin]);
+  useWheelBlur(car.wheels, rideId, false, wheelSizes);
   const moving = useMemo(() => [...car.doors, ...car.wheels], [car]);
   const beacons = useMemo(() => (patrol ? patrolBeacons(car.root) : null), [car, patrol]);
   useFrame(({ clock }, dt) => {

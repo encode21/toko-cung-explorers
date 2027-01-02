@@ -18,16 +18,22 @@ import {
 } from "@/game/vehicles/runtime";
 import { PATCH_PRICE, type Workshop } from "./places";
 import { endTyreWork, startTyreWork, tyreName, tyrePlace } from "./tyre-work";
+import { boxesFilled, tripBoxes, tripDay, tripStopAt } from "../trip-stops";
 import type { RoadEvent } from "./events";
 
 export type Parcel = { from: string; to: string; pay: number; until: number };
+export type Trip = { day: string; stops: string[] };
 type State = {
   parcel: Parcel | null;
+  /** Missing from a server that does not know the card yet. */
+  trip?: Trip;
   cash: number | null;
   savings: number;
   paid?: number;
   /** The incident window that was paid for. */
   window?: number;
+  convoy?: boolean;
+  full?: boolean;
 };
 type Patch = { job: "own" | "help"; round: number; start: number; target: TimingTarget };
 /** The vehicle as it stood when the driver paid. */
@@ -46,6 +52,9 @@ export const useRoadside = create(() => ({
   service: null as Service | null,
   chat: null as { shop: string; text: string; until: number } | null,
   parcel: null as Parcel | null,
+  trip: null as Trip | null,
+  /** What the card paid, from its last stop until the player closes the notice. */
+  tripDone: null as number | null,
   busy: false,
   /** Riders this player already got moving: "site:window". */
   helped: [] as string[],
@@ -59,7 +68,7 @@ async function send(data: Record<string, unknown>, locate = true) {
   if (locate && (await syncMobilityPosition())?.channel !== room)
     throw new Error("Posisi belum tersambung. Coba lagi sebentar.");
   const r = await worldRequest<State>("roadside", { ...data, room, connectionId });
-  useRoadside.setState({ parcel: r.parcel });
+  useRoadside.setState({ parcel: r.parcel, ...(r.trip && { trip: r.trip }) });
   return r;
 }
 
@@ -87,6 +96,35 @@ async function run(
 const money = (n: number) => `Rp${n.toLocaleString("id-ID")}`;
 
 export const readRoadside = () => void send({ action: "read" }, false).catch(() => undefined);
+
+let tripRetry = 0;
+/** Arriving at a stop fills its box on today's card. Nothing to press. */
+export async function visitTripStop() {
+  const stop = tripStopAt(useGame.getState().playerPos);
+  const { trip } = useRoadside.getState();
+  if (!stop || Date.now() < tripRetry) return;
+  const stops = trip?.day === tripDay() ? trip.stops : [];
+  if (trip && (stops.includes(stop.id) || (stop.id === "bromo" && !stops.length))) return;
+  tripRetry = Date.now() + 15000;
+  // The first read may have failed. An older server never sends a card.
+  if (!trip) return readRoadside();
+  try {
+    const r = await send({ action: "stop", stop: stop.id });
+    syncWallet(r);
+    if (!r.paid) return;
+    playWarungSfx("cash");
+    if (r.full) useRoadside.setState({ tripDone: r.paid });
+    else
+      useGame
+        .getState()
+        .setToast(
+          `${stop.label}: ${money(r.paid)} masuk${r.convoy ? ", termasuk bonus konvoi" : ""}. ` +
+            `Kartu touring ${boxesFilled(r.trip?.stops ?? [])}/${tripBoxes.length}.`,
+        );
+  } catch {
+    // Still on the move or not connected yet. The next look tries again.
+  }
+}
 export const payPatch = (shop: Workshop) =>
   run({ action: "patch", workshop: shop.id, amount: PATCH_PRICE }, () => {
     const { flat, tyres } = useRoadside.getState();

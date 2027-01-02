@@ -282,6 +282,7 @@ function bakeMotion(
     const thigh = joint(oguri ? "Thigh_" + suffix : side + "UpLeg"),
       shin = joint(oguri ? "Knee_" + suffix : side + "Leg"),
       ankle = joint(oguri ? "Ankle_" + suffix : side + "Foot"),
+      collar = joint(oguri ? "Shoulder_" + suffix : side + "Shoulder"),
       arm = joint(oguri ? "Arm_" + suffix : side + "Arm"),
       elbow = joint(oguri ? "Elbow_" + suffix : side + "ForeArm");
     const hand = joint(oguri ? "Wrist_" + suffix : side + "Hand");
@@ -376,7 +377,21 @@ function bakeMotion(
         -sign * (running || jumping ? 0.02 + 0.35 * forward : 0.04),
         sign * degToRad(forearmAngle * (1 - 0.74 * forward)),
       ).multiply(lowerRest);
-      arm.key(upperArm, torso);
+      // The shoulder leads the arm: forward with the reach, back and a little down behind the
+      // hip, and up as the weight comes off the feet.
+      const reachOut = clamp(degToRad(6) - shoulder, -0.6, 0.9);
+      const shrug = pose
+        ? "shrug" in pose
+          ? pose.shrug
+          : 0
+        : (running ? 7 : 3) * Math.cos(2 * beat - (running ? 4.6 : 3.8));
+      const girdle = rotation(
+        0,
+        -sign * 0.6 * reachOut,
+        sign * (degToRad(shrug) + 0.2 * reachOut),
+      ).premultiply(torso);
+      collar.key(girdle, torso);
+      arm.key(upperArm, girdle);
       elbow.key(lowerArm, upperArm);
       // Let relaxed hands lag the forearm slightly as the swing reverses.
       const lag = pose ? 0 : degToRad((running ? 6 : 5) * Math.sin(beat - 0.48));
@@ -417,7 +432,7 @@ function bakeMotion(
     const lean = degToRad(
       (pose?.lean ?? (running ? 12.4 - 1.2 * bounce : 3.6 - 0.53 * bounce)) + (oguri ? 5 : 1),
     );
-    const turn = degToRad(running || jumping ? 10 : 6) * counter;
+    const turn = degToRad(running || jumping ? 13 : 8) * counter;
     const bank = degToRad(running ? 1.3 : 1) * weight;
     const lower = rotation(lean * 0.94, turn * 0.25, bank * 0.25);
     const middle = rotation(lean, turn * 0.65, bank * 0.65);

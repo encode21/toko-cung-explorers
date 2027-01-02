@@ -65,6 +65,7 @@ const icons: Record<string, LucideIcon> = {
   "tour-pass": Binoculars,
   "tour-bay": Waves,
   "tour-malang": Landmark,
+  touring: Flag,
   kaldera4: Swords,
   kaldera5: Snowflake,
   kaldera6: Eclipse,

@@ -10,6 +10,7 @@ import {
   pakisRoad,
 } from "./touring-roads";
 import { RegionMap } from "./RegionMap";
+import { TripCard } from "./TripCard";
 import { GameButton } from "@/ui/game-ui/GamePanel";
 import { useHud } from "@/state/hud-store";
 import { useGame } from "@/state/game-store";
@@ -95,6 +96,7 @@ export function TouringMap({ current }: { current: string }) {
         }
         info={
           <div className="airport-info">
+            <TripCard />
             <p>
               Dari Jakarta, ikuti petunjuk ke Jl. Cilandak KKO dengan motor atau mobil pribadi. Di
               simpang Jl. Sagu, lurus ke Puncak. GBK bisa jadi titik kumpul.

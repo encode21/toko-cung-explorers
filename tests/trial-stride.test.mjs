@@ -596,3 +596,54 @@ for (const model of ["aether", "oguri"]) {
     },
   );
 }
+
+for (const model of ["aether", "oguri"])
+  test(model + " shoulders move with the arms while walking, running and jumping", async () => {
+    const { scene, animations } = await load(model);
+    const pick = (side) => {
+      let found;
+      scene.traverse((o) => {
+        if (new RegExp(`^(mixamorig${side}Arm|Arm_${side[0]})_0`).test(o.name)) found = o;
+      });
+      return found;
+    };
+    const joints = ["Left", "Right"].map(pick);
+    // Shoulder joints measured against the chest, in adult centimetres.
+    const sample = (clip) => {
+      const mixer = new AnimationMixer(scene);
+      mixer.clipAction(clip).play();
+      const out = Array.from({ length: 24 }, (_, i) => {
+        mixer.setTime((clip.duration * i) / 24);
+        scene.updateMatrixWorld(true);
+        return joints.map((arm) => {
+          const chest = arm.parent.parent;
+          const at = arm.getWorldPosition(new Vector3()).sub(chest.getWorldPosition(new Vector3()));
+          return at
+            .applyQuaternion(chest.getWorldQuaternion(chest.quaternion.clone()).invert())
+            .multiplyScalar(100 * trialScale(model));
+        });
+      });
+      mixer.stopAllAction();
+      mixer.uncacheRoot(scene);
+      return out;
+    };
+    const travel = (frames, side) =>
+      Math.max(...frames.map((a) => Math.max(...frames.map((b) => a[side].distanceTo(b[side])))));
+    const clip = (name) => animations.find((c) => c.name === name);
+    const walk = sample(trialStride(scene, model, clip("Walk"), undefined, "wardrobe"));
+    const run = sample(trialStride(scene, model, clip("Run"), undefined, "wardrobe"));
+    const jump = sample(trialJump(scene, model, clip("Jump"), 1, "wardrobe"));
+    for (const side of [0, 1]) {
+      assert.ok(travel(walk, side) > 0.8, `walk ${travel(walk, side)}`);
+      assert.ok(travel(run, side) > travel(walk, side) * 1.5, `run ${travel(run, side)}`);
+      assert.ok(travel(jump, side) > 1, `jump ${travel(jump, side)}`);
+      // Never further than a real collarbone swings.
+      assert.ok(travel(run, side) < 9 && travel(jump, side) < 9);
+    }
+    // Half a cycle later the other shoulder is where this one was.
+    for (let i = 0; i < 12; i++) {
+      const a = run[i][0].distanceTo(run[0][0]),
+        b = run[i + 12][1].distanceTo(run[12][1]);
+      assert.ok(Math.abs(a - b) < 0.6, `${i} ${a} ${b}`);
+    }
+  });

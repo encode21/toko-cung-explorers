@@ -429,3 +429,31 @@
     font-size: 11px;
   }
 }
+.trip-card {
+  margin-bottom: 12px;
+  padding: 10px 12px;
+  border-radius: 14px;
+  background: #fff6da;
+}
+.trip-card h4 {
+  font-size: 14px;
+  font-weight: 800;
+}
+.trip-card ul {
+  margin: 6px 0 8px;
+}
+.trip-card li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 26px;
+}
+.trip-card li span {
+  flex: 1;
+}
+.trip-card li[data-done] {
+  color: #1f6b46;
+}
+.trip-card p {
+  margin: 0;
+}

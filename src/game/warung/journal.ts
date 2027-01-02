@@ -53,6 +53,7 @@ export const JOURNAL_LABEL: Record<string, string> = {
   BROMO_JAJAN: "Jajan di Bromo",
   WARUNG_JALAN: "Jajan di warung touring",
   TAMBAL_BAN: "Tambal ban",
+  TOURING: "Kartu touring",
   TITIPAN: "Upah titipan warga",
   TOLONG_JALAN: "Menolong pengendara mogok",
   BROMO_CAMP: "Sewa tenda Bromo",
