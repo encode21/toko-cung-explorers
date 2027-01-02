@@ -67,7 +67,9 @@ for (const { id } of ids) {
           const visible = socket.children.filter((item) => item.visible);
           assert.deepEqual(
             visible.map((item) => item.name),
-            value === "none" ? [] : [value],
+            // Awan uses its own frame on the playable GLBs (trial-accessories.test.mjs).
+            // The legacy rig must clear the previous glasses when this ID arrives.
+            value === "none" || value === "awan-eyewear" ? [] : [value],
             id + " " + hat + " " + eyewear,
           );
           socket.updateWorldMatrix(true, false);

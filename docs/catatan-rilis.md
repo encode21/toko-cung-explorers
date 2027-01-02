@@ -8,6 +8,8 @@
 
 ### Pakaian karakter
 
+- Game-Fix: Enam gaya rambut pria kini punya alur helai yang lebih rapi dari belahan sampai ujung.
+- Game-New: Karakter pria kini bisa memilih Midnight Shag, Chestnut Curtains, Silver Crop, Copper Wolf Cut, Teal Top Knot dan Champagne Quiff di Toko.
 - Game-New: Set Arsa untuk karakter pria kini hadir di Toko dengan kemeja putih berlengan gulung, celana bahan hitam, ikat pinggang bergesper perak dan sepatu pantofel.
 - Game-New: Blazer, celana, sepatu hak, kalung cincin, tas bahu dan rambut berpita biru dari koleksi Lensa kini bisa dibeli satuan di Toko.
 - Game-Fix: Karakter pria dan wanita kini memakai pakaian netral sejak awal, termasuk saat menunggu pakaian pilihanmu dimuat.

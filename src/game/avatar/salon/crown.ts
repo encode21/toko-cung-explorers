@@ -8,6 +8,10 @@ const { smoothstep, lerp } = MathUtils;
 // Length of the clipper transition from the local outline, then density
 // retained above the ear. Long fringes and loose lengths never get a fade.
 const clip: Record<string, [number, number]> = {
+  "silver-crop": [0.203, 0.16],
+  "teal-top-knot": [0.187, 0.21],
+  "chestnut-curtains": [0.134, 0.43],
+  "champagne-quiff": [0.142, 0.41],
   ivy: [0.246, 0.12],
   smart: [0.193, 0.28],
   crop: [0.227, 0.23],

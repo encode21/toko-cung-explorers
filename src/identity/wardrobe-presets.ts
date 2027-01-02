@@ -1,4 +1,4 @@
-import { compatibleLook } from "./garment-variants.ts";
+import { compatibleLook, incompatibleGarment } from "./garment-variants.ts";
 import { normalizeAvatar } from "./avatar.ts";
 import type { Outfit } from "./outfit.ts";
 import { hasSet } from "./player-wardrobe.ts";
@@ -32,9 +32,13 @@ export function readPresets(account: string, saved?: Presets): Presets {
   return result;
 }
 
+function compatibleOutfit(look: Outfit) {
+  return compatibleLook(look.explorer) && !incompatibleGarment(look.hair, look.explorer.gender);
+}
+
 // Only for servers which have not yet enabled account presets.
 export function writePreset(account: string, slot: PresetSlot, look: Outfit) {
-  if (!compatibleLook(look.explorer)) return false;
+  if (!compatibleOutfit(look)) return false;
   const { slots } = readPresets(account);
   slots[slot] = { explorer: look.explorer, hair: look.hair, expression: look.expression };
   try {
@@ -48,7 +52,7 @@ export function writePreset(account: string, slot: PresetSlot, look: Outfit) {
 // A stored ID is not proof of ownership. Check again against the current
 // account's server snapshot, even when returning to a previously used slot.
 export function canWear(look: Outfit, catalog: readonly WardrobeItem[], owned: readonly string[]) {
-  if (!compatibleLook(look.explorer)) return false;
+  if (!compatibleOutfit(look)) return false;
   const suit = catalog.find((item) => item.setOnly && hasSet(look.explorer, item));
   function allowed(id: string, slot: WardrobeItem["slot"]) {
     if (suit && (slot === "top" || slot === "bottom" || slot === "footwear"))

@@ -156,6 +156,12 @@ response("pixie curtains curls", -0.46, 0.23);
 response("salon-neat salon-part salon-crop", -0.39, 0.23);
 response("salon-hedgehog salon-visor salon-scarlet salon-sun salon-crest salon-bat", -0.26, 0.17);
 response("salon-hawk salon-quiff salon-cobalt", 0.44, 0.31);
+response("salon-midnight-shag", 0.58, 0.38);
+response("salon-chestnut-curtains", 0.46, 0.31);
+response("salon-silver-crop", 0.19, 0.12);
+response("salon-copper-wolf-cut", 0.78, 0.55);
+response("salon-teal-top-knot", 0.38, 0.24);
+response("salon-champagne-quiff", 0.27, 0.21);
 response("salon-aether-short", 0.53, 0.31, 0.24, 0.06);
 response("salon-lensa", 0.85, 0.62, 0.43, 0.12);
 response("salon-awan", 0.92, 0.68, 0.48, 0.11);
@@ -272,7 +278,7 @@ function fitStarter(mesh: T.Mesh | undefined, style: string) {
   mesh.updateMorphTargets();
 }
 
-export function createHairMotion(head: T.Object3D) {
+export function createHairMotion(head: T.Object3D, shaderWeights?: number[]) {
   const previous = new T.Quaternion(),
     position = new T.Vector3(),
     lastPosition = new T.Vector3();
@@ -289,7 +295,7 @@ export function createHairMotion(head: T.Object3D) {
     trail = 0,
     active = false;
   function reset() {
-    locks?.morphTargetInfluences?.fill(0);
+    (shaderWeights ?? locks?.morphTargetInfluences)?.fill(0);
     if (wisps) {
       wisps.morphTargetInfluences?.fill(0);
       wisps.visible = false;
@@ -321,7 +327,7 @@ export function createHairMotion(head: T.Object3D) {
     update(dt: number, speed: number, tier: RenderTier) {
       if (starter && cloth) cloth.geometry = starterDetail(starter, tier);
       else if (starter && locks) locks.geometry = starterDetail(starter, tier, locks.name);
-      const weights = locks?.morphTargetInfluences;
+      const weights = shaderWeights ?? locks?.morphTargetInfluences;
       if (!weights?.length || !profile?.turn || dt <= 0 || dt > 0.12 || tier === "LOW") {
         if (active) reset();
         if (wisps) wisps.visible = tier === "HIGH";

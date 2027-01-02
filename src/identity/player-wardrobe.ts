@@ -1,12 +1,13 @@
 import { DEFAULT_AVATAR, type AvatarConfig } from "./avatar.ts";
 import { DEFAULT_EXPLORER, type ExplorerAppearance } from "./explorer.ts";
-import { canWear } from "./garment-variants.ts";
+import { canWear, isMaleCut } from "./garment-variants.ts";
 import type { Outfit } from "./outfit.ts";
 import { WARDROBE, SEPARATE_GARMENTS, isSeparate, type WardrobeItem } from "./wardrobe.ts";
 export { isSeparate } from "./wardrobe.ts";
+export { isMaleCut, maleCuts } from "./garment-variants.ts";
 
 // Keep the server catalog intact for receipts, ownership of bundle parts and NPCs.
-// Only styles fitted to both public models can be equipped by players.
+// Styles in this list have a fit on both public models.
 export const fittedCuts = [
   "salon-illuga",
   "salon-aether-short",
@@ -49,7 +50,7 @@ export function isPlayerItem(item: WardrobeItem) {
   return (
     isSeparate(item) ||
     isPlayerAccessory(item) ||
-    (item.slot === "hair" && isFittedCut(item.id)) ||
+    (item.slot === "hair" && (isFittedCut(item.id) || isMaleCut(item.id))) ||
     (item.slot === "set" && sets.some((set) => set.id === item.id))
   );
 }
@@ -59,7 +60,8 @@ const localItems = new Map(WARDROBE.map((item) => [item.id, item]));
 export function isPlayerItemFor(item: WardrobeItem, gender: ExplorerAppearance["gender"]) {
   const local = localItems.get(item.id);
   if (!local || item.slot !== local.slot || !isPlayerItem(local)) return false;
-  if (isSeparate(local) || local.slot === "set") return canWear(local.id, gender);
+  if (isSeparate(local) || local.slot === "set" || isMaleCut(local.id))
+    return canWear(local.id, gender);
   return true;
 }
 
@@ -138,7 +140,10 @@ export function playerOutfit(
   gender?: ExplorerAppearance["gender"],
 ): Outfit {
   const explorer = playerLook(avatar?.explorer, avatar?.skin, gender);
-  const hair = isFittedCut(avatar?.hair) ? avatar.hair : DEFAULT_AVATAR.hair;
+  const hair =
+    isFittedCut(avatar?.hair) || (isMaleCut(avatar?.hair) && canWear(avatar.hair, explorer.gender))
+      ? avatar.hair
+      : DEFAULT_AVATAR.hair;
   if (hair === DEFAULT_AVATAR.hair) explorer.colors.hair = DEFAULT_EXPLORER.colors.hair;
   return { explorer, hair, expression: DEFAULT_AVATAR.expression };
 }

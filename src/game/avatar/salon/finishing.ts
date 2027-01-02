@@ -24,6 +24,24 @@ const perm = (part: number, sweep: number, drop: number, marks: number[]): Form 
   ringlets: true,
 });
 const forms: Record<string, Form> = {
+  "midnight-shag": brush(
+    [-1.04, -0.76, -0.42, -0.15, 0.06, 0.32, 0.67, 1.02],
+    0.074,
+    -0.048,
+    0.064,
+    0.028,
+  ),
+  "chestnut-curtains": brush(
+    [-0.92, -0.57, -0.27, 0.23, 0.51, 0.93],
+    0.091,
+    0.074,
+    0.044,
+    0.025,
+    0.047,
+  ),
+  "silver-crop": brush([-0.81, -0.48, -0.29, 0.02, 0.29, 0.51, 0.74], 0.051, -0.027, 0.03, 0.013),
+  "copper-wolf-cut": perm(-0.19, 0.074, 0.045, [-1.01, -0.75, -0.38, -0.11, 0.21, 0.51, 0.88]),
+  "champagne-quiff": brush([-0.89, -0.57, -0.31, 0.01, 0.38, 0.61], 0.095, -0.103, -0.025, 0.033),
   ivy: brush([-0.94, -0.62, -0.26, 0.17, 0.64], 0.087, -0.068, -0.019, 0.007),
   wet: brush([-0.73, -0.37, -0.14, 0.14, 0.51], 0.043, 0.024, 0.068, 0.011, -0.14),
   bowl: brush([-0.83, -0.47, -0.22, 0.12, 0.49, 0.76], 0.05, 0.034, 0.024, 0.006),
@@ -50,6 +68,11 @@ const forms: Record<string, Form> = {
 };
 const { sin, cos, PI, abs } = Math;
 const unified = new Set([
+  "midnight-shag",
+  "chestnut-curtains",
+  "silver-crop",
+  "copper-wolf-cut",
+  "champagne-quiff",
   "ivy",
   "wet",
   "bowl",

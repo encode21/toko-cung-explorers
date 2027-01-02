@@ -113,7 +113,7 @@ export interface AvatarV2Props {
   /** Scripted choreography for event instructors. */
   dance?: DanceState;
 }
-class AssetBoundary extends Component<
+export class AssetBoundary extends Component<
   { children: ReactNode; fallback: ReactNode },
   { failed: boolean }
 > {
