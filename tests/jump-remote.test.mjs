@@ -85,7 +85,13 @@ function harness() {
       }),
     },
     "@/game/avatar/meal": meals,
-    "@/game/bromo/places": { isBromoSeat },
+    "@/game/bromo/places": { isBromoSeat, BROMO_SEATS: [] },
+    "@/game/world/street-props": { BENCH_SEATS: [] },
+    "@/game/mountain/seats": { MOUNTAIN_SEATS: [] },
+    "@/game/seribu/seats": { SERIBU_SEATS: [] },
+    "@/game/home/interaction-layout": { homeInteractions: () => ({ seats: [] }) },
+    "@/game/home/design-store": { useHomeDesign: { getState: () => ({}) } },
+    "@/game/touring/launch": { isLaunchSeat: () => false },
     "@/game/club/venue-layout": { isClubSeat: () => false },
     "@/game/avatar/avatar-source": { AVATAR_ANIMATIONS },
     "@/game/avatar/flight-clips": { FLIGHT_ANIMATIONS, isFlightAnimation },
@@ -178,6 +184,7 @@ test("production remote consumer recognizes jump phases, overrides stale wave an
     speedRef,
     animRef,
     thrownAt: {},
+    seat: {},
   });
   const frame = h.frames[0];
   const tick = (phase, dx, dy) => {
@@ -220,6 +227,7 @@ test("swim states reuse immediate broadcast and override stale remote social pos
     speedRef,
     animRef,
     thrownAt: {},
+    seat: {},
   });
   h.setSocial("Wave");
   for (const phase of SWIM_ANIMATIONS) {
@@ -241,6 +249,7 @@ test("confirmed passengers keep the piggyback pose over stale movement and socia
     speedRef,
     animRef,
     thrownAt: {},
+    seat: {},
   });
   h.remoteStates.set("remote", { anim: "Jump" });
   h.setSocial("Wave");
@@ -260,7 +269,14 @@ test("flight poses reach peers immediately and override stale social emotes", ()
   const speedRef = { current: 0 },
     animRef = { current: undefined };
   const remote = new THREE.Group();
-  h.exports.MotionClip({ id: "gm", target: { current: remote }, speedRef, animRef, thrownAt: {} });
+  h.exports.MotionClip({
+    id: "gm",
+    target: { current: remote },
+    speedRef,
+    animRef,
+    thrownAt: {},
+    seat: {},
+  });
   h.setSocial("Wave");
   for (const [i, phase] of FLIGHT_ANIMATIONS.entries()) {
     h.setAnim(phase);
@@ -281,6 +297,7 @@ test("remote campers see cooking and the correct dish, including seated bites", 
     target: { current: remote },
     speedRef: { current: 0 },
     thrownAt: {},
+    seat: {},
     animRef,
   });
   for (const anim of ["PickItem", ...meals.FOOD_POSES, "Drink"]) {

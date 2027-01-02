@@ -400,9 +400,9 @@ function createTrial(
     );
     const crouch = jumpFeel(requested, inputSpeed, dt, scene);
     const action = riderAction(props.dancePlayerId) ?? props.bodyAction?.() ?? crouch;
-    resting = T.MathUtils.damp(resting, phase === "Sit" ? 1 : 0, 9, dt);
+    resting = T.MathUtils.damp(resting, seated ? 1 : 0, 9, dt);
     if (action) body?.apply(action);
-    else if (phase === "Sit") body?.rest(resting);
+    else if (seated) body?.rest(resting, props.seat?.current, phase === "Sit");
     else if ((ride || bike) && !onPet && props.dancePlayerId) {
       const pose = carBoardingPose(props.dancePlayerId);
       if (pose) ride?.apply(pose.seat, pose, undefined, undefined, seatOffset);

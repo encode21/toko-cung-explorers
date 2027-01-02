@@ -65,12 +65,17 @@ import { LOW_QUALITY } from "@/game/engine/quality";
 import { DungeonParcel } from "@/game/dungeon/DungeonScene";
 import { useFrame } from "@react-three/fiber";
 import { FOOD_POSES, isMeal } from "@/game/avatar/meal";
-import { isBromoSeat } from "@/game/bromo/places";
+import { BROMO_SEATS, isBromoSeat } from "@/game/bromo/places";
 import { isClubSeat } from "@/game/club/venue-layout";
 import { Suspense, useCallback, useMemo, useRef, useState } from "react";
 import { Horse } from "@/game/bromo/HorseRide";
 import { isLaunchSeat, LAUNCH_SEATS } from "@/game/touring/launch";
-import { benchSitPose } from "@/game/world/street-props";
+import { BENCH_SEATS, benchSitPose, surfaceOf } from "@/game/world/street-props";
+import { MOUNTAIN_SEATS } from "@/game/mountain/seats";
+import { SERIBU_SEATS } from "@/game/seribu/seats";
+import { homeInteractions } from "@/game/home/interaction-layout";
+import { useHomeDesign } from "@/game/home/design-store";
+import type { SeatSurface } from "@/game/avatar/body-pose";
 import { sitOnJetSki, sitOnHorse } from "@/game/avatar/saddle-pose";
 import { alignRemoteHorse } from "@/game/bromo/horse";
 import { inMandalika } from "../mandalika/model";
@@ -172,6 +177,7 @@ function RemoteAvatar({
   const poseAnim = useRef<AvatarAnimation | undefined>(undefined);
   const visual = useRef<THREE.Group>(null);
   const thrownAt = useRef(NaN);
+  const seat = useRef<SeatSurface | null>(null);
   const bodyAction = useBodyAction(
     id,
     visual,
@@ -328,6 +334,7 @@ function RemoteAvatar({
               speed={gait}
               animation={poseAnim}
               bodyAction={bodyAction}
+              seat={seat}
               holdingFish={() => !!remoteStates.get(id)?.trophy}
               holdingParcel={() => parcel || !!remoteStates.get(id)?.summitBoard}
               selfieCamera={selfie}
@@ -358,6 +365,7 @@ function RemoteAvatar({
           speedRef={gait}
           animRef={poseAnim}
           thrownAt={thrownAt}
+          seat={seat}
           petMount={petMount}
         />
       </group>
@@ -376,12 +384,17 @@ function RemoteAvatar({
 }
 
 /** Pose dari net (Sit/Hit/…) + gait dari pergerakan. */
+const seatOf = (id: string) =>
+  [...BENCH_SEATS, ...MOUNTAIN_SEATS, ...BROMO_SEATS, ...SERIBU_SEATS].find((s) => s.id === id) ??
+  homeInteractions(useHomeDesign.getState()).seats.find((s) => s.id === id);
+
 function MotionClip({
   id,
   target,
   speedRef,
   animRef,
   thrownAt,
+  seat,
   petMount,
 }: {
   petMount: number | null;
@@ -390,15 +403,25 @@ function MotionClip({
   speedRef: { current: number };
   animRef: { current: AvatarAnimation | undefined };
   thrownAt: { current: number };
+  seat: { current: SeatSurface | null };
 }) {
   // Bound interpolation spikes without clipping a flying mount's glide speed.
   const maxGait = petMount != null && wingedMount(petMount) ? 14 : 7.4;
   const prev = useRef(new THREE.Vector3());
   const initialized = useRef(false);
+  const seated = useRef<string>(undefined);
 
   useFrame((_, delta) => {
     const g = target.current;
     if (!g?.visible) return;
+
+    const seatId = remoteStates.get(id)?.seatId;
+    // A boat carries its seats along.
+    if (seated.current !== seatId || isLaunchSeat(seatId)) {
+      seated.current = seatId ?? undefined;
+      const bench = seatId ? seatOf(seatId) : undefined;
+      seat.current = bench ? surfaceOf(bench) : null;
+    }
 
     const carried = activePair(useMobility.getState().carries, id)?.passenger === id;
     const driving = useTruckRoom.getState().mission?.truck?.driver === id;

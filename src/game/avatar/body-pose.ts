@@ -38,6 +38,11 @@ export type RiderAction = BodyPose & {
   fists?: boolean;
 };
 
+/** World heights of the seat and of the floor in front of it. */
+export type SeatSurface = { top: number; floor: number };
+/** Height of the hip joints above whatever a seated body rests on. */
+const SEAT_PAD = 0.15;
+
 /** One pose layer for every avatar. Limbs are aimed in the body's own frame, so a T-pose rig and a
  *  relaxed one end up the same. */
 export function createBodyPose(scene: Object3D) {
@@ -179,7 +184,12 @@ export function createBodyPose(scene: Object3D) {
     j.quaternion.copy(j.parent!.getWorldQuaternion(parent).invert().multiply(base));
   }
   /** Two-bone reach with the elbow low. */
-  function grab(l: (typeof arms)[number], target: Vector3, w: number) {
+  function grab(
+    l: (typeof arms)[number],
+    target: Vector3,
+    w: number,
+    pole = new Vector3(l.sign * 0.5, -1, -0.5).applyQuaternion(frame),
+  ) {
     const shoulder = l.upper.bone.getWorldPosition(new Vector3()),
       elbow = l.lower.bone.getWorldPosition(new Vector3()),
       hand = tipOf(l, new Vector3());
@@ -189,7 +199,6 @@ export function createBodyPose(scene: Object3D) {
     const span = clamp(axis.length(), Math.abs(u - f) + 0.001, u + f - 0.001);
     axis.normalize();
     const along = (u * u - f * f + span * span) / (2 * span);
-    const pole = new Vector3(l.sign * 0.5, -1, -0.5).applyQuaternion(frame);
     pole.addScaledVector(axis, -pole.dot(axis)).normalize();
     const mid = shoulder
       .clone()
@@ -205,6 +214,40 @@ export function createBodyPose(scene: Object3D) {
     for (const j of joints) j.saved.copy(j.bone.quaternion);
     savedHips.copy(hipBone.position);
   };
+  const feet = legs.map(({ end }) =>
+    end
+      ? {
+          ...joint(end),
+          // Ankle above the sole, in the units of the scene.
+          height: (at(end).y - at(scene).y) / scene.getWorldScale(new Vector3()).y,
+        }
+      : null,
+  );
+  /** Hips down on the seat, and the soles flat on the floor when it is within reach. */
+  function settle({ top, floor }: SeatSurface) {
+    shift(b.set(0, (top + SEAT_PAD - middle(a).y) * weight, 0));
+    const size = scene.getWorldScale(d).y;
+    legs.forEach((l, i) => {
+      const foot = feet[i];
+      if (!foot) return;
+      const hip = l.upper.bone.getWorldPosition(new Vector3()),
+        knee = l.lower.bone.getWorldPosition(a),
+        ankle = tipOf(l, b);
+      const reach = hip.distanceTo(knee) + knee.distanceTo(ankle);
+      const drop = hip.y - floor - foot.height * size;
+      // On a bar stool or a thwart the legs hang.
+      if (drop > 0.85 * reach) return;
+      const ahead = new Vector3(ankle.x - hip.x, 0, ankle.z - hip.z);
+      // Shins nearly upright, unless the seat is too high for that.
+      ahead.clampLength(
+        0,
+        Math.min(1.25 * hip.distanceTo(knee), Math.sqrt((0.98 * reach) ** 2 - drop * drop)),
+      );
+      const target = hip.add(ahead).setY(floor + foot.height * size);
+      grab(l, target, weight, new Vector3(l.sign * 0.1, 1, 0.6).applyQuaternion(frame));
+      set(foot, turn.identity());
+    });
+  }
   const hands = arms.map(({ end }) =>
     end
       ? {
@@ -228,13 +271,15 @@ export function createBodyPose(scene: Object3D) {
   );
   let resting = false;
   return {
-    /** Lay both hands on the thighs of a seated clip. */
-    rest(amount: number) {
+    /** Put a seated clip on its real seat and lay both hands on the thighs. */
+    rest(amount: number, seat?: SeatSurface | null, free = true) {
       if (weight || amount <= 0) return;
       weight = Math.min(1, amount);
-      resting = true;
       save();
       scene.getWorldQuaternion(frame);
+      if (seat) settle(seat);
+      if (!free) return;
+      resting = true;
       legs.forEach((l, i) => {
         if (!arms[i]) return;
         l.upper.bone.getWorldPosition(a).lerp(l.lower.bone.getWorldPosition(b), 0.5);

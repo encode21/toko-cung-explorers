@@ -65,6 +65,12 @@ export function benchSitPose(bench: BenchSpot, rig: "base" | "explorer" = "base"
   };
 }
 
+/** World heights that a seated body fits itself to. */
+export const surfaceOf = ({ position: [, y], seatHeight = BENCH_SEAT_Y }: BenchSpot) => ({
+  top: y + seatHeight,
+  floor: y,
+});
+
 export const CITY_BENCHES: BenchSpot[] = [
   {
     id: "bench-front-left",

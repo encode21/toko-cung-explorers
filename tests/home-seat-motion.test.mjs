@@ -33,7 +33,7 @@ test("seated avatars stay still between 40/60 Hz physics steps on home sofas", a
         for (const rig of ["base", "explorer"]) {
           const pose = benchSitPose(seat, rig);
           for (let i = 0; i < 2 * hz; i++) {
-            settleSeat(body, pose, 1 / hz, true);
+            settleSeat(body, pose, 1 / hz);
             world.step();
             if (i >= hz)
               for (const axis of ["x", "y", "z"])

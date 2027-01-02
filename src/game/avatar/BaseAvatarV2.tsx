@@ -5,7 +5,7 @@ import { loungeClip } from "./lounge-clip";
 import { onLounger } from "../seribu/sunbeds";
 import { createRidePose } from "./ride-pose";
 import { carBoardingPose, riderAction, riderSeat } from "../vehicles/runtime";
-import { createBodyPose, type RiderAction } from "./body-pose";
+import { createBodyPose, type RiderAction, type SeatSurface } from "./body-pose";
 import { createJumpFeel } from "./jump-feel";
 import { createRideClips, isRideAnimation } from "./ride-clips";
 import { createFlightClips, isFlightAnimation } from "./flight-clips";
@@ -93,6 +93,8 @@ export interface AvatarV2Props {
   sportPose?: (scene: T.Object3D) => void;
   /** Whole-body pose for falls of characters that are not players. */
   bodyAction?: () => RiderAction | undefined;
+  /** The bench or chair under a seated player. */
+  seat?: { current: SeatSurface | null };
   mountainOutfit?: MountainOutfitId | null;
   /** Only the locally controlled world avatar may hold the photo-camera prop. */
   selfieCamera?: boolean;

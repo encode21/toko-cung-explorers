@@ -238,7 +238,13 @@ import { INTERACTABLES } from "@/game/interactions/interactables";
 import { dynamicInteractables } from "@/game/interactions/dynamic";
 import { isStoreInterior, SPAWN, STORE } from "@/game/world/layout";
 import { travelBlocksTeleport, useLoader, useTravelScene } from "@/ui/hud/travel-loader";
-import { BENCH_SEATS, benchSitPose, PLAYER_VISUAL_DROP } from "@/game/world/street-props";
+import type { SeatSurface } from "@/game/avatar/body-pose";
+import {
+  BENCH_SEATS,
+  benchSitPose,
+  PLAYER_VISUAL_DROP,
+  surfaceOf,
+} from "@/game/world/street-props";
 import { isLaunchSeat, placeLaunchSeats } from "@/game/touring/launch";
 import { tideTime } from "@/game/swimming/shoreline";
 import { waveSeconds } from "@/game/swimming/wave-contact";
@@ -484,6 +490,7 @@ export function Player() {
   );
   const surface = useRef({ x: 0, y: 0, z: 0, nx: 0, ny: 1, nz: 0 });
   const walkSurface = useRef<WalkSurface | null>(null);
+  const seatSurface = useRef<SeatSurface | null>(null);
   const stairPitch = useRef(0);
   const rideLookAt = useRef(0);
   const pitch = useRef(isDungeonRoom() ? 0.3 : CAM_PITCH);
@@ -843,7 +850,7 @@ export function Player() {
     // Only the walking branch below turns these on.
     canFight.current = fightable.current = false;
     const leftSlope = walkSurface.current !== null;
-    walkSurface.current = null;
+    walkSurface.current = seatSurface.current = null;
     gaze.set(0, 0);
     crashCamera.reset();
     const delta = Math.min(rawDelta, 0.05);
@@ -2637,19 +2644,8 @@ export function Player() {
             rig === "base" ? rig : avatar.explorer?.age === "child" ? "child" : "adult",
           )
         : benchSitPose(sittingBench, rig);
-      const t = settleSeat(
-        rb,
-        seat,
-        delta,
-        inHome ||
-          !!clubSeat ||
-          !!concertSeat ||
-          !!camp ||
-          sittingBench.id.startsWith("seribu-") ||
-          sittingBench.id.startsWith("foyer-") ||
-          sittingBench.id.startsWith("cinema-") ||
-          sittingBench.id.startsWith("mall-seat-"),
-      );
+      if (camp?.using !== "bed") seatSurface.current = surfaceOf(sittingBench);
+      const t = settleSeat(rb, seat, delta);
       // A sailing thwart would leave the eased capsule and its interpolated model behind.
       if (isLaunchSeat(sittingBench.id)) {
         rb.setTranslation(seat, true);
@@ -3679,6 +3675,7 @@ export function Player() {
                 dancePlayerId={connectionId}
                 groundToWorld
                 walkSurface={walkSurface}
+                seat={seatSurface}
               />
             )}
           </group>
