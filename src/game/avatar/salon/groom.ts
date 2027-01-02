@@ -34,7 +34,7 @@ export type Brush = {
   comb?: (t: number, u: number) => number;
   fiber?: (t: number, u: number) => number;
   tint?: (t: number, u: number, y: number) => number;
-  pigment?: { color: string; blend: (y: number, u: number) => number };
+  pigment?: { color: string; blend: (y: number, u: number) => number; base?: string };
 };
 type Surface = (t: number, u: number) => Point;
 type Patch = {
@@ -170,6 +170,15 @@ class Batch {
     const tint = new T.Color(brush.color ?? "#ffffff").multiplyScalar(brush.shade ?? 1);
 
     const pigment = brush.pigment ? new T.Color(brush.pigment.color) : null;
+    // A base swatch makes the gradient relative to the dye. Keep the
+    // positive coverage mask so the ends still soften against the skin.
+    const base = brush.pigment?.base;
+    if (pigment && base) {
+      const root = new T.Color(base);
+      pigment.r /= Math.max(root.r, 0.001);
+      pigment.g /= Math.max(root.g, 0.001);
+      pigment.b /= Math.max(root.b, 0.001);
+    }
     const streak = brush.streaks ? new T.Color(brush.streaks.color) : null;
     const start = this.positions.length / 3,
       stride = sides + 1;
@@ -219,7 +228,7 @@ class Batch {
           0,
           brush.color || paint === streak
             ? 0
-            : pigment || streak
+            : (pigment && !base) || streak
               ? -(1 - 0.72 * end)
               : (1 + 126 * clamp(coverage, 0, 1)) / 127,
         );

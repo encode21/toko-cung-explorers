@@ -116,7 +116,7 @@ test("male hair keeps its color and receipt through reload and falls back on a m
     if (before === undefined) delete globalThis.window;
     else globalThis.window = before;
   });
-  assert.equal(maleCuts.length, 6);
+  assert.equal(maleCuts.length, 8);
   const male = playerLook();
   const female = playerOutfit(undefined, "female");
   for (const hair of maleCuts) {

@@ -76,12 +76,12 @@ const validHair = new Set([...HAIR_STYLES, ...SALON_STYLES].map((style) => style
 export function simplifiedHair(style: HairStyle): HairStyle {
   if (!style.startsWith("salon-")) return style;
   const cut = style.slice(6);
-  if (cut === "midnight-shag") return "spiky";
+  if (cut === "midnight-shag" || cut === "surya") return "spiky";
   if (cut === "chestnut-curtains") return "curtains";
   if (cut === "silver-crop") return "buzz";
   if (cut === "copper-wolf-cut") return "waves";
   if (cut === "teal-top-knot") return "topknot";
-  if (cut === "champagne-quiff") return "sidepart";
+  if (cut === "champagne-quiff" || cut === "bara-pendek") return "sidepart";
   if (cut === "forest" || cut === "senja" || cut === "awan") return "waves";
   if (["plait", "kitsch", "spiral", "aqua", "blush"].includes(cut)) return "twintails";
   if (["mint", "honey", "onyx"].includes(cut)) return "braids";

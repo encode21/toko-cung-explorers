@@ -154,7 +154,7 @@ Skrip salon mencakup rambut Toko. Pemeriksaan kepala meliputi avatar bawaan dan 
 
 ### Pemeriksaan akhir
 
-Untuk katalog pemain, gunakan `node scripts/check-wardrobe-browser.mjs --thumbs` untuk membuat gambar dari model game, lalu `node scripts/check-wardrobe-browser.mjs` untuk menguji alur Toko. Per 2 Januari 2027, selain rambut bawaan untuk pria dan wanita, pemain dapat memilih Illuga, Aether Pendek, Pita Senja, Awan dan Pita Biru Lensa. Katalog lengkap tetap diperlukan untuk NPC dan validasi kepemilikan. Perintah sinkronisasi di bawah memeriksa kecocokan dengan backend lokal tanpa menulis berkas.
+Untuk katalog pemain, gunakan `node scripts/check-wardrobe-browser.mjs --thumbs` untuk membuat gambar dari model game, lalu `node scripts/check-wardrobe-browser.mjs` untuk menguji alur Toko. Selain rambut bawaan, pemain dapat memilih Illuga, Aether Pendek, Pita Senja, Awan dan Pita Biru Lensa. Karakter pria juga memiliki delapan pilihan rambut modular, termasuk Bara Pendek dan Surya. Katalog lengkap tetap diperlukan untuk NPC dan validasi kepemilikan. Perintah sinkronisasi di bawah memeriksa kecocokan dengan backend lokal tanpa menulis berkas.
 
 ```sh
 node --import tsx --test tests/salon.test.mjs tests/hair-response.test.mjs tests/wardrobe.test.mjs tests/avatar.test.mjs tests/explorer-rig.test.mjs tests/salon-fade.test.mjs tests/brow-color.test.mjs tests/starter-hair-color.test.mjs
@@ -405,3 +405,39 @@ Kolom awal dan revisi menampilkan depan, profil, atas dan belakang. Baris bertur
 Pengukuran Chrome WebGL2 pada Apple M1 Pro memakai satu avatar pria berpakaian netral pada 844 × 390. Setiap gaya diuji 3 × 90 bingkai setelah pemanasan, termasuk animasi dan pembacaan piksel. Avatar memerlukan lima panggilan gambar termasuk satu untuk rambut. Rambut bawaan menghasilkan median 0,9 ms dan P95 5,7 ms. Uji ini belum mengukur ponsel fisik atau dunia ramai.
 
 Uji [pemasangan](../tests/male-hair-mount.test.mjs) mencakup 52 klip pada dua usia. Pemeriksaan visual mencakup putaran 360°, tampak miring, bawah, menunduk, menengadah, berjalan, berlari serta melompat. Dari 180 sampel pada tiga jenis kerah dan sepuluh pose dewasa, jarak terkecil 3,9 mm pada Champagne Quiff dengan kemeja Arsa. Pertahankan identitas serta kepemilikan gaya lain saat merevisi.
+
+### Bara Pendek · 3 Januari 2027
+
+`salon-bara-pendek` adalah gaya pria Epik seharga Rp320.000. Pertahankan belahan, poni lengkung, ujung hangat dan tengkuk pendek. Dua helai tegak di atas kepala, ikatan dan ekor panjang tidak termasuk dalam GLB. [Kredit dan lisensi sumber](../public/assets/characters/hair/salon-bara-pendek.txt) juga tersimpan di metadata GLB.
+
+[Generator Blender](../art/characters/hair/bara-pendek/buat.py) membaca model sumber secara lokal. Jalankan dari akar proyek dengan Blender 5.3. Gunakan hanya berkas asli yang cocok dengan pemeriksaan SHA-256 karena indeks tiap bagian mengikuti ekspor tersebut.
+
+```sh
+blender --background --factory-startup --python-exit-code 1 \
+  --python art/characters/hair/bara-pendek/buat.py -- \
+  "$HOME/Downloads/zhongli_from_genshin_impact (1).glb" \
+  public/assets/characters/hair/salon-bara-pendek.glb
+```
+
+Untuk membandingkan, tulis hasil ke berkas sementara di luar `public` dan tambahkan `--reference` sebagai argumen terakhir. Pasang hanya pada kepala pria yang sama. Gunakan `TEXCOORD_1` untuk atlas 512 × 512. Pertahankan `TEXCOORD_0` untuk gerak dan pewarnaan meski pemeriksa glTF menandainya sebagai atribut yang mungkin tidak dipakai. Bobot gerak pada kedua sisi sambungan tekstur harus sama. Gunakan warna tengah tekstur `#504441` sebagai acuan agar pewarna terang tetap memperlihatkan bayangan helai.
+
+- [Rambut asal dan potongan pendek](qa/rambut/2027-01-03/salon-bara-pendek.webp) memperlihatkan depan, samping, atas, belakang dan panjang keseluruhan.
+- [Tekstur, bahan polos dan warna rata](qa/rambut/2027-01-03/salon-bara-pendek-detail.webp) memakai kamera yang sama. [Uji gerak](qa/rambut/2027-01-03/salon-bara-pendek-gerak.webp) mencakup lari, lompat, dua kerah, topi dan kacamata pada karakter anak.
+- [Model cadangan](qa/rambut/2027-01-03/salon-bara-pendek-v4.webp) mengikuti [panduan helai](../src/game/avatar/salon/bara.ts) pada 4.486, 1.492 dan 486 segitiga. Hasil perbandingan 92 gaya lama tetap identik.
+
+GLB hanya memuat rambut dengan satu material opak, 1.687 verteks dan 2.352 segitiga. Pemeriksaan 52 klip pada dua usia memakai [tes pemasangan](../tests/male-hair-mount.test.mjs). Dalam 30 sampel pose pada kaos netral, hoodie dan kemeja Arsa, jarak terkecil ke pakaian adalah 6 mm. Uji Chrome WebGL2 di Apple M1 Pro pada 844 × 390 menggunakan tiga putaran berisi 90 bingkai. Kedua tampilan membutuhkan lima panggilan gambar, termasuk satu untuk rambut. Total turun dari 25.585 menjadi 22.287 segitiga. Median waktu bingkai 1,4 ms untuk keduanya, dengan P95 masing-masing 3,5 dan 3,7 ms. Angka ini mengukur satu avatar di desktop, termasuk pembacaan piksel. Perangkat seluler fisik belum diuji.
+
+### Surya · 3 Januari 2027
+
+`salon-surya` adalah potongan pria Epik seharga Rp320.000. Pertahankan jambul, belahan menyamping, lapisan poni dan dua ujung pirang di bawah telinga. [Kredit GLB](../public/assets/characters/hair/salon-surya.txt) juga tersimpan dalam metadata aset. [Generator Blender](../art/characters/hair/surya/buat.py) menyatukan sambungan UV untuk menelusuri rambut dari ubun-ubun. Material rambut juga dipakai oleh sepatu dan pelindung tubuh, sehingga memilih semua permukaan dengan material tersebut akan menyertakan geometri lain.
+
+```sh
+blender --background --factory-startup --python-exit-code 1 \
+  --python art/characters/hair/surya/buat.py -- \
+  "$HOME/Downloads/varka__npc__rigged_free.glb" \
+  public/assets/characters/hair/salon-surya.glb
+```
+
+Untuk acuan awal, gunakan keluaran sementara di luar `public` dan tambahkan `--reference`. Gunakan kepala pria yang sama. Bandingkan [bentuk awal dan hasil akhir](qa/rambut/2027-01-03/salon-surya.webp), [tekstur, material polos dan siluet](qa/rambut/2027-01-03/salon-surya-detail.webp), [gerak dan kerah](qa/rambut/2027-01-03/salon-surya-gerak.webp) serta [versi Explorer V4](qa/rambut/2027-01-03/salon-surya-v4.webp). Ujung di tengkuk sedikit lebih pendek dan mengarah ke belakang untuk menjaga jarak dari pakaian. Pasang topi untuk memeriksa lipatan ujung samping. Pertahankan kedua kanal UV seperti pada Bara Pendek.
+
+Hasil Blender memakai satu material opak, atlas 512 × 512 dan 5.899 segitiga dari 7.827 segitiga awal. Versi cadangan memakai 4.500, 1.496 dan 488 segitiga. Pada 30 sampel pose dengan kaos, kemeja dan hoodie, jarak terkecil ke pakaian adalah 2,3 mm. Uji WebGL2 pada Apple M1 Pro memakai satu avatar dalam 844 × 390 dan tiga putaran berisi 90 bingkai. Rambut bawaan dan Surya sama-sama memerlukan lima panggilan gambar untuk karakter, dengan 25.585 dan 25.834 segitiga. Median keduanya 1,2 ms dengan P95 masing-masing 6,2 dan 6,7 ms. Pengukuran ini mencakup pembacaan piksel di desktop. Ponsel fisik belum diuji.

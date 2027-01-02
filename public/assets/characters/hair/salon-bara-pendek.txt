@@ -1,0 +1,12 @@
+Bara Pendek • salon-bara-pendek.glb
+
+Adaptasi rambut dari “zhongli from genshin impact” oleh SLDDL.
+Profil https://sketchfab.com/simon.masse200
+Model https://sketchfab.com/3d-models/zhongli-from-genshin-impact-aac0ffcadd6948b1800aa5b26360dcc2
+Lisensi yang tercantum pada GLB sumber adalah CC BY 4.0.
+https://creativecommons.org/licenses/by/4.0/
+
+Perubahan untuk Toko Cung World meliputi pemisahan rambut, pelepasan kedua
+helai tegak, ikat dan ekor, pemendekan tengkuk dan jambang, penyesuaian ke
+kepala karakter pria, pengecilan atlas, warna verteks serta UV untuk gerak
+dan pewarnaan. Model karakter asli dan animasinya tidak disertakan.

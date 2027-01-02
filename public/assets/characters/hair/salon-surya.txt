@@ -1,0 +1,12 @@
+Surya • salon-surya.glb
+
+Adaptasi rambut dari “Varka [ npc ] rigged (Free)” oleh Aether36.
+Profil https://sketchfab.com/ather36
+Model https://sketchfab.com/3d-models/varka-npc-rigged-free-2e660291777a4ad88a3bd2adbc01510d
+Lisensi yang tercantum pada GLB sumber adalah CC BY 4.0.
+https://creativecommons.org/licenses/by/4.0/
+
+Perubahan untuk Toko Cung World meliputi pemisahan poni dan rambut belakang,
+penyesuaian ukuran kepala dan ruang di sekitar tengkuk, pengurangan poligon,
+pengecilan dan kompresi atlas serta penambahan warna verteks dan UV untuk
+gerakan dan pewarnaan. Wajah, tubuh, pakaian dan kerangka asli tidak disertakan.
