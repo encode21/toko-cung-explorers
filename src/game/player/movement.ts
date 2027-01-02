@@ -3,22 +3,23 @@ export const WALK_SPEED = 3.6;
 export const RUN_SPEED = 7.4; // = BaseAvatarV2 RUN_REF_SPEED, so the Run clip plays at timeScale 1; server allows ~14 m/s.
 export const JUMP_SPEED = 6.4;
 export const WORLD_GRAVITY = -20;
+/** Hang for a moment at the top of a jump, then come down with weight. */
+export const jumpGravity = (vy: number) => (Math.abs(vy) < 1.4 ? 0.6 : vy < 0 ? 1.15 : 1);
 /** m/s²: full run in ~0.15 s, stop from a run within ~0.55 m. Softer in the air and water. */
 export const GROUND_ACCEL = 50;
 export const AIR_ACCEL = 25;
 /** A jump pressed just after walking off an edge still counts. */
 export const COYOTE_SECONDS = 0.1;
 
-/** An accepted jump fires exactly once, even at an edge. Only legacy poses wind up. */
+/** An accepted jump fires exactly once, even at an edge, after a short bend of the knees. */
 export function advanceTakeoff(
   jump: { anticipation: number; landing: number },
   delta: number,
-  accepted?: { model: string | null; onFoot: boolean; anticipation: number },
+  accepted?: number,
 ) {
-  if (accepted) {
+  if (accepted !== undefined) {
     jump.landing = 0;
-    const instant = accepted.onFoot && (accepted.model === "aether" || accepted.model === "oguri");
-    jump.anticipation = instant ? 0 : accepted.anticipation;
+    jump.anticipation = accepted;
   } else {
     if (jump.anticipation <= 0) return false;
     jump.anticipation = Math.max(0, jump.anticipation - delta);

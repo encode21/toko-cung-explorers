@@ -6,6 +6,7 @@ import { onLounger } from "../seribu/sunbeds";
 import { createRidePose } from "./ride-pose";
 import { carBoardingPose, riderAction, riderSeat } from "../vehicles/runtime";
 import { createBodyPose, type RiderAction } from "./body-pose";
+import { createJumpFeel } from "./jump-feel";
 import { createRideClips, isRideAnimation } from "./ride-clips";
 import { createFlightClips, isFlightAnimation } from "./flight-clips";
 import { createSelfiePose } from "@/game/photo/selfie-pose";
@@ -340,6 +341,7 @@ function Rig({
   const selfiePose = useMemo(() => createSelfiePose(rig.scene), [rig]);
   const ridePose = useMemo(() => createRidePose(rig.scene), [rig]);
   const bodyPose = useMemo(() => createBodyPose(rig.scene), [rig]);
+  const jumpFeel = useMemo(createJumpFeel, [rig]);
   useFrame(({ camera }, raw) => {
     if (remoteGroup && !remoteGroup.current?.visible) return;
     selfiePose.restore();
@@ -459,7 +461,8 @@ function Rig({
     );
     updateDrinkCup(rig.cup, rig.scene, target, playing.time, false);
     const boarding = carBoardingPose(dancePlayerId);
-    const action = riderAction(dancePlayerId) ?? bodyAction?.();
+    const crouch = jumpFeel(requested, velocity, dt, rig.scene);
+    const action = riderAction(dancePlayerId) ?? bodyAction?.() ?? crouch;
     if (action) bodyPose?.apply(action);
     else if (boarding) ridePose.apply(boarding.seat, boarding);
     else if (

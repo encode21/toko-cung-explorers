@@ -1,6 +1,6 @@
 /** @jsxImportSource @/game/jsx */
 import { useFrame } from "@react-three/fiber";
-import { CuboidCollider, RigidBody, type RapierRigidBody } from "@react-three/rapier";
+import { CuboidCollider, RigidBody, useRapier, type RapierRigidBody } from "@react-three/rapier";
 import {
   Suspense,
   useCallback,
@@ -250,6 +250,7 @@ function Person({
     shell: T.Group,
     animation: { current: AvatarAnimation | undefined },
     dt: number,
+    speed: { current: number },
   ) => RiderAction | undefined;
   /** Held things fall over with the person. */
   children?: ReactNode;
@@ -266,7 +267,9 @@ function Person({
   useFrame((_, dt) => {
     const g = world.current!;
     if (act && shell.current)
-      acting.current = knocked ? undefined : act(shell.current, animation, Math.min(dt, 0.1));
+      acting.current = knocked
+        ? undefined
+        : act(shell.current, animation, Math.min(dt, 0.1), speed);
     shell.current?.getWorldPosition(g.position);
     shell.current?.getWorldQuaternion(g.quaternion);
     g.rotation.setFromQuaternion(g.quaternion, "YXZ");
@@ -305,6 +308,8 @@ function TyreShop({ shop }: { shop: Workshop }) {
   );
   const mechanic = useRef<Mechanic | null>(null);
   mechanic.current ??= createMechanic(start[0], start[2], shop.yaw);
+  const { world, rapier } = useRapier();
+  const feet = useRef(start[1]);
   const nextTalk = useRef(0);
   const lastJob = useRef<unknown>(undefined);
   useEffect(
@@ -314,7 +319,7 @@ function TyreShop({ shop }: { shop: Workshop }) {
     },
     [shop],
   );
-  const act: ComponentProps<typeof Person>["act"] = (shell, animation, dt) => {
+  const act: ComponentProps<typeof Person>["act"] = (shell, animation, dt, speed) => {
     const m = mechanic.current!,
       now = performance.now();
     const { service, chat } = useRoadside.getState();
@@ -347,14 +352,29 @@ function TyreShop({ shop }: { shop: Workshop }) {
       if (nextTalk.current && Math.hypot(x - m.x, z - m.z) < 14) askMechanic(shop.id);
       nextTalk.current = now + 9000 + Math.random() * 9000;
     }
-    const away = Math.min(1, Math.hypot(m.x - start[0], m.z - start[2]) / 4);
-    const y = start[1] + (job ? (job.pose.y - start[1]) * away : 0);
+    // He walks over soil, kerb and a sloping road: stand on what is really there.
+    const top = feet.current + 0.9;
+    const floor = world.castRay(
+      new rapier.Ray({ x: m.x, y: top, z: m.z }, { x: 0, y: -1, z: 0 }),
+      3,
+      false,
+      rapier.QueryFilterFlags.ONLY_FIXED | rapier.QueryFilterFlags.EXCLUDE_SENSORS,
+    );
+    if (floor) feet.current += (top - floor.timeOfImpact - feet.current) * (1 - Math.exp(-14 * dt));
+    const y = feet.current;
+    speed.current = m.speed;
     shell.position.set(m.x, y, m.z);
     shell.rotation.y = m.yaw;
     animation.current = m.speed ? "Walk" : "Idle";
     return (
       m.hub &&
-      tyrePose(m.hub, m, y, now / 1000, Math.min(1, m.worked * 3, (TYRE_SECONDS - m.worked) * 3))
+      tyrePose(
+        [m.hub[0], m.hub[1] - job!.pose.y + y, m.hub[2]],
+        m,
+        y,
+        now / 1000,
+        Math.min(1, m.worked * 3, (TYRE_SECONDS - m.worked) * 3),
+      )
     );
   };
   return (

@@ -10,7 +10,9 @@ export const JUMP_ANIMATIONS = [
   "Parachute",
 ] as const;
 export type JumpAnimation = (typeof JUMP_ANIMATIONS)[number];
-export const JUMP_ANTICIPATION_SECONDS = 0.06;
+export const JUMP_ANTICIPATION_SECONDS = 0.09;
+/** Matches the clip baked into the character files. The crouch then holds until takeoff. */
+const CROUCH_SECONDS = 0.06;
 export const JUMP_LANDING_SECONDS = 0.14;
 export const PARACHUTE_HOLD_SECONDS = 0.2;
 const EXPLORER_SCALE = 1.74 / 2.45;
@@ -84,7 +86,7 @@ function poseAt(name: JumpAnimation, t: number, explorer: boolean) {
     dip = 0,
     wrist = 0;
   if (name === "JumpAnticipation") {
-    const crouch = smooth(t / JUMP_ANTICIPATION_SECONDS);
+    const crouch = smooth(t / CROUCH_SECONDS);
     arm = 0.32 * crouch;
     elbow = -0.58 * crouch;
     spread = 0.12;
@@ -225,7 +227,7 @@ export function createJumpClips(explorer = false): T.AnimationClip[] {
   const clips = JUMP_ANIMATIONS.map((name) => {
     const duration =
       name === "JumpAnticipation"
-        ? JUMP_ANTICIPATION_SECONDS
+        ? CROUCH_SECONDS
         : name === "Jump"
           ? 0.32
           : name === "Parachute"

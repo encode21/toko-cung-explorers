@@ -300,18 +300,23 @@ export const rocks = obstacles.flatMap((o) =>
 export const boulders = rocks.filter(([, , w]) => w > 1);
 
 /** Vertical speed and time off the ground of the car being driven. */
-export type Hop = { vy: number; air: number };
+export type Hop = { vy: number; air: number; ground?: number; slope?: number };
 const LIFT = 6;
 /** Follows the ground, but a fast car leaves the crest of a hump and lands again. */
 export function hop(state: Hop, y: number, ground: number, humps: boolean, dt: number) {
   const vy = state.vy - 9.8 * dt;
+  // Climb rate over a tenth of a second: one frame across a kerb would read as a wall.
+  const rise = dt > 0 ? (ground - (state.ground ?? ground)) / dt : 0;
+  const was = state.slope ?? 0;
+  const slope = (state.slope = was + (rise - was) * (1 - Math.exp(-10 * dt)));
+  state.ground = ground;
   if ((humps || state.air > 0) && dt > 0 && y + vy * dt > ground + 1e-4) {
     state.vy = vy;
     state.air += dt;
     return { y: y + vy * dt, thud: 0 };
   }
   const climb = dt > 0 ? (ground - y) / dt : 0;
-  const thud = state.air > 0.15 ? Math.max(0, climb - vy) : 0;
+  const thud = state.air > 0.15 ? Math.max(0, slope - vy) : 0;
   // A landing leaves the car on the ground; only a climb throws it up again.
   state.vy = state.air > 0 ? 0 : Math.max(-LIFT, Math.min(LIFT, climb));
   state.air = 0;

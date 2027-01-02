@@ -50,6 +50,7 @@ import { showroomVehicleContextActions } from "@/game/showroom/shop";
 import { useNpcScript } from "@/game/npc/scripts";
 import { vehicleInvitationFor, vehicleTransitioning } from "@/game/vehicles/model";
 import { bikeFalls } from "@/game/vehicles/bike-fall";
+import { rollovers } from "@/game/vehicles/airtime";
 import { openKiosk, openShelf, punchThief, thiefInReach, useWarung } from "@/game/warung/store";
 import {
   boardHelicopter,
@@ -257,7 +258,8 @@ export function contextActions(): ContextAction[] {
     return actions;
   }
   const ride = ownVehicle();
-  if (ride && (bikeFalls.has(ride.id) || vehicleTransitioning(ride))) return [];
+  if (ride && (bikeFalls.has(ride.id) || rollovers.has(ride.id) || vehicleTransitioning(ride)))
+    return [];
   if (ride)
     return [
       {

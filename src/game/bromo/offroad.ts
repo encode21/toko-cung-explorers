@@ -13,22 +13,6 @@ import {
 } from "./model.ts";
 import { rocks, type Hop } from "./track.ts";
 
-/** Carry the approach velocity over a lip. Ignore gravel chatter and steady descents. */
-export function leaveEdge(air: Hop, p: RidePose, next: RidePose, dt: number) {
-  if (dt <= 0 || air.air || Math.abs(p.speed) < 3) return false;
-  const dx = next.x - p.x,
-    dz = next.z - p.z;
-  const run = Math.hypot(dx, dz);
-  if (run < 0.001) return false;
-  const y = terrain(p.x, p.z);
-  const downhill = (y - terrain(next.x, next.z)) / run;
-  if (downhill < 0.09) return false;
-  const approach = (terrain(p.x - (2 * dx) / run, p.z - (2 * dz) / run) - y) / 2;
-  if (downhill - approach < 0.08) return false;
-  air.vy = Math.min(6, (-approach * run) / dt);
-  return true;
-}
-
 export type Trail = { unsafe: number; road?: RidePose };
 
 /** A jump can clear a ravine. Only count time actually resting on unsafe terrain. */

@@ -11,6 +11,7 @@ import { hairTier, hasFittedMotion } from "./hair-motion";
 import { wardrobeIdle } from "./wardrobe-idle";
 import { carBoardingPose, riderAction, riderSeat } from "../vehicles/runtime";
 import { createBodyPose } from "./body-pose";
+import { createJumpFeel } from "./jump-feel";
 import { isRideAnimation } from "./ride-clips";
 import { isFlightAnimation } from "./flight-clips";
 import { createSelfiePose } from "@/game/photo/selfie-pose";
@@ -80,6 +81,7 @@ export function ExplorerAvatar({
   const selfiePose = useMemo(() => createSelfiePose(rig.scene), [rig]);
   const ridePose = useMemo(() => createRidePose(rig.scene, EXPLORER_SCALE), [rig]);
   const bodyPose = useMemo(() => createBodyPose(rig.scene), [rig]);
+  const jumpFeel = useMemo(createJumpFeel, [rig]);
   const root = useRef<T.Group>(null),
     placement = useRef<T.Group>(null),
     contact = useRef<T.Mesh>(null),
@@ -225,7 +227,8 @@ export function ExplorerAvatar({
     rig.updateProportions(name);
     updateDrinkCup(rig.cup, rig.scene, name, next.time, true);
     const boarding = carBoardingPose(dancePlayerId);
-    const action = riderAction(dancePlayerId) ?? bodyAction?.();
+    const crouch = jumpFeel(requested, velocity.current, dt, rig.scene);
+    const action = riderAction(dancePlayerId) ?? bodyAction?.() ?? crouch;
     if (action) bodyPose?.apply(action);
     else if (boarding) ridePose.apply(boarding.seat, boarding);
     else if (

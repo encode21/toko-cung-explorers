@@ -367,6 +367,9 @@ Saat aset atau kursi berubah, jalankan juga `node --import tsx scripts/check-veh
 - **2 Januari 2027** — Kejadian di jalan touring lebih nyata (FEAT-220).
   - Jatuh dan angkat motor memakai [lapisan pose](../src/game/avatar/body-pose.ts) yang sama untuk semua karakter. Server memberi waktu 3,4 detik untuk mengangkat dan 2,65 detik untuk bangun lewat `vehicleGesture`. Server lama tetap diterima dengan waktu 2 detik.
   - Trotoar desa, tanah longsor, batu dan batang kayu menaikkan roda lewat [raised.ts](../src/game/touring/raised.ts). Petugas dan papan buka-tutup padat. [Cone](../src/game/touring/roadside/cone-motion.ts) terpental sesuai ukuran kendaraan dan berdiri lagi setelah 45 detik.
+  - Semua kendaraan lepas dari tanah saat jalan di depannya turun lebih cepat daripada gravitasi, di semua peta. Rumusnya di [airtime.ts](../src/game/vehicles/airtime.ts). Lompatan tidak dimulai saat membelok. Pendaratan keras menggulingkan mobil lewat event `vehicle_crash` dengan `roll`, dan jip serta Raptor lebih tahan.
+  - Mobil ceper menggesek bemper atau lantainya saat bagian itu lebih rendah dari permukaan. Bodi lecet dan laju berkurang, tetapi mobil tetap naik.
+  - Asap dan debu di [TireEffects.tsx](../src/game/vehicles/TireEffects.tsx) menggelap saat malam. Aspal bersih hampir tidak berdebu, tanah dan kerikil berdebu tebal, dan roda di udara tidak berdebu.
   - Mobil warga pindah lajur dengan belokan halus. Perpindahan gigi naik memutus tenaga sesaat, menganggukkan bodi dan kamera, serta mengeluarkan asap knalpot kecuali pada kendaraan listrik.
   - Paku membocorkan dua ban di sisi yang melindas untuk mobil dan ban belakang untuk motor. Lubang membocorkan ban depan. [Tukang tambal dan pemain](../src/game/touring/roadside/tyre-work.ts) mendatangi tiap ban satu per satu. Biaya tetap satu kali untuk semua ban.
   - Tombol lepas dari macet di touring mengantar ke tempat istirahat terdekat. Simpang Pakis rata dengan jalan utama dan rambunya di bahu.

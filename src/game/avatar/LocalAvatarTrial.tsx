@@ -20,6 +20,7 @@ import { mealClip } from "./meal";
 import { isRideAnimation } from "./ride-clips";
 import { carBoardingPose, riderAction, riderSeat } from "../vehicles/runtime";
 import { createBodyPose } from "./body-pose";
+import { createJumpFeel } from "./jump-feel";
 import { sharedAssetUrl, dyeFittedHair, usesFittedHair } from "./aether-hair";
 import { createTrialProportions, trialScale } from "./trial-proportions";
 import { stairAt } from "../player/stairs";
@@ -160,6 +161,7 @@ function createTrial(
   const mixer = new T.AnimationMixer(scene);
   const combat = arena && id !== "valeriy" ? createAetherCombat(scene, clips) : null;
   const body = arena ? null : createBodyPose(scene);
+  const jumpFeel = createJumpFeel();
   const ride = !arena && id === "aether" ? createAetherRide(scene) : null;
   const bike = !arena && id !== "valeriy" ? createMotorcyclePose(scene, id) : null;
   const saddle = arena ? null : createLocalSaddle(scene, id);
@@ -402,7 +404,8 @@ function createTrial(
       phase === "Idle",
     );
     cloth?.apply(dt, velocity, !!footTravel || airborne);
-    const action = riderAction(props.dancePlayerId) ?? props.bodyAction?.();
+    const crouch = jumpFeel(requested, inputSpeed, dt, scene);
+    const action = riderAction(props.dancePlayerId) ?? props.bodyAction?.() ?? crouch;
     if (action) body?.apply(action);
     else if ((ride || bike) && !onPet && props.dancePlayerId) {
       const pose = carBoardingPose(props.dancePlayerId);

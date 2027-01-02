@@ -15,7 +15,8 @@ import { exhaustTipsFor } from "./exhaust-tips";
 import { reducedMotion } from "./visual";
 import { bikeModel, type RidePose, type RideVehicle } from "./model";
 import { wetness } from "../time/atmosphere";
-import { onTour } from "../touring/model";
+import { onTour, tourRegion } from "../touring/model";
+import { sceneLighting } from "../time/lighting";
 import { roadWet } from "../touring/puddles";
 import { inPool, standing } from "../weather/standing-water";
 import { inBromo } from "../bromo/model";
@@ -40,15 +41,33 @@ function contactTexture(smoke: boolean) {
   canvas.width = canvas.height = 128;
   const ctx = canvas.getContext("2d")!;
   if (smoke) {
-    for (let i = 0; i < 23; i++) {
-      const x = 34 + Math.random() * 60,
-        y = 34 + Math.random() * 60;
-      const gradient = ctx.createRadialGradient(x, y, 0, x, y, 33);
-      gradient.addColorStop(0, "rgba(255,255,255,.46)");
-      gradient.addColorStop(1, "rgba(255,255,255,0)");
-      ctx.fillStyle = gradient;
-      ctx.fillRect(0, 0, 128, 128);
-    }
+    // Torn wisps that fade to nothing well inside the sprite, so no square edge ever shows.
+    const grid = Array.from({ length: 17 * 17 }, Math.random);
+    const noise = (x: number, y: number) => {
+      const i = Math.floor(x),
+        j = Math.floor(y);
+      const ease = (t: number) => t * t * (3 - 2 * t);
+      const u = ease(x - i),
+        v = ease(y - j);
+      const at = (a: number, b: number) => grid[((b & 15) * 17 + (a & 15)) % grid.length]!;
+      return T.MathUtils.lerp(
+        T.MathUtils.lerp(at(i, j), at(i + 1, j), u),
+        T.MathUtils.lerp(at(i, j + 1), at(i + 1, j + 1), u),
+        v,
+      );
+    };
+    const image = ctx.createImageData(128, 128);
+    for (let y = 0; y < 128; y++)
+      for (let x = 0; x < 128; x++) {
+        const n =
+          0.55 * noise(x / 26, y / 26) + 0.3 * noise(x / 12, y / 12) + 0.15 * noise(x / 5, y / 5);
+        const r = Math.hypot(x - 63.5, y - 63.5) / 61;
+        const body = T.MathUtils.smoothstep(1 - r * (0.72 + 0.75 * (1 - n)), 0, 0.85);
+        const k = (y * 128 + x) * 4;
+        image.data.fill(255, k, k + 3);
+        image.data[k + 3] = 255 * body * (0.5 + 0.7 * n) * T.MathUtils.smoothstep(1 - r, 0, 0.3);
+      }
+    ctx.putImageData(image, 0, 0);
   } else {
     for (let x = 0; x < 128; x++) {
       ctx.globalAlpha =
@@ -66,8 +85,8 @@ const sandDust: Shade = [0.86, 0.72, 0.55];
 const soot: Shade = [0.42, 0.42, 0.44];
 const engineSmoke: Shade = [0.3, 0.3, 0.32];
 const spray: Shade = [0.93, 1, 1.06];
-/** Metres between the puffs that a rolling tyre lifts from a country road. */
-const DUST_STEP = LOW_QUALITY ? 3.6 : 2;
+/** Average metres between the puffs that a rolling tyre lifts from a country road. */
+const DUST_STEP = LOW_QUALITY ? 0.9 : 0.6;
 
 // Two fixed batches for the whole street, including remote cars. No per-frame React updates.
 function contactBatch(smoke: boolean, capacity: number) {
@@ -91,16 +110,32 @@ function contactBatch(smoke: boolean, capacity: number) {
     age: Infinity,
     strength: 0,
     shade: white,
+    span: 1,
+    floor: NaN,
+    size: 1,
+    spin: 0,
+    stretch: 1,
+    drift: new T.Vector3(),
     object: new T.Object3D(),
   }));
   let cursor = 0;
   return {
     mesh,
-    emit(strength: number, shade = white) {
+    /** Smoke keeps some of the speed of whatever threw it up. `size` is its final width in metres. */
+    emit(strength: number, shade = white, size = 2.2, vx = 0, vz = 0) {
       const item = slots[cursor++ % capacity]!;
       item.age = 0;
       item.strength = strength;
       item.shade = shade;
+      if (smoke) {
+        const any = () => Math.random() - 0.5;
+        item.span = 0.75 + 0.35 * size + 0.5 * Math.random();
+        item.size = size * (0.75 + 0.5 * Math.random());
+        item.floor = NaN;
+        item.spin = Math.random() * 6.28;
+        item.stretch = 0.75 + 0.5 * Math.random();
+        item.drift.set(vx + any() * 1.3, 0.25 + 0.5 * Math.random(), vz + any() * 1.3);
+      }
       return item.object;
     },
     shift(delta: { x: number; z: number }) {
@@ -109,25 +144,40 @@ function contactBatch(smoke: boolean, capacity: number) {
     draw(dt: number, camera: T.Camera) {
       let count = 0;
       for (const item of slots) {
-        const life = (item.age += dt) / (smoke ? 1.12 : 9);
+        const life = (item.age += dt) / (smoke ? item.span : 9);
         if (life >= 1) continue;
         const o = item.object;
         if (smoke) {
           o.quaternion.copy(camera.quaternion);
-          o.rotateZ(item.strength * 4 + life * 0.55);
-          o.position.y += dt * 0.68;
-          o.position.x += dt * 0.24;
-          o.scale.setScalar(0.78 + life * 2.35);
+          o.rotateZ(item.spin + life * 0.7 * Math.sign(item.stretch - 1));
+          // Air stops the throw quickly. After that only the wind and its own heat carry it.
+          const slow = Math.exp(-3 * dt);
+          item.drift.x = 0.24 + (item.drift.x - 0.24) * slow;
+          item.drift.z *= slow;
+          o.position.addScaledVector(item.drift, dt);
+          const grown = item.size * (0.18 + 0.82 * (1 - (1 - life) ** 2.2));
+          o.scale.set(grown * item.stretch, grown / item.stretch, 1);
+          // A cloud rolls over the road instead of sinking into it with a straight edge.
+          if (Number.isNaN(item.floor)) item.floor = o.position.y - 0.14;
+          o.position.y = Math.max(
+            o.position.y,
+            item.floor + (0.4 * grown) / Math.min(item.stretch, 1 / item.stretch) ** 0.6,
+          );
         }
         o.updateMatrix();
         mesh.setMatrixAt(count, o.matrix);
         tint.setXYZ(count, ...item.shade);
         tint.setW(
           count++,
-          item.strength * (smoke ? 0.37 * (1 - life) ** 2 : 0.69 * Math.min(1, (1 - life) * 3)),
+          item.strength *
+            (smoke
+              ? 0.42 * Math.min(1, life * 9) * (1 - life) ** 1.7
+              : 0.69 * Math.min(1, (1 - life) * 3)),
         );
       }
       mesh.count = count;
+      // Unlit sprites: follow the sky, so night smoke is a dim shape and not a grey glow.
+      if (smoke) material.color.set("#d3d6d8").multiplyScalar(1 - 0.84 * sceneLighting.street);
       if (count) mesh.instanceMatrix.needsUpdate = tint.needsUpdate = true;
     },
     dispose() {
@@ -141,7 +191,7 @@ function contactBatch(smoke: boolean, capacity: number) {
 
 export function TireEffects({ vehicles }: { vehicles: RideVehicle[] }) {
   const tracks = useMemo(() => contactBatch(false, LOW_QUALITY ? 112 : 240), []);
-  const smoke = useMemo(() => contactBatch(true, LOW_QUALITY ? 30 : 84), []);
+  const smoke = useMemo(() => contactBatch(true, LOW_QUALITY ? 60 : 150), []);
   const previous = useMemo(() => new Map<string, T.Vector3>(), []);
   /** Water still on each tyre (0 to 1), and where it last touched the road. */
   const soaked = useMemo(() => new Map<string, { wet: number; at: T.Vector3 }>(), []);
@@ -172,21 +222,25 @@ export function TireEffects({ vehicles }: { vehicles: RideVehicle[] }) {
   /** Dust on dry country roads, more on loose shoulders, and spray once the asphalt is wet. */
   function lift(v: RideVehicle, p: RidePose, dt: number, camera: T.Camera) {
     const speed = Math.abs(p.speed);
+    const soil = tourRegion(p.x, p.z) && !onTour(p.x, p.z);
     if (
-      speed < 6 ||
+      speed < (soil ? 3 : 6) ||
       reducedMotion() ||
       Math.hypot(p.x - camera.position.x, p.z - camera.position.z) > 42 ||
       // Dry city asphalt is clean. In the rain it throws the same spray as a country road.
-      !(countryRoad(p.x, p.z) ? !touchingSand(p) : wetness.value > 0.25 && onStreet(p))
+      !(soil || countryRoad(p.x, p.z) ? !touchingSand(p) : wetness.value > 0.25 && onStreet(p)) ||
+      renderedVehicleMotion.get(v.id)?.airborne
     ) {
       rolled.delete(v.id);
       return;
     }
     const travel = (rolled.get(v.id) ?? 0) + speed * Math.min(dt, 0.1);
-    rolled.set(v.id, travel % DUST_STEP);
-    if (travel < DUST_STEP) return;
+    // Uneven gaps: dust trails as one cloud, never as a row of dots.
+    const step = DUST_STEP * (1 + speed / 22);
+    rolled.set(v.id, travel < step ? travel : -Math.random() * 0.5 * step);
+    if (travel < step) return;
     const motion = renderedVehicleMotion.get(v.id);
-    const loose = motion?.gravel?.strength ?? 0;
+    const loose = Math.max(soil ? 0.6 : 0, motion?.gravel?.strength ?? 0);
     const damp = onTour(p.x, p.z) ? Math.max(wetness.value, roadWet.value) : wetness.value;
     const wet = damp > 0.25;
     const force = Math.min(1, (speed - 6) / 22);
@@ -194,13 +248,19 @@ export function TireEffects({ vehicles }: { vehicles: RideVehicle[] }) {
       cos = Math.cos(p.yaw);
     for (const [x, , z] of visualDefinition(v.model, v.tuning?.bodyKit).wheels) {
       if (z * p.speed >= 0) continue;
+      // Clean asphalt only gives a faint haze. Soil and gravel give a real cloud.
+      const amount = wet ? 0.3 + 0.45 * force * damp : 0.05 + 0.1 * force + 1.1 * loose;
+      const throwback = p.speed * (wet ? 0.35 : 0.22);
       smoke
         .emit(
-          wet ? 0.3 + 0.45 * force * damp : 0.16 + 0.3 * force + 0.6 * loose,
+          amount,
           wet ? spray : loose ? sandDust : roadDust,
+          wet ? 1.5 + force : 1.4 + 1.9 * loose + 0.9 * force,
+          throwback * sin,
+          throwback * cos,
         )
         .position.set(
-          p.x + x * cos + z * sin,
+          p.x + x * cos + z * sin + 0.4 * (Math.random() - 0.5),
           p.y - z * Math.tan((motion?.pitch ?? 0) - (motion?.dive ?? 0)) + 0.2,
           p.z + z * cos - x * sin,
         );
@@ -359,9 +419,19 @@ export function TireEffects({ vehicles }: { vehicles: RideVehicle[] }) {
         if (
           slip > 0.43 &&
           !reducedMotion() &&
-          Math.random() < point.distanceTo(last) * (LOW_QUALITY ? 0.55 : 0.97)
-        )
-          smoke.emit(slip).position.copy(point).y += 0.15;
+          Math.random() < point.distanceTo(last) * (LOW_QUALITY ? 0.7 : 1.6)
+        ) {
+          // Burning rubber: thick at the tyre, then it billows out behind the car.
+          const at = smoke.emit(
+            0.55 + 0.9 * slip,
+            white,
+            2 + 1.8 * slip,
+            p.speed * 0.3 * sin,
+            p.speed * 0.3 * cos,
+          ).position;
+          at.copy(point).lerp(last, Math.random());
+          at.y += 0.12;
+        }
       }
     }
     tracks.draw(dt, camera);

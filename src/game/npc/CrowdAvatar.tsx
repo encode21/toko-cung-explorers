@@ -14,6 +14,7 @@ import {
   type Mesh,
 } from "three";
 import type { AvatarV2Props } from "@/game/avatar/BaseAvatarV2";
+import { createBodyPose } from "@/game/avatar/body-pose";
 import { EXPLORER_SCALE } from "@/game/avatar/explorer-rig";
 import { SoftShadow } from "../avatar/SoftShadow";
 import { mascotClip } from "../avatar/mascot-details";
@@ -34,7 +35,11 @@ export function CrowdAvatar({
   dance,
   groundToWorld,
   sportPose,
-}: Pick<AvatarV2Props, "animation" | "speed" | "dance" | "groundToWorld" | "sportPose"> & {
+  bodyAction,
+}: Pick<
+  AvatarV2Props,
+  "animation" | "speed" | "dance" | "groundToWorld" | "sportPose" | "bodyAction"
+> & {
   avatarId: string;
   ambient?: boolean;
 }) {
@@ -53,6 +58,10 @@ export function CrowdAvatar({
     const clips = mascot ? asset.animations.map((c) => mascotClip(c, mascot)) : asset.animations;
     return { scene, mesh, mixer: new AnimationMixer(scene), world: new Vector3(), props, clips };
   }, [asset, avatarId, ambient, mascot]);
+  const bodyPose = useMemo(
+    () => (bodyAction ? createBodyPose(rig.scene) : null),
+    [rig, bodyAction],
+  );
   const active = useRef<AnimationAction | null>(null);
   const elapsed = useRef(1);
   useEffect(
@@ -101,6 +110,7 @@ export function CrowdAvatar({
       : ambient && name === "Run"
         ? 0.8
         : 1;
+    bodyPose?.restore();
     rig.mixer.update(step);
     rig.props?.(name, active.current.time);
     sportPose?.(rig.scene);
@@ -108,6 +118,8 @@ export function CrowdAvatar({
       groundToWorld && rig.world.y > -5 && name !== "Sit"
         ? Math.max(0, avatarSurfaceY(rig.world) - rig.world.y)
         : 0;
+    const action = bodyAction?.();
+    if (action) bodyPose?.apply(action);
     if (shadow.current) shadow.current.position.y = rig.scene.position.y + 0.028;
   });
   return (

@@ -23,6 +23,7 @@ import {
   validBikeFall,
   type BikeFall,
 } from "./bike-fall";
+import { rollovers, validRollover, type Rollover } from "./airtime";
 import { liftHands, liftProgress } from "./boarding";
 import { liftLimbs } from "./fall-motion";
 import type { RiderAction } from "../avatar/body-pose";
@@ -389,6 +390,9 @@ export function rideCrash(speed: number) {
   rideJolt.level = Math.max(rideJolt.level, severity * severity);
 }
 
+/** The suspension bottoms out with a dull thud. */
+export const rideLanding = (thud: number) => void playImpactSfx("car", Math.min(0.5, thud / 22));
+
 // One driver command releases both seats. The broadcast only animates the fall.
 export function startBikeFall(
   v: RideVehicle,
@@ -412,6 +416,16 @@ export function startBikeFall(
   sendBikeFall(v, fall);
   // A sliding bike keeps its riders until it rests, because the server checks their exits there.
   if (slide === undefined) leaveFallenBike(p, exits);
+}
+/** The car goes over its roof. Everyone stays in their seat. */
+export function startRollover(v: RideVehicle, side: 1 | -1, turns: 1 | 2) {
+  const roll = { id: v.id, driver: connectionId, at: mobilityNow(), side, turns };
+  rollovers.set(v.id, roll);
+  void getActiveChannel()?.send({
+    type: "broadcast",
+    event: "vehicle_crash",
+    payload: { id: v.id, driver: connectionId, roll, room: useChannels.getState().lease?.channel },
+  });
 }
 /** The slide is over: fix the exits around the resting bike and let both riders off. */
 export function endBikeSlide(v: RideVehicle, p: RidePose, exits: BikeFall["exits"]) {
@@ -442,10 +456,15 @@ function leaveFallenBike(p: RidePose, exits: BikeFall["exits"]) {
 }
 
 export function handleVehicleCrash(raw: unknown) {
-  const c = raw as (BikeFall & { room?: string }) | null;
+  const c = raw as (BikeFall & { room?: string; roll?: Rollover }) | null;
   if (!c?.room || c.room !== useChannels.getState().lease?.channel || c.driver === connectionId)
     return;
   const v = useMobility.getState().vehicles?.find((v) => v.id === c.id);
+  if (v && c.roll) {
+    const roll = { ...c.roll, id: v.id, driver: c.driver };
+    if (!bikeModel(v.model) && validRollover(roll, v, mobilityNow())) rollovers.set(v.id, roll);
+    return;
+  }
   if (
     !v ||
     !validBikeFall(c, v, renderedVehicles.get(v.id) ?? v.pose, mobilityNow()) ||
@@ -469,6 +488,7 @@ export const renderedVehicleMotion = new Map<
     dive?: number;
     /** 0..1 roughness under the tyres. */
     rough?: number;
+    airborne?: boolean;
     slip?: number;
     braking?: boolean;
     nitro?: number;
@@ -535,6 +555,7 @@ export function resetVehicles() {
   shoves.clear();
   rammed.clear();
   bikeFalls.clear();
+  rollovers.clear();
   fallenBikes.clear();
   impactCamera.at = -Infinity;
   rideJolt.level = 0;
@@ -704,7 +725,7 @@ export function publishVehiclePose(
 }
 export async function leaveVehicle() {
   const v = ownVehicle();
-  if (!v || vehicleTransitioning(v)) return;
+  if (!v || rollovers.has(v.id) || vehicleTransitioning(v)) return;
   if (busted()) {
     useGame.getState().setToast("Tetap di kendaraan sampai polisi selesai.");
     return;

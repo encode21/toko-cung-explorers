@@ -194,7 +194,11 @@ function tile(cx: number, cz: number) {
       Math.abs(z - (malangZ - 33)) - 24,
     );
     const margin = Math.min(square, forecourt);
-    if (margin < 24) y = mix(369.7, y, smooth(margin / 24));
+    if (margin < 24) {
+      y = mix(369.7, y, smooth(margin / 24));
+      // The road to Pakis already descends here. Its asphalt stays above the soil.
+      y = Math.min(y, h - 0.26 + Math.max(0, d - 8.8) * 0.35);
+    }
     // Keep the shore path level with all three entrances and the timber above the bank.
     const waterfront = atLakefront(x, z);
     if (waterfront && !wet) {

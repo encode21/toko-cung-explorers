@@ -171,6 +171,7 @@ import {
   COYOTE_SECONDS,
   GROUND_ACCEL,
   JUMP_SPEED as JUMP,
+  jumpGravity,
   RUN_SPEED as RUN,
   WALK_SPEED as WALK,
 } from "./movement";
@@ -551,6 +552,8 @@ export function Player() {
   const bedMotion = useRef<ReturnType<typeof createHomeBedMotion> | null>(null);
   const impact = useRef(emptyImpact());
   const jump = useRef({ anticipation: 0, landing: 0, wasAirborne: false });
+  const fallSpeed = useRef(0);
+  const touchdown = useRef({ at: -Infinity, force: 0 });
   const safetyShape = useMemo(() => new rapier.Capsule(0.43, 0.37), [rapier]);
   const cameraShape = useMemo(() => new rapier.Ball(0.18), [rapier]);
   const cameraRotation = useMemo(() => ({ x: 0, y: 0, z: 0, w: 1 }), []);
@@ -2467,7 +2470,9 @@ export function Player() {
     rb.setGravityScale(
       petVy !== null || swimming || carried || flying || race || (sitting && !!sittingBench)
         ? 0
-        : 1,
+        : jump.current.wasAirborne && !onPet
+          ? jumpGravity(vel.y)
+          : 1,
       true,
     );
     if (phase !== "dry") speed = SWIM_SPEED * analog;
@@ -2503,9 +2508,7 @@ export function Player() {
     const takeOff = advanceTakeoff(
       jump.current,
       delta,
-      acceptedJump
-        ? { model: localTrial, onFoot: pedestrian, anticipation: JUMP_ANTICIPATION_SECONDS }
-        : undefined,
+      acceptedJump ? JUMP_ANTICIPATION_SECONDS : undefined,
     );
     if (takeOff) {
       // The edge grace is for walking off, never for a second jump.
@@ -2519,11 +2522,18 @@ export function Player() {
         rb.setLinvel({ x: vel.x, y: JUMP, z: vel.z }, true);
       }
     }
+    // Walking down stairs, the feet are only between two steps. Keep striding.
+    const steppingDown = !grounded && !waterLaunch && airTime.current < 0.24 && vel.y < 0.6;
     const airborne =
-      !swimming && !sitting && (waterLaunch || !grounded || rb.linvel().y > ground.riseLimit);
+      !swimming &&
+      !sitting &&
+      !steppingDown &&
+      (waterLaunch || !grounded || rb.linvel().y > ground.riseLimit);
     if (!sitting && !recovering && grounded && jump.current.wasAirborne && !airborne) {
       jump.current.landing = JUMP_LANDING_SECONDS;
+      touchdown.current = { at: clock.elapsedTime, force: Math.min(1, fallSpeed.current / 14) };
     } else jump.current.landing = Math.max(0, jump.current.landing - delta);
+    fallSpeed.current = airborne ? Math.max(0, -vel.y) : 0;
     jump.current.wasAirborne = airborne;
     petFlight.jumping = airborne && usesJumpPose(ridingLook);
 
@@ -3365,6 +3375,18 @@ export function Player() {
       const amount = (LOW_QUALITY ? 0.006 : 0.012) * (1 - hitAge / 0.23);
       camera.rotateZ(Math.sin(hitAge * 95) * amount);
       camera.rotateX(Math.cos(hitAge * 80) * amount * 0.5);
+    }
+    // The view nods and trembles with the weight of a landing.
+    const touched = clock.elapsedTime - touchdown.current.at;
+    if (
+      touched < 0.32 &&
+      !reducedCameraMotion.current &&
+      !photoActive &&
+      useGameSettings.getState().cameraShake
+    ) {
+      const force = touchdown.current.force * (1 - touched / 0.32) ** 2;
+      camera.rotateX(-0.022 * force * Math.sin((touched / 0.32) * Math.PI));
+      camera.rotateZ(0.006 * force * Math.sin(touched * 90));
     }
 
     if (crater && !locked && !photoActive && !avatarAnimation.current && !danceFor(connectionId))

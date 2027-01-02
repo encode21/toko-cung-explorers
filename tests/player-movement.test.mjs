@@ -42,32 +42,19 @@ test("letting go in the air keeps momentum longer than on the ground", () => {
   assert.ok(settle(run, rest, AIR_ACCEL, 60).seconds > settle(run, rest, GROUND_ACCEL, 60).seconds);
 });
 
-test("Aether and Oguri take off on input, without an anticipation frame or a second impulse", () => {
-  for (const model of ["aether", "oguri"]) {
-    for (const fps of [30, 40, 60, 120]) {
-      const jump = { anticipation: 0, landing: JUMP_LANDING_SECONDS };
-      const request = { model, onFoot: true, anticipation: JUMP_ANTICIPATION_SECONDS };
-      assert.equal(advanceTakeoff(jump, 1 / fps, request), true);
-      assert.deepEqual(jump, { anticipation: 0, landing: 0 });
-      for (let frame = 0; frame < fps; frame++) assert.equal(advanceTakeoff(jump, 1 / fps), false);
-    }
-  }
-});
-
-test("mounts and legacy rigs keep the existing windup and launch only once", () => {
-  for (const model of [null, "valeriy", "aether", "oguri"]) {
+test("every jump bends the knees first and launches only once", () => {
+  for (const fps of [30, 40, 60, 120]) {
     const jump = { anticipation: 0, landing: JUMP_LANDING_SECONDS };
-    const request = {
-      model,
-      onFoot: model === null || model === "valeriy",
-      anticipation: JUMP_ANTICIPATION_SECONDS,
-    };
-    const delta = JUMP_ANTICIPATION_SECONDS / 2;
-    assert.equal(advanceTakeoff(jump, delta, request), false);
+    assert.equal(advanceTakeoff(jump, 1 / fps, JUMP_ANTICIPATION_SECONDS), false);
     assert.deepEqual(jump, { anticipation: JUMP_ANTICIPATION_SECONDS, landing: 0 });
-    assert.equal(advanceTakeoff(jump, delta), false);
-    assert.equal(advanceTakeoff(jump, delta), true);
-    assert.equal(advanceTakeoff(jump, delta), false);
+    let launches = 0,
+      wait = 0;
+    for (let frame = 0; frame < fps; frame++) {
+      if (advanceTakeoff(jump, 1 / fps)) launches++;
+      if (!launches) wait += 1 / fps;
+    }
+    assert.equal(launches, 1);
+    assert.ok(wait < 0.12, "the press still feels immediate");
   }
 });
 

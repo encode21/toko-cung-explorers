@@ -10,6 +10,7 @@ import { gravelContact } from "../src/game/touring/gravel.ts";
 import * as bikeFeel from "../src/game/vehicles/bike-feel.ts";
 import { bend, offset } from "../src/game/touring/curve.ts";
 import * as bromo from "../src/game/bromo/model.ts";
+import * as airtime from "../src/game/vehicles/airtime.ts";
 import * as offroad from "../src/game/bromo/offroad.ts";
 import { rockContact } from "../src/game/bromo/rock-contact.ts";
 import { boundaryDepth, bromoWarning } from "../src/game/vehicles/boundary.ts";
@@ -154,6 +155,9 @@ function setup(inside, world = { castShape: () => null, intersectionWithShape: (
     rideHazard: () => false,
     ...panorama,
     ...offroad,
+    ...airtime,
+    rideLanding() {},
+    startRollover: (v, side, turns) => effects.push({ rollover: turns, side }),
     ...plunge,
     ...airport,
     crypto,
@@ -953,7 +957,8 @@ test("Semanggi: ride through all ramps and both roads with real Rapier railings 
           while (index < points.length - 1 && distance(points[index + 1]) < distance(points[index]))
             index++;
           assert.ok(
-            Math.abs(heights[index] - p.y) < 0.2,
+            // Over the crown of a ramp it may fly for a moment, but never sink.
+            p.y - heights[index] > -0.2 && p.y - heights[index] < 3,
             `stays on grade ${JSON.stringify({ kind, speed, points: points[0], frame, index, p, y: heights[index] })}`,
           );
           if (index === points.length - 1) break;

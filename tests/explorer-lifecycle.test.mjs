@@ -88,6 +88,7 @@ function harness(remoteGroup, props = {}) {
     "../arena/KalderaBlade": { KalderaBlade: () => null },
     "./ride-pose": { createRidePose: pose },
     "./body-pose": { createBodyPose: () => null },
+    "./jump-feel": { createJumpFeel: () => () => undefined },
     "../vehicles/runtime": {
       riderSeat: () => undefined,
       carBoardingPose: () => undefined,

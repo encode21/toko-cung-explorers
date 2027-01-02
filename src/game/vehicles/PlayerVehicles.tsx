@@ -18,7 +18,8 @@ import {
   elevation,
   tollCrossing,
 } from "../bromo/model";
-import { leaveEdge, needsRecovery, recoverOnRoad, type Trail } from "../bromo/offroad";
+import { needsRecovery, recoverOnRoad, type Trail } from "../bromo/offroad";
+import { grounding, leaveGround, rollovers, rolloverPose, rollsOver } from "./airtime";
 import { rockContact } from "../bromo/rock-contact";
 import { Hardtop } from "../bromo/Hardtop";
 import { airportCrossing, airportRoad, inAirport } from "../airport/model";
@@ -97,6 +98,7 @@ import {
   motorcycleTurn,
   rideCurvature,
   rideSteering,
+  rideLift,
   rideTireSlip,
   seatedDriver,
   transitionProgress,
@@ -119,8 +121,10 @@ import {
   publishVehiclePose,
   publishImpact,
   rideCrash,
+  rideLanding,
   endBikeSlide,
   startBikeFall,
+  startRollover,
   rideJolt,
   shoves,
   cancelVehicleBoost,
@@ -168,15 +172,17 @@ function roadHeight(x: number, z: number, y: number) {
   const ground = groundHeight(x, z, y);
   return ground === null ? null : raise(x, z, ground);
 }
-/** Extra height while the wheels or the belly are on a kerb, a landslide or a rock. */
-function rideOver(p: RidePose, run: number) {
-  const over = (d: number) => {
-    const x = p.x + d * Math.sin(p.yaw),
-      z = p.z + d * Math.cos(p.yaw);
-    const ground = groundHeight(x, z, p.y);
-    return ground === null ? 0 : raise(x, z, ground) - ground;
-  };
-  return Math.max((over(run) + over(-run)) / 2, over(0) - 0.26);
+/** Height of a kerb, a landslide or a rock at a distance along the vehicle. */
+const over = (p: RidePose) => (d: number) => {
+  const x = p.x + d * Math.sin(p.yaw),
+    z = p.z + d * Math.cos(p.yaw);
+  const ground = groundHeight(x, z, p.y);
+  return ground === null ? 0 : raise(x, z, ground) - ground;
+};
+/** Extra height while the wheels or the belly are on something. */
+function rideOver(p: RidePose, run: number, clearance = 0.26) {
+  const at = over(p);
+  return Math.max((at(run) + at(-run)) / 2, at(0) - clearance);
 }
 const offRoad = (x: number, z: number) => tourRegion(x, z) && !onTour(x, z);
 function roadPitch(p: RidePose, run: number) {
@@ -186,6 +192,13 @@ function roadPitch(p: RidePose, run: number) {
   const front = roadHeight(p.x + dx, p.z + dz, p.y) ?? p.y;
   const back = roadHeight(p.x - dx, p.z - dz, p.y) ?? p.y;
   return Math.atan2(back - front, 2 * run);
+}
+
+/** Side slope under the vehicle, positive when its left side is higher. */
+function sideSlope(p: RidePose) {
+  const side = (d: number) =>
+    roadHeight(p.x + d * Math.cos(p.yaw), p.z - d * Math.sin(p.yaw), p.y) ?? p.y;
+  return Math.atan2(side(1) - side(-1), 2);
 }
 
 /** No door or recovery exit over open air beyond the edge of a raised road. */
@@ -321,6 +334,11 @@ function ParkedVehicle({
   }, [parcels, v.model]);
   const wheels = VEHICLE_DEFINITIONS[v.model].wheels;
   const wheelbase = wheels[wheels.length - 1]![2] - wheels[0]![2];
+  // Sports cars sit closer to the road, and a lowered chassis closer still.
+  const clearance = Math.max(
+    0.06,
+    bounds.centerY - bounds.half[1] - (!bike && spec.sport ? 0.07 : 0) + rideLift(v),
+  );
   const shape = useMemo(() => new rapier.Cuboid(...bounds.half), [rapier, bounds]);
   const rotation = useMemo(() => new Quaternion(), []);
   useEffect(
@@ -435,6 +453,7 @@ function ParkedVehicle({
         useVehicleInput.setState({ submerged: "dark" });
       if (done) {
         Object.assign(p, leaveWater(roadTrail.current, p, vacant));
+        hops.current = { vy: 0, air: 0 };
         rb.setTranslation(p, true);
         recovered = true;
         plunge.current = null;
@@ -473,10 +492,12 @@ function ParkedVehicle({
         !!fall ||
         busted() ||
         useLoader.getState().loader?.art === "garasi";
+      const tumbling = rollovers.has(v.id);
       const stopping =
         useMobility.getState().vehicleLeaving ||
         (useHud.getState().sheet === "camera" && useHud.getState().parkingPhoto) ||
         transitioning ||
+        tumbling ||
         clock.elapsedTime < crashBrakeUntil.current;
       const shot = usePanorama.getState().shot;
       const auto =
@@ -513,7 +534,9 @@ function ParkedVehicle({
       throttle =
         stopping || !engineOn ? 0 : auto ? (auto.speed * 3.6) / spec.topKmh : input.throttle;
       if (nos && throttle >= 0) nitro = Math.min(1, boostLeft / 180);
-      const flying = explorer && hops.current.air > 0;
+      const flying = hops.current.air > 0;
+      // Far above a deck its height is looked up from where the vehicle would touch it.
+      const level = flying ? (hops.current.ground ?? p.y) : p.y;
       if (bikeModel(v.model) && !stopping && !flying)
         corner = motorcycleTurn(
           v.model,
@@ -538,7 +561,7 @@ function ParkedVehicle({
           bikeSlip: corner?.slip ?? 0,
           grip: bikeGrip(wetness.value),
           brake: stopping || braking,
-          drag: fall?.slide === undefined ? undefined : slideRate(fall.speed),
+          drag: fall?.slide !== undefined ? slideRate(fall.speed) : tumbling ? 9 : undefined,
         },
         dt * crashTimeScale(clock.elapsedTime - recoilAt.current),
         nos,
@@ -573,9 +596,87 @@ function ParkedVehicle({
       }
       // The deck profile already has smooth grades. Damping this height again makes fast
       // vehicles sink on the way up and float on the way down.
-      const ground = groundHeight(next.x, next.z, p.y);
-      const over = ground === null ? 0 : rideOver(next, bounds.half[2] * 0.7);
-      const ramp = ground === null ? null : ground + over;
+      const ground = groundHeight(next.x, next.z, level);
+      const above =
+        ground === null ? 0 : rideOver({ ...next, y: level }, bounds.half[2] * 0.7, clearance);
+      const ramp = ground === null ? null : ground + above;
+      const wild = !!explorer && inBromo(next.x, next.z) && !onTour(next.x, next.z);
+      const surfaceAt = (x: number, z: number) => {
+        const at = { ...next, x, z, y: level };
+        const rock = wild ? rockContact(explorer!, at) : null;
+        if (rock) return rock.y;
+        const ground = groundHeight(x, z, level);
+        return ground === null ? null : ground + rideOver(at, bounds.half[2] * 0.7, clearance);
+      };
+      const scratch = (x: number, z: number, level: number) => {
+        scrapeAt.current = clock.elapsedTime;
+        playScrapeSfx(level);
+        rideJolt.level = Math.max(rideJolt.level, 0.1 + 0.14 * level);
+        const fx = Math.sin(p.yaw) * Math.sign(p.speed),
+          fz = Math.cos(p.yaw) * Math.sign(p.speed);
+        spawnImpactBurst(x, next.y + 0.1, z, fx, fz, level, next.y, true);
+        const power = scrapePower(MIN_IMPACT);
+        if (useDents.getState()[`ride-${v.id}`] || (v.armor && protectedPower(power) <= 0)) return;
+        const at = mobilityNow();
+        const mark = dentAt(`ride-${v.id}`, p, p.yaw, bounds.half, { x, z }, MIN_IMPACT, at);
+        publishImpact(v, MIN_IMPACT, at, [{ ...mark, power }]);
+      };
+      /** A low car drags its bumper and floor over what its wheels can climb. It never stops it. */
+      const scrapeBelly = (at: RidePose) => {
+        const speed = Math.abs(at.speed);
+        if (speed < 1 || clock.elapsedTime - scrapeAt.current < 0.22) return;
+        const dig = grounding(over({ ...at, y: level }), bounds.half[2]) - clearance;
+        if (dig <= 0.01) return;
+        const end = Math.sign(at.speed) * bounds.half[2] * 0.92;
+        scratch(
+          at.x + end * Math.sin(at.yaw),
+          at.z + end * Math.cos(at.yaw),
+          Math.min(1, 0.25 + dig * 4 + speed / 30),
+        );
+        at.speed *= 1 - Math.min(0.2, 0.05 + dig);
+      };
+      const land = (at: RidePose, thud: number) => {
+        springs.current.vHeave = -Math.min(0.6, thud * 0.12);
+        if (thud < 2.5) return;
+        rideJolt.level = Math.max(rideJolt.level, Math.min(0.75, thud / 12));
+        const bank = sideSlope(at);
+        const turns = bike || tumbling ? 0 : rollsOver(thud, bank, at.speed, !!explorer);
+        if (turns) {
+          const side = (Math.sign(bank) || (Math.random() < 0.5 ? 1 : -1)) as 1 | -1;
+          const force = Math.max(HARD_IMPACT, thud * 2.6);
+          const hitAt = mobilityNow();
+          startRollover(v, side, turns);
+          rideCrash(force);
+          const flank = {
+            x: at.x - side * bounds.half[0] * Math.cos(at.yaw),
+            z: at.z + side * bounds.half[0] * Math.sin(at.yaw),
+          };
+          publishImpact(v, force, hitAt, [
+            dentAt(`ride-${v.id}`, at, at.yaw, bounds.half, flank, force * 0.7, hitAt),
+          ]);
+          slide.current = {
+            x: -side * 7 * Math.cos(at.yaw),
+            z: side * 7 * Math.sin(at.yaw),
+          };
+          return;
+        }
+        at.speed *= 1 - Math.min(0.3, thud * 0.02);
+        if (bike) return;
+        if (thud > (explorer ? 8 : 5)) rideLanding(thud);
+        if (thud > 4 && clearance < 0.18) scratch(at.x, at.z, Math.min(1, thud / 9));
+      };
+      let thud = 0;
+      // Over a crest, a kerb or a rock the vehicle flies on and lands again.
+      const follow = (ground: number, edge = false) => {
+        const air = hops.current;
+        // Leaning on its tyres in a bend, a vehicle stays down and can still steer.
+        const straight = Math.abs(steering.current) < 0.2;
+        const launch = edge || (straight && leaveGround(air, p, next, dt, surfaceAt));
+        const step = hop(air, p.y, ground, launch, dt);
+        next.y = step.y;
+        thud = step.thud;
+        if (air.air > 0) next.yaw = p.yaw;
+      };
       if (ramp !== null && inBromo(next.x, next.z) && !onTour(next.x, next.z)) {
         const loose = surface(next.x, next.z);
         if (loose && !flying) {
@@ -587,24 +688,15 @@ function ParkedVehicle({
             Math.min(1, next.speed / 12) *
             dt;
         }
-        const air = hops.current;
-        if (air.air > 0) next.yaw = p.yaw;
         if (explorer) rocks = rockContact(explorer, next);
-        const launch =
-          bump(p.x, p.z) > 0.05 || (!!explorer && !rocks && leaveEdge(air, p, next, dt));
-        const step = hop(air, p.y, rocks?.y ?? ramp, launch, dt);
-        if (air.air > 0) rocks = null;
-        next.y = step.y;
-        if (step.thud > 2.5) {
-          rideJolt.level = Math.max(rideJolt.level, Math.min(0.75, step.thud / 11));
-          next.speed *= 1 - Math.min(0.3, step.thud * 0.03);
-        }
+        follow(rocks?.y ?? ramp, bump(p.x, p.z) > 0.05);
+        if (hops.current.air > 0) rocks = null;
       } else if (ramp !== null) {
-        next.y = ramp;
+        follow(ramp);
         // Grass and soil slow the wheels, and a steep bank more, but never to a standstill.
-        if ((over > 0.03 || offRoad(next.x, next.z)) && Math.abs(next.speed) > 3) {
+        if (!flying && (above > 0.03 || offRoad(next.x, next.z)) && Math.abs(next.speed) > 3) {
           const climb = Math.max(0, ramp - p.y) / Math.max(0.01, Math.abs(next.speed) * dt);
-          if (over > 0.03 && climb > 0.2)
+          if (above > 0.03 && climb > 0.2)
             rideJolt.level = Math.max(
               rideJolt.level,
               Math.min(0.5, climb * Math.abs(next.speed) * 0.05),
@@ -629,8 +721,11 @@ function ParkedVehicle({
                 return water ? Math.max(water.floor, water.surface - 0.5) : 0;
               }),
             );
-        next.y = p.y + (floor - p.y) * (1 - Math.exp(-10 * dt));
+        if (flying) follow(floor);
+        else next.y = p.y + (floor - p.y) * (1 - Math.exp(-10 * dt));
       }
+      if (thud > 1.5) land(next, thud);
+      if (!bike && !flying) scrapeBelly(next);
       crossPoolRim(next);
       rotation.set(0, Math.sin(next.yaw / 2), 0, Math.cos(next.yaw / 2));
       const dx = next.x - p.x,
@@ -740,7 +835,8 @@ function ParkedVehicle({
       const nextDepth = depth(next);
       const blocked = nextDepth > 0 && nextDepth >= depth(p);
       // Railings have gaps at forks. Only take a raised exit if another surface continues it.
-      const leavesDeck = !roams && ramp === null && p.y > 0.3 && roadHeight(p.x, p.z, p.y) !== null;
+      const leavesDeck =
+        !roams && ramp === null && level > 0.3 && roadHeight(p.x, p.z, level) !== null;
       const contact =
         !blocked && !leavesDeck ? roadsideHit(p, dx, dz, distance, bounds.half) : null;
       const obstacle = contact && (!hit || contact.distance <= hit.time_of_impact) ? contact : null;
@@ -975,6 +1071,7 @@ function ParkedVehicle({
       }
       if (roams && p.z > 892 && !tourRegion(p.x, p.z) && !entry(p.x, p.z)) {
         Object.assign(p, leaveWater(roadTrail.current, p, vacant));
+        hops.current = { vy: 0, air: 0 };
         rb.setTranslation(p, true);
         recovered = true;
         steering.current = 0;
@@ -1067,21 +1164,25 @@ function ParkedVehicle({
       p.z += (target.z - p.z) * alpha;
       // Extrapolated network X/Z must stay on the same road as the reported height.
       p.yaw += Math.atan2(Math.sin(target.yaw - p.yaw), Math.cos(target.yaw - p.yaw)) * alpha;
-      if (visible && explorer && inBromo(p.x, p.z) && !onPakis(p)) {
-        rocks = rockContact(explorer, p);
-        const ground = rocks?.y ?? elevation(p.x, p.z);
+      if (visible) {
+        const wild = !!explorer && inBromo(p.x, p.z) && !onPakis(p);
+        const level = (at: RidePose) => {
+          const rock = wild ? rockContact(explorer!, at) : null;
+          const ground = rock?.y ?? groundHeight(at.x, at.z, at.y);
+          if (rock || ground === null) return { rock, y: ground };
+          return { rock, y: ground + rideOver(at, bounds.half[2] * 0.7, clearance) };
+        };
+        const at = level({ ...p, y: p.y - remoteLift.current });
+        rocks = at.rock;
         const sample = remoteRideSample(v);
-        const offset = sample
-          ? sample.y - (rockContact(explorer, sample)?.y ?? elevation(sample.x, sample.z))
-          : 0;
+        const under = sample && level({ ...sample, y: sample.y - remoteLift.current }).y;
+        const offset = sample && typeof under === "number" ? sample.y - under : 0;
         // Interpolate altitude with the same delay as horizontal 10 Hz packets.
         remoteLift.current += (Math.max(0, Math.min(24, offset)) - remoteLift.current) * alpha;
-        remoteAir = remoteLift.current > 0.025;
-        p.y = ground + (remoteAir ? remoteLift.current : 0);
+        // Land that is still loading, or a lookup on the other side of a kerb, is not a jump.
+        remoteAir = remoteLift.current > (wild ? 0.025 : 0.1);
+        if (at.y !== null) p.y = at.y + (remoteAir ? remoteLift.current : 0);
         if (remoteAir) rocks = null;
-      } else if (visible) {
-        const ground = groundHeight(p.x, p.z, p.y);
-        if (ground !== null) p.y = ground + rideOver(p, bounds.half[2] * 0.7);
       }
       // A stop from 340 km/h drops just over 5 m/s per 10 Hz packet. Ignore coast and teleports.
       const drop = Math.abs(p.speed) - Math.abs(target.speed);
@@ -1172,7 +1273,14 @@ function ParkedVehicle({
       : plunge.current
         ? plunge.current.pitch
         : airborne
-          ? airPitch.current * Math.exp(-1.5 * dt)
+          ? // The nose follows the flight path: up off the crest, down towards the landing.
+            airPitch.current +
+            (Math.max(
+              -0.4,
+              Math.min(0.4, 0.7 * Math.atan2(startY - p.y, Math.max(0.05, Math.abs(p.speed) * dt))),
+            ) -
+              airPitch.current) *
+              (1 - Math.exp(-2.5 * dt))
           : (rocks?.pitch ?? roadPitch(p, bounds.half[2] * 0.7));
     airPitch.current = roadAngle;
     const age = fall ? Math.max(0, mobilityNow() - fall.at) : 0;
@@ -1190,12 +1298,7 @@ function ParkedVehicle({
     }
     const bank =
       visible && !airborne && (inBromo(p.x, p.z) || offRoad(p.x, p.z))
-        ? (rocks?.roll ??
-          Math.atan2(
-            (roadHeight(p.x + Math.cos(p.yaw), p.z - Math.sin(p.yaw), p.y) ?? p.y) -
-              (roadHeight(p.x - Math.cos(p.yaw), p.z + Math.sin(p.yaw), p.y) ?? p.y),
-            2,
-          ))
+        ? (rocks?.roll ?? sideSlope(p))
         : 0;
     // Seat release ends the rider animation. The empty bike stays down until remount.
     if (fall) fallenFrom.current ??= lean.current;
@@ -1221,7 +1324,12 @@ function ParkedVehicle({
         ? Math.sin((Math.PI * age) / 520) * Math.min(0.43, fall.speed * 0.021)
         : 0;
     const lift = 0.26 * (Math.abs(tip) / 1.41) ** 4 + Math.sin(kick) * wheelbase * 0.5;
-    visual.current?.position.set(p.x, p.y + lift, p.z);
+    const tumble = rolloverPose(rollovers.get(v.id), mobilityNow(), [
+      bounds.half[0],
+      bounds.half[1],
+    ]);
+    const jeep = v.model === "bromo-jeep";
+    visual.current?.position.set(p.x, p.y + lift + (jeep ? (tumble?.lift ?? 0) : 0), p.z);
     renderedVehicles.set(v.id, { ...p });
     const maxCurve = rideCurvature(1, p.speed, bike, spec.sportHandling);
     if (!local) {
@@ -1296,11 +1404,12 @@ function ParkedVehicle({
     const chassis = leaning ?? rideVisual(p, clock.elapsedTime, bike, steer, reduced);
     const pitch = roadAngle + (leaning?.pitch ?? 0) + (shake?.pitch ?? 0) + (spring?.dive ?? 0);
     // The shell and both seats share the bank. A crash rotates the whole bike instead.
-    const roll = bike ? tip : explorer === "cung-raptor" ? 0 : bank;
+    const roll = bike ? tip : jeep ? bank + (tumble?.roll ?? 0) : 0;
     visual.current?.rotation.set(pitch + kick, p.yaw, roll, "YXZ");
     renderedVehicleMotion.set(v.id, {
       gearbox: gearbox.current,
       gravel,
+      airborne,
       ...chassis,
       ...(shake && {
         lift: chassis.lift + shake.lift,
@@ -1316,6 +1425,13 @@ function ParkedVehicle({
         gravel?.strength ?? (bike && visible && inBromo(p.x, p.z) && touchingSand(p) ? 0.5 : 0),
       ...(bank ? { roll: bank + (leaning?.roll ?? 0) } : {}),
       ...(rocks ? { lift: 0, roll: rocks.roll, wheelOffsets: rocks.wheelOffsets } : {}),
+      // Nothing carries the wheels in the air, so the springs push them down.
+      ...(airborne && !bike && !reduced && { wheelOffsets: wheels.map(() => -0.07) }),
+      ...(tumble && {
+        lift: chassis.lift + tumble.lift,
+        roll: bank + tumble.roll,
+        wheelOffsets: undefined,
+      }),
       pitch,
       ...(bike && { footDown: planted, roadRoll: bank }),
       steeringInput: steer,
@@ -1326,7 +1442,7 @@ function ParkedVehicle({
       braking,
       nitro: p.speed >= 0 ? nitro : 0,
       slip:
-        visible && !vehicleTransitioning(v)
+        visible && !airborne && !vehicleTransitioning(v)
           ? Math.max(
               Math.abs(corner?.slip ?? 0),
               rideTireSlip(p.speed, braking, bike ? 0 : steer * maxCurve),

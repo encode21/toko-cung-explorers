@@ -5,9 +5,13 @@ import * as T from "three";
 import { waterAt } from "@/game/swimming/model";
 import { floodSurfaceAt } from "@/game/weather/flood-surface";
 import { currentWeather } from "@/game/weather/store";
+import { puff } from "@/game/bromo/puff";
+import { sceneLighting } from "@/game/time/lighting";
 import type { AvatarV2Props } from "./BaseAvatarV2";
 
-/** Five pooled low-poly puffs, one draw call, anchored at contact rather than following the feet. */
+const COUNT = 9;
+
+/** Pooled soft dust, one draw call, anchored at contact rather than following the feet. */
 export function JumpPuffs({ animation }: Pick<AvatarV2Props, "animation">) {
   const root = useRef<T.Group>(null);
   const mesh = useRef<T.InstancedMesh>(null);
@@ -31,7 +35,7 @@ export function JumpPuffs({ animation }: Pick<AvatarV2Props, "animation">) {
       const flood = floodSurfaceAt(x, z, currentWeather().flood) ?? -Infinity;
       const dry = y > Math.max(water, flood) + 0.025;
       age.current = dry && camera.position.distanceToSquared(scratch.anchor) < 24 * 24 ? 0 : 1;
-      duration.current = name === "JumpLand" ? 0.32 : 0.25;
+      duration.current = name === "JumpLand" ? 0.62 : 0.38;
     }
     age.current += Math.min(delta, 0.05);
     const progress = age.current / duration.current;
@@ -39,34 +43,39 @@ export function JumpPuffs({ animation }: Pick<AvatarV2Props, "animation">) {
     if (progress >= 1) return;
     root.current.updateWorldMatrix(true, false);
     root.current.worldToLocal(scratch.local.copy(scratch.anchor));
-    for (let i = 0; i < 5; i++) {
-      const angle = (i * Math.PI * 2) / 5 + 0.3;
-      const radius = 0.16 + progress * (0.32 + i * 0.018);
+    // Dust shoots out along the ground, then slows down and thins.
+    const out = 1 - (1 - progress) ** 3;
+    const size = duration.current > 0.5 ? 1 : 0.6;
+    root.current.getWorldQuaternion(scratch.point.quaternion).invert().multiply(camera.quaternion);
+    for (let i = 0; i < COUNT; i++) {
+      const angle = i * 2.4 + 0.3;
+      const radius = 0.12 + out * size * (0.34 + ((i * 7) % COUNT) * 0.035);
       scratch.point.position.set(
         scratch.local.x + Math.cos(angle) * radius,
-        scratch.local.y + 0.035 + Math.sin(progress * Math.PI) * 0.1,
+        scratch.local.y + 0.05 + out * (0.05 + (i % 3) * 0.04),
         scratch.local.z + Math.sin(angle) * radius,
       );
-      scratch.point.scale.setScalar((0.07 + i * 0.005) * (1 - progress * 0.72));
+      scratch.point.scale.setScalar(size * (0.16 + (i % 4) * 0.03) * (0.6 + out * 1.9));
       scratch.point.updateMatrix();
       mesh.current.setMatrixAt(i, scratch.point.matrix);
     }
     mesh.current.instanceMatrix.needsUpdate = true;
-    material.current.opacity = 0.36 * (1 - progress);
+    material.current.opacity = 0.4 * (1 - progress) ** 1.5;
+    material.current.color.set("#d8ccb4").multiplyScalar(1 - 0.8 * sceneLighting.street);
   });
   return (
     <group ref={root} userData={{ ignoreCameraCollision: true }}>
       <instancedMesh
         ref={mesh}
-        args={[undefined, undefined, 5]}
+        args={[undefined, undefined, COUNT]}
         visible={false}
         frustumCulled={false}
         raycast={() => {}}
       >
-        <sphereGeometry args={[1, 6, 4]} />
+        <planeGeometry />
         <meshBasicMaterial
           ref={material}
-          color="#f7edcc"
+          map={puff}
           transparent
           opacity={0}
           depthWrite={false}

@@ -181,7 +181,7 @@ export const workPose = (at: readonly [number, number, number]) => {
 
 /** Someone from the stand walks to each wheel in turn, works on it and goes home. */
 export const TYRE_SECONDS = 4.5;
-const WALK = 1.7;
+const WALK = 2.2;
 export type Mechanic = ReturnType<typeof createMechanic>;
 export const createMechanic = (x: number, z: number, yaw: number) => ({
   home: [x, 0, z] as ApproachPoint,

@@ -26,6 +26,13 @@ Lihat hasilnya di Penampilan pada Basic Casual, Toko Cung Starter, Midnight Come
 - Game-Fix: Kendaraan menaiki trotoar dan tanah longsor, tidak lagi menembusnya. Cone jatuh saat tertabrak dan petugas jalan tidak bisa ditembus.
 - Game-Fix: Mobil warga berpindah lajur lebih halus di jalur buka-tutup.
 - Game-Fix: Pertigaan Pakis kini rata dan rambunya tidak lagi berdiri di tengah jalan.
+- Game-New: Mobil dan motor kini melompat saat melewati puncak tanjakan atau gundukan dengan kencang, di semua peta. Mobil bisa terguling kalau jatuhnya terlalu keras.
+- Game-New: Mobil ceper kini tergores di bagian bawah saat menaiki trotoar atau batu, tapi tetap bisa naik.
+- Game-New: Lompatan karakter kini diawali tekukan lutut dan ditutup pendaratan yang lentur dengan kepulan debu.
+- Game-Fix: Asap ban dan debu jalan kini menyebar seperti asap sungguhan.
+- Game-Fix: Karakter menuruni tangga dengan langkah biasa, tidak lagi dengan pose jatuh.
+- Game-Fix: Tukang tambal kini melangkah dengan benar dan menapak di tanah saat bekerja.
+- Game-Fix: Tangga warung di tepi jalan kini sampai ke tanah, dan rumput tidak lagi menutupi jalan dekat Alun-alun Malang.
 
 Coba belok dari aspal ke rumput di jalur touring. Rumput dan tanjakan memperlambat kendaraan. Kalau sampai di ujung peta, kamu diantar kembali ke jalan.
 
