@@ -63,12 +63,12 @@ const tones = [
   "#603b2b",
 ];
 const allItems = catalog.slice().reverse();
-const recent = collections.find((c) => c === "awan") ?? collections[0];
+const recent = collections.find((c) => c === "lensa") ?? collections[0];
 function initialPresets() {
   const first = recent ? complete(starter(), recent) : starter();
   const second = complete(
     { ...starter(), explorer: playerLook(undefined, undefined, "male") },
-    "basic-casual",
+    "arsa",
   );
   const forest = allItems.find((item) => item.id === "set-forest");
   return [first, second, forest ? wear(starter(), forest) : starter()];
@@ -406,7 +406,7 @@ export function Studio() {
         <footer>
           <small>Dipakai</small>
           <div className="equipped">
-            {!wearing.length && <span>Kostum bawaan</span>}
+            {!wearing.length && <span>Potongan netral</span>}
             {wearing.map((item) => (
               <button
                 key={item.id}

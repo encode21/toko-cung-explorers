@@ -2139,6 +2139,21 @@
     }
   },
   {
+    "id": "set-arsa",
+    "slot": "set",
+    "label": "Set Arsa",
+    "price": 89000,
+    "collection": "arsa",
+    "tier": "epic",
+    "description": "Kemeja putih lengan panjang, celana bahan hitam dengan ikat pinggang dan gesper, serta sepatu. Dipakai satu set.",
+    "setOnly": true,
+    "preset": {
+      "top": "arsa-top",
+      "bottom": "arsa-bottom",
+      "footwear": "arsa-footwear"
+    }
+  },
+  {
     "id": "basic-casual-top",
     "slot": "top",
     "label": "Kaos Basic Casual",
@@ -2323,5 +2338,62 @@
       "hair": "#f3efef"
     },
     "description": "Rambut putih mutiara panjang bergelombang dengan gradasi merah muda lembut."
+  },
+  {
+    "id": "lensa-top",
+    "slot": "top",
+    "label": "Blazer Lensa",
+    "price": 29000,
+    "collection": "lensa",
+    "tier": "rare",
+    "description": "Blazer putih bergradasi lilac dengan dalaman biru dan dua kancing emas."
+  },
+  {
+    "id": "lensa-bottom",
+    "slot": "bottom",
+    "label": "Celana Lensa",
+    "price": 24000,
+    "collection": "lensa",
+    "tier": "rare",
+    "description": "Celana panjang abu-abu berpotongan ramping hingga mata kaki."
+  },
+  {
+    "id": "lensa-footwear",
+    "slot": "footwear",
+    "label": "Sepatu Hak Lensa",
+    "price": 22000,
+    "collection": "lensa",
+    "tier": "rare",
+    "description": "Sepatu hak biru tua dengan ujung tertutup."
+  },
+  {
+    "id": "lensa-necklace",
+    "slot": "neck",
+    "label": "Kalung Cincin Lensa",
+    "price": 15000,
+    "collection": "lensa",
+    "tier": "rare",
+    "description": "Kalung emas tipis dengan liontin berbentuk cincin."
+  },
+  {
+    "id": "lensa-bag",
+    "slot": "bag",
+    "label": "Tas Bahu Lensa",
+    "price": 19000,
+    "collection": "lensa",
+    "tier": "rare",
+    "description": "Tas bahu cokelat tua bertali lebar dengan gesper emas. Bisa dipakai bersama sayap."
+  },
+  {
+    "id": "salon-lensa",
+    "slot": "hair",
+    "label": "Rambut Pita Biru Lensa",
+    "price": 320000,
+    "collection": "lensa",
+    "tier": "epic",
+    "colors": {
+      "hair": "#634746"
+    },
+    "description": "Rambut cokelat kastanye dengan kuncir rendah berpita biru dan dua helai panjang di depan."
   }
 ]

@@ -1,3 +1,4 @@
+import { belt, pressedDye, pockets } from "./arsa-tailoring";
 import {
   mix,
   panel,
@@ -15,6 +16,7 @@ import { MathUtils } from "three";
 type LegRow = [number, number, number, number, number];
 function legChart(style: Style, female: boolean, front: boolean): LegRow[] | undefined {
   switch (style) {
+    case "arsa":
     case "neutral":
       return undefined;
     case "basic-casual":
@@ -206,6 +208,7 @@ function riseLandmarks(style: Style, female: boolean, front: boolean): [number, 
       return [0.27, 0.258];
     case "mampang-65":
       return front ? [0.068, 0.139] : [0.022, 0.18];
+    case "arsa":
     case "neutral":
       return [0, 0];
   }
@@ -215,31 +218,34 @@ export function drawBottom(
   d: ClothBuilder,
   style: Style,
   female: boolean,
-  shoes?: Collection | "senja" | "awan",
+  shoes?: Collection | "senja" | "awan" | "lensa" | "arsa",
 ) {
+  const formal = style === "arsa";
   const bromo = style === "bromo-sunrise",
     comet = style === "midnight-comet";
   const skirt = female && (style === "toko-cung-starter" || style === "mampang-65");
   const cropped = bromo || skirt || style === "toko-cung-starter";
   const basic = style === "basic-casual";
   const varsity = style === "mampang-65";
-  const waist = female ? (bromo ? 1.147 : 1.126) : 1.061;
+  const waist = formal ? 1.092 : female ? (bromo ? 1.147 : 1.126) : 1.061;
   const tucked = shoes === "senja" && !cropped;
-  const end = tucked
-    ? 0.243
-    : bromo
-      ? female
-        ? 0.707
-        : 0.645
-      : cropped
-        ? 0.634
-        : comet
-          ? 0.15
-          : shoes === "bromo-sunrise"
-            ? 0.187
-            : basic || varsity
-              ? 0.209
-              : 0.133;
+  const end = formal
+    ? 0.145
+    : tucked
+      ? 0.243
+      : bromo
+        ? female
+          ? 0.707
+          : 0.645
+        : cropped
+          ? 0.634
+          : comet
+            ? 0.15
+            : shoes === "bromo-sunrise"
+              ? 0.187
+              : basic || varsity || shoes === "lensa"
+                ? 0.209
+                : 0.133;
   if (skirt) {
     const pleated = style === "toko-cung-starter";
     const hem = pleated ? 0.682 : 0.684;
@@ -336,8 +342,8 @@ export function drawBottom(
           [waist, 0.096, 0.132],
           [waist - 0.052, 0.111, 0.144],
           [0.948, 0.119, 0.16],
-          [0.891, 0.125, 0.157],
-          [0.823, 0.126, 0.148],
+          [0.891, formal ? 0.109 : 0.125, 0.157],
+          [0.823, formal ? 0.101 : 0.126, 0.148],
         ];
         if (cropped) {
           rows.push(
@@ -345,6 +351,19 @@ export function drawBottom(
             [end + 0.052, 0.132, 0.138],
             [end + 0.043, 0.145, 0.148],
             [end, 0.144, 0.147],
+          );
+        } else if (formal) {
+          rows.push(
+            [0.72, 0.102, 0.133],
+            [0.591, 0.103, 0.113],
+            [0.548, 0.106, 0.117],
+            [0.49, 0.101, 0.11],
+            [0.305, 0.094, 0.102],
+            [0.256, 0.099, 0.109],
+            [0.229, 0.091, 0.097],
+            [0.201, 0.107, 0.12],
+            [0.174, 0.093, 0.099],
+            [end, 0.088, 0.095],
           );
         } else if (comet) {
           rows.push(
@@ -409,11 +428,11 @@ export function drawBottom(
           const join = MathUtils.smoothstep(y, fork, 0.902);
           const high = MathUtils.smoothstep(waist - y, 0, waist - 0.925);
           const breadth = mix(
-            female ? 0.166 : bromo ? 0.187 : 0.18,
-            bromo && female ? 0.24 : 0.236,
+            formal ? 0.199 : female ? 0.166 : bromo ? 0.187 : 0.18,
+            bromo && female ? 0.24 : formal ? 0.221 : 0.236,
             high,
           );
-          const depth = mix(0.131, 0.161, high);
+          const depth = mix(formal ? 0.143 : 0.131, 0.161, high);
           const split = MathUtils.smoothstep(fork - y, 0, 0.117);
           // Ease the outer seam, keeping the inseam away from the opposite leg.
           const inner = mix(0.126, wide || cropped ? 0.118 : comet ? 0.115 : 0.105, split);
@@ -431,9 +450,12 @@ export function drawBottom(
           const drop = MathUtils.smoothstep(fork - y, 0, 0.17);
           const fold = cropped
             ? 0
-            : (wide ? 0.002 : comet ? 0.007 : 0.004) *
+            : (formal ? (y < 0.29 ? 0.006 : 0.001) : wide ? 0.002 : comet ? 0.007 : 0.004) *
               drop *
-              (1 - MathUtils.smoothstep(v, 0.787, 0.841)) *
+              (1 -
+                (formal
+                  ? MathUtils.smoothstep(v, 0.96, 1)
+                  : MathUtils.smoothstep(v, 0.787, 0.841))) *
               Math.sin(61 * v + side * 0.69 + 4 * edge + face * 2 * Math.sin(Math.PI * u));
           const tilt = (bromo && female ? 0.004 : -0.006) * v * (edge - 0.5) * drop;
           const release = cropped
@@ -455,6 +477,12 @@ export function drawBottom(
             y + tilt * (1 - join),
             face *
               (mix(Math.abs(z), depth * Math.cos(angle), join) +
+                (formal
+                  ? 0.012 *
+                    Math.max(0, 1 - 8 * Math.abs(u - 0.5)) *
+                    drop *
+                    MathUtils.smoothstep(y, 0.19, 0.36)
+                  : 0) +
                 (fold + (comet ? 0.032 : 0.018) * pocket) * Math.sin(Math.PI * u)),
           ];
         });
@@ -499,7 +527,8 @@ export function drawBottom(
               );
             }
           : "#34384a";
-        d.grid(columns, count, shape, fabric, side);
+        d.grid(columns, count, shape, formal ? pressedDye : fabric, side);
+        if (formal) pockets(d, shape, left, side, face);
         if (comet && !female) {
           // The buckle ends at the edge of the front/back drawing. Close
           // the gusset between them with the same dark canvas as the bag.
@@ -538,10 +567,11 @@ export function drawBottom(
             const tuck = (cropped ? 0.49 : 0.59) * v;
             return [mix(x, 0.126 * side, tuck), y + 0.022 * v * v, z * (1 - tuck)];
           },
-          bromo ? "#805533" : "#333043",
+          formal ? "#17181e" : bromo ? "#805533" : "#333043",
           side,
         );
       }
   }
+  if (formal) belt(d);
   return cropped;
 }

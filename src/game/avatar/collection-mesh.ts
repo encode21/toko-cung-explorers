@@ -1,5 +1,8 @@
 import { assetUrl } from "../../lib/asset-url.ts";
 import { compatibleLook } from "../../identity/garment-variants.ts";
+import { starterGarments } from "../../identity/shared-look.ts";
+import { drawArsaShoes } from "./arsa-shoes";
+import { drawLensa } from "./lensa-outfit";
 import { drawAwan } from "./awan-outfit";
 import { drawSenja } from "./senja-outfit";
 import * as T from "three";
@@ -9,13 +12,7 @@ import { drawTop } from "./collection-tops";
 import { drawBottom } from "./collection-bottoms";
 import { drawShoes } from "./collection-shoes";
 
-import {
-  collections,
-  designFor,
-  type ClothBuilder,
-  type Collection,
-  type Slot,
-} from "./collection-pattern";
+import { collections, designFor, type ClothBuilder, type Slot } from "./collection-pattern";
 export { designFor } from "./collection-pattern";
 export type Fabrics = {
   top?: T.Texture | undefined;
@@ -33,6 +30,8 @@ export function fabricPath(
 ) {
   if (!compatibleLook(look, model === "oguri" ? "female" : "male")) return [];
   const style = designFor(look, slot);
+  if (style === "arsa") return [];
+  if (style === "lensa") return ["/assets/wardrobe/fabric/lensa.webp"];
   if (style === "awan") return [awanMap];
   if (style === "senja") return ["/assets/wardrobe/fabric/senja.webp"];
   return style ? [assetUrl("/assets/wardrobe/fabric/" + style + "-" + model + ".webp")] : [];
@@ -41,8 +40,9 @@ export function fabricPath(
 // Blender sculpts in garment space. Decode the signed offsets once per
 // pattern, then use the same skin weights and animation as the other clothes.
 const offsets = new Map<string, Int8Array>();
-function drapeFor(style: Collection | undefined, female: boolean, slot: "top" | "bottom") {
-  if (!style) return;
+function drapeFor(style: ReturnType<typeof designFor>, female: boolean, slot: "top" | "bottom") {
+  if (!style || style === "arsa" || style === "lensa" || style === "senja" || style === "awan")
+    return;
   const key = (style + "-" + (female ? "oguri" : "aether") + "-" + slot) as keyof typeof drape;
   let bytes = offsets.get(key);
   if (!bytes) {
@@ -50,6 +50,15 @@ function drapeFor(style: Collection | undefined, female: boolean, slot: "top" | 
     offsets.set(key, bytes);
   }
   return bytes;
+}
+
+// Empty slots use the same local patterns as the missing pieces of a mix.
+// Only complete legacy sets need garment geometry from the explorer GLB.
+export function usesCollection(look: ExplorerAppearance) {
+  return (
+    starterGarments(look) ||
+    !!(designFor(look, "top") || designFor(look, "bottom") || designFor(look, "footwear"))
+  );
 }
 
 type Vertex = (
@@ -72,13 +81,14 @@ export function drawCollection(
   seams?: number[],
 ) {
   if (!compatibleLook(look, female ? "female" : "male")) return false;
+  if (!usesCollection(look)) return false;
   const top = designFor(look, "top");
   const bottom = designFor(look, "bottom");
   const shoes = designFor(look, "footwear");
-  if (!top && !bottom && !shoes) return false;
   let garment: Slot = "top";
   const white = new T.Color(0xffffff);
-  let displacements = top === "senja" || top === "awan" ? undefined : drapeFor(top, female, "top");
+  const thread = new T.Color();
+  let displacements = drapeFor(top, female, "top");
   let cursor = 0;
   function checkPattern() {
     if (displacements && cursor !== displacements.length)
@@ -100,15 +110,21 @@ export function drawCollection(
           const p = surface(u, v);
           // Reuse the unsculpted vertex for the print before applying fold offsets.
           const chart = typeof paint === "string" ? undefined : paint(u, v, p);
-          if (displacements && chart) {
+          if (displacements && chart && typeof chart !== "string") {
             p[0] += displacements[cursor++]! / 4096;
             p[1] += displacements[cursor++]! / 4096;
             p[2] += displacements[cursor++]! / 4096;
           }
           // Keep the duplicate UV edge on the same chest joints as the armhole.
-          fit(...p, color, slot, sleeve && !(sewn && j === 0), side);
+          fit(
+            ...p,
+            typeof chart === "string" ? thread.set(chart) : color,
+            slot,
+            sleeve && !(sewn && j === 0),
+            side,
+          );
           slots.push(channel);
-          if (!chart) uv.push(0, 0, 0);
+          if (!chart || typeof chart === "string") uv.push(0, 0, 0);
           else {
             const [x, y] = chart;
             uv.push((x - 96) / 928, (y - 200) / 1100, channel);
@@ -120,22 +136,29 @@ export function drawCollection(
       return start;
     },
   };
-  if (top === "awan") drawAwan("top", skin, fit, indices, uv, slots, female);
+  if (top === "lensa") drawLensa("top", skin, fit, indices, uv, slots);
+  else if (top === "awan") drawAwan("top", skin, fit, indices, uv, slots, female);
   else if (top === "senja") drawSenja("top", skin, fit, indices, uv, slots);
   else drawTop(d, top ?? "neutral", female);
   checkPattern();
   garment = "bottom";
-  displacements =
-    bottom === "senja" || bottom === "awan" ? undefined : drapeFor(bottom, female, "bottom");
+  displacements = drapeFor(bottom, female, "bottom");
   cursor = 0;
   const cropped =
-    bottom === "senja" || bottom === "awan" || drawBottom(d, bottom ?? "neutral", female, shoes);
-  if (bottom === "awan") drawAwan("bottom", skin, fit, indices, uv, slots, female);
+    bottom === "lensa"
+      ? false
+      : bottom === "senja" ||
+        bottom === "awan" ||
+        drawBottom(d, bottom ?? "neutral", female, shoes);
+  if (bottom === "lensa") drawLensa("bottom", skin, fit, indices, uv, slots);
+  else if (bottom === "awan") drawAwan("bottom", skin, fit, indices, uv, slots, female);
   else if (bottom === "senja") drawSenja("bottom", skin, fit, indices, uv, slots);
   checkPattern();
   garment = "footwear";
   displacements = undefined;
-  if (shoes === "awan") drawAwan("footwear", skin, fit, indices, uv, slots, female);
+  if (shoes === "arsa") drawArsaShoes(d);
+  else if (shoes === "lensa") drawLensa("footwear", skin, fit, indices, uv, slots);
+  else if (shoes === "awan") drawAwan("footwear", skin, fit, indices, uv, slots, female);
   else if (shoes === "senja") drawSenja("footwear", skin, fit, indices, uv, slots);
   else drawShoes(d, shoes ?? "neutral", female, cropped);
   return true;

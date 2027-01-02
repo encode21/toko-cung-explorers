@@ -27,6 +27,7 @@ for (const slot of slots) {
   piece("mampang-65-" + slot, slot, paired);
   piece("senja-" + slot, slot, imported);
   piece("awan-" + slot, slot, imported);
+  piece("lensa-" + slot, slot, imported);
 }
 
 function suit(id: string, cuts: readonly GarmentVariant[]) {
@@ -38,6 +39,7 @@ function suit(id: string, cuts: readonly GarmentVariant[]) {
 }
 suit("set-midnight-comet", paired);
 suit("set-bromo-sunrise", paired);
+suit("set-arsa", ["MALE"]);
 suit("set-gloomy", ["UNISEX"]);
 suit("set-oasis", imported);
 suit("set-forest", imported);

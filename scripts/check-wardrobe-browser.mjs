@@ -370,7 +370,7 @@ async function checkCatalog(width, height) {
   const shopIconColor = await checkNavigation(page);
   await shot("all");
   const cards = page.locator(".wardrobe-card");
-  assert.equal(await cards.count(), 33);
+  assert.equal(await cards.count(), 37);
   const boxes = await cards.evaluateAll((nodes) =>
     nodes.map((card) => {
       const bounds = card.getBoundingClientRect();
@@ -389,6 +389,16 @@ async function checkCatalog(width, height) {
   assert.equal((await draft()).explorer.back, "none");
   assert.equal((await draft()).explorer.headwear, "none");
   assert.equal((await draft()).explorer.top, "explorer-jacket");
+  await click("Set outfit");
+  assert.equal(await cards.count(), 4);
+  assert.ok(canWear("set-arsa", (await draft()).explorer.gender));
+  await click("Pilih Set Arsa");
+  const suit = (await draft()).explorer;
+  assert.equal(suit.top, "arsa-top");
+  assert.equal(suit.bottom, "arsa-bottom");
+  assert.equal(suit.footwear, "arsa-footwear");
+  assert.equal(await button("Simpan").count(), 0);
+  await shot("arsa");
   for (const category of ["Atasan", "Bawahan", "Alas kaki"]) {
     await click(category);
     assert.equal(await cards.count(), 3, category);
@@ -399,14 +409,24 @@ async function checkCatalog(width, height) {
   await click("Aksesori");
   assert.deepEqual(
     (await cards.evaluateAll((list) => list.map((c) => c.getAttribute("aria-label")))).sort(),
-    ["Pilih Kacamata Awan", "Pilih Syal Awan"],
+    ["Pilih Kacamata Awan", "Pilih Kalung Cincin Lensa", "Pilih Syal Awan"],
   );
+  await button("Pilih Kalung Cincin Lensa")
+    .locator("img")
+    .evaluate((img) => img.decode());
+  await click("Pilih Kalung Cincin Lensa");
+  assert.equal((await draft()).explorer.neck, "lensa-necklace");
   await click("Pilih Syal Awan");
   assert.equal((await draft()).explorer.neck, "awan-scarf");
   await shot("accessories");
   await page.locator(".wardrobe-category").filter({ hasText: /^Tas$/ }).click();
-  assert.equal(await cards.count(), 1);
+  assert.equal(await cards.count(), 2);
   assert.equal((await draft()).explorer.neck, "none", "unowned preview is cleared");
+  await button("Pilih Tas Bahu Lensa")
+    .locator("img")
+    .evaluate((img) => img.decode());
+  await click("Pilih Tas Bahu Lensa");
+  assert.equal((await draft()).explorer.bag, "lensa-bag");
   await click("Pilih Tas Selempang Awan");
   assert.equal((await draft()).explorer.bag, "awan-bag");
   await shot("bag");
@@ -556,11 +576,12 @@ async function checkCollections() {
     footwear: "Alas kaki",
     eyewear: "Aksesori",
     neck: "Aksesori",
+    hair: "Gaya rambut",
     bag: "Tas",
     set: "Set outfit",
   };
-  const codes = ["basic-casual", "toko-cung-starter", "senja", "awan", "mampang-65"];
-  const sets = ["midnight-comet", "bromo-sunrise"];
+  const codes = ["basic-casual", "toko-cung-starter", "senja", "awan", "lensa", "mampang-65"];
+  const sets = ["midnight-comet", "bromo-sunrise", "arsa"];
   const pieces = (top, bottom = top, shoes = top) => ({
     top: top + "-top",
     bottom: bottom + "-bottom",
@@ -619,12 +640,20 @@ async function checkCollections() {
   await click("Lepas");
   await assertPieces({ ...accessories, neck: "none" });
   await pick(accessories.neck);
+  for (const [slot, id] of [
+    ["bag", "lensa-bag"],
+    ["neck", "lensa-necklace"],
+  ]) {
+    await pick(id);
+    accessories[slot] = id;
+    await assertPieces(accessories);
+  }
   const mixed = pieces("toko-cung-starter", "basic-casual", "mampang-65");
   for (model of ["aether", "oguri"]) {
     if (model === "oguri") {
       await click("Penampilan");
       await click("Wanita");
-      // Senja and Awan first become available here, so they are not yet owned.
+      // Senja, Awan and Lensa garments first become available here, so they are not yet owned.
       await click("Toko");
       await assertPieces(mixed);
     }
@@ -646,6 +675,13 @@ async function checkCollections() {
         await pick(look.top);
         await assertPieces(look);
         await shot(code);
+        if (code === "lensa") {
+          await pick("salon-lensa");
+          assert.equal((await draft()).hair, "salon-lensa");
+          await shot("lensa-full");
+          await click("Lepas");
+          await assertPieces({ ...look, ...accessories });
+        }
       }
       for (const code of sets.filter((c) => canWear("set-" + c, modelGender(model)))) {
         await pick("set-" + code);
@@ -669,7 +705,7 @@ async function checkCollections() {
       await assertPieces(mixed);
       assert.equal(
         await page.evaluate(() => window.wardrobeFixture.calls),
-        model === "oguri" ? 20 : 14,
+        model === "oguri" ? 27 : 17,
       );
       await assertPieces(accessories);
     }
@@ -688,7 +724,10 @@ async function checkCollections() {
   assert.equal((await presets(page)).active, 2);
   await click("Lemari");
   await click("Semua");
-  assert.equal(await page.locator(".wardrobe-card").count(), 20);
+  // The male suit stays owned after switching to the female rig.
+  assert.ok(purchased.has("set-arsa"));
+  assert.equal(await button("Pilih Set Arsa").count(), 0);
+  assert.equal(await page.locator(".wardrobe-card").count(), 26);
   assert.equal(await page.locator('.wardrobe-card[data-worn="true"]').count(), 6);
   for (const [slot, id] of Object.entries(accessories)) {
     await pick(id);
@@ -696,6 +735,20 @@ async function checkCollections() {
     accessories[slot] = "none";
     await assertPieces({ ...mixed, ...accessories });
   }
+  // Equipping the saved purchase on its own rig must not bill it again.
+  await click("Penampilan");
+  await click("Pria");
+  model = "aether";
+  await page.locator('.game-avatar-preview[data-model="aether"]').waitFor();
+  await click("Lemari");
+  await pick("set-arsa");
+  await assertPieces({ ...pieces("arsa"), ...accessories, gender: "male" });
+  await click("Simpan");
+  await page.locator(".appearance-studio").waitFor({ state: "detached" });
+  await page.reload();
+  await open();
+  await assertPieces({ ...pieces("arsa"), ...accessories, gender: "male" });
+  assert.equal(await page.evaluate(() => window.wardrobeFixture.calls), purchased.size);
   await page.close();
 }
 

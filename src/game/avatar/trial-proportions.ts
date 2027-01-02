@@ -139,10 +139,15 @@ export function createTrialProportions(scene: Object3D, id: LocalAvatar) {
     const dress = wide || look.bottom === "oasis-skirt";
     // Allow the wrists to clear loose hems without changing the grip, ride
     // or action poses. Keep the correction symmetric in shoulder space.
-    const coat = look.top === "midnight-comet-top" || look.top === "mampang-65-top";
-    const separate = designFor(look, "top") || designFor(look, "bottom");
+    const coat =
+      look.top === "lensa-top" ||
+      look.top === "midnight-comet-top" ||
+      look.top === "mampang-65-top";
+    const separate =
+      look.top === "explorer-jacket" || designFor(look, "top") || designFor(look, "bottom");
     const loose = look.bottom === "gloomy-jeans" || separate;
-    const bag = look.bag === "awan-bag";
+    const satchel = look.bag === "lensa-bag";
+    const bag = satchel || look.bag === "awan-bag";
     if (!dress && !loose && !bag) {
       bagClearance = 0;
       lastClearance = undefined;
@@ -162,11 +167,13 @@ export function createTrialProportions(scene: Object3D, id: LocalAvatar) {
     const waving = phase === "Wave" && oguri && dress ? 1.4 : 0;
     const target =
       dress || loose ? MathUtils.degToRad((angle + extra) * weight + stride + waving) : 0;
-    // The crossbody purse rests on the right hip. Give only that wrist
+    // The satchel rests on the opposite hip to the purse. Give that wrist
     // clearance, easing it back as the running swing takes over.
     const space = bag
       ? MathUtils.degToRad(
-          (dress ? 4 : coat || look.top === "gloomy-hoodie" ? 7 : 5) * weight * weight,
+          (satchel ? 7 : dress ? -4 : coat || look.top === "gloomy-hoodie" ? -7 : -5) *
+            weight *
+            weight,
         )
       : 0;
     bagClearance =
@@ -187,7 +194,10 @@ export function createTrialProportions(scene: Object3D, id: LocalAvatar) {
       arm.node.parent.getWorldQuaternion(parent);
       axis.copy(forward).applyQuaternion(parent.invert());
       arm.node.quaternion.premultiply(
-        turn.setFromAxisAngle(axis, arm.side * lastClearance - (arm.side < 0 ? bagClearance : 0)),
+        turn.setFromAxisAngle(
+          axis,
+          arm.side * lastClearance + (arm.side * bagClearance > 0 ? bagClearance : 0),
+        ),
       );
     }
   }

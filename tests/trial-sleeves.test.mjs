@@ -10,7 +10,6 @@ import { createTrialOutfit } from "../src/game/avatar/trial-outfit.ts";
 import { createTrialProportions, trialScale } from "../src/game/avatar/trial-proportions.ts";
 import { trialStride } from "../src/game/avatar/trial-stride.ts";
 import { createActionBlend } from "../src/game/avatar/action-blend.ts";
-import { collections } from "../src/game/avatar/collection-pattern.ts";
 import { availableStyles, modelGender } from "./fixtures/collections/queue.mjs";
 import { applyOutfitPose } from "./fixtures/collections/pose.mjs";
 
@@ -47,6 +46,7 @@ const vertex = (mesh, i) => mesh.getVertexPosition(i, new Vector3()).applyMatrix
 const authored = {
   senja: [0.065, 0.095],
   awan: [0.045, 0.063],
+  lensa: [0.045, 0.075],
   gloomy: [0.065, 0.082],
   forest: [0.086, 0.11],
   oasis: [0.072, 0.094],
@@ -54,7 +54,7 @@ const authored = {
 
 // Front/back orthographic upper silhouette, 2 mm steps. Interpolate along
 // triangle edges so a denser mesh doesn't imply a smoother result.
-function sleeveOutline(mesh, top, shoulder, side, upper, lower, long) {
+function sleeveOutline(mesh, top, shoulder, side, upper, lower, long, rolled) {
   const points = [],
     index = mesh.geometry.index.array;
   for (const i of top) {
@@ -65,9 +65,14 @@ function sleeveOutline(mesh, top, shoulder, side, upper, lower, long) {
   }
   const upperMM = upper * 1000,
     lowerMM = lower * 1000;
-  const end = long ? upperMM + 0.68 * lowerMM : 0.725 * upperMM;
+  // The turned band starts below the elbow. Measure the straight sleeve
+  // right to that joint and check the folded opening separately.
+  const end = rolled ? upperMM : long ? upperMM + 0.68 * lowerMM : 0.725 * upperMM;
+  // Keep the no-gap scan through the entire roll, excluding only the last
+  // millimetre of its sloping lip. The roll itself is not a fabric wrinkle.
+  const scanEnd = rolled ? Math.max(...top.map((i) => points[i].x)) - 1 : end;
   const start = -23,
-    height = Array(Math.ceil((end - start) / 2)).fill(-Infinity);
+    height = Array(Math.ceil((scanEnd - start) / 2)).fill(-Infinity);
   for (let k = 0; k < index.length; k++) {
     let a = points[index[k]],
       b = points[index[k % 3 === 2 ? k - 2 : k + 1]];
@@ -99,7 +104,8 @@ function sections(mesh, arms, style) {
   const top = ids.filter((i) => !outfitSkin.getX(i) && (!garmentSlot || garmentSlot.getX(i) === 1));
   const skin = ids.filter((i) => outfitSkin.getX(i));
   const samples = [];
-  const long = style === "midnight-comet" || style === "mampang-65";
+  const rolled = style === "arsa";
+  const long = rolled || ["midnight-comet", "mampang-65", "lensa"].includes(style);
   const level = world(arms[0].arm).y;
   const collar = top.filter((i) => {
     const p = vertex(mesh, i);
@@ -127,6 +133,11 @@ function sections(mesh, arms, style) {
       const p = vertex(mesh, i).sub(a);
       return { i, x: side * p.x, r: Math.hypot(p.y, p.z), angle: Math.atan2(p.y, p.z) };
     };
+    if (!authored[style] || style === "lensa") {
+      const { rise, wave } = sleeveOutline(mesh, top, a, side, upper, lower, long, rolled);
+      assert.ok(Math.abs(rise) < 6, style + " shoulder to upper arm (mm) " + rise);
+      assert.ok(wave < 4, style + " extra sleeve undulation (mm) " + wave);
+    }
     if (authored[style]) {
       const sleeve = top.map(local).filter((p) => p.x > upper * 0.3 && p.r < 0.15);
       const max = Math.max(...sleeve.map((p) => p.r));
@@ -145,41 +156,60 @@ function sections(mesh, arms, style) {
           style,
         );
       sample(upper * 0.54, upper * 0.71, arm);
-      if (style === "gloomy" || style === "senja")
+      if (["gloomy", "senja", "lensa"].includes(style))
         sample(upper + lower * 0.34, upper + lower * 0.64, elbow);
       continue;
     }
-    const { rise, wave } = sleeveOutline(mesh, top, a, side, upper, lower, long);
-    assert.ok(Math.abs(rise) < 6, style + " shoulder to upper arm (mm) " + rise);
-    assert.ok(wave < 4, style + " extra sleeve undulation (mm) " + wave);
-    // Printed surface only. Exclude the turned lining and the separate watch.
+    // The formal shirt uses baked vertex colours. Printed styles use
+    // channel 1 to exclude their turned lining and separate watch.
     const shell = top
-      .filter((i) => fabricUV.getZ(i) === 1)
+      .filter((i) => rolled || fabricUV.getZ(i) === 1)
       .map(local)
       .filter(({ x }) => x > 0 && (long || x < upper * 1.2));
     // Compare the opening in eight angular sectors around the limb.
     const end = Array(8).fill(-Infinity);
+    const sector = (angle) => Math.round(((angle + Math.PI) * 4) / Math.PI) % 8;
     for (const { angle, x } of shell) {
-      const k = Math.round(((angle + Math.PI) * 4) / Math.PI) % 8;
+      const k = sector(angle);
       end[k] = Math.max(end[k], x);
     }
     const hem = Math.min(...end);
-    assert.ok(
-      hem > (long ? upper + 0.82 * lower : upper * 0.68) && Math.max(...end) - hem < 0.006,
-      "square cuff",
-    );
+    const minLength = rolled ? upper + 0.22 * lower : long ? upper + 0.82 * lower : upper * 0.68;
+    assert.ok(hem > minLength && Math.max(...end) - hem < 0.006, "square cuff");
     const overlap = skin.map(local).filter(({ x, r }) => x > 0 && x < hem && r < 0.1);
     assert.ok(overlap.length > 5, "skin reaches the cuff");
+    if (rolled) {
+      assert.ok(hem < upper + 0.34 * lower, "roll ends on the upper forearm");
+      const underRoll = overlap.filter((p) => p.x > upper);
+      assert.equal(
+        new Set(underRoll.map((p) => sector(p.angle))).size,
+        8,
+        "complete forearm under roll",
+      );
+    }
     // Metres at the regular adult scale. Leave room for the wider knits
     // but catch the old 88–101 mm bulge half way down the upper arm.
     for (const [label, bone, x, lo, hi] of [
       ["upper", arm, upper * 0.5, long ? 0.053 : 0.047, long ? 0.083 : 0.076],
-      long
-        ? ["cuff", elbow, upper + lower * 0.8, 0.036, 0.062]
-        : ["cuff", arm, upper * 0.65, 0.048, 0.077],
+      rolled
+        ? ["cuff", elbow, hem, 0.048, 0.08]
+        : long
+          ? ["cuff", elbow, upper + lower * 0.8, 0.036, 0.062]
+          : ["cuff", arm, upper * 0.65, 0.048, 0.077],
     ]) {
       const ring = shell.filter((p) => Math.abs(p.x - x) < 0.01);
-      const radii = ring.map((p) => p.r);
+      // Arsa also has an inward-facing lining among these unprinted points.
+      // Measure the exposed lip and roll, then track all layers of the fold.
+      const radii =
+        rolled && label === "cuff"
+          ? end.flatMap((limit, i) => {
+              const cut = ring.filter((p) => sector(p.angle) === i);
+              return [
+                Math.min(...cut.filter((p) => p.x === limit).map((p) => p.r)),
+                Math.max(...cut.map((p) => p.r)),
+              ];
+            })
+          : ring.map((p) => p.r);
       const min = Math.min(...radii),
         max = Math.max(...radii);
       assert.ok(min > lo && max < hi && max - min < 0.016, label + " radii " + min + " – " + max);
@@ -243,9 +273,7 @@ for (const model of ["aether", "oguri"]) {
       );
     checkSkin(mesh);
   });
-  for (const style of [...collections, ...Object.keys(authored)].filter((style) =>
-    outfits.has(style),
-  ))
+  for (const style of outfits.keys())
     test(model + " – " + style + " sleeves follow joints through posing and movement", () => {
       const scene = clone(bind),
         look = outfits.get(style);

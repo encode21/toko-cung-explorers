@@ -56,7 +56,7 @@ test("only fitted cuts select alternate rigs on both shared models", () => {
   assert.equal(sharedAssetUrl("oguri", "salon-illuga"), "/assets/characters/oguri-illuga-v3.glb");
   for (const model of [null, "valeriy"]) assert.equal(usesFittedHair(model, "salon-illuga"), false);
   for (const model of ["aether", "oguri", null, "valeriy"]) {
-    for (const hair of ["salon-aether-short", "salon-senja", "salon-awan"]) {
+    for (const hair of ["salon-aether-short", "salon-senja", "salon-awan", "salon-lensa"]) {
       assert.equal(usesFittedHair(model, hair), model === "oguri" || model === "aether");
     }
   }
@@ -71,10 +71,13 @@ test("only fitted cuts select alternate rigs on both shared models", () => {
   for (const model of ["aether", "oguri"]) {
     assert.equal(sharedAssetUrl(model, "salon-senja"), `/assets/characters/${model}-senja-v1.glb`);
     assert.equal(sharedAssetUrl(model, "salon-awan"), `/assets/characters/${model}-awan-v1.glb`);
+    assert.equal(sharedAssetUrl(model, "salon-lensa"), `/assets/characters/${model}-lensa-v1.glb`);
   }
   for (const hair of [
     "salon-senja.glb",
     "salon-awan.glb",
+    "salon-lensa.glb",
+    "lensa-necklace",
     "awan-eyewear",
     "salon-aether-short.glb",
     "__proto__",
@@ -95,6 +98,7 @@ test("only fitted cuts select alternate rigs on both shared models", () => {
     assert.equal(usesValeriyStarter(model, "salon-illuga"), false);
     assert.equal(usesValeriyStarter(model, "salon-senja"), false);
     assert.equal(usesValeriyStarter(model, "salon-awan"), false);
+    assert.equal(usesValeriyStarter(model, "salon-lensa"), false);
     assert.equal(usesValeriyStarter(model, "salon-ivy"), false);
   }
   assert.equal(aetherAssetUrl("salon-illuga"), "/assets/characters/aether-illuga-v1.glb");
@@ -133,6 +137,7 @@ test("all Aether variants keep embedded textures, all actions and ride sockets",
   const cropped = await readAether("salon-aether-short");
   const senja = await readAether("salon-senja");
   const awan = await readAether("salon-awan");
+  const lensa = await readAether("salon-lensa");
   assert.equal(
     cropped.nodes.some((n) => n.name === "Illuga_Hair" || n.name === "Valeriy_Hair"),
     false,
@@ -146,6 +151,7 @@ test("all Aether variants keep embedded textures, all actions and ride sockets",
     [cropped, "AetherShort_Hair", 11],
     [senja, "Senja_Hair", 17],
     [awan, "Awan_Hair", 21],
+    [lensa, "Lensa_Hair", 21],
   ]) {
     assert.deepEqual(
       doc.animations.map((c) => c.name),

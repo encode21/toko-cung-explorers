@@ -12,6 +12,7 @@ import {
   isSeparate,
   hasSet,
   isPlayerItem,
+  isPlayerItemFor,
   playerOutfit,
   playerLook,
 } from "../src/identity/player-wardrobe.ts";
@@ -21,15 +22,17 @@ import { categories, categoryMatches } from "../src/ui/profile/wardrobe-category
 
 const items = WARDROBE.filter(isPlayerItem);
 
-test("QA schedules only the matching cuts, including the two original female collections", () => {
+test("QA schedules only the matching cuts, including all three imported collections", () => {
   for (const gender of ["male", "female"]) {
     const styles = availableStyles(gender);
     assert.ok(references.every((ref) => styles.has(ref)));
-    assert.equal(styles.size, gender === "male" ? 6 : 10);
+    assert.equal(styles.size, gender === "male" ? 7 : 11);
+    assert.equal(styles.has("arsa"), gender === "male");
     for (const look of styles.values()) assert.ok(compatibleLook(look, gender));
     const codes = mixCodes(gender);
-    assert.equal(codes.length, gender === "male" ? 64 : 216);
+    assert.equal(codes.length, gender === "male" ? 64 : 343);
     assert.equal(codes.includes("245"), gender === "female");
+    assert.equal(codes.includes("666"), gender === "female");
     const base = { ...DEFAULT_EXPLORER, gender };
     for (const code of codes) assert.ok(compatibleLook(mixLook(base, code), gender));
     assert.throws(() => mixLook(base, "1000"), /Invalid mix/);
@@ -48,9 +51,11 @@ test("the shop groups scarves with accessories and keeps bags separate from wing
     "salon-aether-short",
     "salon-awan",
     "salon-illuga",
+    "salon-lensa",
     "salon-senja",
   ]);
   assert.deepEqual(ids("set"), [
+    "set-arsa",
     "set-bromo-sunrise",
     "set-forest",
     "set-gloomy",
@@ -68,13 +73,13 @@ test("the shop groups scarves with accessories and keeps bags separate from wing
   for (const slot of garmentSlots) {
     assert.deepEqual(
       ids(slot),
-      ["awan", "basic-casual", "mampang-65", "senja", "toko-cung-starter"].map(
+      ["awan", "basic-casual", "lensa", "mampang-65", "senja", "toko-cung-starter"].map(
         (name) => name + "-" + slot,
       ),
     );
   }
-  assert.deepEqual(ids("accessories"), ["awan-eyewear", "awan-scarf"]);
-  assert.deepEqual(ids("bag"), ["awan-bag"]);
+  assert.deepEqual(ids("accessories"), ["awan-eyewear", "awan-scarf", "lensa-necklace"]);
+  assert.deepEqual(ids("bag"), ["awan-bag", "lensa-bag"]);
   for (const category of ["headwear", "expression"]) assert.deepEqual(ids(category), []);
   assert.deepEqual(
     ids("all"),
@@ -162,6 +167,60 @@ test("a crossbody bag does not replace wings or require its matching knit and sc
   assert(canWear(playerOutfit({ explorer: plain }), WARDROBE, ["awan-top"]));
 });
 
+test("Lensa sells six independent slots and keeps the hair, necklace and bag on both rigs", () => {
+  const parts = items.filter((item) => item.collection === "lensa");
+  assert.deepEqual(
+    Object.fromEntries(parts.map(({ id, slot, tier, price }) => [id, [slot, tier, price]])),
+    {
+      "lensa-top": ["top", "rare", 29000],
+      "lensa-bottom": ["bottom", "rare", 24000],
+      "lensa-footwear": ["footwear", "rare", 22000],
+      "lensa-necklace": ["neck", "rare", 15000],
+      "lensa-bag": ["bag", "rare", 19000],
+      "salon-lensa": ["hair", "epic", 320000],
+    },
+  );
+  const cut = parts.find((item) => item.slot === "hair");
+  assert.equal(cut.colors.hair, "#634746");
+  for (const gender of ["male", "female"]) {
+    const base = playerLook(undefined, undefined, gender);
+    for (const item of parts) {
+      assert.equal(isPlayerItemFor(item, gender), !isSeparate(item) || gender === "female");
+      if (!isPlayerItemFor(item, gender)) continue;
+      const explorer = isSeparate(item)
+        ? changePiece(base, item)
+        : item === cut
+          ? { ...base, colors: { ...base.colors, ...cut.colors } }
+          : equipExplorer(base, item.slot, item.id);
+      const look = playerOutfit({ hair: item === cut ? cut.id : "short", explorer });
+      assert.equal(item === cut ? look.hair : look.explorer[item.slot], item.id);
+      assert(!canWear(look, WARDROBE, []));
+      assert(canWear(look, WARDROBE, [item.id]));
+      for (const other of parts) assert.equal(itemOwned(other, [item.id]), item === other);
+      const saved = readPresets("test", { active: 1, slots: { 1: look } });
+      assert.deepEqual(playerOutfit(saved.slots[1]), look);
+    }
+    const equipped = playerLook({
+      ...base,
+      neck: "lensa-necklace",
+      bag: "lensa-bag",
+      back: "seraph",
+    });
+    assert.deepEqual(equipExplorer(equipped, "neck", "awan-scarf"), {
+      ...equipped,
+      neck: "awan-scarf",
+    });
+    assert.deepEqual(equipExplorer(equipped, "bag", "none"), { ...equipped, bag: "none" });
+    assert(
+      canWear(playerOutfit({ explorer: equipped }), WARDROBE, [
+        "lensa-necklace",
+        "lensa-bag",
+        "seraph",
+      ]),
+    );
+  }
+});
+
 test("Senja separates and hair are sold independently on compatible models", () => {
   const senja = items.filter((item) => item.collection === "senja");
   assert.deepEqual(
@@ -193,7 +252,7 @@ test("Senja separates and hair are sold independently on compatible models", () 
   }
 });
 
-test("legacy profiles and incomplete outfits restore the model costume without mutating saved data", () => {
+test("legacy profiles and incomplete outfits restore neutral slots without mutating saved data", () => {
   const old = {
     ...DEFAULT_EXPLORER,
     top: "gloomy-hoodie",

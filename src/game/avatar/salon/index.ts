@@ -24,6 +24,7 @@ function borrow(key: string, style: string, hat: boolean, lod: Detail) {
   if (!entry) {
     let geometry: T.BufferGeometry;
     if (
+      style === "salon-lensa" ||
       style === "salon-awan" ||
       style === "salon-senja" ||
       style === "salon-illuga" ||

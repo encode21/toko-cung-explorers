@@ -8,7 +8,6 @@ import { createActionBlend } from "../src/game/avatar/action-blend.ts";
 import { drawCollection } from "../src/game/avatar/collection-mesh.ts";
 import { createTrialProportions, trialScale } from "../src/game/avatar/trial-proportions.ts";
 import { trialStride } from "../src/game/avatar/trial-stride.ts";
-import { hasTrialOutfit } from "../src/identity/shared-look.ts";
 import { outfitArms } from "../tests/fixtures/collections/pose.mjs";
 import {
   disposeFabrics,
@@ -40,17 +39,16 @@ for (const [model, gender, name, node] of outfitModels) {
   const blend = createActionBlend(),
     arms = outfitArms(scene, model);
   const actions = new Map();
-  for (const fit of ["wardrobe", "costume"])
-    for (const phase of phases) {
-      const clip = trialStride(
-        bind,
-        model,
-        animations.find((c) => c.name === phase),
-        undefined,
-        fit,
-      );
-      actions.set(fit + phase, mixer.clipAction(clip));
-    }
+  for (const phase of phases) {
+    const clip = trialStride(
+      bind,
+      model,
+      animations.find((c) => c.name === phase),
+      undefined,
+      "wardrobe",
+    );
+    actions.set(phase, mixer.clipAction(clip));
+  }
 
   let remove;
   async function equip(look) {
@@ -79,7 +77,6 @@ for (const [model, gender, name, node] of outfitModels) {
     scene.scale.setScalar(trialScale(model, outfit));
     scene.updateMatrixWorld(true);
     let shirt = await equip(outfit);
-    const fit = hasTrialOutfit(outfit) ? "wardrobe" : "costume";
     // Only sewn patterns expose paired UV borders. Reuse the generator's
     // offsets so a topology change cannot leave stale vertex numbers here.
     const seams = [];
@@ -93,10 +90,11 @@ for (const [model, gender, name, node] of outfitModels) {
       [],
       seams,
     );
+    if (code === "000") assert.ok(seams.length > 0, "Missing neutral shirt seams");
     const row = { avatar: name, code, seams: seams.length / 2, frames: 0, gap: 0, reload: 0 };
     for (const phase of phases) {
       const key = [name, code, phase].join(" ");
-      const action = actions.get(fit + phase);
+      const action = actions.get(phase);
       const lowest = [Infinity, Infinity],
         highest = [-Infinity, -Infinity];
       blend.to(action, fade, 0, true, true);

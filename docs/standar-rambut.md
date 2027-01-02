@@ -154,7 +154,7 @@ Skrip salon mencakup rambut Toko. Pemeriksaan kepala meliputi avatar bawaan dan 
 
 ### Pemeriksaan akhir
 
-Untuk katalog pemain, gunakan `node scripts/check-wardrobe-browser.mjs --thumbs` untuk membuat gambar dari model game, lalu `node scripts/check-wardrobe-browser.mjs` untuk menguji alur Toko. Per 1 Januari 2027, selain rambut bawaan untuk pria dan wanita, pemain dapat memilih Illuga, Aether Pendek, Pita Senja dan Awan. Katalog lengkap tetap diperlukan untuk NPC dan validasi kepemilikan. Perintah sinkronisasi di bawah memeriksa kecocokan dengan backend lokal tanpa menulis berkas.
+Untuk katalog pemain, gunakan `node scripts/check-wardrobe-browser.mjs --thumbs` untuk membuat gambar dari model game, lalu `node scripts/check-wardrobe-browser.mjs` untuk menguji alur Toko. Per 2 Januari 2027, selain rambut bawaan untuk pria dan wanita, pemain dapat memilih Illuga, Aether Pendek, Pita Senja, Awan dan Pita Biru Lensa. Katalog lengkap tetap diperlukan untuk NPC dan validasi kepemilikan. Perintah sinkronisasi di bawah memeriksa kecocokan dengan backend lokal tanpa menulis berkas.
 
 ```sh
 node --import tsx --test tests/salon.test.mjs tests/hair-response.test.mjs tests/wardrobe.test.mjs tests/avatar.test.mjs tests/explorer-rig.test.mjs tests/salon-fade.test.mjs tests/brow-color.test.mjs tests/starter-hair-color.test.mjs
@@ -365,5 +365,20 @@ Gunakan `salon-awan` untuk rambut dan `awan-eyewear` untuk kacamata berbingkai m
 **Biaya render.** Di Chrome 159 desktop pada 844 × 390 dengan pakaian Awan, mengganti rambut bawaan dengan rambut Awan saat berlari menurunkan jumlah segitiga dari 18.313 ke 17.358 pada wanita dan dari 21.501 ke 18.601 pada pria. Jumlah panggilan gambar tetap 9 dan 6. Memasang kacamata menambah 248 segitiga dan satu panggilan gambar. Selama 120 bingkai per variasi, median waktu CPU untuk animasi dan pengiriman gambar berada di kisaran 0,1–0,3 ms. Pengukuran ini belum mencakup waktu GPU atau ponsel fisik.
 
 [Delapan sudut dan material](qa/rambut/2027-01-01/salon-awan.webp) · [Variasi warna dan usia](qa/rambut/2027-01-01/salon-awan-warna.webp) · [Gerak dan kacamata](qa/rambut/2027-01-01/salon-awan-gerak.webp) · [Kredit aset](../public/assets/characters/oguri-awan-v1.txt)
+
+### 2 Januari 2027 · Rambut Pita Biru Lensa
+
+Gunakan `salon-lensa` untuk kedua tubuh. Pemain membeli rambut terpisah dari pakaian. Jalankan `node scripts/build-lensa-salon.mjs /path/to/umamusume_etsuko_otonashi.glb` dari akar proyek dengan berkas sumber. [Generator](../scripts/build-lensa-salon.mjs) mempertahankan poni menyamping, dua helai di depan bahu dan kuncir rendah. Warna pangkal `#634746` mengikuti atlas. Pita biru memiliki area UV tersendiri agar tetap biru saat pemain memilih warna polos atau ombré.
+
+**Pengepasan.** Pertahankan bukaan mata dan sambungan di bawah pelipis. Pada tubuh wanita, arahkan kedua helai beserta sendinya mengikuti kerah blazer. Beri ruang di belakang kelim untuk ayunan kuncir saat berlari. Simpul pita tetap di tengkuk. Kunci tepi atas poni pada dua tingkat detail rendah agar belahan tetap menutup kepala.
+
+**Validasi.** Setiap model memuat satu mesh rambut, 2.956 verteks, 3.204 segitiga, satu material, atlas 1.024 × 1.024 dan 21 sendi rambut untuk 52 klip. Kedua GLB lolos validasi tanpa kesalahan atau peringatan. Posisi sembilan titik pada kedua tubuh cocok dalam 23.598 pasang sampel pada 30 dan 60 Hz. Tiga tingkat detail salon memakai 3.204, 1.480 dan 497 segitiga. Render 85 gaya lama identik. Semua 86 gaya lolos pemeriksaan delapan sudut.
+
+**Biaya render.** Di Chrome desktop pada 844 × 390, penggantian rambut bawaan dengan Lensa menurunkan jumlah segitiga dari 18.717 ke 18.216 pada wanita dengan blazer dan dari 24.201 ke 21.755 pada pria dengan kaos netral. Jumlah panggilan gambar masing-masing tetap 8 dan 5. Median waktu CPU untuk animasi dan pengiriman gambar selama 120 bingkai lari per variasi tetap sekitar 0,6 ms dan 0,2 ms. Pengukuran ini belum mencakup waktu GPU atau ponsel fisik.
+
+| Tubuh | Tekstur, material polos dan warna rata | Bawaan dan Lensa | Usia dan warna | Kredit |
+| --- | --- | --- | --- | --- |
+| Wanita | [Delapan sudut](qa/rambut/2027-01-02/salon-lensa-wanita.webp) | [Gerak](qa/rambut/2027-01-02/salon-lensa-wanita-gerak.webp) | [Pewarnaan](qa/rambut/2027-01-02/salon-lensa-wanita-warna.webp) | [Model dan rambut](../public/assets/characters/oguri-lensa-v1.txt) |
+| Pria | [Delapan sudut](qa/rambut/2027-01-02/salon-lensa-pria.webp) | [Gerak](qa/rambut/2027-01-02/salon-lensa-pria-gerak.webp) | [Pewarnaan](qa/rambut/2027-01-02/salon-lensa-pria-warna.webp) | [Model dan rambut](../public/assets/characters/aether-lensa-v1.txt) |
 
 [Arsip rambut 30 Desember 2026](arsip-rambut-2026-12-30.md) hanya untuk memeriksa apakah ID lama di luar lingkup ikut berubah. Semua desain dan revisi rambut mengikuti standar aktif di halaman ini.

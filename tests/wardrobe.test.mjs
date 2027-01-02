@@ -30,10 +30,10 @@ function stats(scene) {
   return { calls, triangles };
 }
 const usesFittedAssets = (item) => isSeparate(item) || item.setOnly;
-test("133 wearables, 85 salon styles, three expressions and 17 sets have valid IDs, presets, static thumbnails and clear ownership", async () => {
-  assert.equal(WARDROBE.filter((i) => WARDROBE_SLOTS.includes(i.slot)).length, 133);
-  assert.equal(WARDROBE.filter((i) => i.slot === "hair").length, 85);
-  assert.equal(WARDROBE.filter((i) => i.preset).length, 17);
+test("138 wearables, 86 salon styles, three expressions and 18 sets have valid IDs, presets, static thumbnails and clear ownership", async () => {
+  assert.equal(WARDROBE.filter((i) => WARDROBE_SLOTS.includes(i.slot)).length, 138);
+  assert.equal(WARDROBE.filter((i) => i.slot === "hair").length, 86);
+  assert.equal(WARDROBE.filter((i) => i.preset).length, 18);
   assert.equal(WARDROBE.filter((i) => i.slot === "expression").length, 3);
   assert.equal(new Set(WARDROBE.map((i) => i.id)).size, WARDROBE.length);
   for (const item of WARDROBE) {
@@ -77,12 +77,13 @@ test("every original Explorer item selects actual geometry, distinct garment for
   b.apply(DEFAULT_EXPLORER);
   const peaks = [];
   const topShapes = new Set();
-  // Awan accessories are fitted directly to the playable models.
+  // Awan and Lensa accessories are fitted directly to the playable models.
   const original = WARDROBE.filter(
     (item) =>
-      !usesFittedAssets(item) && !["awan-eyewear", "awan-scarf", "awan-bag"].includes(item.id),
+      !usesFittedAssets(item) &&
+      !["awan-eyewear", "awan-scarf", "awan-bag", "lensa-necklace", "lensa-bag"].includes(item.id),
   );
-  assert.equal(original.length, 218);
+  assert.equal(original.length, 219);
   for (const item of original) {
     const hair = item.slot === "hair";
     const config =

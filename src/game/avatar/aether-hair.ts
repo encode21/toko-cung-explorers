@@ -9,6 +9,11 @@ export { isFittedCut };
 // Only these salon styles have a separate fit for each character. Never accept
 // arbitrary paths from a profile or from presence.
 const fitted = {
+  "salon-lensa": {
+    mesh: "Lensa_Hair",
+    aether: "/assets/characters/aether-lensa-v1.glb",
+    oguri: "/assets/characters/oguri-lensa-v1.glb",
+  },
   "salon-awan": {
     mesh: "Awan_Hair",
     aether: "/assets/characters/aether-awan-v1.glb",
@@ -68,7 +73,7 @@ export function dyeFittedHair(scene: Object3D, style?: string, color?: string) {
   const material = original.clone();
   const tip = HAIR_GRADIENTS[root]?.tip;
   const bounds = hair.geometry.boundingBox;
-  const ribbon = style === "salon-senja";
+  const ribbon = style === "salon-senja" || style === "salon-lensa";
   if ((tip || ribbon) && bounds && bounds.max.y > bounds.min.y) {
     const size = new Vector2(bounds.max.y, 1 / (bounds.max.y - bounds.min.y));
     // Evaluate along the bind-pose axis so the dye follows each lock in motion.

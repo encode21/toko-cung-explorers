@@ -9,7 +9,7 @@ export const collections = [
   "bromo-sunrise",
 ] as const;
 export type Collection = (typeof collections)[number];
-export type Style = Collection | "neutral";
+export type Style = Collection | "neutral" | "arsa";
 export type Slot = "top" | "bottom" | "footwear";
 export type Point = [number, number, number];
 type Surface = (u: number, v: number) => Point;
@@ -17,6 +17,8 @@ type Print = (u: number, v: number, point?: Point) => [number, number];
 export const mix = MathUtils.lerp;
 export const tau = Math.PI * 2;
 export function designFor(look: Partial<Pick<ExplorerAppearance, Slot>>, slot: Slot) {
+  if (look[slot] === "arsa-" + slot) return "arsa" as const;
+  if (look[slot] === "lensa-" + slot) return "lensa" as const;
   if (look[slot] === "awan-" + slot) return "awan" as const;
   if (look[slot] === "senja-" + slot) return "senja" as const;
   return collections.find((style) => look[slot] === style + "-" + slot);
@@ -83,7 +85,7 @@ export interface ClothBuilder {
     columns: number,
     rows: number,
     shape: Surface,
-    paint: string | Print,
+    paint: string | ((u: number, v: number, point: Point) => [number, number] | string),
     side?: number,
     slot?: Slot,
     sleeve?: boolean,

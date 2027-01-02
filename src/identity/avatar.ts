@@ -86,6 +86,7 @@ export function simplifiedHair(style: HairStyle): HairStyle {
       "iris",
       "berry",
       "waterfall",
+      "lensa",
       "vixen",
       "punk",
       "bow",

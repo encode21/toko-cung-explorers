@@ -1,5 +1,6 @@
 import * as T from "three";
 import type { Detail } from "./groom.ts";
+import * as lensa from "./lensa-data.ts";
 import * as awan from "./awan-data.ts";
 import * as senja from "./senja-data.ts";
 import * as illuga from "./illuga-data.ts";
@@ -10,7 +11,7 @@ import * as aetherShort from "./aether-short-data.ts";
 function haircut(
   title: string,
   url: string,
-  data: typeof illuga | typeof aetherShort | typeof senja | typeof awan,
+  data: typeof illuga | typeof aetherShort | typeof senja | typeof awan | typeof lensa,
   base: T.Color,
 ) {
   let map: T.Texture | undefined;
@@ -51,12 +52,18 @@ function haircut(
         hat,
         lod,
         data === aetherShort,
-        data === senja,
+        data === senja || data === lensa,
       );
     },
   };
 }
 const cuts = {
+  "salon-lensa": haircut(
+    "Rambut Pita Biru Lensa",
+    "/assets/characters/lensa-hair-v1.webp",
+    lensa,
+    new T.Color("#634746"),
+  ),
   "salon-awan": haircut(
     "Rambut Awan",
     "/assets/characters/awan-hair-v1.webp",
@@ -140,7 +147,7 @@ function decode(
       T.SRGBColorSpace,
     );
     colors.push(colorspace.r, colorspace.g, colorspace.b);
-    // The lower-left quadrant of Senja's atlas contains the fixed-color bows.
+    // The lower-left quadrant of each ribbon atlas holds fixed-color bows.
     const bow = ribbons && uv[uv.length - 2]! < 0.49 && uv[uv.length - 1]! > 0.5;
     axes.push(0, -1, 0, bow ? 0 : 1);
     normals.push(

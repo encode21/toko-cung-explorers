@@ -99,7 +99,7 @@ test("presets require current ownership of paid clothing, hair and expressions",
   );
 });
 
-test("the built-in costume and starter jacket are distinct, with explicit hat and bag preserved", () => {
+test("neutral slots and legacy starter dyes are distinct, with explicit hat and bag preserved", () => {
   assert.equal(starter.explorer.headwear, "none");
   assert.equal(starter.explorer.back, "none");
   assert.deepEqual(sharedLook(DEFAULT_EXPLORER), DEFAULT_EXPLORER);

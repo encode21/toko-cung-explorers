@@ -16,7 +16,10 @@ export function products() {
   for (const item of WARDROBE.filter(isPlayerItem)) {
     if (item.slot === "aura") continue;
     const variant = isSeparate(item) || item.setOnly;
-    const defaultModel = ["set-forest", "set-oasis"].includes(item.id) ? "oguri" : "aether";
+    const defaultModel =
+      item.collection === "lensa" || ["set-forest", "set-oasis"].includes(item.id)
+        ? "oguri"
+        : "aether";
     for (const model of variant ? models : [defaultModel]) {
       if ((isSeparate(item) || item.slot === "set") && !canWear(item.id, modelGender(model)))
         continue;

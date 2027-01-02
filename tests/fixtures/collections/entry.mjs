@@ -7,14 +7,14 @@ import { displayHair, hairRig, products } from "./products.mjs";
 import { createWing } from "./wing.mjs";
 import { WARDROBE } from "@/identity/wardrobe";
 import { applyOutfitPose } from "./pose.mjs";
-import { changeSet } from "@/identity/player-wardrobe";
+import { changeSet, isPlayerItemFor } from "@/identity/player-wardrobe";
 import { canWear, compatibleLook } from "@/identity/garment-variants";
 import { availableStyles, mixLook, modelGender } from "./queue.mjs";
-import { designFor, fabricPath, trimPath } from "@/game/avatar/collection-mesh";
+import { fabricPath, trimPath, usesCollection } from "@/game/avatar/collection-mesh";
 import { DEFAULT_EXPLORER } from "@/identity/explorer";
 import { auditViews } from "./audit.mjs";
 import { trialScale } from "@/game/avatar/trial-proportions";
-import { attachStarterBody, createTrialOutfit } from "@/game/avatar/trial-outfit";
+import { createTrialOutfit } from "@/game/avatar/trial-outfit";
 import { lightCharacter } from "@/game/avatar/trial-lighting";
 import { createTrialProportions } from "@/game/avatar/trial-proportions";
 import { applyTrialSkin } from "@/game/avatar/trial-skin";
@@ -133,6 +133,7 @@ async function draw({
   model,
   styles,
   tPose = false,
+  styled = false,
   audit,
   run = false,
   walk = false,
@@ -215,7 +216,21 @@ async function draw({
     }
     if (!compatibleLook(look) || look.gender !== gender)
       throw Error("Invalid " + gender + " outfit " + style);
-    const [rig] = await Promise.all([init(model), init("source")]);
+    const styling = styled
+      ? WARDROBE.filter(
+          (item) => item.collection === style && ["neck", "bag", "hair"].includes(item.slot),
+        )
+      : [];
+    let hair;
+    for (const item of styling) {
+      if (!isPlayerItemFor(item, gender)) throw Error("Incompatible styling " + item.id);
+      if (item.slot === "hair") hair = item.id;
+      else look = { ...look, [item.slot]: item.id };
+    }
+    const [rig] = await Promise.all([
+      hair ? hairRig(loader, rigs, model, hair) : init(model),
+      init("source"),
+    ]);
     const avatar = clone(rig.scene);
     const scene = studio();
     scene.add(avatar);
@@ -227,16 +242,25 @@ async function draw({
       bottom: await fabric(fabricPath(model, look, "bottom")),
       trim: await fabric(trimPath(look)),
     };
-    const undress = stock
-      ? attachStarterBody(avatar, model, look, rig.scene, night, fabrics)
-      : createTrialOutfit(avatar, model, rigs.source.scene, look, rig.scene, night, fabrics);
+    const printed = usesCollection(look);
+    const undress = createTrialOutfit(
+      avatar,
+      model,
+      printed ? null : rigs.source.scene,
+      look,
+      rig.scene,
+      night,
+      fabrics,
+    );
     const marks = avatar.getObjectByName("SharedOutfit")?.geometry.attributes.garmentSlot?.array;
-    const printed = ["top", "bottom", "footwear"].some((part) => designFor(look, part));
     if (
       !undress ||
       (printed && slot !== "set" && (!marks || ![1, 2, 3].every((n) => marks.includes(n))))
     )
       throw Error("Missing garment on " + model + " " + style);
+    for (const item of styling)
+      if (item.slot !== "hair" && !marks?.includes(slots.indexOf(item.slot) + 1))
+        throw Error("Missing accessory " + item.id);
     const action = tPose ? "T" : run ? "Run" : walk ? "Walk" : "Idle";
     if (!tPose) {
       const mixer = new T.AnimationMixer(avatar);

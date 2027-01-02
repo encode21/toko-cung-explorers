@@ -5,9 +5,11 @@ import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
 import { clone } from "three/addons/utils/SkeletonUtils.js";
 import { sharedAssetUrl } from "../src/game/avatar/aether-hair.ts";
-import { createTrialOutfit, attachStarterBody } from "../src/game/avatar/trial-outfit.ts";
+import { createTrialOutfit } from "../src/game/avatar/trial-outfit.ts";
 import { createTrialProportions, trialScale } from "../src/game/avatar/trial-proportions.ts";
 
+import { compatibleLook } from "../src/identity/garment-variants.ts";
+import { usesCollection } from "../src/game/avatar/collection-mesh.ts";
 import { WARDROBE } from "../src/identity/wardrobe.ts";
 import { changePiece, changeSet } from "../src/identity/player-wardrobe.ts";
 import { availableStyles, modelGender, references } from "../tests/fixtures/collections/queue.mjs";
@@ -150,25 +152,10 @@ function measure(gender, style, arms, panels) {
   const symmetry = (label, a, b) => check(label, (200 * Math.abs(a - b)) / (a + b));
   const y = world(arms[0].arm).y;
   // Torso panel crossing the centreline. Omit apron, belt and gathered skirt.
-  const native = style === "000";
-  const asymmetric = native && gender === "male";
-  // Native female meshes are triangle soups with duplicated UV seams.
-  // Clip their actual torso to the embroidered jacket above the skirt.
-  // The native male body panel stops above the exposed midriff and cape.
-  const torso =
-    native && !asymmetric
-      ? panels.filter(
-          (p) => p.max.y > y - 230 && p.min.y < y + 70 && p.max.x > -185 && p.min.x < 185,
-        )
-      : panels.filter(
-          (p) =>
-            p.min.x < -85 &&
-            p.max.x > 85 &&
-            p.max.y > y - 180 &&
-            p.max.y - p.min.y > 165 &&
-            (!asymmetric || p.min.y > y - 250),
-        );
-  const bottom = native && !asymmetric ? y - 232 : Math.min(...torso.map((p) => p.min.y)),
+  const torso = panels.filter(
+    (p) => p.min.x < -85 && p.max.x > 85 && p.max.y > y - 180 && p.max.y - p.min.y > 165,
+  );
+  const bottom = Math.min(...torso.map((p) => p.min.y)),
     high = y - 108;
   const low = bottom + Math.min(67, 0.2 * (high - bottom));
   function bodySection(out, p) {
@@ -223,19 +210,6 @@ function measure(gender, style, arms, panels) {
     const x0 = Math.abs(a.x);
     const sleeve = panels.filter(({ min, max, edges }) => {
       const [from, to] = side > 0 ? [min.x, max.x] : [-max.x, -min.x];
-      // The cropped one-shoulder suit has a strap on one arm and gold
-      // armour on the other. Keep the cape, gauntlets and bare elbow out.
-      if (asymmetric)
-        return (
-          from > 80 &&
-          from < 245 &&
-          to > 180 &&
-          to < 280 &&
-          min.y > y - 105 &&
-          max.y < y + 60 &&
-          edges.length >= 75
-        );
-      if (native) return to > x0 - 24 && from < x0 + 462 && max.y > y - 110 && min.y < y + 72;
       if (from <= 0 || to < x0 + 40 || max.y < y - 70 || min.y > y + 70) return false;
       if (style === "gloomy") return edges.length >= 120 && max.y - min.y > 56;
       if (gathered) return to < x0 + 240 && edges.length >= 600 && max.y - min.y > 90;
@@ -259,19 +233,11 @@ function measure(gender, style, arms, panels) {
       -18,
       joinEnd,
     );
-    const start = native
-      ? asymmetric
-        ? 28
-        : 65
-      : Math.max(0.12 * length, 35, style === "senja" ? 80 : 0);
+    const start = Math.max(0.12 * length, 35, style === "senja" ? 80 : 0);
     // Striped trim, gathered ends and the band at the wrist have deliberate
     // radius changes. Forest and Oasis get an outline, but no straight-line
     // score for their curved panels. Compare their cross-sections as usual.
-    const end = native
-      ? asymmetric
-        ? 82
-        : 320
-      : length * (style === "gloomy" ? 0.5 : style === "senja" ? 0.72 : 0.83);
+    const end = length * (style === "gloomy" ? 0.5 : style === "senja" ? 0.72 : 0.83);
     const values = profiles(sleeve, "x", side * (x0 + start), side * (x0 + end), (r, p) => {
       r.high = Math.max(r.high ?? -Infinity, p.y - y);
       r.low = Math.min(r.low ?? Infinity, p.y - y);
@@ -317,14 +283,12 @@ function measure(gender, style, arms, panels) {
     sleeves,
     asymmetry,
     gathered,
-    asymmetric,
     warn,
   };
 }
 const { scene: source } = await asset("/assets/characters/chibi-v4.glb");
 const report = [];
-// Include new shop tops and sets. The mixed base shirt is reachable by
-// wearing the plain default with just the separate shoes.
+// Check the neutral shirt both on its own (000) and with separate shoes.
 for (const model of ["aether", "oguri"]) {
   const gender = modelGender(model);
   const styles = availableStyles(gender);
@@ -342,21 +306,16 @@ for (const model of ["aether", "oguri"]) {
   const { scene: bind } = await asset(sharedAssetUrl(model));
   for (const [style, look] of styles) {
     try {
+      if (look.gender !== gender || !compatibleLook(look)) throw Error("Incompatible outfit");
       const scene = clone(bind);
-      const stock = style === "000";
-      const remove = stock
-        ? attachStarterBody(scene, model, look, bind)
-        : createTrialOutfit(scene, model, source, look, bind);
+      const legacy = usesCollection(look) ? null : source;
+      const remove = createTrialOutfit(scene, model, legacy, look, bind);
       const shape = createTrialProportions(scene, model);
       shape.apply(look, "T");
       scene.scale.setScalar(trialScale(model, look));
       scene.updateMatrixWorld(true);
       const arms = applyOutfitPose(scene, model);
-      const panels = stock
-        ? (gender === "male" ? ["Object_7"] : ["Object_710", "Object_711"]).flatMap((id) =>
-            components(scene.getObjectByName(id)),
-          )
-        : components(scene.getObjectByName("SharedOutfit"));
+      const panels = components(scene.getObjectByName("SharedOutfit"));
       report.push(measure(gender, style, arms, panels));
       remove();
     } catch (e) {
@@ -370,7 +329,7 @@ for (const model of ["aether", "oguri"]) {
 // of authored pieces separately (see docs/standar-outfit-t-pose.md).
 if (process.argv.includes("--check")) {
   for (const row of report) {
-    const { style, gender, error, asymmetric, gathered, warn } = row;
+    const { style, gender, error, gathered, warn } = row;
     if (error) {
       console.error(gender, style, error);
       process.exitCode = 1;
@@ -379,19 +338,17 @@ if (process.argv.includes("--check")) {
     const loose = ["gloomy", "awan", "senja"].includes(style);
     const invalid = warn.filter(([key, deviation]) => {
       if (key.startsWith("angle")) return true;
-      if (asymmetric) return false;
       if (key.startsWith("height.") && gathered) return deviation > 2;
       if (/^(upper|lower)\./.test(key) && loose) return deviation > 1.5;
       if (/^(body|waistToChest)\./.test(key)) {
         if (gathered) return deviation > 4;
-        if (loose || style === "000") return deviation > 2.2;
+        if (loose) return deviation > 2.2;
       }
       return true;
     });
     if (
       !loose &&
       !gathered &&
-      style !== "000" &&
       row.sleeves.some((v) => v.upper.turns.length > 1 || v.lower.turns.length > 1)
     )
       invalid.push(["repeated sleeve waves"]);

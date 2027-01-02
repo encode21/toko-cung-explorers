@@ -8,9 +8,14 @@ import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
 import { clone } from "three/addons/utils/SkeletonUtils.js";
 import { sharedAssetUrl } from "../src/game/avatar/aether-hair.ts";
-import { attachStarterBody, createTrialOutfit } from "../src/game/avatar/trial-outfit.ts";
+import { createTrialOutfit } from "../src/game/avatar/trial-outfit.ts";
 import { createTrialAccessories } from "../src/game/avatar/trial-accessories.ts";
-import { designFor, fabricPath, trimPath } from "../src/game/avatar/collection-mesh.ts";
+import {
+  designFor,
+  fabricPath,
+  trimPath,
+  usesCollection,
+} from "../src/game/avatar/collection-mesh.ts";
 import { createTrialProportions, trialScale } from "../src/game/avatar/trial-proportions.ts";
 import { trialStride, trialJump } from "../src/game/avatar/trial-stride.ts";
 import { WARDROBE } from "../src/identity/wardrobe.ts";
@@ -28,7 +33,6 @@ import {
   normalizeExplorer,
 } from "../src/identity/explorer.ts";
 import { DEFAULT_AVATAR } from "../src/identity/avatar.ts";
-import { hasTrialOutfit } from "../src/identity/shared-look.ts";
 import { canWear } from "../src/identity/wardrobe-presets.ts";
 import { applyOutfitPose } from "../tests/fixtures/collections/pose.mjs";
 
@@ -97,7 +101,7 @@ export function inventory(gender) {
     const key = triplet(look).join("/");
     assert.ok(!seen.has(key), key);
     seen.add(key);
-    assert.equal(hasTrialOutfit(look), code !== "000", code);
+    if (code === "000") assert.deepEqual(look, seed);
     rows.push({ code, look });
   }
   function choose(look, code) {
@@ -219,10 +223,10 @@ function bindCheck(scene, body, look, textures) {
   for (const attr of [position, fabricUV, g.attributes.normal])
     if (attr) assert.ok(attr.array.every(Number.isFinite));
   assert.ok(g.index.array.every((i) => i < position.count));
-  if (slots.some((s) => designFor(look, s)))
+  if (usesCollection(look))
     for (const n of [1, 2, 3]) assert.ok(present.has(n), "missing panel " + n);
-  assert.equal(present.has(4), look.neck === "awan-scarf", "scarf");
-  assert.equal(present.has(5), look.bag === "awan-bag", "bag");
+  assert.equal(present.has(4), ["awan-scarf", "lensa-necklace"].includes(look.neck), "neck");
+  assert.equal(present.has(5), ["awan-bag", "lensa-bag"].includes(look.bag), "bag");
   const { top, bottom, trim } = textures;
   if (top || bottom || trim) {
     const shader = { ...ShaderLib.lambert, uniforms: {} };
@@ -250,9 +254,9 @@ export function loadRig(model, cut) {
 
 export function equipOutfit(scene, model, bind, look, textures) {
   assert.ok(look.gender === modelGender(model) && compatibleLook(look), "Incompatible outfit");
-  return hasTrialOutfit(look)
-    ? createTrialOutfit(scene, model, source, look, bind, undefined, textures)
-    : attachStarterBody(scene, model, look, bind, undefined, textures);
+  // Procedural garments, including 000, must work while the legacy wardrobe is offline.
+  const legacy = usesCollection(look) ? null : source;
+  return createTrialOutfit(scene, model, legacy, look, bind, undefined, textures);
 }
 
 export function disposeFabrics() {
@@ -268,19 +272,18 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     for (const cut of [undefined, ...fittedCuts]) {
       const { scene: bind, animations } = await loadRig(model, cut);
       const clips = new Map();
-      function stride(phase, fit) {
-        const key = phase + fit;
-        if (!clips.has(key)) {
+      function stride(phase) {
+        if (!clips.has(phase)) {
           const c = animations.find((c) => c.name === phase);
           assert.ok(c?.tracks.length && c.duration > 0, phase);
           clips.set(
-            key,
+            phase,
             phase === "Jump" || phase === "JumpFall"
-              ? trialJump(bind, model, c, 1, fit)
-              : trialStride(bind, model, c, undefined, fit),
+              ? trialJump(bind, model, c, 1, "wardrobe")
+              : trialStride(bind, model, c, undefined, "wardrobe"),
           );
         }
-        return clips.get(key);
+        return clips.get(phase);
       }
       const checks = cut
         ? catalog.filter(({ code }) => code.startsWith("set-") || new Set(code).size === 1)
@@ -292,12 +295,16 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
             original = body.geometry;
           const shape = createTrialProportions(scene, model),
             mixer = new AnimationMixer(scene);
-          const dressed = hasTrialOutfit(look);
           const put = (l, textures) => equipOutfit(scene, model, bind, l, textures);
           scene.scale.setScalar(trialScale(model, look));
           const textures = await fabrics(model, look);
+          if (code === "000") {
+            assert.ok(usesCollection(look), "Neutral outfit must use the sewn pattern");
+            assert.deepEqual(textures, {}, "Neutral outfit must not wait for a texture");
+          }
           const remove = put(look, textures);
           const mesh = bindCheck(scene, body, look, textures);
+          assert.notEqual(body.geometry, original, "Bundled outfit is still visible");
           const triangles = mesh.geometry.index.count / 3;
 
           const arms = applyOutfitPose(scene, model, "T");
@@ -315,14 +322,9 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
             for (const { id: build } of EXPLORER_BUILDS) {
               const variant = { ...look, age, build };
               scene.scale.setScalar(trialScale(model, variant));
-              const fit = dressed
-                ? "wardrobe"
-                : ["heavy", "muscular"].includes(build)
-                  ? "wide"
-                  : "costume";
               for (const phase of phases) {
                 mixer.stopAllAction();
-                const clip = stride(phase, fit);
+                const clip = stride(phase);
                 mixer.clipAction(clip).play();
                 mixer.setTime(clip.duration * 0.37);
                 shape.apply(variant, phase, 1 / 60);
@@ -337,14 +339,20 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
           remove();
           assert.equal(body.geometry, original);
           present(scene, "SharedOutfit", 0);
+          // Alternate fabric and baked-colour accessories independently. Also
+          // exercise the complete Lensa outfit with each compatible haircut.
+          const neck = code === "666" || idx % 2 ? "lensa-necklace" : "awan-scarf";
+          const bag = code === "666" || idx % 4 >= 2 ? "lensa-bag" : "awan-bag";
           const extra = playerLook({
             ...look,
-            neck: "awan-scarf",
-            bag: "awan-bag",
+            neck,
+            bag,
             eyewear: "awan-eyewear",
             back: wing[idx % wing.length],
             aura: trail[idx % trail.length],
           });
+          assert.equal(extra.neck, neck);
+          assert.equal(extra.bag, bag);
           assert.ok(eligible(extra, cut));
           const maps = await fabrics(model, extra);
           const clear = put(extra, maps);
@@ -357,6 +365,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
             props.update(1 / 60, tier, true);
             for (const key of names) present(scene, key);
             present(scene, "Socket_neck", 0);
+            present(scene, "Socket_bag", 0);
             present(scene, "SharedOutfit");
           }
           scene.updateMatrixWorld(true);
@@ -377,6 +386,8 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
               triangles,
               withTrim,
               frames,
+              neck,
+              bag,
               wing: extra.back,
               aura: extra.aura,
             });

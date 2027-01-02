@@ -138,6 +138,39 @@ test("Senja keeps two rose bows with dye-independent UVs in all three salon tier
   }
 });
 
+test("Lensa preserves the blue bow when the hair is dyed at each salon tier", (t) => {
+  const rig = createExplorerRig(source.scene, source.animations);
+  t.after(() => rig.dispose());
+  const hair = "salon-lensa";
+  const style = SALON_STYLES.find((item) => item.id === hair);
+  assert.equal(style.colors.hair, "#634746");
+  rig.apply({ ...look, colors: { ...look.colors, hair: "#21233f" } }, false, { hair });
+  for (const tier of ["HIGH", "MEDIUM", "LOW"]) {
+    rig.updateHair(1 / 60, 0, tier);
+    const mesh = rig.scene.getObjectByName("HairLocks_" + hair);
+    assert.equal(mesh.material.map?.name, tier === "LOW" ? undefined : "Salon · " + style.label);
+    const { hairAxis: mask, color, position } = mesh.geometry.attributes;
+    let blue = 0;
+    const sides = new Set();
+    for (let i = 0; i < mask.count; i++) {
+      if (mask.getW(i) !== 0) continue;
+      // The knot is darker than the two free ends.
+      if (color.getZ(i) > Math.max(color.getX(i), color.getY(i))) {
+        blue++;
+        sides.add(Math.sign(position.getX(i)));
+      }
+    }
+    assert(blue >= 20, tier);
+    assert.deepEqual(sides, new Set([-1, 1]));
+    const faces = mesh.geometry.index.array;
+    for (let i = 0; i < faces.length; i += 3) {
+      const a = mask.getW(faces[i]);
+      assert.equal(a, mask.getW(faces[i + 1]));
+      assert.equal(a, mask.getW(faces[i + 2]));
+    }
+  }
+});
+
 test("Awan keeps its raised curl, long waves and pearl atlas across salon tiers", (t) => {
   const rig = createExplorerRig(source.scene, source.animations);
   t.after(() => rig.dispose());
@@ -174,6 +207,7 @@ for (const model of ["aether", "oguri"]) {
   for (const [style, mesh, vertices, triangles, bones, bows] of [
     ["salon-senja", "Senja_Hair", 3409, 3632, 17, 2],
     ["salon-awan", "Awan_Hair", 2432, 2750, 21, 0],
+    ["salon-lensa", "Lensa_Hair", 2956, 3204, 21, 2],
   ])
     test(
       style + " fits " + model + " with one haircut and all locks driven by all game clips",
@@ -355,6 +389,7 @@ test("starter and salon styles cover the lower scalp while Oasis keeps two separ
     "waves",
   ];
   const salon = [
+    "lensa",
     "awan",
     "senja",
     "illuga",
@@ -761,7 +796,7 @@ test("each cut has one connected crown and no separate forehead or scalp layer",
         points = g.attributes.position,
         edges = g.index.array;
       const parent = Int32Array.from({ length: points.count }, (_, i) => i);
-      if (cut === "aether-short" || cut === "senja" || cut === "awan") {
+      if (cut === "aether-short" || cut === "senja" || cut === "awan" || cut === "lensa") {
         // Adjacent locks share positions but need independent UV coordinates.
         const seams = new Map();
         for (let i = 0; i < points.count; i++) {

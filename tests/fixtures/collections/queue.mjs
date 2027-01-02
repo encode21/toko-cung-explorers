@@ -10,13 +10,36 @@ import {
 } from "../../../src/identity/player-wardrobe.ts";
 
 export const slots = ["top", "bottom", "footwear"];
-export const codes = [null, "basic-casual", "toko-cung-starter", "mampang-65", "senja", "awan"];
+export const codes = [
+  null,
+  "basic-casual",
+  "toko-cung-starter",
+  "mampang-65",
+  "senja",
+  "awan",
+  "lensa",
+];
 export const references = [
   "basic-casual",
   "toko-cung-starter",
   "midnight-comet",
   "mampang-65",
   "bromo-sunrise",
+];
+
+// Sheet numbers also identify the archived front/back references. Append new
+// styles after the neutral sheets so comparisons never refer to another look.
+export const auditStyles = [
+  ...references,
+  "gloomy",
+  "oasis",
+  "forest",
+  "senja",
+  "awan",
+  "stock",
+  "001",
+  "lensa",
+  "arsa",
 ];
 
 export function modelGender(model) {
