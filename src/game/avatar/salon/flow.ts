@@ -87,6 +87,14 @@ const bob = (front: Cut, length: number, opening: number, curl: number): Cut => 
 });
 
 const styles: Record<string, Cut> = {
+  // Explorer's offline fallback has a different skull. Use its own growth
+  // paths and LOD budget here. Player characters use the full Blender mesh.
+  "midnight-shag": { ...fringe(-0.18, 0.164, 0.073, 0.229, 0.046), wave: 0.033 },
+  "chestnut-curtains": { ...part(0.047, 0.161, 0.065, 0.154, 0.039), wave: 0.02 },
+  "silver-crop": { ...fringe(0.28, 0.222, 0.038, 0.131, 0.022), wave: 0.021 },
+  "copper-wolf-cut": { ...part(-0.19, 0.134, 0.087, 0.281, 0.055), wave: 0.036, side: -0.048 },
+  "teal-top-knot": tie(-0.23, 0.248, 0.036),
+  "champagne-quiff": roll(0.89, 0.266, 0.117, 0.114),
   gloomy: {
     ...sweep(0.52, 0.118, 0.079, 0.245, 0.052),
     wave: 0.024,
@@ -127,7 +135,7 @@ const styles: Record<string, Cut> = {
   sprout: { ...fringe(-0.047, 0.174, 0.042, 0.137, 0.028), wave: 0.026 },
 };
 
-const gathered = new Set(["oasis", "bow", "antenna", "cocoa"]);
+const gathered = new Set(["teal-top-knot", "oasis", "bow", "antenna", "cocoa"]);
 
 // The loose strands, braids and ponytails keep their own length. These
 // styles need the hair beneath the tie to wrap around the base of the skull.
@@ -150,6 +158,9 @@ const roundedNapes = new Set([
 
 // Drop, half-width and position of the temple lock ahead of each ear.
 const faceFrame: Record<string, [number, number, number]> = {
+  "copper-wolf-cut": [0.183, 0.189, 1.087],
+  "midnight-shag": [0.134, 0.182, 1.112],
+  "chestnut-curtains": [0.106, 0.231, 1.051],
   gloomy: [0.093, 0.133, 1.098],
   forest: [0.071, 0.152, 0.974],
   oasis: [0.14, 0.235, 1.034],
@@ -163,6 +174,8 @@ const faceFrame: Record<string, [number, number, number]> = {
   part: [0.039, 0.144, 1.024],
 };
 const flips: Record<string, number> = {
+  "midnight-shag": 0.132,
+  "copper-wolf-cut": 0.166,
   breeze: 0.164,
   cherry: 0.072,
   perm: 0.099,
@@ -183,6 +196,9 @@ const hooks: Record<string, number> = {
   smart: 0.234,
 };
 const darkFade: Record<string, number> = {
+  "silver-crop": 0.224,
+  "teal-top-knot": 0.191,
+  "chestnut-curtains": 0.157,
   coral: 0.211,
   wet: 0.213,
   chestnut: 0.111,

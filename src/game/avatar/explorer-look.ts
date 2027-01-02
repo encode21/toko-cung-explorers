@@ -2,6 +2,7 @@ import { fitSalonAccessories } from "./salon/accessories.ts";
 import { salonHair } from "./salon/index.ts";
 import * as T from "three";
 import { createHairMotion } from "./hair-motion.ts";
+import { isMaleCut } from "../../identity/garment-variants.ts";
 import type { AvatarConfig } from "../../identity/avatar.ts";
 import type { ExplorerAppearance } from "../../identity/explorer.ts";
 import { CROWN_HATS } from "../../identity/wardrobe.ts";
@@ -42,7 +43,11 @@ export function createExplorerLook(scene: T.Object3D) {
       identity?: Pick<AvatarConfig, "hair" | "expression">,
       silhouette = false,
     ) {
-      const hair = identity?.hair === "cap" ? "short" : (identity?.hair ?? "short");
+      const requested = identity?.hair ?? "short";
+      const hair =
+        requested === "cap" || (isMaleCut(requested) && config.gender !== "male")
+          ? "short"
+          : requested;
       const expression = identity?.expression ?? "smile";
       const portrait =
         expression === "face-gloomy" || expression === "face-oasis" || expression === "face-forest";

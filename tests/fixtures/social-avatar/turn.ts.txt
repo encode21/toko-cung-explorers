@@ -1,4 +1,5 @@
 // Included only for the QA fixture. Camera orientation follows the local Head axes.
+import { isMaleCut } from "../../../src/identity/garment-variants.ts";
 window.turn = ({ id, colors, matte }) => {
   const bare = id === "bare",
     hair = bare ? "short" : id;
@@ -6,7 +7,7 @@ window.turn = ({ id, colors, matte }) => {
     normalizeExplorer({
       ...DEFAULT_EXPLORER,
       age: "adult",
-      gender: "female",
+      gender: isMaleCut(id) ? "male" : "female",
       top: "tshirt",
       bottom: "shorts",
       headwear: id === "cap" ? "explorer-cap" : "none",

@@ -5,6 +5,7 @@ import { mkdir, writeFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import assert from "node:assert/strict";
+import { maleCuts, isMaleCut } from "../src/identity/player-wardrobe.ts";
 import {
   availableStyles,
   auditStyles,
@@ -127,7 +128,11 @@ try {
   } else if (process.argv.includes("--thumbs") || process.argv.includes("--preview-thumbs")) {
     const folder = process.argv.includes("--thumbs") ? root + "public/assets/wardrobe" : output;
     const products = await page.evaluate(() => window.collections.products());
-    const jobs = products.filter((job) => !collection || job.styles?.[0] === collection);
+    const maleHair = process.argv.includes("--male-hair");
+    const jobs = products.filter((job) =>
+      maleHair ? isMaleCut(job.id) : !collection || job.styles?.[0] === collection,
+    );
+    if (maleHair) assert.equal(jobs.length, maleCuts.length);
     assert(jobs.length, "No thumbnails for " + collection);
     assert.equal(new Set(jobs.map((j) => j.name)).size, jobs.length, "Duplicate thumbnail");
     for (const { name, ...job } of jobs) {

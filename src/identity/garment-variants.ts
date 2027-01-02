@@ -14,6 +14,20 @@ const variants = new Map<string, readonly GarmentVariant[]>();
 const singles = new Map<string, GarmentSlot>();
 const sets = new Map<string, Pick<Clothing, GarmentSlot>>();
 
+// These stand-alone meshes fit only the male head. Keep legacy salon fits unisex.
+export const maleCuts = [
+  "salon-midnight-shag",
+  "salon-chestnut-curtains",
+  "salon-silver-crop",
+  "salon-copper-wolf-cut",
+  "salon-teal-top-knot",
+  "salon-champagne-quiff",
+] as const;
+for (const id of maleCuts) variants.set(id, ["MALE"]);
+export function isMaleCut(id?: string): id is (typeof maleCuts)[number] {
+  return maleCuts.some((style) => style === id);
+}
+
 function piece(id: string, slot: GarmentSlot, cuts: readonly GarmentVariant[]) {
   singles.set(id, slot);
   variants.set(id, cuts);

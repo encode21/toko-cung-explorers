@@ -2395,5 +2395,71 @@
       "hair": "#634746"
     },
     "description": "Rambut cokelat kastanye dengan kuncir rendah berpita biru dan dua helai panjang di depan."
+  },
+  {
+    "id": "salon-midnight-shag",
+    "slot": "hair",
+    "label": "Midnight Shag",
+    "price": 320000,
+    "tier": "epic",
+    "colors": {
+      "hair": "#4b354f"
+    },
+    "description": "Rambut hitam keunguan dengan jambul melengkung, poni di antara mata dan lapisan berbentuk V di tengkuk."
+  },
+  {
+    "id": "salon-chestnut-curtains",
+    "slot": "hair",
+    "label": "Chestnut Curtains",
+    "price": 320000,
+    "tier": "epic",
+    "colors": {
+      "hair": "#784a3c"
+    },
+    "description": "Poni belah tengah berwarna kastanya membingkai dahi. Sisi bawah telinga dicukur pendek."
+  },
+  {
+    "id": "salon-silver-crop",
+    "slot": "hair",
+    "label": "Silver Crop",
+    "price": 320000,
+    "tier": "epic",
+    "colors": {
+      "hair": "#b7bcd2"
+    },
+    "description": "Poni perak pendek di atas alis, dengan gradasi gelap di pelipis dan tengkuk."
+  },
+  {
+    "id": "salon-copper-wolf-cut",
+    "slot": "hair",
+    "label": "Copper Wolf Cut",
+    "price": 320000,
+    "tier": "epic",
+    "colors": {
+      "hair": "#a84934"
+    },
+    "description": "Gelombang merah tembaga dengan ujung melenting dan lapisan panjang dekat kerah."
+  },
+  {
+    "id": "salon-teal-top-knot",
+    "slot": "hair",
+    "label": "Teal Top Knot",
+    "price": 320000,
+    "tier": "epic",
+    "colors": {
+      "hair": "#233f49"
+    },
+    "description": "Cepol biru kehijauan dengan ikat marun, sisi cepak dan satu helai melengkung di kanan wajah."
+  },
+  {
+    "id": "salon-champagne-quiff",
+    "slot": "hair",
+    "label": "Champagne Quiff",
+    "price": 320000,
+    "tier": "epic",
+    "colors": {
+      "hair": "#c2a18f"
+    },
+    "description": "Jambul pirang keabu-abuan menyapu ke belakang dari belahan kiri. Sisi dan tengkuk dipangkas pendek."
   }
 ]

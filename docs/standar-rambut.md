@@ -382,3 +382,26 @@ Gunakan `salon-lensa` untuk kedua tubuh. Pemain membeli rambut terpisah dari pak
 | Pria | [Delapan sudut](qa/rambut/2027-01-02/salon-lensa-pria.webp) | [Gerak](qa/rambut/2027-01-02/salon-lensa-pria-gerak.webp) | [Pewarnaan](qa/rambut/2027-01-02/salon-lensa-pria-warna.webp) | [Model dan rambut](../public/assets/characters/aether-lensa-v1.txt) |
 
 [Arsip rambut 30 Desember 2026](arsip-rambut-2026-12-30.md) hanya untuk memeriksa apakah ID lama di luar lingkup ikut berubah. Semua desain dan revisi rambut mengikuti standar aktif di halaman ini.
+
+### Koleksi pria modular · 2 Januari 2027
+
+Enam pilihan pria memakai satu GLB per gaya. [Sumber dan petunjuk Blender](../art/characters/hair/pria-2027/README.md) menghasilkan mesh dengan ketebalan fisik, UV mengikuti helai, bayangan kontak pada warna verteks dan atlas opak 512 × 512. [Pemuat](../src/game/avatar/male-hair.ts) memasangnya ke tulang kepala dalam meter lokal. Hanya satu gaya tampil pada satu waktu. Pewarnaan mempertahankan warna ikat cepol dan bagian cepak. Ujung bebas mengikuti gerak kepala dan tengkuk menyesuaikan kerah. Jangan sertakan salinan wajah atau rangka di GLB.
+
+Di keenam gaya ini, ikuti belahan atau pusaran sampai ujung dengan dua tepi berkesinambungan. Satukan verteks pada sisi bersama hingga percabangan. Untuk ujung bebas, pertemukan kedua sisi dan lapisan dalam di satu titik. Aksen boleh keluar dari bawah kelompok induk. Jangan biarkan bagian tengah aksen keluar, terbenam seluruhnya, lalu muncul lagi. Cocokkan nilai V di sepanjang batas bersama agar sambungan tetap rapat saat ujung bergerak.
+
+Kolom awal dan revisi menampilkan depan, profil, atas dan belakang. Baris berturut-turut menunjukkan tekstur, bahan polos dan siluet. Batas 6.000 segitiga per model mengikuti pembanding rambut bawaan 5.650 dan aset produksi lain hingga 6.032. Batas salon prosedural tetap berlaku pada rig V4.
+
+| ID dan tampilan awal | Revisi | Utama + aksen | Segitiga | KiB | Median / P95 (ms) |
+| --- | --- | ---: | ---: | ---: | ---: |
+| [salon-midnight-shag](qa/rambut/2027-01-02/salon-midnight-shag.webp) | [Alur utuh](qa/rambut/2027-01-02/salon-midnight-shag-alur.webp) | 18 + 12 | 5850 | 339.8 | 1.0 / 5.6 |
+| [salon-chestnut-curtains](qa/rambut/2027-01-02/salon-chestnut-curtains.webp) | [Alur utuh](qa/rambut/2027-01-02/salon-chestnut-curtains-alur.webp) | 16 + 4 | 5712 | 349.3 | 1.0 / 6.1 |
+| [salon-silver-crop](qa/rambut/2027-01-02/salon-silver-crop.webp) | [Alur utuh](qa/rambut/2027-01-02/salon-silver-crop-alur.webp) | 20 + 13 | 5684 | 429.6 | 0.9 / 3.8 |
+| [salon-copper-wolf-cut](qa/rambut/2027-01-02/salon-copper-wolf-cut.webp) | [Alur utuh](qa/rambut/2027-01-02/salon-copper-wolf-cut-alur.webp) | 18 + 12 | 5974 | 381.5 | 0.9 / 6.1 |
+| [salon-teal-top-knot](qa/rambut/2027-01-02/salon-teal-top-knot.webp) | [Alur utuh](qa/rambut/2027-01-02/salon-teal-top-knot-alur.webp) | 16 + 1 | 5828 | 398.5 | 0.9 / 6.4 |
+| [salon-champagne-quiff](qa/rambut/2027-01-02/salon-champagne-quiff.webp) | [Alur utuh](qa/rambut/2027-01-02/salon-champagne-quiff-alur.webp) | 18 + 6 | 5676 | 389.3 | 0.9 / 5.2 |
+
+[Jalankan pemeriksaan sambungan dan ujung](../art/characters/hair/pria-2027/README.md#pemeriksaan-alur) sebelum memasang GLB. Pada revisi ini 106 alur utama dan 48 aksen memiliki jalur UV utuh. Tidak ditemukan ujung tersembunyi di semua 390 arah uji, tepi terbuka, volume terlepas atau selisih bobot gerak pada batas UV. Periksa juga hasil putaran penuh pada kepala karakter. Tumpang tindih sebagian antarhelai tetap wajar dari satu sudut.
+
+Pengukuran Chrome WebGL2 pada Apple M1 Pro memakai satu avatar pria berpakaian netral pada 844 × 390. Setiap gaya diuji 3 × 90 bingkai setelah pemanasan, termasuk animasi dan pembacaan piksel. Avatar memerlukan lima panggilan gambar termasuk satu untuk rambut. Rambut bawaan menghasilkan median 0,9 ms dan P95 5,7 ms. Uji ini belum mengukur ponsel fisik atau dunia ramai.
+
+Uji [pemasangan](../tests/male-hair-mount.test.mjs) mencakup 52 klip pada dua usia. Pemeriksaan visual mencakup putaran 360°, tampak miring, bawah, menunduk, menengadah, berjalan, berlari serta melompat. Dari 180 sampel pada tiga jenis kerah dan sepuluh pose dewasa, jarak terkecil 3,9 mm pada Champagne Quiff dengan kemeja Arsa. Pertahankan identitas serta kepemilikan gaya lain saat merevisi.

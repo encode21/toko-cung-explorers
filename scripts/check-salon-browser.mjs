@@ -5,7 +5,7 @@ import { fileURLToPath } from "node:url";
 import { chromium } from "playwright";
 import { createServer } from "vite";
 import catalog from "../src/identity/wardrobe-catalog.json" with { type: "json" };
-import { isPlayerItem } from "../src/identity/player-wardrobe.ts";
+import { isMaleCut, isPlayerItem } from "../src/identity/player-wardrobe.ts";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
 const output = process.env.SALON_QA_OUTPUT || "/tmp/toko-salon-qa";
@@ -136,7 +136,12 @@ try {
           distance: cut === "scarlet" ? 3.98 : long ? 3.36 : 3.04,
           lift: high ? 0.274 : long ? -0.015 : 0.08,
         };
-        const child = { ...base, age: "child", gender: "female", build: "heavy" };
+        const child = {
+          ...base,
+          age: "child",
+          gender: isMaleCut(id) ? "male" : "female",
+          build: "heavy",
+        };
         if (angles)
           return [
             { ...base, angle: -90 },

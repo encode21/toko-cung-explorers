@@ -1,6 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
-import { compatibleLook } from "../../identity/garment-variants.ts";
+import { compatibleLook, isMaleCut } from "../../identity/garment-variants.ts";
 import { isPlayerItemFor } from "../../identity/player-wardrobe.ts";
 import { WARDROBE } from "../../identity/wardrobe.ts";
 import type { ExplorerAppearance } from "../../identity/explorer.ts";
@@ -237,7 +237,10 @@ export const worldApi = createServerFn({ method: "POST" })
       return g.backend("cosmetics/buy", "POST", purchase);
     }
     if (data.operation === "profile") {
-      const avatar = data.data?.["avatar"] as { explorer?: ExplorerAppearance } | undefined;
+      const avatar = data.data?.["avatar"] as
+        { explorer?: ExplorerAppearance; hair?: string } | undefined;
+      if (isMaleCut(avatar?.hair) && avatar?.explorer?.gender !== "male")
+        return { ok: false, status: 422, message: "Pilih rambut yang sesuai dengan karakter." };
       if (avatar?.explorer !== undefined && (!avatar.explorer || !compatibleLook(avatar.explorer)))
         return { ok: false, status: 422, message: "Pilih pakaian yang sesuai dengan karakter." };
       // Profile saves replace the entire look. An absent bag clears it, and

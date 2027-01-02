@@ -1,3 +1,4 @@
+import { incompatibleGarment } from "./garment-variants.ts";
 import { WARDROBE } from "./wardrobe.ts";
 import { normalizeExplorer, type ExplorerAppearance } from "./explorer.ts";
 import { normalizeEquipment, type EquippedCosmetics } from "./cosmetics.ts";
@@ -75,6 +76,12 @@ const validHair = new Set([...HAIR_STYLES, ...SALON_STYLES].map((style) => style
 export function simplifiedHair(style: HairStyle): HairStyle {
   if (!style.startsWith("salon-")) return style;
   const cut = style.slice(6);
+  if (cut === "midnight-shag") return "spiky";
+  if (cut === "chestnut-curtains") return "curtains";
+  if (cut === "silver-crop") return "buzz";
+  if (cut === "copper-wolf-cut") return "waves";
+  if (cut === "teal-top-knot") return "topknot";
+  if (cut === "champagne-quiff") return "sidepart";
   if (cut === "forest" || cut === "senja" || cut === "awan") return "waves";
   if (["plait", "kitsch", "spiral", "aqua", "blush"].includes(cut)) return "twintails";
   if (["mint", "honey", "onyx"].includes(cut)) return "braids";
@@ -192,12 +199,15 @@ export function normalizeAvatar(raw: unknown): AvatarConfig {
   const color = (v: unknown, d: string) =>
     typeof v === "string" && /^#[0-9a-f]{6}$/i.test(v) ? v : d;
   const browColor = color(r.browColor, "");
+  const explorer = r.explorer !== undefined ? normalizeExplorer(r.explorer) : undefined;
   return {
     ...(browColor ? { browColor } : {}),
-    ...(r.explorer !== undefined ? { explorer: normalizeExplorer(r.explorer) } : {}),
+    ...(explorer ? { explorer } : {}),
     ...(r.equipped !== undefined ? { equipped: normalizeEquipment(r.equipped) } : {}),
     hair:
-      typeof r.hair === "string" && validHair.has(r.hair)
+      typeof r.hair === "string" &&
+      validHair.has(r.hair) &&
+      (!explorer || !incompatibleGarment(r.hair, explorer.gender))
         ? (r.hair as HairStyle)
         : DEFAULT_AVATAR.hair,
     hairColor: color(r.hairColor, DEFAULT_AVATAR.hairColor),

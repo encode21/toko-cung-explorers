@@ -8,7 +8,13 @@ import assert from "node:assert/strict";
 import { fileURLToPath } from "node:url";
 import { mkdir } from "node:fs/promises";
 import { sharedAssetUrl } from "../src/game/avatar/aether-hair.ts";
-import { fittedCuts, isFittedCut } from "../src/identity/player-wardrobe.ts";
+import { maleHairUrl } from "../src/game/avatar/male-hair.ts";
+import {
+  fittedCuts,
+  isFittedCut,
+  isPlayerItemFor,
+  maleCuts,
+} from "../src/identity/player-wardrobe.ts";
 import catalog from "../src/identity/wardrobe-catalog.json" with { type: "json" };
 // Keep the original command as an alias. A full avatar screenshot
 // would put the player's face and costume back on product cards.
@@ -370,7 +376,7 @@ async function checkCatalog(width, height) {
   const shopIconColor = await checkNavigation(page);
   await shot("all");
   const cards = page.locator(".wardrobe-card");
-  assert.equal(await cards.count(), 37);
+  assert.equal(await cards.count(), 37 + maleCuts.length);
   const boxes = await cards.evaluateAll((nodes) =>
     nodes.map((card) => {
       const bounds = card.getBoundingClientRect();
@@ -838,7 +844,8 @@ async function checkSalon(width, height, id, model) {
     (value) => localStorage.setItem("toko-cung-local-avatar", value),
     model ?? "bawaan",
   );
-  const fitted = isFittedCut(id);
+  const overlay = maleHairUrl(model, id);
+  const fitted = isFittedCut(id) || !!overlay;
   const prefix = fitted ? id.slice(6) + "-" + (model ?? "explorer") : "salon";
   await page.goto(server.resolvedUrls.local[0]);
   const button = (name) => page.getByRole("button", { name, exact: true });
@@ -848,7 +855,7 @@ async function checkSalon(width, height, id, model) {
     await page.screenshot({ path: `${output}/${prefix}-${name}-${width}x${height}.png` });
   };
   const hair = catalog
-    .filter((item) => isFittedCut(item.id))
+    .filter((item) => item.slot === "hair" && isPlayerItemFor(item, modelGender(model)))
     .map((item) => (item.id === "salon-aether-short" ? { ...item, label: "Pirang Pendek" } : item));
   const style = hair.find((item) => item.id === id);
   if (width === 844) {
@@ -885,7 +892,9 @@ async function checkSalon(width, height, id, model) {
     assert.equal(await description.innerText(), item.description);
   };
   // The full HUD often exceeds the browser's resource timing buffer.
-  const loaded = fitted ? page.waitForResponse("**" + sharedAssetUrl(model, id)) : null;
+  const loaded = fitted
+    ? page.waitForResponse("**" + (overlay ?? sharedAssetUrl(model, id)))
+    : null;
   await select(style.id);
   const tile = grid.locator(".wardrobe-card[aria-pressed=true]");
   const thumbnail = "/assets/wardrobe/" + style.id + ".png";
@@ -996,7 +1005,9 @@ async function checkOffline() {
   await offline.close();
 }
 try {
-  if (process.argv.includes("--collections")) await checkCollections();
+  if (process.argv.includes("--male-hair")) {
+    for (const id of maleCuts) await checkSalon(844, 390, id, "aether");
+  } else if (process.argv.includes("--collections")) await checkCollections();
   else {
     await checkOffline();
     for (const [width, height] of [
@@ -1010,6 +1021,7 @@ try {
     await checkPresets();
     for (const model of ["aether", "oguri"])
       for (const id of fittedCuts) await checkSalon(844, 390, id, model);
+    for (const id of maleCuts) await checkSalon(844, 390, id, "aether");
   }
   assert.deepEqual(errors, []);
   console.log(

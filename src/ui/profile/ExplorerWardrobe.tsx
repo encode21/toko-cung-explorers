@@ -555,8 +555,7 @@ export function ExplorerWardrobe({
                     setSelected(null);
                     setMessage("");
                   }
-                  equipped.current = playerLook(next);
-                  set(equipped.current);
+                  applyLook(playerOutfit({ explorer: next, hair: equippedHair.current }));
                 }}
                 valeriyStarter={fittingModel === "aether"}
                 ownedHair={ownedHair}

@@ -1,10 +1,10 @@
-import { canWear } from "@/identity/garment-variants";
 import { modelGender } from "./queue.mjs";
 import * as T from "three";
 import { clone } from "three/addons/utils/SkeletonUtils.js";
 import { ConvexGeometry } from "three/addons/geometries/ConvexGeometry.js";
 import { WARDROBE, isSeparate } from "@/identity/wardrobe";
-import { isPlayerItem } from "@/identity/player-wardrobe";
+import { isMaleCut, isPlayerItem, isPlayerItemFor } from "@/identity/player-wardrobe";
+import { attachMaleHair, maleHairUrl } from "@/game/avatar/male-hair";
 import { sharedAssetUrl } from "@/game/avatar/aether-hair";
 import { lightCharacter } from "@/game/avatar/trial-lighting";
 
@@ -21,8 +21,7 @@ export function products() {
         ? "oguri"
         : "aether";
     for (const model of variant ? models : [defaultModel]) {
-      if ((isSeparate(item) || item.slot === "set") && !canWear(item.id, modelGender(model)))
-        continue;
+      if (!isPlayerItemFor(item, modelGender(model))) continue;
       jobs.push({
         model,
         slot: item.slot,
@@ -53,6 +52,9 @@ export function displayHair(rig, model) {
     if (m.visible) hair.push(m);
   });
   if (!face || hair.length !== 1) throw new Error("Missing head or hair for " + model);
+  // Attach after the visibility pass so the starter stays hidden on this clone.
+  if (rig.overlay && !attachMaleHair(avatar, rig.overlay.scene, rig.overlay.id))
+    throw new Error("Cannot mount " + rig.overlay.id);
   const positions = Array.from({ length: face.geometry.attributes.position.count }, (_, i) =>
     face.getVertexPosition(i, new T.Vector3()).applyMatrix4(face.matrixWorld),
   );
@@ -74,5 +76,13 @@ export function displayHair(rig, model) {
   return bust;
 }
 export async function hairRig(loader, rigs, model, id) {
-  return id ? loader.loadAsync(sharedAssetUrl(model, id)) : rigs[model];
+  if (!id) return rigs[model];
+  if (!isMaleCut(id)) return loader.loadAsync(sharedAssetUrl(model, id));
+  const url = maleHairUrl(model, id);
+  if (!url) throw new Error("Incompatible hair " + id);
+  const [base, overlay] = await Promise.all([
+    rigs[model] ?? loader.loadAsync(sharedAssetUrl(model)),
+    loader.loadAsync(url),
+  ]);
+  return { ...base, overlay: { scene: overlay.scene, id } };
 }

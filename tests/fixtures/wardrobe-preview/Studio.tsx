@@ -1,4 +1,4 @@
-import { isPlayerItemFor, playerLook } from "@/identity/player-wardrobe";
+import { isPlayerItemFor, playerLook, playerOutfit } from "@/identity/player-wardrobe";
 import { useRef, useState } from "react";
 import type { OrbitControls } from "three-stdlib";
 import { useProgress } from "@react-three/drei";
@@ -102,7 +102,7 @@ export function Studio() {
     if (paused) advanceStep.current = 1 / 60;
   }
   const setBody = (change: Partial<ExplorerAppearance>) =>
-    update({ ...look, explorer: playerLook({ ...body, ...change }) });
+    update(playerOutfit({ ...look, explorer: { ...body, ...change } }));
   function zoom(factor: number) {
     const c = controls.current;
     if (!c) return;

@@ -119,6 +119,35 @@ export function cut(g: Groom, id: string) {
         break;
       }
 
+      case "teal-top-knot":
+        g.oval([0, 0.536, -0.13], [0.092, 0.057, 0.098], { color: "#753645", flow: 0 });
+        g.lock(
+          [
+            [0, 0.55, -0.131],
+            [0.063, 0.632, -0.151],
+            [0, 0.686, -0.168],
+            [-0.072, 0.636, -0.133],
+            [0.033, 0.586, -0.121],
+          ],
+          0.091,
+          {
+            flow: 0,
+            out: [0, 0, 1],
+            widths: [0.71, 1, 1, 0.92, 0.52],
+            depth: 0.93,
+          },
+        );
+        g.lock(
+          [
+            [-0.17, 0.404, 0.197],
+            [-0.243, 0.35, 0.293],
+            [-0.271, 0.19, 0.308],
+            [-0.226, 0.086, 0.317],
+          ],
+          0.037,
+          { flow: 0.27 },
+        );
+        break;
       case "elite":
         tuft(g, 0.121);
         break;
@@ -142,4 +171,6 @@ export function cut(g: Groom, id: string) {
     }
   }
   flowCut(g, id);
+  // The first surface must be the crown for the attached fringe roots.
+  if (!g.hat && id === "midnight-shag") tuft(g, -0.172, 0.667, 0.035);
 }

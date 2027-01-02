@@ -50,9 +50,15 @@ test("the shop groups scarves with accessories and keeps bags separate from wing
   assert.deepEqual(ids("hair"), [
     "salon-aether-short",
     "salon-awan",
+    "salon-champagne-quiff",
+    "salon-chestnut-curtains",
+    "salon-copper-wolf-cut",
     "salon-illuga",
     "salon-lensa",
+    "salon-midnight-shag",
     "salon-senja",
+    "salon-silver-crop",
+    "salon-teal-top-knot",
   ]);
   assert.deepEqual(ids("set"), [
     "set-arsa",

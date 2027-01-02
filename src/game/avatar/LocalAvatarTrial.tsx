@@ -3,11 +3,12 @@ import { useGLTF } from "@react-three/drei";
 import { fabricPath, trimPath, usesCollection } from "./collection-mesh";
 import { useFrame, useLoader, useThree } from "@react-three/fiber";
 import { useRenderBudget } from "../engine/AdaptiveQuality";
-import { Suspense, useLayoutEffect, useMemo, useRef } from "react";
+import { Suspense, useDeferredValue, useLayoutEffect, useMemo, useRef } from "react";
 import * as T from "three";
 import { clone } from "three/addons/utils/SkeletonUtils.js";
 import type { LocalAvatar } from "@/state/local-avatar";
-import type { AvatarV2Props } from "./BaseAvatarV2";
+import { AssetBoundary, type AvatarV2Props } from "./BaseAvatarV2";
+import { attachMaleHair, maleHairUrl } from "./male-hair";
 import { clubNow, danceFor } from "../club/store";
 import { onLounger } from "../seribu/sunbeds";
 import { createDrinkCup, updateDrinkCup } from "./drink-cup";
@@ -525,6 +526,44 @@ function TrialWardrobe({
   return null;
 }
 
+// Keep this outside TrialWardrobe so fabric loading and the neutral outfit
+// never hide a selected cut. The parent suspense waits for the hair GLB too.
+function TrialMaleHair({
+  scene,
+  url,
+  style,
+  shade,
+  headwear,
+  top,
+  speed,
+  remoteGroup,
+}: Pick<AvatarV2Props, "speed" | "remoteGroup"> & {
+  scene: T.Object3D;
+  url: string;
+  style: string;
+  shade: string | undefined;
+  headwear: string;
+  top: string;
+}) {
+  const asset = useGLTF(url);
+  const night = useThree((s) => characterNight(s.scene));
+  const hair = useRef<ReturnType<typeof attachMaleHair>>(undefined);
+  useLayoutEffect(() => {
+    const mounted = attachMaleHair(scene, asset.scene, style, shade, headwear, night, top);
+    hair.current = mounted;
+    return () => {
+      hair.current = undefined;
+      mounted?.();
+    };
+  }, [scene, asset.scene, style, shade, headwear, night, top]);
+  useFrame((_, dt) => {
+    if (remoteGroup && !remoteGroup.current?.visible) return;
+    const velocity = typeof speed === "object" ? speed.current : (speed ?? 0);
+    hair.current?.update(dt, useRenderBudget.getState().tier, velocity);
+  });
+  return null;
+}
+
 // Aether and Oguri load on demand. Valeriy remains development-only.
 export default function LocalAvatarTrial(props: AvatarV2Props & { localTrial: LocalAvatar }) {
   const id = props.localTrial;
@@ -561,19 +600,24 @@ export default function LocalAvatarTrial(props: AvatarV2Props & { localTrial: Lo
       look.back,
       look.aura,
     ].some((item) => item !== "none");
-  const shade = props.avatar?.explorer?.colors.hair ?? props.avatar?.hairColor;
+  // During a network fetch, keep the previous cut and its own dye on screen
+  // together. A rapid second selection supersedes the pending render.
+  const requested = props.avatar?.hair;
+  const color = props.avatar?.explorer?.colors.hair ?? props.avatar?.hairColor;
+  const { style, shade } = useDeferredValue(
+    useMemo(() => ({ style: requested, shade: color }), [requested, color]),
+  );
+  const hairUrl = maleHairUrl(id, style);
   useLayoutEffect(() => {
     const skin = id !== "valeriy" && applyTrialSkin(trial.scene, id, look.colors.skin);
-    const dye = usesFittedHair(id, props.avatar?.hair)
-      ? dyeFittedHair(trial.scene, props.avatar?.hair, shade)
-      : undefined;
+    const dye = usesFittedHair(id, style) ? dyeFittedHair(trial.scene, style, shade) : undefined;
     const lighting = lightCharacter(trial.scene, asset.scene, night);
     return () => {
       lighting();
       dye?.();
       if (skin) skin();
     };
-  }, [trial, asset.scene, id, look.colors.skin, props.avatar?.hair, shade, night]);
+  }, [trial, asset.scene, id, look.colors.skin, style, shade, night]);
   useFrame((_, delta) => {
     if (root.current && placement.current)
       trial.update(props, look, root.current, placement.current, shadow.current, delta);
@@ -582,6 +626,19 @@ export default function LocalAvatarTrial(props: AvatarV2Props & { localTrial: Lo
     <group ref={root} name={model.name + "LocalTrial"}>
       <group ref={placement}>
         <primitive object={trial.scene} scale={trialScale(id, look)} dispose={null} />
+        {hairUrl && style && (
+          <AssetBoundary key={hairUrl} fallback={null}>
+            <TrialMaleHair
+              {...props}
+              scene={trial.scene}
+              url={hairUrl}
+              style={style}
+              shade={shade}
+              headwear={look.headwear}
+              top={look.top}
+            />
+          </AssetBoundary>
+        )}
         {id !== "valeriy" && customized ? (
           <Suspense fallback={neutral}>
             <TrialWardrobe

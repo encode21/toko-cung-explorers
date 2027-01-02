@@ -14,6 +14,9 @@ import {
   playerOutfit,
   isPlayerItemFor,
   isPlayerItem,
+  isMaleCut,
+  maleCuts,
+  fittedCuts,
 } from "../src/identity/player-wardrobe.ts";
 import { itemOwned, WARDROBE, isSeparate } from "../src/identity/wardrobe.ts";
 import {
@@ -98,6 +101,55 @@ test("Arsa is a single male-only purchase and survives a switch through its save
   const saved = readPresets("arsa", { active: 2, slots: { 2: outfit } });
   assert.deepEqual(saved.slots[2], outfit);
   assert(ownsCompatibleLook(saved.slots[2], WARDROBE, owned));
+});
+
+test("male hair keeps its color and receipt through reload and falls back on a model switch", (t) => {
+  const saved = new Map();
+  const before = globalThis.window;
+  globalThis.window = {
+    localStorage: {
+      getItem: (key) => saved.get(key),
+      setItem: (key, value) => saved.set(key, value),
+    },
+  };
+  t.after(() => {
+    if (before === undefined) delete globalThis.window;
+    else globalThis.window = before;
+  });
+  assert.equal(maleCuts.length, 6);
+  const male = playerLook();
+  const female = playerOutfit(undefined, "female");
+  for (const hair of maleCuts) {
+    const item = product(hair);
+    assert.equal(item.slot, "hair");
+    assert.equal(item.price, 320000);
+    assert.equal(item.tier, "epic");
+    assert(!fittedCuts.includes(hair));
+    assert.equal(garmentVariant(hair, "male"), "MALE");
+    assert(isPlayerItemFor(item, "male"));
+    assert(!isPlayerItemFor(item, "female"));
+    assert(!isPlayerItemFor(item, undefined));
+    assert(!isPlayerItemFor({ ...item, slot: "top" }, "male"));
+    const explorer = { ...male, colors: { ...male.colors, ...item.colors } };
+    const look = playerOutfit({ hair, explorer });
+    assert.equal(look.hair, hair);
+    assert(!ownsCompatibleLook(look, WARDROBE, []));
+    assert(ownsCompatibleLook(look, WARDROBE, [hair]));
+    assert(writePreset("fixture", 2, look));
+    const stale = { ...look, explorer: { ...explorer, gender: "female" } };
+    assert(!ownsCompatibleLook(stale, WARDROBE, [hair]));
+    assert(!writePreset("fixture", 2, stale));
+    assert.equal(normalizeAvatar(stale).hair, female.hair);
+    const restored = readPresets("fixture");
+    assert.equal(restored.active, 2);
+    assert.deepEqual(restored.slots[2], look);
+    assert.deepEqual(playerOutfit(restored.slots[2], "female"), female);
+    assert.deepEqual(playerOutfit(readPresets("fixture", restored).slots[2]), look);
+  }
+  for (const id of fittedCuts) {
+    assert(isPlayerItemFor(product(id), "male"));
+    assert(isPlayerItemFor(product(id), "female"));
+  }
 });
 
 test("unknown items, invalid slots and nonexact genders fail closed, unisex is explicit", () => {
@@ -195,6 +247,7 @@ test("game gateway validates writes before forwarding and keeps the upstream pur
     WARDROBE,
     isPlayerItemFor,
     compatibleLook,
+    isMaleCut,
     require: (path) => {
       assert.equal(path, "./gateway.server");
       return {
@@ -221,6 +274,16 @@ test("game gateway validates writes before forwarding and keeps the upstream pur
   assert.equal((await request("profile", { avatar: { explorer: old245 } })).status, 422);
   const arsa = { ...payload, itemId: "set-arsa", expectedPrice: 89000 };
   assert.equal((await request("buy-cosmetic", { ...arsa, wardrobeGender: "female" })).status, 422);
+  for (const hair of maleCuts) {
+    const purchase = { ...payload, itemId: hair, expectedPrice: product(hair).price };
+    assert.equal(
+      (await request("buy-cosmetic", { ...purchase, wardrobeGender: "female" })).status,
+      422,
+    );
+    for (const explorer of [undefined, { ...DEFAULT_EXPLORER, gender: "female" }]) {
+      assert.equal((await request("profile", { avatar: { hair, explorer } })).status, 422);
+    }
+  }
   const wrong = { ...DEFAULT_EXPLORER, ...product("set-arsa").preset, gender: "female" };
   assert.equal((await request("profile", { avatar: { explorer: wrong } })).status, 422);
   assert.equal(calls.length, 0);
