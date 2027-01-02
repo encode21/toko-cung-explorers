@@ -45,7 +45,8 @@ export async function worldRequest(operation: string, data: unknown) {
     kebunTransport?: () => Promise<unknown>;
   };
   (qa.obbyRequests ??= []).push({ operation, data: structuredClone(data) });
-  if (operation === "warung" && new URLSearchParams(location.search).has("warung-delivery")) {
+  const warungDelivery = new URLSearchParams(location.search).has("warung-delivery");
+  if (operation === "warung" && warungDelivery) {
     const action = (data as { action?: string })?.action ?? "read";
     if (action === "personas") return { personas: {}, order: [] };
     const snapshot = createSnapshot("waiting");
@@ -76,7 +77,7 @@ export async function worldRequest(operation: string, data: unknown) {
   if (operation === "pets") return petRequest(data as { action: string; name?: string });
   if (operation === "kebun" && qa.kebunTransport) return qa.kebunTransport();
   if (operation === "fishing") return fishingRequest(data);
-  if (operation === "usaha" && qa.dailyRecap)
+  if (operation === "usaha" && (qa.dailyRecap || warungDelivery))
     return { catalog: { kosPrice: 0, wartegPrice: 0 }, kas: null, kos: null, warteg: null };
   if (operation === "warung" && qa.dailyRecap) return createSnapshot("management");
   if (operation === "daily-recap" && qa.dailyRecap) return qa.dailyRecap;

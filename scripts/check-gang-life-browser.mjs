@@ -87,10 +87,30 @@ try {
     await frames(90);
     await page.screenshot({ path: `${output}/${mobile ? "mobile" : "desktop"}-stairs.png` });
 
+    const checkArrival = async (name, target) => {
+      await frames(30);
+      const { x, y, z } = await page.evaluate(() => window.obbyQA.sample);
+      assert(
+        Math.hypot(x - target[0], y - target[1], z - target[2]) < 0.5,
+        name + " must keep the player on the destination floor, got " + [x, y, z],
+      );
+    };
+    await page.addInitScript(() => {
+      window.kebunTransport = async () => ({
+        serverTime: Date.now(),
+        level: 2,
+        plots: [],
+        catalog: [],
+        seeds: {},
+        produce: {},
+      });
+    });
     await page.goto(`http://127.0.0.1:${port}?gang&gang-life`);
     await page.waitForFunction(() => window.obbyQA?.ready);
     await page.evaluate(() => window.startGangLifeFixture());
     await page.waitForFunction(() => window.three.scene.getObjectByName("GangResident:sayur"));
+    // Use the lane beside the house. Landing on the door ring starts the automatic walk.
+    await checkArrival("Kampung", [5994, 0.83, 3012]);
     await page.evaluate(() => {
       window.obbyQA.bridgeOverview = { eye: [6014, 11, 3025], target: [5992, 1, 3010] };
     });
@@ -102,7 +122,7 @@ try {
       });
       return a;
     });
-    assert(labels.includes("EntryRing:Masuk Warung Sari"));
+    assert(labels.includes("EntryRing:Masuk warung atau rumah"));
     assert(labels.includes("EntryRing:Ke Toko Pindah · Kota #3"));
     await page.evaluate(() => window.npcScript.setState({ id: "gang-sayur" }));
     await frames(2);
@@ -157,8 +177,14 @@ try {
 
     await page.goto(`http://127.0.0.1:${port}?warung-delivery`);
     await page.waitForFunction(() => window.obbyQA?.ready);
-    await page.evaluate(() => window.startWarungDeliveryFixture());
+    assert(await page.evaluate(() => window.startWarungDeliveryFixture()), "enter own Warung");
     await page.waitForFunction(() => window.three.scene.getObjectByName("DeliveryTrip:37"));
+    const [ox, oy, oz] = await page.evaluate(() =>
+      window.three.scene.getObjectByName("WarungScene").position.toArray(),
+    );
+    await checkArrival("Warung", [ox, oy + 0.83, oz + 3]);
+    await page.evaluate(() => window.startWarungService());
+    await checkArrival("Kasir", [ox, oy + 0.83, oz - 2.6]);
     await page.evaluate(() => {
       const root = window.three.scene.getObjectByName("WarungScene");
       window.obbyQA.bridgeOverview = {
@@ -178,7 +204,7 @@ try {
   }
   await writeFile(`${output}/report.json`, JSON.stringify(report, null, 2));
   console.log(
-    `PASS stair movement/camera, NPC conversation pause/resume, gang signs/markers, delivery outside and while serving. ${output}`,
+    `PASS Kampung, Warung and cashier arrivals, stair movement/camera, NPC conversation pause/resume, gang signs/markers, delivery outside and while serving. ${output}`,
   );
 } finally {
   await browser?.close();

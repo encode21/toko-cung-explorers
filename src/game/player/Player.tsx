@@ -2895,13 +2895,15 @@ export function Player() {
     // A render frame without a physics step contributes no distance, but must not
     // erase travel accumulated at the mobile 40 Hz physics rate.
 
-    // Hiking uses real support contacts; a fall must recover before the distant ocean catches it.
     const mountainPosition = rb.translation();
+    // Touring shares the city scene. Separate rooms and Kampung also use high Z coordinates.
+    // Keep the check independent of tourRegion so walking past the map edge still recovers.
     if (
       !flying &&
       !carried &&
       !game.pendingTeleport &&
       mountainPosition.z > 892 &&
+      useTravelScene.getState().mounted?.art === "kota" &&
       !inBromo(mountainPosition.x, mountainPosition.z) &&
       !inMalang(mountainPosition.x, mountainPosition.z)
     ) {
@@ -2919,6 +2921,7 @@ export function Player() {
         rb.setLinvel({ x: 0, y: 0, z: 0 }, true);
       }
     }
+    // Hiking uses real support contacts; a fall must recover before the distant ocean catches it.
     if (!isDungeonRoom() && !useMountain.getState().flight && !carried && !flying) {
       const inMountain = isMountainPosition(mountainPosition.x, mountainPosition.z);
       const belowTrail =

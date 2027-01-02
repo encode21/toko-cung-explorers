@@ -6,10 +6,11 @@ import { BromoRoad } from "../BromoRoad";
 import { inBromo, loadBromo, elevation } from "@/game/bromo/model";
 import { TollGate } from "@/game/bromo/TollGate";
 import { useGang } from "@/game/gang/store";
+import { useTravelScene } from "@/ui/hud/travel-loader";
 import { useNpcScript } from "@/game/npc/scripts";
 import { WorldEntryMarkers } from "@/game/world/WorldEntryMarkers";
 import { WarungScene } from "@/game/warung/WarungScene";
-import { useWarung } from "@/game/warung/store";
+import { enterWarung, startWarungService, useWarung } from "@/game/warung/store";
 import { warungOrigin } from "@/game/warung/model";
 import { HalteJpo } from "@/game/world/HalteJpo";
 import { clearanceAt } from "@/game/traffic/route-safety";
@@ -118,6 +119,13 @@ const bromoTrip = new URLSearchParams(location.search).has("bromo");
 if(bromoTrip) {await loadBromo(); qa.elevation=elevation;}
 const gangDrive = new URLSearchParams(location.search).has("gang-drive");
 if (showGang) startGangFixture();
+if (gangLife || showWarung) {
+  // This fixture mounts the destination directly, without GameCanvas's travel coordinator.
+  const place = showWarung
+    ? { key: "0/warung:37", art: "warung" as const, title: "Warung", revision: 0 }
+    : { key: "0/gang:1", art: "gang" as const, title: "Kampung", revision: 0 };
+  useTravelScene.setState({ mounted: place, target: place, ready: true });
+}
 qa.loadCityGang = () => {
   startGangFixture();
   const data = useGang.getState().data!;
@@ -156,10 +164,10 @@ qa.startGangLifeFixture = () => {
 qa.startWarungDeliveryFixture = () => {
   const data = createSnapshot("waiting");
   data.warung!.id = 37;
-  data.warung!.truckEta = Date.now()+15000;
-  data.warung!.deliveryTrips=[{id:37,warungId:37,gang:1,house:1,departAt:data.warung!.truckEta-150000,etaAt:data.warung!.truckEta,returnAt:data.warung!.truckEta+135000}];
-  useWarung.setState({data,inside:{...data.warung!,ownerName:"Sari"},serviceView:true});
+  useWarung.setState({ data });
+  return enterWarung(37);
 };
+qa.startWarungService = startWarungService;
 qa.waterAudio = { unlock: resumeAudioContext, preload: preloadWaterSounds };
 useNet.setState({ name: "Obby Explorer", connected: true });
 useChannels.setState({ lease: { channel: "CHANNEL-01", connectionId }, playing: true });

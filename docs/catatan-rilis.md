@@ -2,6 +2,10 @@
 
 ## 02 Januari 2027
 
+### Kampung dan Warung
+
+- Game-Fix: Saat masuk Kampung atau Warung, kamu kini tetap di lokasi tujuan tanpa terlempar ke jalur touring.
+
 ### Pakaian karakter
 
 - Game-New: Set Arsa untuk karakter pria kini hadir di Toko dengan kemeja putih berlengan gulung, celana bahan hitam, ikat pinggang bergesper perak dan sepatu pantofel.
