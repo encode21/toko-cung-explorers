@@ -4,7 +4,8 @@ import {
   changePiece,
   changeSet,
   hasSet,
-  isPlayerItem,
+  isPlayerAccessory,
+  isPlayerItemFor,
   isSeparate,
   playerLook,
   playerOutfit,
@@ -22,7 +23,12 @@ import "@/ui/game-ui/catalog-tiers.css";
 import { StudioDetail } from "./StudioDetail";
 import { AppearanceStudio } from "./AppearanceStudio";
 import { AppearanceSectionIcon } from "./AppearanceSectionIcon";
-import { modelForGender, selectLocalAvatar, useLocalAvatar } from "@/state/local-avatar";
+import {
+  modelForGender,
+  selectLocalAvatar,
+  useLocalAvatar,
+  wardrobeModel,
+} from "@/state/local-avatar";
 import { sharedAvatarModel } from "@/net/avatar-model";
 import { ExplorerLookControls, type LookTab } from "./ExplorerLookControls";
 import type { Outfit } from "@/identity/outfit";
@@ -76,7 +82,6 @@ export function ExplorerWardrobe({
   onBack: () => void;
   initialSection?: "look" | "closet" | "shop";
 }) {
-  const selection = useLocalAvatar();
   const profile = useProfile((s) => s.profile),
     draft = useProfile((s) => s.appearanceDraft),
     store = useWardrobe();
@@ -111,8 +116,10 @@ export function ExplorerWardrobe({
     // Start from the active device choice. Keep a gender switch in the same
     // draft as age and build until the server accepts Save.
     const model = sharedAvatarModel(useLocalAvatar.getState());
-    const look = playerOutfit(avatar ?? undefined);
-    if (model) look.explorer.gender = model === "oguri" ? "female" : "male";
+    const look = playerOutfit(
+      avatar ?? undefined,
+      model ? (model === "oguri" ? "female" : "male") : undefined,
+    );
     equipped.current = look.explorer;
     equippedHair.current = look.hair;
     const { updateAppearance } = useProfile.getState();
@@ -129,10 +136,9 @@ export function ExplorerWardrobe({
   }, []);
   if (!profile || !draft) return null;
   const appearance = normalizeExplorer(draft.explorer ?? DEFAULT_EXPLORER);
-  const fittingModel = modelForGender(selection, appearance.gender);
+  const fittingModel = wardrobeModel(appearance.gender);
   const thumbnail = (item: WardrobeItem) => {
-    const model = fittingModel === "oguri" ? "oguri" : "aether";
-    const variant = isSeparate(item) || item.setOnly ? `-${model}` : "";
+    const variant = isSeparate(item) || item.setOnly ? `-${fittingModel}` : "";
     return `/assets/wardrobe/${item.id}${variant}.png`;
   };
   const set = (a: ExplorerAppearance, hair = equippedHair.current) => {
@@ -175,10 +181,7 @@ export function ExplorerWardrobe({
   const worn = (item: WardrobeItem) => {
     if (item.slot === "hair") return equippedHair.current === item.id;
     if (item.slot === "set") return hasSet(equipped.current, item);
-    if (isSeparate(item)) return equipped.current[item.slot] === item.id;
-    if (item.slot === "back" || item.slot === "aura")
-      return equipped.current[item.slot] === item.id;
-    return false;
+    return (isSeparate(item) || isPlayerAccessory(item)) && equipped.current[item.slot] === item.id;
   };
   const previewLook = (item: WardrobeItem): Outfit => {
     const look = currentLook();
@@ -188,8 +191,7 @@ export function ExplorerWardrobe({
       look.hair = item.id as HairStyle;
       look.explorer = withHair(look.explorer, item);
     }
-    if (item.slot === "aura" || item.slot === "back")
-      look.explorer = equipExplorer(look.explorer, item.slot, item.id);
+    if (isPlayerAccessory(item)) look.explorer = equipExplorer(look.explorer, item.slot, item.id);
     return look;
   };
   const ready = synced && !store.loading && !store.busy && !store.error && !saving;
@@ -199,7 +201,7 @@ export function ExplorerWardrobe({
     set(next.explorer);
   };
   const select = (item: WardrobeItem) => {
-    if (saving || store.busy) return;
+    if (saving || store.busy || !isPlayerItemFor(item, equipped.current.gender)) return;
     setSelected(item);
     setMessage("");
     const look = previewLook(item);
@@ -257,12 +259,8 @@ export function ExplorerWardrobe({
       beforeSet.current = undefined;
     } else if (isSeparate(selected)) {
       equipped.current = changePiece(equipped.current, selected, true);
-    } else {
-      equipped.current = equipExplorer(
-        equipped.current,
-        selected.slot === "back" ? "back" : "aura",
-        "none",
-      );
+    } else if (isPlayerAccessory(selected)) {
+      equipped.current = equipExplorer(equipped.current, selected.slot, "none");
     }
     clearTrial();
   };
@@ -302,11 +300,7 @@ export function ExplorerWardrobe({
     cancel();
   };
   const catalog = (synced ? store.catalog : WARDROBE)
-    .filter(
-      (item) =>
-        isPlayerItem(item) &&
-        WARDROBE.some((local) => local.id === item.id && local.slot === item.slot),
-    )
+    .filter((item) => isPlayerItemFor(item, appearance.gender))
     .map((item) => (item.id === "salon-aether-short" ? { ...item, label: "Pirang Pendek" } : item));
   const hairCatalog = category === "hair" && (mode === "shop" || section === "closet");
   const hairSelected = selected?.slot === "hair";
@@ -319,7 +313,18 @@ export function ExplorerWardrobe({
   const cards = mode === "shop" ? available : available.filter(owned);
   // Lead the mixed catalog with complete sets. Keep the order within each group.
   if (category === "all") {
-    const order = ["set", "top", "bottom", "footwear", "hair", "back", "aura"];
+    const order = [
+      "set",
+      "top",
+      "bottom",
+      "footwear",
+      "hair",
+      "eyewear",
+      "neck",
+      "bag",
+      "back",
+      "aura",
+    ];
     cards.sort((a, b) => order.indexOf(a.slot) - order.indexOf(b.slot));
   }
   const purchaseUnavailable =
@@ -544,8 +549,14 @@ export function ExplorerWardrobe({
                 avatar={draft}
                 appearance={appearance}
                 onAppearance={(next) => {
-                  equipped.current = next;
-                  set(next);
+                  if (next.gender !== equipped.current.gender) {
+                    beforeSet.current = undefined;
+                    setConfirm(null);
+                    setSelected(null);
+                    setMessage("");
+                  }
+                  equipped.current = playerLook(next);
+                  set(equipped.current);
                 }}
                 valeriyStarter={fittingModel === "aether"}
                 ownedHair={ownedHair}

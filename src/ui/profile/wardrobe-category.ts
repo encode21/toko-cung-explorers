@@ -10,6 +10,7 @@ export const categories = [
   { id: "footwear", label: "Alas kaki" },
   { id: "headwear", label: "Topi & hiasan" },
   { id: "accessories", label: "Aksesori" },
+  { id: "bag", label: "Tas" },
   { id: "back", label: "Sayap" },
   { id: "aura", label: "Jejak" },
   { id: "expression", label: "Ekspresi" },

@@ -2,7 +2,7 @@ import { Check, Orbit } from "lucide-react";
 import { CATALOG_TIERS } from "@/ui/game-ui/catalog-tiers";
 import { SLOT_LABELS, type WardrobeItem } from "@/identity/wardrobe";
 import { isSeparate } from "@/identity/player-wardrobe";
-import { categories } from "./wardrobe-category";
+import { categories, categoryMatches } from "./wardrobe-category";
 
 const setDescriptions: Record<string, string> = {
   "set-gloomy": "Hoodie hitam bergaris merah dipadukan dengan jeans sobek dan sepatu bot.",
@@ -62,6 +62,17 @@ export function StudioDetail({
               <dd>{label("set", "Bawaan")}</dd>
             </div>
           )}
+          {catalog
+            .filter(
+              (item) =>
+                (item.slot === "bag" || categoryMatches("accessories", item.slot)) && worn(item),
+            )
+            .map((item) => (
+              <div key={item.slot}>
+                <dt>{SLOT_LABELS[item.slot]}</dt>
+                <dd>{item.label}</dd>
+              </div>
+            ))}
           <div>
             <dt>Sayap</dt>
             <dd>{label("back", "Tanpa sayap")}</dd>
@@ -82,7 +93,7 @@ export function StudioDetail({
     );
   }
   const { tier, label, description, slot, id, wing, auraColor } = selected;
-  const itemType = categories.find((c) => c.id === slot)?.label;
+  const itemType = categories.find((c) => c.id !== "all" && categoryMatches(c.id, slot))?.label;
   const effect =
     slot === "aura"
       ? "Jejak muncul saat berjalan atau berlari."

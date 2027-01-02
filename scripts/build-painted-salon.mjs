@@ -47,6 +47,7 @@ export async function buildPaintedSalon({
   fit = fitExplorer,
   fitNormal,
   vertexFloor,
+  protect,
 }) {
   const src = await readFile("public/assets/characters/" + source);
   const bin = 28 + src.readUInt32LE(12);
@@ -147,6 +148,11 @@ export async function buildPaintedSalon({
   }
   const seam = seamPositions();
   const welded = Float32Array.from(p, (_, i) => p[3 * seam[Math.floor(i / 3)] + (i % 3)]);
+  const lock = protect
+    ? Uint8Array.from({ length: p.length / 3 }, (_, i) =>
+        protect(p[3 * i], p[3 * i + 1], p[3 * i + 2]) ? 1 : 0,
+      )
+    : null;
   const levels = [4480, 1480, 498].map((count) => {
     if (indices.length <= count * 3) return indices;
     const [index] = simplify.simplifyWithAttributes(
@@ -156,7 +162,7 @@ export async function buildPaintedSalon({
       uv,
       2,
       [0.07, 0.07],
-      null,
+      lock,
       count * 3,
       1,
       ["Permissive"],

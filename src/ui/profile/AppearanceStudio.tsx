@@ -22,17 +22,6 @@ type StudioProps = {
   backLabel: string;
 };
 
-function StudioCrest() {
-  return (
-    <svg viewBox="0 0 52 52" aria-hidden className="studio-crest" fill="none" stroke="currentColor">
-      <path d="M26 3 49 26 26 49 3 26Z" strokeWidth="1.6" />
-      <path d="M26 10 31 21 42 26 31 31 26 42 21 31 10 26 21 21Z" fill="currentColor" />
-      <path d="M26 20 30 26 26 32 22 26Z" fill="#314470" stroke="none" />
-      <path d="M7 19 9 9 19 7M33 7 43 9 45 19M45 33 43 43 33 45M19 45 9 43 7 33" strokeWidth="2" />
-    </svg>
-  );
-}
-
 export function AppearanceStudio({
   mode,
   modelName,
@@ -55,10 +44,7 @@ export function AppearanceStudio({
   return (
     <div className="appearance-studio" data-mode={mode}>
       <header className="appearance-catalog-header">
-        <div className="studio-identity">
-          <StudioCrest />
-          {modelName}
-        </div>
+        <div className="studio-identity">{modelName}</div>
         {navigation}
         {sideNavigation}
         {balance}

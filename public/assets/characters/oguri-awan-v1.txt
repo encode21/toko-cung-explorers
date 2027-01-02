@@ -1,0 +1,16 @@
+Rambut Awan • Toko Cung World • salon-awan
+
+Character from (Umamusume) Oguri Cap Anime by symbol aughhhh
+https://sketchfab.com/3d-models/umamusume-oguri-cap-anime-9a0be3afd69b40099129093a394a8015
+Hair from (Umamusume) Biwa Hayahide Casual by symbol aughhhh
+https://sketchfab.com/yabadiba
+https://sketchfab.com/3d-models/umamusume-biwa-hayahide-casual-fa8337a90a3c456b90032d3f53eeaad3
+
+Creative Commons Attribution 4.0 International (CC BY 4.0)
+https://creativecommons.org/licenses/by/4.0/
+
+Adapted the long waves to the player's head and shoulders. Removed animal
+ears and ear trim. Kept 21 moving hair joints, retargeted to the 52 game clips.
+The source's red half-rim glasses are a separate, independently fitted item.
+Includes the Awan WebP atlas and LOD preview adaptation.
+See oguri-v3.txt for the base character.

@@ -1,5 +1,6 @@
 // Renders every hair style from four angles, then every headwear on each style, for visual QA.
 import { createServer } from "vite";
+import { isPlayerItem } from "../src/identity/player-wardrobe.ts";
 import { chromium } from "playwright";
 import { mkdir, readFile } from "node:fs/promises";
 import assert from "node:assert/strict";
@@ -97,6 +98,9 @@ try {
     for (const id of ids) {
       const item = catalog.find((i) => i.id === id);
       assert(item, `Missing item ${id}`);
+      // Only trails use this renderer in the current shop. Player products
+      // must stay isolated even if their IDs are supplied to this old job.
+      if (isPlayerItem(item) && item.slot !== "aura") continue;
       const back = item.preset?.back ?? (item.slot === "back" ? id : null);
       const wide = catalog.some((v) => v.wing && v.id === back);
       const [focus, distance, angle] = wide

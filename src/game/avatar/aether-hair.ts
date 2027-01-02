@@ -9,6 +9,11 @@ export { isFittedCut };
 // Only these salon styles have a separate fit for each character. Never accept
 // arbitrary paths from a profile or from presence.
 const fitted = {
+  "salon-awan": {
+    mesh: "Awan_Hair",
+    aether: "/assets/characters/aether-awan-v1.glb",
+    oguri: "/assets/characters/oguri-awan-v1.glb",
+  },
   "salon-senja": {
     mesh: "Senja_Hair",
     aether: "/assets/characters/aether-senja-v1.glb",

@@ -83,6 +83,7 @@ export function mountainOutfitAvatar(
       audio: "none",
       neck: "none",
       back: "none",
+      bag: "none",
       colors: {
         ...original.colors,
         jacket: preset.jacket,

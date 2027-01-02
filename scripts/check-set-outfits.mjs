@@ -1,4 +1,5 @@
 // Render equipped sets on the production rig. Add --thumbs to write catalog PNGs.
+import { canWear } from "../src/identity/garment-variants.ts";
 import { chromium } from "playwright";
 import { createServer } from "vite";
 import { mkdir, writeFile } from "node:fs/promises";
@@ -23,6 +24,7 @@ const sets = catalog.filter(
 );
 assert(sets.length > 0, "No matching outfit collection");
 const fullSets = sets.filter((i) => i.id === "set-" + i.collection);
+for (const set of fullSets) assert.ok(canWear(set.id, "male") || canWear(set.id, "female"), set.id);
 const items = new Map(catalog.map((i) => [i.id, i]));
 const errors = [];
 await mkdir(output, { recursive: true });
@@ -43,6 +45,8 @@ try {
     bottom: "shorts",
     footwear: "sneakers",
     ...item.preset,
+    gender:
+      canWear(item.id, "male") || canWear("set-" + item.collection, "male") ? "male" : "female",
     focus: 1.08,
     distance: 4.64,
     height: 0.12,
@@ -54,7 +58,12 @@ try {
       ...cell(set),
       angle,
       ...(i === 6
-        ? { age: "child", build: "heavy", focus: 1.0, gender: "female" }
+        ? {
+            age: "child",
+            build: "heavy",
+            focus: 1.0,
+            gender: canWear(set.id, "female") ? "female" : "male",
+          }
         : i === 7
           ? { build: "muscular" }
           : {}),

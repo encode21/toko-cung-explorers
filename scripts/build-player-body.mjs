@@ -1,4 +1,4 @@
-// node scripts/build-player-body.mjs "/path/to/Studi Tubuh.blend"
+// node scripts/build-player-body.mjs [player-body.blend]
 // Bake the two subdivision control cages against the standing reference of
 // each rig. This is an offline step, never sample a running player's pose.
 import { readFileSync, writeFileSync, mkdtempSync, rmSync } from "node:fs";
@@ -9,7 +9,7 @@ import * as T from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
 const { lerp, smoothstep, clamp } = T.MathUtils;
-const studio = resolve(process.argv[2]);
+const studio = resolve(process.argv[2] ?? "art/characters/body/player-body.blend");
 function extract() {
   const dir = mkdtempSync(join(tmpdir(), "player-body-"));
   try {
@@ -26,8 +26,9 @@ function extract() {
 result=[]
 for label in ('Pria','Wanita'):
     mesh=bpy.data.objects['Tubuh '+label].data
-    vertices=[[v.co.x,v.co.z,-v.co.y] for v in mesh.vertices]
-    result.append([vertices,[list(f.vertices) for f in mesh.polygons]])
+    def points(vertices):return [[v.co.x,v.co.z,-v.co.y] for v in vertices]
+    pose=mesh.shape_keys.key_blocks['Pose A']
+    result.append([points(mesh.vertices),[list(f.vertices) for f in mesh.polygons],points(pose.data)])
 with open('mesh.json','w') as f:json.dump(result,f)`,
       ],
       { cwd: dir },
@@ -37,12 +38,15 @@ with open('mesh.json','w') as f:json.dump(result,f)`,
     rmSync(dir, { recursive: true, force: true });
   }
 }
-async function bake(vertices, female) {
+async function bake(vertices, pose, female) {
   const file = female ? "oguri-v3" : "aether-valeriy-v1";
   const bytes = readFileSync("public/assets/characters/" + file + ".glb");
   const { scene, animations } = await new GLTFLoader()
     .setMeshoptDecoder(MeshoptDecoder)
-    .register(() => ({ name: "SkipTextures", loadMaterial: async () => new T.MeshBasicMaterial() }))
+    .register(() => ({
+      name: "SkipTextures",
+      loadMaterial: async () => new T.MeshBasicMaterial(),
+    }))
     .parseAsync(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.length), "");
   const body = scene.getObjectByName(female ? "Object_710" : "Object_7"),
     rig = body.skeleton;
@@ -90,8 +94,20 @@ async function bake(vertices, female) {
     out[offset + 8] = Math.round(t * 255);
     out.writeInt16LE(Math.round(vertices[i][1] * 1000), offset + 9);
   }
-  // The shoulder loops meet the trunk without a seam. Fade the lateral
-  // displacement back to zero on the inner edge of each armhole.
+  // Pose A has open arms. Undo just the upper-arm swing in world space.
+  // Keep the chest end of the armhole still and ease the outside into the
+  // existing sleeve/forearm bind. No second lift of the head or neck.
+  const shoulders = new Map();
+  for (const s of [-1, 1]) {
+    const side = s > 0 ? "Left" : "Right";
+    const arm = joint("Arm", "Arm", side),
+      elbow = joint("ForeArm", "Elbow", side);
+    const undo = new T.Quaternion().setFromUnitVectors(
+      new T.Vector3(s * 0.622, -0.782, 0).normalize(),
+      elbow.p.clone().sub(arm.p).normalize(),
+    );
+    shoulders.set(s, { arm, undo });
+  }
   for (let i = 0; i < vertices.length; i++) {
     const [x, y, z] = vertices[i],
       p = new T.Vector3(x, y, z),
@@ -102,15 +118,24 @@ async function bake(vertices, female) {
       const height = (y - 1.045) / 0.455;
       p.y = lerp(hips.p.y, neck.p.y, height);
       p.z += lerp(hips.p.z, neck.p.z, height);
+      const studio = new T.Vector3(...pose[i]);
+      studio.y += neck.p.y - (female ? 1.524 : 1.519);
+      studio.z += lerp(hips.p.z, neck.p.z, height);
       if (local >= 705) {
-        const arm = joint("Arm", "Arm", side);
+        const { arm, undo } = shoulders.get(s);
+        const ring = Math.floor((local - 705) / 24);
         const w = Math.max(
-          smoothstep(local, 705, 795),
-          smoothstep(Math.abs(x), female ? 0.112 : 0.125, female ? 0.184 : 0.2),
+          smoothstep(ring, 0, 4),
+          smoothstep(Math.abs(studio.x), female ? 0.121 : 0.136, female ? 0.19 : 0.212),
         );
         p.x -= s * w * (female ? 0.014 : 0.008);
+        studio.sub(arm.p).applyQuaternion(new T.Quaternion().slerp(undo, w)).add(arm.p);
+        p.lerp(studio, 1 - smoothstep(ring, 2, 5));
         write(i, p, chest, arm, w);
-      } else if (height < 0.26) write(i, p, hips, waist, smoothstep(height, 0, 0.26));
+        continue;
+      }
+      p.lerp(studio, smoothstep(y, 1.25, 1.435) * (1 - smoothstep(y, 1.495, 1.55)));
+      if (height < 0.26) write(i, p, hips, waist, smoothstep(height, 0, 0.26));
       else if (height < 0.54) write(i, p, waist, spine, smoothstep(height, 0.26, 0.54));
       else if (height < 0.83) write(i, p, spine, chest, smoothstep(height, 0.54, 0.83));
       else write(i, p, chest, neck, smoothstep(height, 0.94, 1.1));
@@ -172,10 +197,54 @@ async function bake(vertices, female) {
       }
     }
   }
+  // The sleeve socket comes from Pose A, the arm from the relaxed cage.
+  // Their last two rings can double back when the arm goes horizontal.
+  // Respace only the four intermediate rings, keeping their skin weights.
+  const columns = 24;
+  const steps = 5;
+  for (const s of [1, -1]) {
+    const { arm } = shoulders.get(s);
+    const elbow = joint("ForeArm", "Elbow", s > 0 ? "Left" : "Right");
+    const level = new T.Quaternion().setFromUnitVectors(
+      elbow.p.clone().sub(arm.p).normalize(),
+      new T.Vector3(s, 0, 0),
+    );
+    const pivot = new T.Matrix4().makeTranslation(arm.p);
+    const horizontal = pivot
+      .clone()
+      .multiply(new T.Matrix4().makeRotationFromQuaternion(level))
+      .multiply(pivot.invert());
+    const flat = joints.map((j) =>
+      j === arm || j === elbow ? { ...j, m: horizontal.clone().multiply(j.m) } : j,
+    );
+    const influences = (i) => [flat[out[i * 11 + 6]], flat[out[i * 11 + 7]], out[i * 11 + 8] / 255];
+    function sample(i) {
+      const [a, b, t] = influences(i);
+      const point = new T.Vector3(...[0, 2, 4].map((k) => out.readInt16LE(11 * i + k) / unit));
+      return point.applyMatrix4(
+        new T.Matrix4().fromArray(a.m.elements.map((v, k) => lerp(v, b.m.elements[k], t))),
+      );
+    }
+    for (let col = 0; col < columns; col++) {
+      const root = 668 + (s > 0 ? 0 : 1808) + 705 + col;
+      const start = sample(root);
+      const end = sample(root + steps * columns);
+      for (let row = 1; row < steps; row++) {
+        const i = root + row * columns;
+        const t = row / steps;
+        const p = start.clone().lerp(end, t);
+        // Retain a slope at the armpit and level off before the upper arm.
+        p.y = lerp(start.y, end.y, smoothstep(t, -0.16, 0.91));
+        write(i, p, ...influences(i));
+      }
+    }
+  }
   return { unit, names, vertices: out.toString("base64") };
 }
-const [[male, faces], [female, other]] = extract();
+const [[male, faces, malePose], [female, other, femalePose]] = extract();
 if (
+  malePose.length !== male.length ||
+  femalePose.length !== female.length ||
   male.length !== 4284 ||
   female.length !== 4284 ||
   faces.length !== 4282 ||
@@ -187,7 +256,7 @@ const indices = Buffer.alloc(faces.length * 8);
 faces.flat().forEach((v, i) => indices.writeUInt16LE(v, i * 2));
 const data = {
   quads: indices.toString("base64"),
-  male: await bake(male, false),
-  female: await bake(female, true),
+  male: await bake(male, malePose, false),
+  female: await bake(female, femalePose, true),
 };
 writeFileSync("src/game/avatar/player-body.json", JSON.stringify(data, null, 2) + "\n");

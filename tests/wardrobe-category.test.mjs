@@ -13,6 +13,8 @@ test("each clothing slot appears in Semua and in exactly one specific category",
   const group = (category) => slots.filter((slot) => categoryMatches(category, slot)).sort();
   assert.deepEqual(group("headwear"), ["hairDecoration", "headwear"]);
   assert.deepEqual(group("accessories"), ["audio", "eyewear", "neck"]);
+  assert.deepEqual(group("bag"), ["bag"]);
+  assert.deepEqual(group("back"), ["back"]);
   assert.deepEqual(group("hair"), ["hair"]);
   assert.equal(new Set(categories.map(({ label }) => label)).size, categories.length);
 });

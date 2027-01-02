@@ -1,6 +1,6 @@
 /** @jsxImportSource @/game/jsx */
 import { useGLTF } from "@react-three/drei";
-import { fabricPath } from "./collection-mesh";
+import { fabricPath, trimPath } from "./collection-mesh";
 import { useFrame, useLoader, useThree } from "@react-three/fiber";
 import { useRenderBudget } from "../engine/AdaptiveQuality";
 import { Suspense, useLayoutEffect, useMemo, useRef } from "react";
@@ -182,6 +182,7 @@ function createTrial(
 
   function update(
     props: AvatarV2Props,
+    look: ExplorerAppearance,
     root: T.Group,
     placement: T.Group,
     shadow: T.Mesh | null,
@@ -250,7 +251,7 @@ function createTrial(
     // keeps a thumb held near the changeover from repeatedly restarting fades.
     const starting = cycle?.prepare(dt, phase, lastPhase);
     const cycling = cycle && (phase === "Walk" || phase === "Run");
-    const ageScale = trialScale(id, props.avatar?.explorer) / trialScale(id);
+    const ageScale = trialScale(id, look) / trialScale(id);
     shortStep =
       worldStride &&
       phase === "Walk" &&
@@ -348,7 +349,7 @@ function createTrial(
     blend.update(dt);
     if (cycling) cycle.sync(next, inputSpeed, ageScale, flight?.tread);
     mixer.update(dt);
-    proportions.apply(props.avatar?.explorer, held ? "CarryIdle" : phase, dt);
+    proportions.apply(look, held ? "CarryIdle" : phase, dt);
     lean(scene, root, velocity, dt, !!props.groundToWorld && stride.test(phase));
     if (combat && props.sportPose) {
       combat.apply(
@@ -448,6 +449,7 @@ function createTrial(
 function TrialWardrobe({
   scene,
   bindScene,
+  trim,
   id,
   look,
   avatar,
@@ -457,6 +459,7 @@ function TrialWardrobe({
 }: AvatarV2Props & {
   scene: T.Object3D;
   bindScene: T.Object3D;
+  trim: T.Texture | undefined;
   id: "aether" | "oguri";
   look: ExplorerAppearance;
 }) {
@@ -472,8 +475,8 @@ function TrialWardrobe({
         texture.colorSpace = T.SRGBColorSpace;
         texture.flipY = false;
       }
-    return createTrialOutfit(scene, id, source, look, bindScene, night, { top, bottom });
-  }, [scene, id, source, look, bindScene, night, top, bottom]);
+    return createTrialOutfit(scene, id, source, look, bindScene, night, { top, bottom, trim });
+  }, [scene, id, source, look, bindScene, night, top, bottom, trim]);
   const hair = avatar?.hair;
   useLayoutEffect(() => {
     const equipped = createTrialAccessories(scene, id, source, look, hair);
@@ -500,17 +503,19 @@ function TrialWardrobe({
 export default function LocalAvatarTrial(props: AvatarV2Props & { localTrial: LocalAvatar }) {
   const id = props.localTrial;
   const model = models[id];
+  const look = useMemo(
+    () =>
+      playerLook(props.avatar?.explorer, props.avatar?.skin, id === "oguri" ? "female" : "male"),
+    [props.avatar?.explorer, props.avatar?.skin, id],
+  );
   const asset = useGLTF(
     import.meta.env.DEV && id === "valeriy"
       ? `/art/oguri-local/${model.name}.glb`
       : sharedAssetUrl(id, props.avatar?.hair),
   );
   const arena = !!props.arena;
-  const look = useMemo(
-    () => playerLook(props.avatar?.explorer, props.avatar?.skin),
-    [props.avatar?.explorer, props.avatar?.skin],
-  );
   const dressed = hasTrialOutfit(look);
+  const [trim] = useLoader(T.TextureLoader, trimPath(look));
   const fit = dressed
     ? "wardrobe"
     : look.build === "heavy" || look.build === "muscular"
@@ -523,10 +528,14 @@ export default function LocalAvatarTrial(props: AvatarV2Props & { localTrial: Lo
   useLayoutEffect(() => trial.dispose, [trial]);
   const night = useThree((s) => characterNight(s.scene));
   useLayoutEffect(() => {
+    if (trim) {
+      trim.colorSpace = T.SRGBColorSpace;
+      trim.flipY = false;
+    }
     if (!dressed && id !== "valeriy")
-      return attachStarterBody(trial.scene, id, look, asset.scene, night);
+      return attachStarterBody(trial.scene, id, look, asset.scene, night, { trim });
     return undefined;
-  }, [dressed, trial, asset.scene, id, look, night]);
+  }, [dressed, trial, asset.scene, id, look, night, trim]);
   const customized =
     dressed ||
     [
@@ -534,7 +543,7 @@ export default function LocalAvatarTrial(props: AvatarV2Props & { localTrial: Lo
       look.hairDecoration,
       look.eyewear,
       look.audio,
-      look.neck,
+      look.neck === "awan-scarf" ? "none" : look.neck,
       look.back,
       look.aura,
     ].some((item) => item !== "none");
@@ -553,16 +562,12 @@ export default function LocalAvatarTrial(props: AvatarV2Props & { localTrial: Lo
   }, [trial, asset.scene, id, look.colors.skin, props.avatar?.hair, shade, night]);
   useFrame((_, delta) => {
     if (root.current && placement.current)
-      trial.update(props, root.current, placement.current, shadow.current, delta);
+      trial.update(props, look, root.current, placement.current, shadow.current, delta);
   });
   return (
     <group ref={root} name={model.name + "LocalTrial"}>
       <group ref={placement}>
-        <primitive
-          object={trial.scene}
-          scale={trialScale(id, props.avatar?.explorer)}
-          dispose={null}
-        />
+        <primitive object={trial.scene} scale={trialScale(id, look)} dispose={null} />
         {id !== "valeriy" && customized && (
           <Suspense fallback={null}>
             <TrialWardrobe
@@ -570,6 +575,7 @@ export default function LocalAvatarTrial(props: AvatarV2Props & { localTrial: Lo
               scene={trial.scene}
               id={id}
               bindScene={asset.scene}
+              trim={trim}
               look={look}
             />
           </Suspense>

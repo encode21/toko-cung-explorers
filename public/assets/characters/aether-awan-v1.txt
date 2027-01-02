@@ -1,0 +1,16 @@
+Rambut Awan • Toko Cung World • salon-awan
+
+Character from Aether- Genshin impact by darknessvoid403
+https://sketchfab.com/3d-models/aether-genshin-impact-ec9e6296f4e74cac9698d7a201b15314
+Hair from (Umamusume) Biwa Hayahide Casual by symbol aughhhh
+https://sketchfab.com/yabadiba
+https://sketchfab.com/3d-models/umamusume-biwa-hayahide-casual-fa8337a90a3c456b90032d3f53eeaad3
+
+Creative Commons Attribution 4.0 International (CC BY 4.0)
+https://creativecommons.org/licenses/by/4.0/
+
+Adapted the long waves to the player's head and shoulders. Removed animal
+ears and ear trim. Kept 21 moving hair joints, retargeted to the 52 game clips.
+The source's red half-rim glasses are a separate, independently fitted item.
+Includes the Awan WebP atlas and LOD preview adaptation.
+See aether-v1.txt for the base character.

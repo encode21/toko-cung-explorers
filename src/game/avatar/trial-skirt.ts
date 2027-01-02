@@ -55,10 +55,10 @@ export function createSkirt(hips: Joint, limbs: readonly Leg[], width: number, m
     panels.push({ i, knee, hem, front, lift, tuck });
   }
 
-  function attach(garment: SkinnedMesh) {
+  function attach(garment: SkinnedMesh, printed: boolean) {
     if (!panels.length) return;
     // The two printed skirts have narrower half panels and a closed lining.
-    const printed = garment.geometry.hasAttribute("garmentSlot");
+    const belowKnee = midi && panels.some((p) => p.hem > 0.46);
     const long = panels.some((p) => p.hem > 0.77);
     const position = garment.geometry.getAttribute("position") as BufferAttribute;
     const start = 3 * panels[0]!.i,
@@ -108,6 +108,9 @@ export function createSkirt(hips: Joint, limbs: readonly Leg[], width: number, m
       const fall = lerp(a.y, b.y, lead) * smoothstep(-back, 0, 0.08);
       const seated = smoothstep(Math.min(a.y, b.y), 0.24, 0.68);
       const spread = Math.max(0, -a.x - 0.035, b.x - 0.035) * 3.5;
+      // With legs astride, only the front of the long wrap needs the full
+      // knee span. Let the fabric behind the saddle fall closer to the hips.
+      const astride = belowKnee ? seated * smoothstep(spread, 0.42, 1.28) : 0;
       const footSpread = Math.max(0, -c.x - 0.105, d.x - 0.105) * 2.2;
       const rearFoot = Math.min(0, c.z, d.z);
       const toe = Math.max(0.74 * forward, c.z, d.z);
@@ -130,6 +133,14 @@ export function createSkirt(hips: Joint, limbs: readonly Leg[], width: number, m
       const backRise = printed
         ? lerp(rearLift + 0.39 * smoothstep(Math.max(c.y, d.y), 0.69, 0.99), 0.31, seated)
         : rearLift;
+      // Relax the short denim and pleated hems between the lifted knee
+      // and the trailing foot. A seated pose still needs full lap clearance.
+      const stride =
+        printed && !midi
+          ? (1 - seated) *
+            smoothstep(forward - back, 0.07, 0.36) *
+            (1 - smoothstep(rise, 0.13, 0.24))
+          : 0;
       for (const { i, knee, hem, front: radial, lift, tuck } of panels) {
         const j = 3 * i - start;
         // On the lap, carry the side seam forward around each thigh. Weight
@@ -154,13 +165,20 @@ export function createSkirt(hips: Joint, limbs: readonly Leg[], width: number, m
           hem * 0.39 * rearFoot;
         // A knee-length hem falls over the front of the knees when seated.
         const lap = midi ? smoothstep(knee, 0.61, 0.96) * arch * front * front : 0;
+        const gather = astride * (1 - radial);
         const flare = printed
-          ? knee * spread * (1 + 0.7 * (1 - knee))
+          ? knee * spread * (1 + 0.7 * (1 - knee)) * (1 - 0.68 * gather)
           : lerp(knee * spread, footSpread, hem) * (long ? 1 : 0.34 + 0.66 * front);
+        const clearance = 1 - stride * (0.71 - 0.22 * front);
+
         position.setXYZ(
           i,
           rest[j]! * (printed ? 1 + 0.068 * easeOut : 1 - tuck * (1 - seated)) * (1 + flare),
-          rest[j + 1]! + width * (y + overKnee - (0.148 - 0.204 * extended) * lap),
+          rest[j + 1]! +
+            width *
+              ((y + overKnee) * clearance -
+                (0.148 - 0.204 * extended) * lap -
+                0.105 * knee * gather),
           rest[j + 2]! + width * (z + wrap + 0.161 * lap) + extraDepth,
         );
       }

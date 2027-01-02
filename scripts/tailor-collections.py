@@ -31,47 +31,44 @@ def crease(x, center, width):
     return t * exp(0.5 - t * t * 0.5)
 
 
-def sculpt(p, style, female, slot, sleeve, skirt):
+def sculpt(p, style, female, slot, sleeve, skirt, guide):
     x, y, z = p
     side = -1 if x < 0 else 1
     hoodie = style == "midnight-comet"
     jacket = style == "mampang-65"
     vest = style == "bromo-sunrise"
     if sleeve:
-        axis = 0.288 + (1.5-y) * 0.04 / 0.503
-        u = abs(x) - axis
+        # Sculpt T-pose folds around the horizontal arm. Length and
+        # circumference are independent. Neither cuff nor seam is inflated.
+        along = abs(x) - guide["shoulder"]
+        upper = guide["upper"]
+        t = (along / upper if along < upper else 1 + (along-upper) / guide["lower"]) * 0.5
+        u = y - guide["height"]
         a = atan2(z, u)
         if jacket or hoodie:
-            # Raglan sleeves hang off the shoulder, fold at the elbow, then
-            # puff out over the smaller rib knit at the wrist.
-            fold = (0.009 * crease(y, 1.255+0.045*cos(a), 0.022)
-                    - 0.010 * crease(y, 1.145-0.028*cos(a-0.4), 0.019)
-                    + 0.006 * sin(5*a+y*5) * smooth(y, 1.36, 1.08))
-            slack = 0.007 + (0.009 if hoodie else 0.005)*smooth(y,1.31,1.1)
-            lift = 0.006 * sin(a*3+0.85) * smooth(y,1.32,1.1)
-            y += lift
+            fold = (0.0035 * crease(t, 0.48 + 0.048*cos(a), 0.035)
+                    - 0.003 * crease(t, 0.72 - 0.044*cos(a - 0.4), 0.032)
+                    + 0.002 * sin(4*a + t*7))
         else:
-            # Flare the opening of a short sleeve. Leave the underarm open.
-            slack = 0.005 + 0.009*smooth(y,1.48,1.3)
-            fold = 0.004*sin(4*a-6*y)
-        scale = 1 + (slack+fold) / max(0.082,(u*u+z*z)**0.5)
-        return side*(axis+u*scale), y, z*scale
+            fold = 0.0018 * sin(3*a + t*8)
+        scale = 1 + 0.43 * fold * smooth(t, 0.03, 0.24) / max(0.075, (u*u+z*z)**0.5)
+        return x, guide["height"] + u*scale, z*scale
     if slot == "top":
-        a = atan2(z, x)
-        bottom = (1.067 if female else 1.021) if vest else (
-            (1.045 if female else 0.983) if hoodie or jacket else (1.081 if female else 0.924))
+        a = atan2(z, abs(x))
+        bottom = (1.084 if female else 1.038) if vest else (
+            (1.045 if female else 0.983) if hoodie or jacket else (1.056 if female else 0.924))
         h = y-bottom
         # Tension from the armhole and the elasticated hem. Keep the chest
         # print flat and the front placket straight on the zipped vests.
         flank = smooth(abs(x),0.04,0.226)
         direction = 1 if z > 0 else -1
         fullness = (0.012 if hoodie else 0.008) * smooth(y,1.5,1.28)
-        folds = (0.0065*crease(h,0.131 + x*0.28*direction,0.023)
-                 - 0.005*crease(h,0.2-x*0.29*direction,0.021)
+        folds = (0.0065*crease(h,0.131 + abs(x)*0.28*direction,0.023)
+                 - 0.005*crease(h,0.2-abs(x)*0.29*direction,0.021)
                  + 0.004*sin(8*a+0.9*sin(y*7)) * smooth(y,1.45,1.18))
         fall = (0.55+flank*0.45) * (0.48 if vest else 1)
         radius = 1 + (fullness + folds*fall) / 0.205
-        return x*radius, y-0.007*flank, z*radius
+        return x, y, z*radius
     if skirt:
         # Round the hard edge of the gathered pleats, never pinch the waist.
         ease = smooth(y,1.098,0.82)
@@ -135,8 +132,16 @@ def panel(parent, pat, piece, n):
     delta = bytearray()
     if not trim:
         for v,p in zip(grid,raw):
-            x,y,z = sculpt(p,pat["style"],pat["model"]=="oguri",pat["slot"],sleeve,skirt)
-            v.co = (x,-z,y)
+            x,y,z = sculpt(p,pat["style"],pat["model"]=="oguri",pat["slot"],sleeve,skirt,pat["guide"])
+            if sleeve:
+                # Feather the sculpt along the local surface normal. Keep
+                # relief on the front and back, pin the two seam curves.
+                normal = v.normal
+                strength = smooth(abs(normal.y), 0.12, 0.78)
+                offset = Vector((x,-z,y)) - v.co
+                v.co += normal * (strength * offset.dot(normal))
+            else:
+                v.co = (x,-z,y)
         # Relax alternating loops without erasing the cuff, print, or pleat.
         relax = [v for v in grid if not v.is_boundary]
         bmesh.ops.smooth_vert(bm,verts=relax,factor=0.12 if skirt else 0.28,
@@ -148,6 +153,9 @@ def panel(parent, pat, piece, n):
             # Pin both raised red stripes on the shorter polo sleeve.
             hem = (0.742 if pat["style"] == "toko-cung-starter" else 0.82) if sleeve else 0.886
             weight = smooth(h,0.01,0.22)*smooth(h,hem+0.066,hem)
+            # Pin the two sewn edges and keep small folds on the faces.
+            if pat["slot"] == "top" and not sleeve:
+                weight *= 0 if v.index % (cols + 1) in (0, cols) else smooth(abs(z), 0.012, 0.075)
             shift = (v.co-Vector((x,-z,y))) * weight
             offsets = [round(q*4096) for q in (shift.x,shift.z,-shift.y)]
             if max(map(abs, offsets))>127:
@@ -176,7 +184,7 @@ for pat in patterns:
     if name not in groups:
         group = bpy.data.collections.new(name)
         bpy.context.scene.collection.children.link(group)
-        group.instance_offset = (1.15*(len(groups)%5), 0, -1.84*(len(groups)//5))
+        group.instance_offset = (2.16*(len(groups)%5), 0, -1.84*(len(groups)//5))
         groups[name] = group
     delta = bytearray()
     for i,piece in enumerate(pat["panels"]):
@@ -196,7 +204,7 @@ for screen in bpy.data.screens:
         view = space.region_3d
         view.view_perspective = "ORTHO"
         view.view_rotation = Quaternion((1,0,0), pi/2)
-        view.view_location = (2.3,0,-0.03)
-        view.view_distance = 5.0
+        view.view_location = (4.32,0,-0.03)
+        view.view_distance = 8.0
 bpy.context.preferences.filepaths.save_version=0
 bpy.ops.wm.save_as_mainfile(filepath=str(work/"Pola Pakaian.blend"),compress=True)

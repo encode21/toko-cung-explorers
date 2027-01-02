@@ -8,6 +8,7 @@ export type WardrobeSlot =
   | "eyewear"
   | "audio"
   | "neck"
+  | "bag"
   | "back"
   | "aura";
 export type WardrobeTier = "common" | "uncommon" | "rare" | "epic";
@@ -22,6 +23,7 @@ export interface WardrobeItem {
     | "toko-cung-starter"
     | "mampang-65"
     | "senja"
+    | "awan"
     | "midnight-comet"
     | "bromo-sunrise";
   /** The three preset IDs describe one suit. They aren't separately priced or owned. */
@@ -43,7 +45,8 @@ export function isSeparate(item: WardrobeItem): item is WardrobeItem & { slot: G
     (item.collection === "basic-casual" ||
       item.collection === "toko-cung-starter" ||
       item.collection === "mampang-65" ||
-      item.collection === "senja")
+      item.collection === "senja" ||
+      item.collection === "awan")
   );
 }
 
@@ -59,7 +62,8 @@ export const SLOT_LABELS: Record<WardrobeItem["slot"], string> = {
   eyewear: "Kacamata",
   audio: "Telinga & audio",
   neck: "Leher",
-  back: "Tas & sayap",
+  bag: "Tas",
+  back: "Sayap",
   // Keep the persisted slot name for existing profiles and purchases.
   aura: "Trailing",
   set: "Set outfit",

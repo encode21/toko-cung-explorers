@@ -467,6 +467,12 @@ export const ASSET_CREDITS: readonly { group: string; items: readonly Credit[] }
         "https://sketchfab.com/3d-models/umamusume-buena-vista-casual-23c4954783174e918a3163e74c530f96",
       ],
       [
+        "(Umamusume) Biwa Hayahide Casual",
+        "symbol aughhhh",
+        "BY",
+        "https://sketchfab.com/3d-models/umamusume-biwa-hayahide-casual-fa8337a90a3c456b90032d3f53eeaad3",
+      ],
+      [
         "Illuga (Rigged)",
         "Aether36",
         "BY",

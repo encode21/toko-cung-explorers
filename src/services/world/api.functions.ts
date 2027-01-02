@@ -1,5 +1,9 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
+import { compatibleLook } from "../../identity/garment-variants.ts";
+import { isPlayerItemFor } from "../../identity/player-wardrobe.ts";
+import { WARDROBE } from "../../identity/wardrobe.ts";
+import type { ExplorerAppearance } from "../../identity/explorer.ts";
 import type { ApiResult } from "./contracts";
 const SOURCE = z.string().regex(/^[a-z0-9_-]{1,32}$/);
 export const worldApi = createServerFn({ method: "POST" })
@@ -215,6 +219,35 @@ export const worldApi = createServerFn({ method: "POST" })
         .parse(data.data?.["channel"]);
       return g.backend(`connections/${id}/profile?channel=${encodeURIComponent(channel)}`);
     }
+    // The fitting room can switch models before saving. Validate against the
+    // selected cut here, then keep the upstream purchase and ownership schema intact.
+    if (data.operation === "buy-cosmetic") {
+      const { wardrobeGender, ...purchase } = data.data ?? {};
+      const item = WARDROBE.find((entry) => entry.id === purchase["itemId"]);
+      if (
+        !item ||
+        (wardrobeGender !== "female" && wardrobeGender !== "male") ||
+        !isPlayerItemFor(item, wardrobeGender)
+      )
+        return {
+          ok: false,
+          status: 422,
+          message: "Item ini tidak tersedia untuk karakter yang dipilih.",
+        };
+      return g.backend("cosmetics/buy", "POST", purchase);
+    }
+    if (data.operation === "profile") {
+      const avatar = data.data?.["avatar"] as { explorer?: ExplorerAppearance } | undefined;
+      if (avatar?.explorer !== undefined && (!avatar.explorer || !compatibleLook(avatar.explorer)))
+        return { ok: false, status: 422, message: "Pilih pakaian yang sesuai dengan karakter." };
+      // Profile saves replace the entire look. An absent bag clears it, and
+      // older World servers reject the new key even when its value is "none".
+      if (avatar?.explorer?.bag === "none") {
+        const explorer: Partial<ExplorerAppearance> = { ...avatar.explorer };
+        delete explorer.bag;
+        return g.backend("profile", "PATCH", { ...data.data, avatar: { ...avatar, explorer } });
+      }
+    }
     const routes = {
       sosmed: ["sosmed", "POST"],
       incidents: ["incidents", "GET"],
@@ -225,7 +258,6 @@ export const worldApi = createServerFn({ method: "POST" })
       "daily-debug": ["daily-quests/debug", "POST"],
       "intro-complete": ["intro/complete", "POST"],
       cosmetics: ["cosmetics", "GET"],
-      "buy-cosmetic": ["cosmetics/buy", "POST"],
       targets: ["targets", "GET"],
       "save-targets": ["targets", "PUT"],
       bromo: ["bromo", "POST"],

@@ -1,3 +1,5 @@
+import { canWear as supports, incompatibleGarment } from "../src/identity/garment-variants.ts";
+import { modelGender } from "./fixtures/collections/queue.mjs";
 import { outfitPieces, wearSet, wearingSet, takeOffSet } from "../src/identity/outfit.ts";
 import test from "node:test";
 import assert from "node:assert/strict";
@@ -28,15 +30,18 @@ function stats(scene) {
   return { calls, triangles };
 }
 const usesFittedAssets = (item) => isSeparate(item) || item.setOnly;
-test("127 wearables, 84 salon styles, three expressions and 17 sets have valid IDs, presets, static thumbnails and clear ownership", async () => {
-  assert.equal(WARDROBE.filter((i) => WARDROBE_SLOTS.includes(i.slot)).length, 127);
-  assert.equal(WARDROBE.filter((i) => i.slot === "hair").length, 84);
+test("133 wearables, 85 salon styles, three expressions and 17 sets have valid IDs, presets, static thumbnails and clear ownership", async () => {
+  assert.equal(WARDROBE.filter((i) => WARDROBE_SLOTS.includes(i.slot)).length, 133);
+  assert.equal(WARDROBE.filter((i) => i.slot === "hair").length, 85);
   assert.equal(WARDROBE.filter((i) => i.preset).length, 17);
   assert.equal(WARDROBE.filter((i) => i.slot === "expression").length, 3);
   assert.equal(new Set(WARDROBE.map((i) => i.id)).size, WARDROBE.length);
   for (const item of WARDROBE) {
     assert.ok(Number.isInteger(item.price) && item.price >= 0);
-    const variants = usesFittedAssets(item) ? ["-aether", "-oguri"] : [""];
+    const variants = usesFittedAssets(item)
+      ? ["-aether", "-oguri"].filter((s) => supports(item.id, modelGender(s.slice(1))))
+      : [""];
+    assert.ok(variants.length, item.id);
     for (const variant of variants) {
       const url = new URL(`../public/assets/wardrobe/${item.id}${variant}.png`, import.meta.url);
       assert.ok((await stat(url)).size > 1000, url.pathname);
@@ -72,15 +77,27 @@ test("every original Explorer item selects actual geometry, distinct garment for
   b.apply(DEFAULT_EXPLORER);
   const peaks = [];
   const topShapes = new Set();
-  // The old Explorer GLB predates the Aether/Oguri-only cuts.
-  const original = WARDROBE.filter((item) => !usesFittedAssets(item));
-  assert.equal(original.length, 217);
+  // Awan accessories are fitted directly to the playable models.
+  const original = WARDROBE.filter(
+    (item) =>
+      !usesFittedAssets(item) && !["awan-eyewear", "awan-scarf", "awan-bag"].includes(item.id),
+  );
+  assert.equal(original.length, 218);
   for (const item of original) {
     const hair = item.slot === "hair";
     const config =
       hair || item.slot === "expression"
         ? { ...DEFAULT_EXPLORER, headwear: "none" }
-        : equip(DEFAULT_EXPLORER, item);
+        : equip(
+            {
+              ...DEFAULT_EXPLORER,
+              gender: incompatibleGarment(item.id, "male") ? "female" : "male",
+            },
+            item,
+          );
+    if (["top", "bottom", "footwear"].includes(item.slot)) assert.equal(config[item.slot], item.id);
+    for (const slot of ["top", "bottom", "footwear"])
+      assert.ok(!incompatibleGarment(config[slot], config.gender), item.id);
     const identity = {
       hair: hair ? item.id : (item.preset?.hair ?? "short"),
       expression: item.slot === "expression" ? item.id : (item.preset?.expression ?? "smile"),
@@ -106,6 +123,8 @@ test("every original Explorer item selects actual geometry, distinct garment for
           }
         });
         assert.ok(chosen.length > 0);
+      } else if (slot === "bag") {
+        assert.equal(config[slot], "none");
       } else if (slot === "aura") {
         assert.equal(!!a.scene.getObjectByName("MotionTrail"), config.aura !== "none");
       } else {
@@ -150,7 +169,7 @@ test("legacy Explorer falls back only for missing cuts without changing a fitted
   t.after(() => rig.dispose());
   const base = { ...DEFAULT_EXPLORER, top: "hoodie", bottom: "cargo", footwear: "sneakers" };
   for (const item of WARDROBE.filter(usesFittedAssets)) {
-    const fitted = equip(base, item);
+    const fitted = equip({ ...base, gender: supports(item.id, "male") ? "male" : "female" }, item);
     const saved = structuredClone(fitted);
     rig.apply(fitted);
     assert.deepEqual(fitted, saved);
@@ -373,6 +392,7 @@ test("outfit offers restore the equipped look and grant only the listed parts", 
     explorer: normalizeExplorer({
       ...DEFAULT_EXPLORER,
       age: "child",
+      gender: "female",
       build: "heavy",
       aura: WARDROBE.find((item) => item.slot === "aura").id,
     }),
@@ -433,7 +453,11 @@ test("forest dress pairs two owned parts, keeps the eyes on the eyelids and rele
   assert(!itemOwned(set, partial));
   const rig = createExplorerRig(asset.scene, asset.animations);
   t.after(() => rig.dispose());
-  const base = { hair: "pixie", expression: "smile", explorer: DEFAULT_EXPLORER };
+  const base = {
+    hair: "pixie",
+    expression: "smile",
+    explorer: { ...DEFAULT_EXPLORER, gender: "female" },
+  };
   const current = wearSet(base, set);
   rig.apply(current.explorer, false, current);
   const find = (n) => rig.scene.getObjectByName(n);
@@ -464,7 +488,7 @@ test("forest ribbons gather above the floor while seated and skirt dye leaves th
   const ribbon = rig.scene.getObjectByName("ForestStreamers");
   const index = ribbon.morphTargetDictionary.seatFold;
   for (const age of ["adult", "child"])
-    for (const gender of ["male", "female"])
+    for (const gender of ["male", "female"].filter((g) => supports(set.id, g)))
       for (const build of ["regular", "slim", "heavy", "muscular"]) {
         const outfit = equip({ ...DEFAULT_EXPLORER, age, gender, build }, set);
         outfit.colors.pants = "#3a1c6c";
@@ -495,7 +519,7 @@ test("Oasis trim rises with the trailing heel independently of build, age and se
   assert(lifted.length >= 3, "Outer panel, lining and border follow one motion");
   for (const build of ["slim", "regular", "heavy", "muscular"]) {
     const look = equip(
-      { ...DEFAULT_EXPLORER, build, age: build === "heavy" ? "child" : "adult" },
+      { ...DEFAULT_EXPLORER, gender: "female", build, age: build === "heavy" ? "child" : "adult" },
       preset,
     );
     a.apply(look, false, { hair: preset.preset.hair, expression: preset.preset.expression });

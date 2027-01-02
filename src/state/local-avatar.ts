@@ -14,10 +14,16 @@ export const localAvatarOptions = options.filter(
   ([id]) => sharedAvatarModel(id) || import.meta.env?.DEV,
 );
 
+// Product thumbnails and the fitting room must always use the same public
+// model, including sessions with a development override or no local choice.
+export function wardrobeModel(gender: ExplorerAppearance["gender"]) {
+  return gender === "female" ? "oguri" : "aether";
+}
+
 // Changing gender in the editor switches the two shared models.
 export function modelForGender(model: LocalAvatar | null, gender?: ExplorerAppearance["gender"]) {
   if (!sharedAvatarModel(model) || !gender) return model;
-  return gender === "female" ? "oguri" : "aether";
+  return wardrobeModel(gender);
 }
 
 function isLocalAvatar(id: string | null): id is LocalAvatar {

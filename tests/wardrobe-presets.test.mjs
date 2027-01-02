@@ -75,12 +75,12 @@ test("account slots take precedence while unsynced device slots remain available
 test("presets require current ownership of paid clothing, hair and expressions", () => {
   const look = {
     ...starter,
-    explorer: { ...starter.explorer, top: "hoodie" },
+    explorer: { ...starter.explorer, top: "basic-casual-top" },
     hair: "salon-illuga",
     expression: "face-oasis",
   };
   assert(canWear(starter, WARDROBE, []));
-  const ids = ["hoodie", "salon-illuga", "face-oasis"];
+  const ids = ["basic-casual-top", "salon-illuga", "face-oasis"];
   for (const id of ids)
     assert(
       !canWear(
@@ -93,7 +93,7 @@ test("presets require current ownership of paid clothing, hair and expressions",
   assert(
     !canWear(
       look,
-      WARDROBE.filter((x) => x.id !== "hoodie"),
+      WARDROBE.filter((x) => x.id !== "basic-casual-top"),
       ids,
     ),
   );

@@ -1,7 +1,10 @@
+import { compatibleLook } from "../../identity/garment-variants.ts";
+import { sleeveGuide, sleeveStation } from "./collection-pattern";
+import { awanFit, drawAwan } from "./awan-outfit";
 import { senjaFit } from "./senja-outfit";
 import { createSkirt, outerSkirt } from "./trial-skirt.ts";
 import { applyPrints, designFor, drawCollection, type Fabrics } from "./collection-mesh";
-import { appendPlayerBody } from "./player-body.ts";
+import { appendPlayerBody, collarLimit } from "./player-body.ts";
 import * as T from "three";
 import { lightCharacterMaterial } from "./trial-lighting";
 import { hasTrialOutfit } from "../../identity/shared-look.ts";
@@ -56,10 +59,16 @@ function cutTemplate(src: T.BufferGeometry, oguri: boolean, stock: boolean) {
   if (cached) return cached;
   const pos = src.getAttribute("position");
   const index = src.index!;
+  const uv = src.getAttribute("uv");
   const keep = (i: number) => {
     const x = Math.abs(pos.getX(i)),
       y = pos.getY(i);
-    if (!stock) return y > (oguri ? 1.397 : 16.59);
+    if (!stock) {
+      // Two strips of the original standing collar share the
+      // head primitive and the same height as the jaw and earring.
+      // Only the latter use the lower half of the atlas.
+      return oguri ? y > 1.397 : y > 16.59 && (y > 16.78 || Math.abs(uv.getY(i)) > 0.5);
+    }
     return !(oguri ? x > 0.54 : x > 4.8 && x - (y - 12.81) * 0.57 > 5.41);
   };
   const ids: number[] = [];
@@ -112,9 +121,46 @@ function fitStarter(geometry: T.BufferGeometry, female: boolean) {
     const waist = 1 - smoothstep(Math.abs(y - 1.185), 0.02, 0.156);
     const hips = 1 - smoothstep(y, 1.045, 1.188);
     const widen = female ? lerp(0.055, 0.092, hips) : lerp(0.07, 0.012, hips);
-    const scale = core * lerp(widen, female ? 0.05 : 0.145, waist);
+    const scale = core * lerp(widen, female ? 0.17 : 0.145, waist);
+    // Retain the embroidered collar while rolling the stock jacket
+    // from the base of the neck toward the armhole.
+    const roll =
+      smoothstep(Math.abs(x), 0.06, female ? 0.148 : 0.175) *
+      (1 - smoothstep(Math.abs(x), 0.185, 0.278)) *
+      smoothstep(y, 1.397, 1.478) *
+      (1 - smoothstep(y, 1.53, 1.56));
+    pos.setY(i, (y - roll * (female ? 0.011 : 0.007)) / unit);
     pos.setX(i, (x * (1 + scale)) / unit);
     pos.setZ(i, (axis + z * (1 + scale * 0.55)) / unit);
+    if (female) {
+      // The native jacket binds with horizontal arms. Keep its cuff,
+      // embroidery, shoulder seam and joint palette untouched.
+      const distance = Math.abs(x);
+      const section =
+        smoothstep(distance, 0.15, 0.19) *
+        (1 - smoothstep(distance, 0.435, 0.475)) *
+        (1 - smoothstep(Math.abs(z + 0.024), 0.067, 0.1));
+      const h = y - 1.481;
+      if (section > 0 && Math.abs(h) < 0.09) {
+        const top = lerp(0.034, 0.039, smoothstep(distance, 0.19, 0.32));
+        const bottom = lerp(-0.056, -0.048, smoothstep(distance, 0.19, 0.33));
+        const edge = smoothstep(Math.abs(h + 0.006), 0.018, 0.039);
+        const goal = h > -0.006 ? top : bottom;
+        pos.setY(i, (y + (goal - h) * section * edge * 0.8) / unit);
+      }
+      // Round the transition from the rib cage into the flared waist.
+      const waistEdge = 1 - smoothstep(Math.abs(y - 1.334), 0.001, 0.053);
+      if (waistEdge > 0)
+        pos.setX(
+          i,
+          pos.getX(i) *
+            (1 +
+              0.056 *
+                waistEdge *
+                smoothstep(distance, 0.074, 0.12) *
+                (1 - smoothstep(distance, 0.18, 0.21))),
+        );
+    }
   }
 }
 // The replacement geometry contains only immutable bind attributes. All
@@ -147,7 +193,7 @@ export function createTrialOutfit(
   night = { value: 0 },
   fabrics: Fabrics = {},
 ) {
-  if (!hasTrialOutfit(look)) return;
+  if (!compatibleLook(look, id === "oguri" ? "female" : "male") || !hasTrialOutfit(look)) return;
   return dress(scene, id, source, look, bindScene, night, fabrics);
 }
 export function attachStarterBody(
@@ -156,9 +202,10 @@ export function attachStarterBody(
   look: ExplorerAppearance,
   bindScene: T.Object3D,
   night = { value: 0 },
+  fabrics: Fabrics = {},
 ) {
   if (hasTrialOutfit(look)) return;
-  return dress(scene, id, null, look, bindScene, night);
+  return dress(scene, id, null, look, bindScene, night, fabrics);
 }
 function dress(
   scene: T.Object3D,
@@ -203,11 +250,12 @@ function dress(
     weights: number[] = [],
     bones: number[] = [];
   const width = oguri ? 0.558 : 7.19;
+  const guide = sleeveGuide(oguri);
   // Apply each profile to all layers, including embroidery and prints.
   // The waist and shoulders follow the studio model, with ease for sleeves.
   const hipWidth = oguri ? 1.13 : 1.04;
   const hipDepth = oguri ? 1.1 : 1.06;
-  const midi = look.bottom === "senja-bottom";
+  const midi = look.bottom === "senja-bottom" || look.bottom === "awan-bottom";
   const skirt = createSkirt(hips, limbs, width, midi);
   const q = new T.Vector3(),
     axis = new T.Vector3();
@@ -219,6 +267,21 @@ function dress(
     skinMask.push(c === skin ? 1 : 0);
     bones.push(a.idx, b.idx, 0, 0);
     weights.push(1 - t, t, 0, 0);
+  }
+  const forearm = new T.Vector3(),
+    cross = new T.Vector3(),
+    depth = new T.Vector3();
+  function orientSleeve(side: number, t: number, blend: number) {
+    const { arm, elbow, wrist } = limbs[side > 0 ? 1 : 0]!;
+    if (t < 0.5) q.lerpVectors(arm.p, elbow.p, 2 * t);
+    else q.lerpVectors(elbow.p, wrist.p, 2 * t - 1);
+    axis
+      .subVectors(elbow.p, arm.p)
+      .normalize()
+      .lerp(forearm.subVectors(wrist.p, elbow.p).normalize(), blend)
+      .normalize();
+    cross.set(-axis.y, axis.x, 0).normalize().multiplyScalar(side);
+    depth.crossVectors(axis, cross).normalize().multiplyScalar(side);
   }
   function fit(
     x: number,
@@ -234,62 +297,92 @@ function dress(
       (look.bottom === "toko-cung-starter-bottom" || look.bottom === "mampang-65-bottom"),
   ) {
     const { arm, elbow, wrist, thigh, knee, ankle } = limbs[side > 0 ? 1 : 0]!;
+    if (slot === "top" && look.top === "awan-top") return awan!.blouse(x, y, z, c, arm, elbow);
+    if (slot === "footwear" && look.footwear === "awan-footwear")
+      return awan!.boot(x, y, z, c, knee, ankle);
     if (slot === "top" && look.top === "senja-top")
       return senja!.blouse(x, y, z, c, arm, elbow, wrist);
     if (slot === "footwear" && look.footwear === "senja-footwear")
       return senja!.boot(x, y, z, c, knee, ankle);
-    if (slot === "top" && sleeve) {
+    if (slot === "top" && sleeve && tailored) {
+      // Map the T pattern into the untouched bind rig once. The upper
+      // and forearm have different axes and lengths on the two skeletons.
+      const t = sleeveStation(guide, x);
+      orientSleeve(side, t, smoothstep(t, 0.4, 0.6));
+      const radial = y - guide.height;
+      q.addScaledVector(cross, radial * width).addScaledVector(depth, z * width);
+      if (t < 0.18) {
+        // Let the gusset yield to the rib cage, leaving the top edge
+        // aligned with the outer arm. The sewn row itself uses torso weights.
+        const outer = smoothstep(radial, -0.065, 0.04);
+        const follow = lerp(smoothstep(t, 0.005, 0.17), smoothstep(t, -0.065, 0.086), outer);
+        // Undo the weighted bind-to-T rotation at the seam. Rotating
+        // the whole point first would pull a dent into the blended loops.
+        const a = lerp(1, side * axis.x, follow),
+          b = -axis.y * follow;
+        const k = width / (a * a + b * b);
+        const dx = Math.abs(x) - guide.shoulder;
+        const dy = radial - (oguri ? 0 : 0.0055) * (1 - smoothstep(t, -0.01, 0.08)) * outer;
+        q.x = arm.p.x + side * k * (a * dx + b * dy);
+        q.y = arm.p.y + k * (a * dy - b * dx);
+        put(c, chest, arm, follow);
+      } else if (t > 0.91) {
+        // Stop before the hand. Most of the ribbing follows the forearm
+        // so turning a palm or gripping an item cannot tilt the opening.
+        put(c, elbow, wrist, smoothstep(t, 0.91, 1.13));
+      } else put(c, arm, elbow, smoothstep(t, 0.36, 0.64));
+    } else if (slot === "top" && sleeve) {
       // Ease just the striped cuff back from the base of the thumb.
-      if (!oguri && look.top === "gloomy-hoodie" && c !== skin)
-        y += 0.04 * smoothstep(1.2 - y, 0, 0.18);
+      const striped = look.top === "gloomy-hoodie";
+      if (striped && c !== skin) {
+        // Square the slanted hem about its own centre before rotating the panel.
+        const centre = lerp(0.333, 0.29, smoothstep(y, 0.91, 1.41));
+        y += 0.11 * (side * x - centre) * (1 - smoothstep(y, 1.35, 1.5));
+        y += 0.098 * smoothstep(1.24 - y, 0, 0.34);
+      }
       // Bias the outer seam down and the inner seam into the clavicle.
       // Shape just the cap; preserve the cuff position and the print UV.
       const lateral = side * x - 0.288;
       const shoulder = smoothstep(y, 1.412, 1.545);
-      if (look.top !== "forest-dress") {
-        const drop = tailored
-          ? oguri
-            ? 0.02
-            : 0.004
-          : look.top === "oasis-bodice"
-            ? 0.024
-            : 0.032;
-        y -= shoulder * (drop + Math.max(0, lateral) * (tailored ? 0.09 : 0.19));
-        x -= side * shoulder * (tailored ? 0.008 : 0.016);
-      }
+      // Roll the sleeve down from the clavicle. Shorten only the outside
+      // of a puff sleeve so the opening still overlaps the exposed shoulder.
+      const puff = look.top === "forest-dress";
+      const draped = puff || look.top === "oasis-bodice";
+      const drop = puff ? (oguri ? 0.021 : 0.012) : striped ? 0.01 : 0.032;
+      y -= shoulder * (drop + Math.max(0, lateral) * (striped ? 0.1 : draped ? 0.03 : 0.28));
+      x -= side * shoulder * 0.016;
       const t = (1.5 - y) / 0.503;
-      const s = clamp(t * 2, 0, 1);
-      const u = Math.max(0, t * 2 - 1);
-      q.lerpVectors(arm.p, elbow.p, t < 0 ? t * 1.4 : s);
-      if (u > 0) q.lerpVectors(elbow.p, wrist.p, u);
-      axis
-        .subVectors(elbow.p, arm.p)
-        .normalize()
-        .lerp(forearm.subVectors(wrist.p, elbow.p).normalize(), smoothstep(t, 0.32, 0.68))
-        .normalize();
-      const draped = look.top === "forest-dress" || look.top === "oasis-bodice";
-      const ease = draped
-        ? smoothstep(y, 1.16, 1.32)
-        : tailored
-          ? 0.75 * smoothstep(y, 1.15, 1.27)
-          : 0;
-      const radius = width * (tailored ? 1 : 0.91 + ease * 0.13);
-      const dx =
-        (x - side * lerp(0.288, 0.328, t) + side * ease * (oguri ? 0.036 : 0.026)) * radius;
-      if (tailored) {
-        // Keep the cuff round even when the forearm points forward.
-        cross.set(-axis.y, axis.x, 0).normalize();
-        depth.crossVectors(axis, cross).normalize();
-        q.addScaledVector(cross, dx).addScaledVector(depth, z * radius);
-      } else {
-        q.x -= axis.y * dx;
-        q.y += axis.x * dx;
-        q.z += z * radius;
-      }
-      if (t < 0.1) put(c, chest, arm, smoothstep(t, -0.17, 0.1));
-      else if (t > 0.85) put(c, elbow, wrist, smoothstep(t, 0.85, tailored ? 1.05 : 1.08));
+      orientSleeve(side, t < 0 ? 0.7 * t : t, smoothstep(t, 0.32, 0.68));
+      // Legacy panels are stored with the arms down. Rotate their
+      // sections onto the same T axes, keeping the bracelets independent.
+      const ease = draped ? smoothstep(y, 1.16, 1.32) : 0;
+      const band = draped && y < 1.12;
+      const radius = width * (band ? (oguri ? 0.96 : 1.1) : 0.91 + ease * 0.055);
+      const radial = side * x - lerp(0.288, 0.328, t) + ease * 0.012;
+      // Carry the upper seam over the shoulder and taper back into the
+      // existing flare. Bracelets below the sleeve retain their fit.
+      const cap = smoothstep(lateral, -0.025, 0.05) * (1 - smoothstep(t, 0.016, 0.385));
+      const taper = striped
+        ? 0.082 * smoothstep(t, 0.08, 0.34)
+        : 0.1 * ease * smoothstep(t, 0.005, 0.16);
+      q.addScaledVector(
+        cross,
+        radial * radius * (1 - taper) + cap * width * (striped ? 0.027 : draped ? 0.015 : 0),
+      ).addScaledVector(depth, z * radius * (1 - taper));
+      // The inner seam follows the chest when waving or reaching. Transfer
+      // it progressively to the upper arm before the elbow starts to flex.
+      if (t < 0.2) {
+        const outer = smoothstep(lateral, -0.09, 0.04);
+        const follow = lerp(0.31, striped ? 0.95 : 0.84, outer);
+        put(c, chest, arm, lerp(follow, 1, smoothstep(t, 0, 0.2)));
+      } else if (t > 0.85) put(c, elbow, wrist, smoothstep(t, 0.85, 1.08));
       else put(c, arm, elbow, smoothstep(t, 0.36, 0.64));
     } else if (slot === "top") {
+      // The dropped shoulder needs a little extra height at the armhole
+      // to meet the rotated sleeve. Keep the hood and torso print unchanged.
+      if (!tailored && look.top === "gloomy-hoodie") {
+        y += 0.014 * smoothstep(Math.abs(x), 0.068, 0.187) * smoothstep(y, 1.37, 1.53);
+      }
       const t = (y - 0.99) / 0.616;
       q.lerpVectors(hips.p, neck.p, t);
       const waistMix = smoothstep(t, 0, 0.32),
@@ -307,9 +400,14 @@ function dress(
       // The collection already has a shaped waist. Applying the original
       // dress taper here would pinch tees in the middle a second time.
       const shoulderMix = smoothstep(t, 0.8, 1);
-      const ease = tailored ? smoothstep(t, 0.14, 0.38) : 0;
+      const ease = tucked ? 1 : tailored ? 0.8 + 0.2 * smoothstep(t, 0, 0.4) : 0;
       q.x += x * width * lerp(across, 1, Math.max(ease, shoulderMix));
       q.z += z * width * lerp(deep, 1, Math.max(ease, shoulderMix));
+      if (!tailored && look.top === "gloomy-hoodie") {
+        // The hem should clear the first chain links of the matching jeans.
+        const hem = (1 - smoothstep(y, 0.965, 1.115)) * smoothstep(z, 0, 0.15);
+        q.z += width * 0.018 * hem;
+      }
       if (t < 0.26) put(c, hips, waist, smoothstep(t, 0, 0.26));
       else if (t < 0.54) put(c, waist, spine, smoothstep(t, 0.26, 0.54));
       else if (t < 0.83) put(c, spine, chest, smoothstep(t, 0.54, 0.83));
@@ -347,11 +445,38 @@ function dress(
       if (outer || midi) {
         q.x = x * width * sx;
         q.z = hips.p.z + z * width * 1.08 * sz;
+        // Only the high waist is under the untucked men's hem. Leave
+        // the pleats and the lower moving panel at their original width.
+        if (
+          !oguri &&
+          midi &&
+          look.top !== "awan-top" &&
+          (look.bottom === "awan-bottom" || look.top !== "senja-top")
+        ) {
+          const inset = smoothstep(y, 0.74, 0.939);
+          const wrap = look.bottom === "awan-bottom";
+          q.x *= 1 - (wrap ? 0.125 : 0.035) * inset;
+          q.z = lerp(q.z, hips.p.z, (wrap ? 0.34 : 0.16) * inset);
+        }
         skirt.add(positions.length / 3, x, y, z);
-        put(c, hips);
-        return;
       }
-      if (y > 0.75) {
+      if (oguri && tailored && y > 0.99) {
+        // Shape the high waistband around the tucked hem, leaving the hip,
+        // pleats and any trim below it in their original positions.
+        const t = (q.y - hips.p.y) / (neck.p.y - hips.p.y);
+        const band = smoothstep(t, 0, 0.16);
+        if (midi) {
+          // The pleated cut rises at the back. Add depth there so the
+          // tucked shirt stays inside the curved rim on both cuts.
+          const pleated = look.bottom === "senja-bottom";
+          const z = q.z - hips.p.z;
+          q.x *= 1 + (pleated ? 0.24 : 0.175) * band;
+          q.z += band * (pleated ? 0.36 * z - width * 0.021 : -width * 0.027);
+        } else q.x *= 1 + 0.125 * band;
+        // Match the shirt's skin weights during a stride or torso twist.
+        put(c, hips, waist, smoothstep(t, 0, 0.26));
+      } else if (outer || midi) put(c, hips);
+      else if (y > 0.75) {
         // Matching points along the fly and the back seam must move with
         // the same bone, even as the two thighs move in opposite directions.
         const seam = tailored
@@ -362,19 +487,27 @@ function dress(
       else put(c, knee, thigh, smoothstep(y, 0.48, 0.66));
     }
   }
-  const forearm = new T.Vector3(),
-    cross = new T.Vector3(),
-    depth = new T.Vector3();
   const tailored =
     !!source &&
     !!(designFor(look, "top") || designFor(look, "bottom") || designFor(look, "footwear"));
+  const scarf = look.neck === "awan-scarf";
+  const bag = look.bag === "awan-bag";
+  const collectionTop = tailored && !designFor(look, "top") ? "basic-casual-top" : look.top;
+  const tucked =
+    oguri && (collectionTop === "basic-casual-top" || collectionTop === "toko-cung-starter-top");
+  const awan =
+    scarf || bag || look.top === "awan-top" || look.footwear === "awan-footwear"
+      ? awanFit(oguri, width, q, put, hips, waist, spine, chest, neck, collectionTop, look.bottom)
+      : undefined;
   const senja =
     look.top === "senja-top" || look.footwear === "senja-footwear"
       ? senjaFit(oguri, width, q, put, hips, waist, spine, chest, neck)
       : undefined;
   const fabricUV: number[] = [],
     slots: number[] = [];
-  const collection = source && drawCollection(look, oguri, skin, fit, indices, fabricUV, slots);
+  const seams: number[] = [];
+  const collection =
+    source && drawCollection(look, oguri, skin, fit, indices, fabricUV, slots, seams);
   if (source && !collection)
     sourceGroups(source).forEach((group) => {
       const data = group.userData;
@@ -427,14 +560,41 @@ function dress(
           indices.push(start + (idx ? idx.getX(i) : i));
       });
     });
+  // Sew the selected parts into this draw, even with the original GLB suit.
+  // Only these panels sample the Awan print when worn over another collection.
+  if (scarf || bag) {
+    if (!collection) {
+      for (let i = 0; i < skinMask.length; i++) slots.push(0);
+      for (let i = 0; i < positions.length; i++) fabricUV.push(0);
+    }
+    function accessory(x: number, y: number, z: number, c: T.Color, panel: "neck" | "bag") {
+      const { arm, elbow } = limbs[x > 0 ? 1 : 0]!;
+      awan!.blouse(x, y, z, c, arm, elbow, panel);
+    }
+    if (scarf) drawAwan("neck", skin, accessory, indices, fabricUV, slots, oguri);
+    if (bag) drawAwan("bag", skin, accessory, indices, fabricUV, slots, oguri);
+  }
   const lining = new T.Color("#262237");
+  const opening = collarLimit(look.top);
   appendPlayerBody(
     restRig,
     oguri,
     source ? look : null,
     indices,
     !!collection,
-    (x, y, z, a, b, t, shade, height, sock, lined) => {
+    (x, y, z, a, b, t, shade, height, sock, lined, overlap) => {
+      if (overlap > 0) {
+        // Work in each original arm axis. One rig rests horizontally,
+        // the other diagonally. Absolute X scaling collapses the armpit.
+        const { arm, elbow } = limbs[x > 0 ? 1 : 0]!;
+        axis.subVectors(elbow.p, arm.p);
+        q.set(x, y, z).sub(arm.p);
+        const u = clamp(q.dot(axis) / axis.lengthSq(), 0, 1);
+        q.lerp(axis.multiplyScalar(u), overlap).add(arm.p);
+        x = q.x;
+        y = q.y;
+        z = q.z;
+      }
       // Taper the hidden end of the calf into the sock. Centre the taper on
       // the shin so wide builds and bent knees keep the same cuff alignment.
       if (sock > 0) {
@@ -445,7 +605,7 @@ function dress(
         x = lerp(lerp(ankle.p.x, knee.p.x, u), x, keep);
         z = lerp(lerp(ankle.p.z, knee.p.z, u), z, keep);
       }
-      if (collection && height >= 1480)
+      if (collection && height >= opening)
         z = lerp(neck.p.z, z, Math.min(1, 0.58 + (height - 1480) / 78));
       if (lined) {
         const taper = smoothstep(height, 720, 936);
@@ -468,7 +628,7 @@ function dress(
   g.setAttribute("skinWeight", new T.Float32BufferAttribute(weights, 4));
   g.setAttribute("color", new T.Float32BufferAttribute(colors, 3));
   g.setAttribute("outfitSkin", new T.Uint8BufferAttribute(skinMask, 1));
-  if (collection) {
+  if (collection || scarf || bag) {
     // Head, neck and hands share this draw but are never printed or sold.
     const uv = new Float32Array(positions.length);
     uv.set(fabricUV);
@@ -479,13 +639,26 @@ function dress(
   }
   g.setIndex(indices);
   g.computeVertexNormals();
-  const material = new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide });
+  // Preserve separate UV charts while shading a continuous sewn surface.
+  // Only touch the paired vertices at assembly, never in the render loop.
+  const normals = g.getAttribute("normal");
+  for (let i = 0; i < seams.length; i += 2) {
+    const a = seams[i]!,
+      b = seams[i + 1]!;
+    q.fromBufferAttribute(normals, a).add(axis.fromBufferAttribute(normals, b)).normalize();
+    normals.setXYZ(a, q.x, q.y, q.z);
+    normals.setXYZ(b, q.x, q.y, q.z);
+  }
+  const material = new T.MeshLambertMaterial({
+    vertexColors: true,
+    side: T.DoubleSide,
+  });
   lightCharacterMaterial(material, night);
-  if (collection) applyPrints(material, fabrics);
+  if (collection || scarf || bag) applyPrints(material, fabrics, look);
   const garment = new T.SkinnedMesh(g, material);
   garment.name = "SharedOutfit";
   garment.bind(body.skeleton, body.bindMatrix);
-  skirt.attach(garment);
+  skirt.attach(garment, !!collection);
   garment.castShadow = true;
   garment.frustumCulled = false;
   body.parent!.add(garment);

@@ -6,7 +6,8 @@ import { writeFileSync, mkdirSync, copyFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { drawTop } from "../src/game/avatar/collection-tops.ts";
 import { drawBottom } from "../src/game/avatar/collection-bottoms.ts";
-import { collections as designs } from "../src/game/avatar/collection-pattern.ts";
+import { collections as designs, sleeveGuide } from "../src/game/avatar/collection-pattern.ts";
+import { garmentVariant } from "../src/identity/garment-variants.ts";
 const work = resolve(process.argv[2] || "/tmp/tcw-atelier");
 mkdirSync(work, { recursive: true });
 const cuts = [];
@@ -17,6 +18,9 @@ for (const model of ["aether", "oguri"])
       ["top", drawTop],
       ["bottom", drawBottom],
     ]) {
+      const variant = garmentVariant(style + "-" + slot, female ? "female" : "male");
+      if (variant !== (female ? "FEMALE" : "MALE"))
+        throw Error("Unexpected cut " + style + "-" + slot + " " + model);
       const panels = [];
       const builder = {
         grid(cols, rows, surface, paint, side, part, sleeve) {
@@ -45,7 +49,7 @@ for (const model of ["aether", "oguri"])
       };
       draw(builder, style, female, style);
       if (!panels.some((p) => p.uv.length)) throw new Error("Missing pattern for " + style);
-      cuts.push({ model, style, slot, panels });
+      cuts.push({ model, style, slot, panels, guide: sleeveGuide(female) });
     }
   }
 writeFileSync(join(work, "patterns.json"), JSON.stringify(cuts));

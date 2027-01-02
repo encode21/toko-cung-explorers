@@ -2,7 +2,7 @@ import { create } from "zustand";
 import { worldRequest } from "@/services/world/client";
 import { useProfile } from "./profile-store";
 import { publishKas, type KasSnapshot } from "@/game/warung/publish-kas";
-import { isPlayerItem } from "./player-wardrobe";
+import { isPlayerItemFor } from "./player-wardrobe";
 import type { WardrobeItem } from "./wardrobe";
 export interface WardrobeSnapshot {
   catalog: WardrobeItem[];
@@ -48,12 +48,15 @@ export const useWardrobe = create<WardrobeState>((set, get) => ({
   },
   buy: async (item, requestId) => {
     const { account, busy, kas } = get();
-    if (busy || !kas || !isPlayerItem(item)) return false;
+    const { appearanceDraft, profile } = useProfile.getState();
+    const wardrobeGender = (appearanceDraft ?? profile?.avatar)?.explorer?.gender ?? "male";
+    if (busy || !kas || !isPlayerItemFor(item, wardrobeGender)) return false;
     ++generation;
     set({ busy: true, error: null });
     try {
       const snapshot = await worldRequest<WardrobeSnapshot>("buy-cosmetic", {
         itemId: item.id,
+        wardrobeGender,
         requestId,
         expectedPrice: item.price,
         wallet: kas.cash === null ? "savings" : "cash",
