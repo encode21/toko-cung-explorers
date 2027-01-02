@@ -47,6 +47,77 @@ test("paid styles survive normalization and stay separate from starter choices a
   }
 });
 
+test("Surya tucks the raised forelock under a cap and retains both nape locks at every distance", (t) => {
+  const rig = createExplorerRig(source.scene, source.animations);
+  t.after(() => rig.dispose());
+  const hair = "salon-surya";
+  assert.equal(simplifiedHair(hair), "spiky");
+  for (const headwear of ["none", "explorer-cap"]) {
+    rig.apply({ ...look, headwear }, false, { hair });
+    const uncovered = headwear === "none";
+    const name = (uncovered ? "HairLocks_" : "HairHat_") + hair;
+    for (const tier of ["HIGH", "MEDIUM", "LOW"]) {
+      rig.updateHair(1 / 60, 0, tier);
+      const { geometry, material } = rig.scene.getObjectByName(name);
+      const p = geometry.attributes.position;
+      const box = new Box3().setFromBufferAttribute(p);
+      const label = headwear + " / " + tier;
+      assert(uncovered ? box.max.y > 0.7 : box.max.y < 0.27, label);
+      const ends = new Set();
+      for (let i = 0; i < p.count; i++) {
+        if (p.getY(i) > -0.35) continue;
+        assert(Math.abs(p.getX(i)) > 0.21 && p.getZ(i) < 0.08, label);
+        ends.add(Math.sign(p.getX(i)));
+      }
+      assert.equal(ends.size, 2, label);
+      for (const x of [-0.15, 0.15]) {
+        const ray = new Raycaster(new Vector3(x, 0.033, 1), new Vector3(0, 0, -1), 0, 0.79);
+        assert.equal(
+          ray.intersectObject(new Mesh(geometry, material)).length,
+          0,
+          label + " eye " + x,
+        );
+      }
+    }
+  }
+});
+
+test("Bara Pendek keeps a swept fringe, low crown and warm cropped nape at every tier", (t) => {
+  const rig = createExplorerRig(source.scene, source.animations);
+  t.after(() => rig.dispose());
+  const hair = "salon-bara-pendek";
+  assert.equal(simplifiedHair(hair), "sidepart");
+  for (const headwear of ["none", "explorer-cap"]) {
+    rig.apply({ ...look, headwear }, false, { hair });
+    for (const tier of ["HIGH", "MEDIUM", "LOW"]) {
+      rig.updateHair(1 / 60, 0, tier);
+      const name = (headwear === "none" ? "HairLocks_" : "HairHat_") + hair;
+      const { position: p, color: c } = rig.scene.getObjectByName(name).geometry.attributes;
+      const { min, max } = new Box3().setFromBufferAttribute(p);
+      assert(min.y >= -0.27 && min.y < -0.2, "short nape at " + tier);
+      if (headwear === "none") {
+        assert(max.y < 0.59, "no upright tuft at " + tier);
+        assert(min.x < -0.5 && max.x > 0.5, "swept sides at " + tier);
+      }
+      const points = Array.from({ length: p.count }, (_, i) => i);
+      assert(
+        points.some((i) => p.getZ(i) > 0.29 && p.getX(i) < 0 && p.getY(i) < 0.12),
+        tier,
+      );
+      assert(
+        points.some(
+          (i) =>
+            p.getZ(i) < -0.07 &&
+            p.getY(i) < -0.14 &&
+            c.getX(i) > 1.4 * c.getY(i) &&
+            c.getY(i) > c.getZ(i),
+        ),
+        tier,
+      );
+    }
+  }
+});
+
 test("Illuga keeps the silver fringe, chestnut nape and its own atlas across rig changes", (t) => {
   const rig = createExplorerRig(source.scene, source.animations);
   t.after(() => rig.dispose());
@@ -394,6 +465,8 @@ test("starter and salon styles cover the lower scalp while Oasis keeps two separ
     "senja",
     "illuga",
     "aether-short",
+    "bara-pendek",
+    "surya",
     "forest",
     "oasis",
     "plum",
@@ -785,6 +858,7 @@ test("each cut has one connected crown and no separate forehead or scalp layer",
     "sun",
     "hedgehog",
     "visor",
+    "surya",
   ]);
   for (const { id: hair } of SALON_STYLES) {
     rig.apply(look, false, { hair });

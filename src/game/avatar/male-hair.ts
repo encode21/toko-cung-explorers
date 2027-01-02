@@ -15,6 +15,8 @@ const assets: Record<(typeof maleCuts)[number], string> = {
   "salon-copper-wolf-cut": "/assets/characters/hair/salon-copper-wolf-cut.glb",
   "salon-teal-top-knot": "/assets/characters/hair/salon-teal-top-knot.glb",
   "salon-champagne-quiff": "/assets/characters/hair/salon-champagne-quiff.glb",
+  "salon-bara-pendek": "/assets/characters/hair/salon-bara-pendek.glb",
+  "salon-surya": "/assets/characters/hair/salon-surya.glb",
 };
 
 export function maleHairUrl(model: string, style?: string) {
@@ -67,8 +69,8 @@ export function attachMaleHair(
     const dye = new Color(hex);
     return dye.setRGB(dye.r / base.r, dye.g / base.g, dye.b / base.b);
   };
-  // UV follows each curved lock. The fade and tie stay anchored. A small
-  // vertex offset reuses the salon spring without per-player morph buffers.
+  // UV0 carries the motion and dye mask. The imported cuts use UV1 for the texture atlas.
+  // Reuse the salon spring without per-player morph buffers.
   const motion = [0, 0];
   // The back of a raised collar moves with the chest. Express its clearance
   // in head space just before drawing, after both animation and pose solvers.
@@ -78,14 +80,17 @@ export function attachMaleHair(
   const chest = top && scene.getObjectByName("mixamorigSpine2_04");
   if (chest) {
     const hood = top === "midnight-comet-top" || top === "gloomy-hoodie";
-    const height = hood ? 0.06 : top === "arsa-top" ? 0.035 : 0.003;
+    // Surya has two long points beside the neck that sit over the shoulders.
+    const sideLocks = style === "salon-surya";
+    const height = hood ? 0.06 : top === "arsa-top" ? 0.035 : sideLocks ? 0.022 : 0.003;
     const forward = new Vector3(),
       up = new Vector3();
     locks.onBeforeRender = () => {
       forward.setFromMatrixColumn(head.matrixWorld, 2).normalize();
       up.setFromMatrixColumn(chest.matrixWorld, 1).normalize();
       const tilt = Math.min(0.55, Math.max(hood ? -0.24 : -0.5, forward.dot(up)));
-      nape.y = Math.max(0, height + tilt * (hood ? 0.059 : 0.048) - nape.x);
+      const clearance = height + tilt * (hood ? 0.059 : 0.048);
+      nape.y = Math.max(0, (hood && sideLocks ? Math.max(0.076, clearance) : clearance) - nape.x);
     };
   }
   material.customProgramCacheKey = () => "salon-head-local";
@@ -95,12 +100,16 @@ export function attachMaleHair(
     shader.uniforms["hairRoot"] = { value: tint(root) };
     shader.uniforms["hairTip"] = { value: tint((root && HAIR_GRADIENTS[root]?.tip) || root) };
     shader.uniforms["hairHat"] = { value: Number(hat) };
+    // Fold the widest tips under the brim on the imported cuts.
+    shader.uniforms["hairSideTuck"] = {
+      value: hat && (style === "salon-bara-pendek" || style === "salon-surya") ? 0.25 : 0,
+    };
     // Retain the clipped sideburns and nape under the dyed long sections.
     shader.uniforms["hairDyeStart"] = {
       value: style === "salon-silver-crop" || style === "salon-teal-top-knot" ? 0.32 : 0,
     };
     shader.vertexShader =
-      "uniform vec2 hairMotion, hairNape; uniform vec3 hairRoot, hairTip; uniform float hairHat, hairDyeStart; varying vec3 vHairTint;\n" +
+      "uniform vec2 hairMotion, hairNape; uniform vec3 hairRoot, hairTip; uniform float hairHat, hairSideTuck, hairDyeStart; varying vec3 vHairTint;\n" +
       shader.vertexShader.replace(
         "#include <begin_vertex>",
         `#include <begin_vertex>
@@ -110,6 +119,7 @@ export function attachMaleHair(
         float tuck = hairHat * smoothstep(.103, .197, position.y);
         float fringe = smoothstep(.02, .137, position.z);
         transformed.xz *= 1. - mix(.21, .078, fringe) * tuck;
+        transformed.xz *= 1. - hairSideTuck * smoothstep(.102, .155, max(abs(position.x), -position.z));
         transformed.y = mix(transformed.y, min(transformed.y, .272), tuck);
         float freeTip = step(.32, uv.x) * (1. - step(.957, uv.x)) *
                         smoothstep(.42, 1., uv.y) * (1. - tuck);

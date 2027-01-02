@@ -38,6 +38,8 @@ const bob = (wave: number, turn: number, height: number, ...locks: number[]): Gu
 
 const guides: Record<string, Guide> = {
   // Parted, cropped and swept fringes.
+  surya: fringe(-0.15, 0.046, -1.077, -0.765, -0.475, -0.319, 0.123, 0.332, 0.64, 1.052),
+  "bara-pendek": fringe(0.15, 0.035, -1.105, -0.807, -0.63, -0.34, -0.15, 0.346, 0.681, 1.04),
   wet: fringe(0.16, 0.038, -0.91, -0.55, -0.239, 0.215, 0.578, 0.91),
   bowl: fringe(-0.058, 0.027, -0.87, -0.484, -0.096, 0.263, 0.68, 0.958),
   swirl: fringe(-0.14, 0.036, -0.827, -0.395, 0.451, 0.819),

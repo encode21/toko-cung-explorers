@@ -48,7 +48,7 @@ test("skin fades stay local when two rigs reuse a cut and change tiers", (t) => 
 });
 test("no triangle interpolates between the skin fade and an accent stripe", (t) => {
   const a = mount(t, "#603927");
-  for (const id of ["oasis", "lilac", "veil"]) {
+  for (const id of ["oasis", "lilac", "veil", "bara-pendek", "surya"]) {
     a.apply(id);
     for (const tier of ["HIGH", "MEDIUM", "LOW"]) {
       a.hair.setTier(tier);

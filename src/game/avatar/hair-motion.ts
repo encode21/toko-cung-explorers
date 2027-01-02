@@ -162,6 +162,8 @@ response("salon-silver-crop", 0.19, 0.12);
 response("salon-copper-wolf-cut", 0.78, 0.55);
 response("salon-teal-top-knot", 0.38, 0.24);
 response("salon-champagne-quiff", 0.27, 0.21);
+response("salon-bara-pendek", 0.32, 0.24);
+response("salon-surya", 0.53, 0.41);
 response("salon-aether-short", 0.53, 0.31, 0.24, 0.06);
 response("salon-lensa", 0.85, 0.62, 0.43, 0.12);
 response("salon-awan", 0.92, 0.68, 0.48, 0.11);

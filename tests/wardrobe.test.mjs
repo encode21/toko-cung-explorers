@@ -30,9 +30,9 @@ function stats(scene) {
   return { calls, triangles };
 }
 const usesFittedAssets = (item) => isSeparate(item) || item.setOnly;
-test("138 wearables, 92 salon styles, three expressions and 18 sets have valid IDs, presets, static thumbnails and clear ownership", async () => {
+test("138 wearables, 94 salon styles, three expressions and 18 sets have valid IDs, presets, static thumbnails and clear ownership", async () => {
   assert.equal(WARDROBE.filter((i) => WARDROBE_SLOTS.includes(i.slot)).length, 138);
-  assert.equal(WARDROBE.filter((i) => i.slot === "hair").length, 92);
+  assert.equal(WARDROBE.filter((i) => i.slot === "hair").length, 94);
   assert.equal(WARDROBE.filter((i) => i.preset).length, 18);
   assert.equal(WARDROBE.filter((i) => i.slot === "expression").length, 3);
   assert.equal(new Set(WARDROBE.map((i) => i.id)).size, WARDROBE.length);
@@ -83,7 +83,7 @@ test("every original Explorer item selects actual geometry, distinct garment for
       !usesFittedAssets(item) &&
       !["awan-eyewear", "awan-scarf", "awan-bag", "lensa-necklace", "lensa-bag"].includes(item.id),
   );
-  assert.equal(original.length, 225);
+  assert.equal(original.length, 227);
   for (const item of original) {
     const hair = item.slot === "hair";
     const config =

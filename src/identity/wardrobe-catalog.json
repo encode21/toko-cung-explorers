@@ -2461,5 +2461,27 @@
       "hair": "#c2a18f"
     },
     "description": "Jambul pirang keabu-abuan menyapu ke belakang dari belahan kiri. Sisi dan tengkuk dipangkas pendek."
+  },
+  {
+    "id": "salon-bara-pendek",
+    "slot": "hair",
+    "label": "Bara Pendek",
+    "price": 320000,
+    "tier": "epic",
+    "colors": {
+      "hair": "#504441"
+    },
+    "description": "Rambut cokelat gelap berlapis dengan poni menyamping, gradasi hangat dan tengkuk pendek."
+  },
+  {
+    "id": "salon-surya",
+    "slot": "hair",
+    "label": "Surya",
+    "price": 320000,
+    "tier": "epic",
+    "colors": {
+      "hair": "#d4b494"
+    },
+    "description": "Rambut pirang keemasan dengan poni berlapis, belahan menyamping dan ujung yang menyapu tengkuk."
   }
 ]

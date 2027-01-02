@@ -24,8 +24,8 @@ function compile(mesh) {
 }
 
 const base = await readModel(sharedAssetUrl("aether"));
-test("only the six male salon IDs resolve to stand-alone assets", () => {
-  assert.equal(maleCuts.length, 6);
+test("only the eight male salon IDs resolve to stand-alone assets", () => {
+  assert.equal(maleCuts.length, 8);
   for (const id of maleCuts) {
     assert.equal(maleHairUrl("aether", id), "/assets/characters/hair/" + id + ".glb");
     assert.equal(sharedAssetUrl("aether", id), sharedAssetUrl("aether"));
@@ -125,6 +125,11 @@ for (const style of maleCuts) {
       ["salon-teal-top-knot", "salon-silver-crop"].includes(style) ? 0.32 : 0,
     );
     assert.equal(plain.hairHat.value, 0);
+    assert.equal(
+      dyed.hairSideTuck.value,
+      ["salon-bara-pendek", "salon-surya"].includes(style) ? 0.25 : 0,
+    );
+    assert.equal(plain.hairSideTuck.value, 0);
     first.updateMatrixWorld(true);
     covered.onBeforeRender();
     const baseline = dyed.hairNape.value.y;
@@ -157,5 +162,46 @@ for (const style of maleCuts) {
     assert(starter.visible && !covered.parent);
     assert(uncovered.parent && uncovered.visible);
     second();
+  });
+}
+
+for (const style of ["salon-bara-pendek", "salon-surya"]) {
+  test(style + " keeps the silhouette and matching motion across atlas seams", async () => {
+    const { scene } = await readModel(maleHairUrl("aether", style));
+    const { geometry, material } = scene.getObjectByProperty("isMesh", true);
+    const { position, uv, uv1 } = geometry.attributes;
+    assert.equal(material.map.channel, 1);
+    assert.equal(uv1.count, position.count);
+    assert(uv1.array.every(Number.isFinite));
+    assert(geometry.index.count / 3 <= (style === "salon-surya" ? 6000 : 3000));
+    geometry.computeBoundingBox();
+    const { min, max } = geometry.boundingBox;
+    if (style === "salon-surya") {
+      // Keep the cowlick and both tapered locks below the ears.
+      assert(max.y > 0.335 && max.y < 0.35);
+      assert(min.y > -0.04 && min.y < -0.02);
+      const ends = new Set();
+      for (let i = 0; i < position.count; i++) {
+        if (position.getY(i) < -0.02) ends.add(Math.sign(position.getX(i)));
+      }
+      assert.deepEqual(ends, new Set([-1, 1]));
+    } else {
+      // Metres above the head pivot. The original top tufts reach 0.33 m
+      // and the long tail hangs far below the neck.
+      assert(min.y > 0.025 && min.y < 0.05);
+      assert(max.y > 0.285 && max.y < 0.305);
+    }
+    const seams = new Map();
+    for (let i = 0; i < position.count; i++) {
+      const point = new Vector3().fromBufferAttribute(position, i);
+      const key = point
+        .toArray()
+        .map((v) => Math.round(v * 1e6))
+        .join(",");
+      const weight = [uv.getX(i), uv.getY(i)];
+      if (seams.has(key)) assert.deepEqual(weight, seams.get(key));
+      else seams.set(key, weight);
+    }
+    assert(seams.size < position.count);
   });
 }

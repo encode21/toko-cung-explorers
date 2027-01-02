@@ -1,3 +1,5 @@
+import { baraNape, baraTips, reserveBaraTips } from "./bara.ts";
+import { reserveSuryaTips, suryaNape, suryaTips } from "./surya.ts";
 import { combTips, reserveTips } from "./finishing.ts";
 import { forestDrape } from "./forest.ts";
 import { hairlines } from "./hairlines.ts";
@@ -89,6 +91,8 @@ const bob = (front: Cut, length: number, opening: number, curl: number): Cut => 
 const styles: Record<string, Cut> = {
   // Explorer's offline fallback has a different skull. Use its own growth
   // paths and LOD budget here. Player characters use the full Blender mesh.
+  surya: { ...part(-0.22, 0.131, 0.067, 0.246, 0.041), wave: 0.031, side: -0.034 },
+  "bara-pendek": { ...part(0.188, 0.136, 0.041, 0.252, 0.031), wave: 0.023, side: -0.019 },
   "midnight-shag": { ...fringe(-0.18, 0.164, 0.073, 0.229, 0.046), wave: 0.033 },
   "chestnut-curtains": { ...part(0.047, 0.161, 0.065, 0.154, 0.039), wave: 0.02 },
   "silver-crop": { ...fringe(0.28, 0.222, 0.038, 0.131, 0.022), wave: 0.021 },
@@ -141,6 +145,8 @@ const gathered = new Set(["teal-top-knot", "oasis", "bow", "antenna", "cocoa"]);
 // styles need the hair beneath the tie to wrap around the base of the skull.
 const roundedNapes = new Set([
   ...gathered,
+  "surya",
+  "bara-pendek",
   "chic",
   "coral",
   "cherry",
@@ -263,9 +269,10 @@ export function flowCut(g: Groom, id: string) {
     (g.lod === 2 ? 0.46 : g.lod ? 0.76 : 1);
   const settle = g.lod === 2 ? 0.018 : g.lod ? 0.006 : 0;
   const beads = id === "onyx" && !g.hat ? [14, 6, 0][g.lod]! : 0;
-  const extra = oasis
-    ? [795, 410, 164][g.lod]!
-    : beads * (g.lod ? 40 : 88) + (g.hat ? 0 : reserveTips(id, g.lod));
+  let tips = 0;
+  if (id === "surya") tips = reserveSuryaTips(g);
+  else if (!g.hat) tips = id === "bara-pendek" ? reserveBaraTips(g.lod) : reserveTips(id, g.lod);
+  const extra = oasis ? [795, 410, 164][g.lod]! : beads * (g.lod ? 40 : 88) + tips;
   // Favor samples across the six folded ends of the long forest cut.
   const { rows, sides } =
     oasis && g.lod === 2
@@ -584,6 +591,8 @@ export function flowCut(g: Groom, id: string) {
       comb: (t, u) =>
         u + (0.009 * sin(3 * section(u).a + phase) + 0.005 * cos(5 * section(u).a)) * sin(PI * t),
       ...(streaks ? { streaks } : {}),
+      ...(id === "bara-pendek" ? { pigment: baraNape } : {}),
+      ...(id === "surya" ? { pigment: suryaNape } : {}),
       fiber: (t) => min(1, t / (shoulder + 0.1)),
       tint: (t, u, y) =>
         1 -
@@ -602,7 +611,9 @@ export function flowCut(g: Groom, id: string) {
     },
     at,
   );
-  combTips(g, id, sides, shoulder, at);
+  if (id === "bara-pendek") baraTips(g);
+  else if (id === "surya") suryaTips(g);
+  else combTips(g, id, sides, shoulder, at);
 }
 
 // Follow the same columns as the cut so the accent stays attached in motion.

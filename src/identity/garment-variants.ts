@@ -22,6 +22,8 @@ export const maleCuts = [
   "salon-copper-wolf-cut",
   "salon-teal-top-knot",
   "salon-champagne-quiff",
+  "salon-bara-pendek",
+  "salon-surya",
 ] as const;
 for (const id of maleCuts) variants.set(id, ["MALE"]);
 export function isMaleCut(id?: string): id is (typeof maleCuts)[number] {

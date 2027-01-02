@@ -1,5 +1,14 @@
 # Catatan rilis Toko Cung World
 
+## 03 Januari 2027
+
+### Gaya rambut pria
+
+- Game-New: Surya hadir di Toko dengan poni pirang berlapis dan ujung rambut yang menyapu tengkuk.
+- Game-New: Bara Pendek, gaya rambut pria berponi samping dengan tengkuk pendek, kini tersedia di Toko.
+
+Buka Toko dan pilih Gaya rambut. Kedua gaya Epik ini dijual terpisah seharga Rp320.000 per gaya. Setelah membeli, pilih Simpan untuk mengenakannya.
+
 ## 02 Januari 2027
 
 ### Kampung dan Warung
