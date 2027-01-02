@@ -77,3 +77,24 @@ test("nearest light respects elevation, crosses cell edges and disappears on unm
   remove();
   assert.equal(nearestPool(12, 0.83, -12), undefined);
 });
+
+test("a loaded tablet saves shadow redraws only while the player is at rest", async () => {
+  const { shadowPace } = await import("../src/game/time/lighting.ts");
+  const due = shadowPace();
+  const redraws = (speed, saving, axis = 2) => {
+    let count = 0;
+    for (let i = 0; i < 120; i++) {
+      // The store position refreshes only every ninth frame.
+      if (i % 9 === 0) at[axis] += speed * 0.15;
+      if (due(at, 1 / 60, saving)) count++;
+    }
+    return count;
+  };
+  const at = [40, 0.83, 4];
+  assert.equal(redraws(3.6, true), 120);
+  assert.equal(redraws(14, true), 120);
+  assert.equal(redraws(5, true, 1), 120, "climbing straight up is not rest");
+  const still = redraws(0, true);
+  assert.ok(still > 30 && still < 60, String(still));
+  assert.equal(redraws(0, false), 120);
+});

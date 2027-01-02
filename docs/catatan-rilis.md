@@ -14,6 +14,7 @@
 - Game-Fix: Pakaian tanpa tas tetap bisa disimpan saat pembaruan Toko berlangsung.
 - Game-Fix: Sambungan bahu, sisi pinggang dan manset kini lebih rapi, termasuk saat bergerak memakai jaket Mampang ’65 dan atasan Awan.
 - Game-Fix: Garis pundak dan lengan kaus, polo, hoodie, jaket, dan rompi kini lebih rata saat karakter merentangkan tangan.
+- Game-Fix: Di tablet, langkah karakter kini menapak dengan benar saat mulai jalan dan berhenti, dan bayangannya tidak lagi tersendat saat berjalan atau naik motor.
 
 Pilih karakter pria, lalu buka Penampilan → Toko → Set outfit. Set Arsa seharga Rp89.000 memasang ketiga bagian sekaligus dan tetap memakai gaya rambut pilihanmu.
 

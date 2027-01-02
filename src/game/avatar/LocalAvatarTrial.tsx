@@ -191,6 +191,7 @@ function createTrial(
       stop?.reset();
       return;
     }
+    const remote = !!props.remoteGroup && !props.own;
     const dt = Math.min(delta, 0.1);
     const speed = props.speed ?? 0;
     const inputSpeed = typeof speed === "number" ? speed : speed.current;
@@ -289,7 +290,7 @@ function createTrial(
       const leavingStop = freeStride && lastPhase?.startsWith("Stop");
       const settling =
         freeStride && phase === "Idle" && (lastPhase === "Run" || lastPhase === "Walk");
-      if ((settling || leavingStop) && phase === "Idle" && !flight && !props.remoteGroup)
+      if ((settling || leavingStop) && phase === "Idle" && !flight && !remote)
         feet?.gather(motion.subVectors(world, motion), props.walkSurface?.current);
       let fade = jumpBlendSeconds(phase, lastPhase);
       if (airborne && phase === "Jump" && !isSwimAnimation(lastPhase)) fade = 0.11;
@@ -381,14 +382,11 @@ function createTrial(
     // its own offset to the feet-origin visual before this local correction.
     const seated = phase === "Sit" || phase === "SitDrink" || phase.startsWith("SitEat");
     if (onPet)
-      saddle?.apply(
-        placement,
-        props.remoteGroup ? (props.petLook ?? null) : usePetRide.getState().look,
-      );
+      saddle?.apply(placement, remote ? (props.petLook ?? null) : usePetRide.getState().look);
     else placement.position.set(0, grounded ? avatarGroundOffset(world) : seated ? -0.125 : 0, 0);
     const seatOffset = proportions.seatOffset(phase);
     placement.position.y += seatOffset;
-    const correctSteps = grounded && !props.remoteGroup && (freeStride || movingLanding);
+    const correctSteps = grounded && !remote && (freeStride || movingLanding);
     feet?.apply(
       root,
       dt,

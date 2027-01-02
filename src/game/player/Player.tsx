@@ -3600,7 +3600,7 @@ export function Player() {
               <BaseAvatarV2
                 playerAvatar
                 localTrial={localTrial}
-                {...(MOBILE_TABLET ? { remoteGroup: visual } : {})}
+                {...(MOBILE_TABLET ? { remoteGroup: visual, own: true } : {})}
                 selfieCamera={cameraOpen && selfieMode}
                 sportPose={gaze.apply}
                 kalderaId={

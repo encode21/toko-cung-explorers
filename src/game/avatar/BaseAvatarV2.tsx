@@ -87,6 +87,8 @@ export interface AvatarV2Props {
   holdingFish?: () => boolean;
   holdingParcel?: () => boolean;
   remoteGroup?: { current: T.Group | null };
+  /** This device's player. `remoteGroup` then only skips work while the avatar is hidden. */
+  own?: boolean;
   /** Apply the active stroke after the locomotion mixer writes the limb transforms. */
   sportPose?: (scene: T.Object3D) => void;
   /** Whole-body pose for falls of characters that are not players. */

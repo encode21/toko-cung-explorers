@@ -18,6 +18,27 @@ export function shadowFocus(target: Vector3, direction: Vector3, mapSize: number
   target.addScaledVector(shadowUp, Math.round(y / step) * step - y);
 }
 
+/** A loaded tablet redraws shadows 15 times a second, but only around a player at rest.
+ * On the move the old map would leave their shadow behind and snap it back. */
+export function shadowPace() {
+  let age = 0,
+    rest = 0,
+    x = 0,
+    y = 0,
+    z = 0;
+  return (player: readonly number[], delta: number, saving: boolean) => {
+    // The stored position refreshes every 0.15 s, so wait for two unchanged samples.
+    rest = Math.hypot(player[0]! - x, player[1]! - y, player[2]! - z) > 0.01 ? 0 : rest + delta;
+    x = player[0]!;
+    y = player[1]!;
+    z = player[2]!;
+    age += delta;
+    if (saving && rest > 0.35 && age < 1 / 15) return false;
+    age = 0;
+    return true;
+  };
+}
+
 // Shared uniforms for outdoor surfaces. No per-material frame callbacks.
 export const rainLevel = { value: 0 };
 export const streetLevel = { value: 0 };
