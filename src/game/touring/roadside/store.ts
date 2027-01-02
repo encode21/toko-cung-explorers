@@ -16,7 +16,8 @@ import {
   renderedVehicles,
   vehicleWalkClear,
 } from "@/game/vehicles/runtime";
-import { PATCH_PRICE, type Workshop } from "./places";
+import { PATCH_PRICE, type RoadStall, type Workshop } from "./places";
+import { CAUGHT_MS, startHandover } from "./handover";
 import { endTyreWork, startTyreWork, tyreName, tyrePlace } from "./tyre-work";
 import { boxesFilled, tripBoxes, tripDay, tripStopAt } from "../trip-stops";
 import type { RoadEvent } from "./events";
@@ -148,18 +149,33 @@ export const payPatch = (shop: Workshop) =>
     playWarungSfx("cash");
     return "Dibayar. Tunggu sebentar, Bang Jali yang kerjakan.";
   });
-export const takeParcel = (stall: string) =>
-  run({ action: "take", stall }, ({ parcel }) => {
-    return parcel
-      ? `Titipan diterima. Antar sebelum 30 menit, upahnya ${money(parcel.pay)}.`
-      : undefined;
+/** The box changes hands first. The message follows when it is caught. */
+function passParcel(stall: RoadStall, give: boolean, message: string) {
+  const { playerPos, sitting, setToast } = useGame.getState();
+  const caught = () => {
+    if (give) playWarungSfx("cash");
+    setToast(message);
+  };
+  // Seated people and riders stay as they are: they get it straight away.
+  if (sitting || ownVehicle()) return caught();
+  const [x, y, z] = playerPos;
+  startHandover({ stall: stall.id, give, player: [x, y - 0.83, z], keeper: stall.keeper });
+  setTimeout(caught, CAUGHT_MS);
+}
+export const takeParcel = (stall: RoadStall) =>
+  run({ action: "take", stall: stall.id }, ({ parcel }) => {
+    if (parcel)
+      passParcel(
+        stall,
+        false,
+        `Titipan diterima. Antar sebelum 30 menit, upahnya ${money(parcel.pay)}.`,
+      );
   });
 export const dropParcel = () => run({ action: "drop" }, () => "Titipan dikembalikan ke warga.");
-export const deliverParcel = (stall: string) =>
-  run({ action: "deliver", stall }, ({ paid }) => {
-    playWarungSfx("cash");
-    return `Titipan sampai! Upah ${money(paid ?? 0)} masuk.`;
-  });
+export const deliverParcel = (stall: RoadStall) =>
+  run({ action: "deliver", stall: stall.id }, ({ paid }) =>
+    passParcel(stall, true, `Titipan sampai! Upah ${money(paid ?? 0)} masuk.`),
+  );
 
 function ring(job: Patch["job"], round: number): Patch {
   const start = Date.now();

@@ -1,5 +1,9 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import vm from "node:vm";
+import ts from "typescript";
+import * as places from "../src/game/touring/roadside/places.ts";
 import {
   cowAt,
   eventKind,
@@ -20,6 +24,8 @@ import {
   stalls,
   workshops,
 } from "../src/game/touring/roadside/places.ts";
+import { potholeContact } from "../src/game/touring/gravel.ts";
+import { VEHICLE_DEFINITIONS } from "../src/game/vehicles/definitions.ts";
 import { nearest, paths } from "../src/game/touring/model.ts";
 
 test("every stretch of the touring road has coffee, a repair stand and something to meet", () => {
@@ -58,6 +64,35 @@ test("a rider can always steer around a hazard, and only a tyre on it goes flat"
     for (const side of [-1.2, 1.2, -h.side * 5]) assert.equal(pass(side), undefined);
     assert.ok(nearest(...[h.p[0], h.p[2]]).distance < 3.3);
   }
+});
+
+test("each tyre drops into a pothole by itself: nose first, then the tail", () => {
+  for (const model of ["motorcycle", "sedan"])
+    for (const h of hazards.filter((h) => h.kind === "lubang").slice(0, 8)) {
+      const wheels = VEHICLE_DEFINITIONS[model].wheels;
+      // Roll the right-hand side, or the only tyre, straight over the middle.
+      const [x] = wheels.at(-1);
+      const at = (along) =>
+        potholeContact(
+          {
+            x: h.p[0] - x * Math.cos(h.yaw) + along * Math.sin(h.yaw),
+            y: h.p[1],
+            z: h.p[2] + x * Math.sin(h.yaw) + along * Math.cos(h.yaw),
+            yaw: h.yaw,
+            speed: 8,
+          },
+          model,
+        );
+      const front = at(-wheels[1][2]),
+        rear = at(-wheels[0][2]);
+      assert.ok(front.pitch > 0.01 && rear.pitch < -0.01, model);
+      // Body and springs together leave the tyre on the bottom of the hole.
+      const last = wheels.length - 1;
+      const bottom =
+        front.lift - front.pitch * wheels[last][2] + front.roll * x + front.wheelOffsets[last];
+      assert.ok(Math.abs(bottom + 0.13) < 0.001, `${model} ${bottom}`);
+      assert.equal(at(4), undefined);
+    }
 });
 
 test("incidents match WorldRoadside on the server", () => {
@@ -224,4 +259,73 @@ test("rain stands in the ruts and at the edge, in stretches, and drains off slop
   assert.ok(!inPool(x, y + 9, z), "not on a bridge above");
   standing.level = 0;
   assert.ok(!standing.pools.some(({ position: [a, b, c] }) => inPool(a, b, c)));
+});
+
+test("a parcel is handed over smoothly in both directions and ends by itself", async (t) => {
+  const { startHandover, handover, boxAt, handoverPose, playerHandover } =
+    await import("../src/game/touring/roadside/handover.ts");
+  let now = 1000;
+  t.mock.method(performance, "now", () => now);
+  const player = [0, 0, 0],
+    keeper = [0, 0, 3];
+  for (const give of [true, false]) {
+    startHandover({ stall: "x", give, player, keeper });
+    const start = now;
+    let last;
+    for (; now < start + 2880; now += 20) {
+      const h = handover();
+      const { at, size } = boxAt(h);
+      if (last) assert.ok(Math.hypot(...at.map((n, i) => n - last[i])) < 0.25);
+      last = at;
+      assert.ok(size >= 0 && size <= 1);
+      for (const who of ["player", "keeper"]) {
+        const pose = handoverPose(h, who);
+        if (pose) assert.ok(pose.weight <= 1 && pose.hands.flat().every(Number.isFinite));
+      }
+    }
+    assert.ok(give ? last[2] > 2 : last[2] < 1, "the receiver ends up with the box");
+    now += 100;
+    assert.equal(handover(), undefined);
+  }
+  startHandover({ stall: "x", give: true, player, keeper });
+  assert.ok(playerHandover([0, 0.83, 0]));
+  assert.equal(playerHandover([2, 0.83, 0]), undefined, "walking off ends it");
+  assert.equal(handover(), undefined);
+});
+
+test("the parcel in hand wins the F key at its stall, and the menu stays first without one", () => {
+  const source = readFileSync(
+    new URL("../src/game/touring/roadside/actions.ts", import.meta.url),
+    "utf8",
+  );
+  const { outputText } = ts.transpileModule(source.replace(/^import [\s\S]*?;$/gm, ""), {
+    compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS },
+  });
+  const game = { sitting: false },
+    road = { busy: false, helped: [] };
+  const exports = {};
+  vm.runInNewContext(outputText, {
+    exports,
+    ...places,
+    sites: [],
+    VEHICLE_DEFINITIONS,
+    mobilityNow: () => 0,
+    useGame: { getState: () => game },
+    useRoadside: { getState: () => road },
+    useBromoTrip: { getState: () => ({ ordering: false }) },
+  });
+  const ids = () =>
+    exports
+      .roadsideContextActions()
+      .sort((a, b) => a.priority - b.priority || a.distance - b.distance)
+      .map((a) => a.id);
+  for (const stall of places.stalls)
+    for (const [x, , z] of [stall.counter, stall.table, stall.p]) {
+      game.playerPos = [x, stall.p[1] + 0.83, z];
+      road.parcel = { to: stall.id };
+      assert.equal(ids()[0], "jalan:serahkan", stall.id);
+      road.parcel = null;
+      assert.match(ids()[0], /^jalan:(kopi|mi|sate)$/);
+      assert.equal(ids().includes("jalan:titipan"), places.parcelTargets(stall).length > 0);
+    }
 });

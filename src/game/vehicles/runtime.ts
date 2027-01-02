@@ -6,6 +6,7 @@ import type { gravelContact } from "../touring/gravel";
 import { inBromo } from "@/game/bromo/model";
 import { useBromoTrip } from "@/game/bromo/trip";
 import { workPose } from "@/game/touring/roadside/tyre-work";
+import { handoverPose, playerHandover } from "@/game/touring/roadside/handover";
 import { setCarIgnition, useCarControls } from "./car-controls";
 import { pillionHold, type ApproachOrigin } from "./boarding";
 import { REVERSE_SPEED, rideSpeedLimit, vehiclePerformance } from "./performance";
@@ -184,7 +185,12 @@ type Shove = { id: string; x: number; z: number };
 export const tollPositions = new Map<string, { x: number; z: number; progress: number }>();
 const lastImpact = new Map<string, number>();
 /** Pushes from other drivers, waiting for the next frame of the car they hit. */
-export const shoves = new Map<string, { x: number; z: number }>();
+export const shoves = new Map<
+  string,
+  Pick<Shove, "x" | "z"> & { from?: { x: number; z: number } }
+>();
+/** Crashes of other players that still have to throw sparks and glass here. */
+export const crashSpots: Dent[] = [];
 // Both drivers can detect the same crash. Whoever already bounced must not be pushed again.
 const rammed = new Map<string, number>();
 
@@ -332,11 +338,14 @@ export function handleVehicleImpact(raw: unknown) {
     Math.hypot(at.x - from.x, at.z - from.z) <= 15 &&
     performance.now() - (rammed.get(e.id) ?? -Infinity) > 600
   ) {
-    shoves.set(own.id, { x: e.shove.x, z: e.shove.z });
+    shoves.set(own.id, { x: e.shove.x, z: e.shove.z, from: { x: from.x, z: from.z } });
     const force = Math.hypot(e.shove.x, e.shove.z);
     if (force >= MIN_IMPACT || e.dents.some((d) => d.id === `ride-${own.id}`)) rideCrash(force);
   }
   for (const dent of e.dents) recordImpact(dent, rides);
+  // One burst for the pair, unless this driver already saw their own side of the same crash.
+  const shown = performance.now() - (rammed.get(e.id) ?? -Infinity) < 600;
+  if (!npc && !shown && e.dents[0]) crashSpots.push(e.dents[0]);
   if (npc) npcKnocks.get(npc.id)?.(npc.vx, npc.vz);
 }
 const HORN_RANGE = 40;
@@ -998,7 +1007,12 @@ export function riderAction(id?: string): RiderAction | undefined {
   if (!id) return;
   const v = vehicleFor(useMobility.getState().vehicles ?? [], id);
   const s = v?.occupants.find((s) => s.connectionId === id);
-  if (!v || !s) return id === connectionId ? workPose(useGame.getState().playerPos) : undefined;
+  if (!v || !s) {
+    if (id !== connectionId) return;
+    const { playerPos } = useGame.getState();
+    const passing = playerHandover(playerPos);
+    return passing ? handoverPose(passing, "player") : workPose(playerPos);
+  }
   const now = mobilityNow(),
     p = renderedVehicles.get(v.id) ?? v.pose;
   const fall = bikeFall(v, now);

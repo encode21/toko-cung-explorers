@@ -47,6 +47,17 @@ Lihat hasilnya di Penampilan pada Basic Casual, Toko Cung Starter, Midnight Come
 - Game-Fix: Karakter menuruni tangga dengan langkah biasa, tidak lagi dengan pose jatuh.
 - Game-Fix: Tukang tambal kini melangkah dengan benar dan menapak di tanah saat bekerja.
 - Game-Fix: Tangga warung di tepi jalan kini sampai ke tanah, dan rumput tidak lagi menutupi jalan dekat Alun-alun Malang.
+- Game-Fix: Titipan kini bisa diserahkan di warung tujuan. Tombolnya tidak lagi kalah oleh menu warung.
+- Game-New: Titipan kini berpindah tangan. Penjaga warung menoleh, menyerahkan atau menangkap kotaknya, lalu melambai.
+- Game-New: Lubang di jalan touring kini membuat kendaraan terjeblos. Motor yang melaju kencang akan jatuh.
+- Game-New: Perahu keliling Situ Patenggang kini dikemudikan nakhoda, dan kamu melihat hitung mundur keberangkatannya.
+- Game-New: Pengemudi bisa membuka kamera saat kendaraan berhenti. Latar foto di kendaraan dan kamera belakang kini tajam.
+- Game-New: Motor kini bisa digeber. Tahan rem dan gas bersamaan saat berhenti.
+- Game-New: Tabrakan mobil kini memutar badan mobil, melempar kaca dan serpihan bumper, dan terlihat juga oleh pemain lain.
+- Game-New: Pemain yang naik motor kini jatuh saat ditabrak kendaraan lain.
+- Game-Fix: Suara kendaraan pemain lain kini sama dengan suara aslinya.
+- Game-Fix: Tangan karakter kini bertumpu di paha saat duduk.
+- Game-Fix: Tombol saat menambal ban sendiri kini lebih jelas.
 
 Coba belok dari aspal ke rumput di jalur touring. Rumput dan tanjakan memperlambat kendaraan. Kalau sampai di ujung peta, kamu diantar kembali ke jalan.
 

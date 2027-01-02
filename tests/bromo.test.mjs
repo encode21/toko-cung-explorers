@@ -94,11 +94,10 @@ test("only the back row of an open jeep is for standing", () => {
   assert.ok(rideSeatPose(hard, p, "me").y < rideSeatPose(open, p, "me").y);
 });
 
-test("jeep selfie follows the occupied side, excluding driver and seat transitions", () => {
+test("jeep selfie follows the occupied side, excluding seat transitions", () => {
   const rider = { connectionId: "me", status: "active", seat: 0 };
   const jeep = { model: "bromo-jeep", color: "#22272d", occupants: [rider] };
-  assert.equal(passengerCameraSide(jeep, "me"), 0);
-  for (const seat of [1, 2, 3, 4, 5]) {
+  for (const seat of [0, 1, 2, 3, 4, 5]) {
     rider.seat = seat;
     assert.equal(passengerCameraSide(jeep, "me"), seat % 2 ? -1 : 1);
   }

@@ -128,7 +128,7 @@ const liftDelays = {
 // The GT-R has a separate two-step controller. Electric cars stay silent.
 type PedalModel = Exclude<
   VehicleKind,
-  MotorcycleModel | "sport" | keyof typeof liftDelays | "city-car" | "cung-taycan"
+  "sport" | keyof typeof liftDelays | "city-car" | "cung-taycan"
 >;
 function rev(limit: number, rise: number, pitch: number, brightness: number, limiterHz = 0) {
   return { limit, rise, pitch, brightness, limiterHz };
@@ -154,6 +154,10 @@ const parkedRevs = {
   truck: rev(0.48, 1.08, 0.77, 0.58),
   bajaj: rev(0.74, 2.13, 1.11, 1),
   viar: rev(0.67, 1.8, 0.93, 0.86),
+  motorcycle: rev(0.74, 2.5, 1.08, 1.02),
+  scooter: rev(0.7, 2.3, 1.05, 0.95),
+  "sport-bike": rev(0.86, 3.5, 1.14, 1.08, 9),
+  "cung-eclipse": rev(0.9, 3.9, 1.12, 1.1, 11),
 } satisfies Record<PedalModel, ReturnType<typeof rev>>;
 
 /** Seed at the right gear for a car that's already moving. */

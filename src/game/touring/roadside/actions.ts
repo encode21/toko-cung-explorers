@@ -56,6 +56,7 @@ export function roadsideContextActions(): ContextAction[] {
   if (near && near.distance < 6 && Math.abs(y - 0.83 - near.item.p[1]) < 1.2) {
     const stall = near.item;
     const ordering = useBromoTrip.getState().ordering;
+    // A lower priority number wins the F key: the parcel in hand, then the menu, then a new parcel.
     stall.dishes.forEach((dish, i) => {
       const [a, , c] = i ? stall.table : stall.counter;
       const distance = Math.hypot(a - x, c - z);
@@ -64,7 +65,7 @@ export function roadsideContextActions(): ContextAction[] {
         id: `jalan:${dish}`,
         label: MENU[dish].label,
         title: stall.title,
-        priority: 2,
+        priority: 1,
         distance,
         busy: ordering,
         execute: () =>
@@ -81,20 +82,20 @@ export function roadsideContextActions(): ContextAction[] {
         id: "jalan:serahkan",
         label: "Serahkan titipan",
         title: stall.title,
-        priority: 3,
+        priority: 0,
         distance: 0,
         busy,
-        execute: () => void deliverParcel(stall.id),
+        execute: () => void deliverParcel(stall),
       });
     else if (!parcel && !sitting && parcelTargets(stall).length)
       actions.push({
         id: "jalan:titipan",
         label: "Bawa titipan warga",
         title: stall.title,
-        priority: 1,
+        priority: 2,
         distance: near.distance,
         busy,
-        execute: () => void takeParcel(stall.id),
+        execute: () => void takeParcel(stall),
       });
   }
   if (sitting) return actions;

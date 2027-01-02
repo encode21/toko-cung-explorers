@@ -102,6 +102,7 @@ import { CrashCamera } from "./crash-camera";
 import { carDriveInput, useCarControls } from "@/game/vehicles/car-controls";
 import { useGameSettings } from "@/state/game-settings";
 import { tyreWalkSpeed, workingHub } from "@/game/touring/roadside/tyre-work";
+import { playerHandover } from "@/game/touring/roadside/handover";
 import { roadTremor, shiftCut, speedLens } from "@/game/vehicles/bike-feel";
 import { vehiclePerformance } from "@/game/vehicles/performance";
 import { useLocalAvatar, modelForGender } from "@/state/local-avatar";
@@ -746,6 +747,7 @@ export function Player() {
     side = 0,
     rideId?: string,
     inCabin = false,
+    driving = false,
   ) {
     const photo = usePhoto.getState();
     photoLens.focus = 0;
@@ -770,6 +772,7 @@ export function Player() {
       v.focus,
       side,
       inCabin,
+      driving,
     );
     // Selfie uses the same collision hull as the gameplay orbit camera.
     if (photo.mode === "selfie" && !inCabin) {
@@ -829,7 +832,10 @@ export function Player() {
     syncCarDriver(ridingVehicle);
     const service = useWorkshop.getState().service;
     const cabin =
-      !service && ridingVehicle && useVehicleInput.getState().cabinVehicleId === ridingVehicle.id
+      !service &&
+      ridingVehicle &&
+      useHud.getState().sheet !== "camera" &&
+      useVehicleInput.getState().cabinVehicleId === ridingVehicle.id
         ? cabinBody(ridingVehicle.id)
         : undefined;
     if (!cabin) cabinCamera.reset();
@@ -1700,7 +1706,7 @@ export function Player() {
         const controls = ridingVehicle ? useVehicleInput.getState() : input;
         const engineKind = rideEngineKind(drivingTruck ? "truck" : ridingVehicle!.model);
         const canRev =
-          car &&
+          ridingVehicle &&
           drives &&
           !paused &&
           engineKind !== "electric" &&
@@ -1849,9 +1855,11 @@ export function Player() {
       if (
         drives &&
         useHud.getState().sheet === "camera" &&
-        (!useHud.getState().parkingPhoto || cabin)
-      )
+        (!ridingVehicle || Math.abs((t as RidePose).speed) > 1)
+      ) {
         useHud.getState().setSheet(null);
+        game.setToast("Berhenti dulu untuk membuka kamera.");
+      }
       if (cabin && ridingVehicle && camera instanceof THREE.PerspectiveCamera) {
         boardingCamera.reset();
         impactCamera.at = -Infinity;
@@ -2016,7 +2024,7 @@ export function Player() {
         if (useHud.getState().parkingPhoto) aimPhoto(t as RidePose, 0);
         else if (side && seat) {
           const inCabin = hasCabin(ridingVehicle.model) && !standsInJeep(ridingVehicle, seat.seat);
-          aimPhoto(anchor, anchor.ry, side, ridingVehicle.id, inCabin);
+          aimPhoto(anchor, anchor.ry, side, ridingVehicle.id, inCabin, seat.seat === 0);
         } else useHud.getState().setSheet(null);
       }
       return;
@@ -2766,7 +2774,7 @@ export function Player() {
         avatarAnimation.current = "PickItem";
       }
     }
-    const hub = workingHub();
+    const hub = workingHub() ?? playerHandover(useGame.getState().playerPos)?.keeper;
     if (hub && visual.current) {
       const pos = rb.translation();
       const turn = Math.atan2(hub[0] - pos.x, hub[2] - pos.z) - visual.current.rotation.y;

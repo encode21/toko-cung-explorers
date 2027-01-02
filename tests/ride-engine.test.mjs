@@ -112,14 +112,14 @@ test("engine layers crossfade with equal power between neighbouring loops", asyn
   assert.equal(mid[0] + mid[3], 0, "only the two neighbours play");
 });
 
-test("parked revs follow each pedal car's voice with no drive load or gear change", () => {
+test("parked revs follow each engine's voice with no drive load or gear change", () => {
   for (const hz of [20, 60, 120]) {
     const dt = 1 / hz;
     const profiles = new Set();
     for (const model of RIDE_MODELS) {
       const spec = vehiclePerformance(model);
       const box = createGearbox(rideEngineKind(model), 0, spec.topKmh, model);
-      if (bikeModel(model) || spec.electric) {
+      if (spec.electric) {
         assert(!box.parkedRev && !box.blowOff, model);
         continue;
       }

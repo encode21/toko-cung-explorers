@@ -3,6 +3,7 @@ import { gravelLift } from "../bromo/track";
 import { VEHICLE_DEFINITIONS } from "../vehicles/definitions";
 import type { RideModel, RidePose } from "../vehicles/model";
 import { bend } from "./curve";
+import { holes } from "./roadside/places";
 import { atStop, biome, halfRoad, nearJunction, nearest, type Segment } from "./model";
 
 export function looseShoulder(s: Segment) {
@@ -59,18 +60,42 @@ export function gravelContact(p: RidePose, model: RideModel) {
     }
   }
   if (!best || !heights) return;
-  // Wheel order is rear/front, repeated on the right for cars. The springs
-  // absorb part of the rise and the tyres take up the remaining travel.
+  return { ...best, ...settle(wheels, heights) };
+}
+
+/**
+ * Chassis pose over uneven tyre heights. Wheel order is rear/front, repeated on the right for cars.
+ * The springs absorb part of the rise and the tyres take up the remaining travel.
+ */
+function settle(wheels: readonly (readonly number[])[], heights: number[]) {
   const bike = wheels.length === 2;
   const rear = bike ? heights[0]! : (heights[0]! + heights[2]!) / 2;
   const front = bike ? heights[1]! : (heights[1]! + heights[3]!) / 2;
   const response = bike ? 0.78 : 0.64;
-  const pitch = (response * (rear - front)) / (wheels[1]![2] - wheels[0]![2]);
+  const pitch = (response * (rear - front)) / (wheels[1]![2]! - wheels[0]![2]!);
   const roll = bike
     ? 0
-    : (response * (heights[2]! + heights[3]! - heights[0]! - heights[1]!)) / (4 * wheels[2]![0]);
-  const lift = response * rear + pitch * wheels[0]![2];
+    : (response * (heights[2]! + heights[3]! - heights[0]! - heights[1]!)) / (4 * wheels[2]![0]!);
+  const lift = response * rear + pitch * wheels[0]![2]!;
   for (const [i, [x, , z]] of wheels.entries())
-    heights[i] = heights[i]! - lift + z * pitch - x * roll;
-  return { ...best, pitch, roll, lift, wheelOffsets: heights };
+    heights[i] = heights[i]! - lift + z! * pitch - x! * roll;
+  return { pitch, roll, lift, wheelOffsets: heights };
+}
+
+const HOLE = 0.62;
+const HOLE_DEPTH = 0.13;
+/** Each tyre sinks into a pothole by itself: the nose drops first, then the tail. */
+export function potholeContact(p: RidePose, model: RideModel) {
+  const hole = holes.find(
+    (h) => Math.abs(h.p[0] - p.x) < 5 && Math.abs(h.p[2] - p.z) < 5 && Math.abs(h.p[1] - p.y) < 1.2,
+  );
+  const wheels = VEHICLE_DEFINITIONS[model].wheels;
+  if (!hole || (wheels.length !== 2 && wheels.length !== 4)) return;
+  const c = Math.cos(p.yaw),
+    s = Math.sin(p.yaw);
+  const heights = wheels.map(([x, , z]) => {
+    const d = Math.hypot(p.x + x * c + z * s - hole.p[0], p.z + z * c - x * s - hole.p[2]);
+    return d < HOLE ? -HOLE_DEPTH * (1 - (d / HOLE) ** 2) : 0;
+  });
+  return heights.some(Boolean) ? settle(wheels, heights) : undefined;
 }

@@ -5,6 +5,8 @@ import { waterAt, swimPhase } from "../src/game/swimming/model.ts";
 import {
   LAKE_Y,
   launchAt,
+  launchClock,
+  nextLaunch,
   LAUNCHES,
   LAUNCH_PERIOD,
   LAUNCH_STOP,
@@ -153,4 +155,15 @@ test("both launches stop at the middle pier and tour the island in open water", 
     assert.ok(Math.abs(docked - 2 * LAUNCH_STOP) <= 1.5);
     assert.ok(Math.abs(Math.abs(around) - 4 * Math.PI) < 0.2, "once around the island per tour");
   }
+});
+
+test("the countdown on board ends when the launch casts off, and again when it is back", () => {
+  for (let boat = 0; boat < LAUNCHES; boat++)
+    for (let t = 0; t < 256; t += 3.3) {
+      const { docked, left } = launchClock(t, boat);
+      assert.ok(left > 0 && docked === launchAt(t, boat).docked);
+      assert.equal(launchAt((t + left - 0.05) % 256, boat).docked, docked);
+      assert.equal(launchAt((t + left + 0.05) % 256, boat).docked, !docked);
+      assert.ok(nextLaunch(t) <= (docked ? left : left + LAUNCH_STOP));
+    }
 });

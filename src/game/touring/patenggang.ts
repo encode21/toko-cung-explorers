@@ -100,9 +100,25 @@ export const LAUNCHES = 4;
 export const LAUNCH_PERIOD = 128;
 export const LAUNCH_STOP = 20;
 const EASE = 9;
+const tourTime = (seconds: number, boat: number) =>
+  (seconds + (boat * LAUNCH_PERIOD) / LAUNCHES) % LAUNCH_PERIOD;
+/** Seconds until this launch leaves the pier, or is back at it. */
+export function launchClock(seconds: number, boat: number) {
+  const t = tourTime(seconds, boat);
+  const docked = t < LAUNCH_STOP;
+  return { docked, left: (docked ? LAUNCH_STOP : LAUNCH_PERIOD) - t };
+}
+/** Seconds until the next launch leaves the pier. */
+export const nextLaunch = (seconds: number) =>
+  Math.min(
+    ...Array.from({ length: LAUNCHES }, (_, boat) => {
+      const { docked, left } = launchClock(seconds, boat);
+      return docked ? left : left + LAUNCH_STOP;
+    }),
+  );
 // The renderer, passengers and the outboard sound follow the same server-timed tour.
 export function launchAt(seconds: number, boat = 0) {
-  const t = (seconds + (boat * LAUNCH_PERIOD) / LAUNCHES) % LAUNCH_PERIOD;
+  const t = tourTime(seconds, boat);
   const sail = LAUNCH_PERIOD - LAUNCH_STOP,
     u = Math.max(0, t - LAUNCH_STOP),
     speed = tourLength / (sail - EASE);

@@ -7,7 +7,7 @@ import { crossPakis, junction, onPakisShift, shiftNearby } from "../touring/paki
 import { entry, onTour, roadLevel, tourRegion } from "../touring/model";
 import { offRoadLevel } from "../touring/land";
 import { raise } from "../touring/raised";
-import { gravelContact } from "../touring/gravel";
+import { gravelContact, potholeContact } from "../touring/gravel";
 import { inMandalika, onCircuitLand } from "../mandalika/model";
 import {
   inBromo,
@@ -52,6 +52,8 @@ import {
 import { lifting, liftProgress } from "./boarding";
 import {
   contactMotion,
+  spun,
+  DENT_IMPACT,
   crashExchange,
   crashTimeScale,
   dentAt,
@@ -88,7 +90,7 @@ import { useDelivery } from "@/game/delivery/store";
 import { npcKnocks, trafficVehicles } from "@/game/traffic/traffic-runtime";
 import { playNpcHitSfx, playScrapeSfx } from "@/game/audio/sfx";
 import { createNearbyEngines } from "@/game/audio/nearby-engines";
-import { ImpactBurst, spawnImpactBurst } from "@/game/traffic/ImpactBurst";
+import { ImpactBurst, spawnCrashParts, spawnImpactBurst } from "@/game/traffic/ImpactBurst";
 import { npcKnockPower } from "@/game/traffic/npc-impact";
 import { queueSocialHit, setRemoteSocialAnim } from "@/game/social/social-actions";
 import {
@@ -160,6 +162,9 @@ import { homeBay, inBay } from "@/game/garasi/home-bay";
 import { findSummonYaw, summonSpace } from "./summon";
 import { rideSpeedLimit, vehiclePerformance } from "./performance";
 import { TireEffects } from "./TireEffects";
+
+/** A motorcycle that hits a pothole faster than this (50 km/h) goes down. */
+const POTHOLE_FALL = 14;
 
 /** +Z is forward. Sample both axles so the car also tilts correctly when reversing or stopped. */
 function groundHeight(x: number, z: number, y: number) {
@@ -315,6 +320,8 @@ function ParkedVehicle({
   const crashBrakeUntil = useRef(0);
   /** Sideways velocity after a crash with another player. */
   const slide = useRef({ x: 0, z: 0 });
+  /** Turn rate left over from an off-centre crash. */
+  const spin = useRef<ReturnType<typeof spun> & { until: number }>(undefined);
   const recoilAt = useRef(-Infinity);
   const hops = useRef<Hop>({ vy: 0, air: 0 });
   const airPitch = useRef(0);
@@ -415,6 +422,7 @@ function ParkedVehicle({
       startZ = p.z;
     let travelled = false;
     let braking = false;
+    let struckBy = 0;
     let nitro = 0;
     let throttle = 0;
     let driverInput = false;
@@ -432,7 +440,16 @@ function ParkedVehicle({
         undefined,
         undefined,
         rb,
-        (c) => !(c.parent()?.userData as { rampDeck?: boolean } | undefined)?.rampDeck,
+        (c) => {
+          const data = c.parent()?.userData as
+            { rampDeck?: boolean; sidewalk?: boolean; playerConnection?: string } | undefined;
+          // The people on board sit inside the body themselves.
+          return (
+            !data?.rampDeck &&
+            !data?.sidewalk &&
+            !v.occupants.some((s) => s.connectionId === data?.playerConnection)
+          );
+        },
       );
     };
     if (plunge.current) {
@@ -495,7 +512,7 @@ function ParkedVehicle({
       const tumbling = rollovers.has(v.id);
       const stopping =
         useMobility.getState().vehicleLeaving ||
-        (useHud.getState().sheet === "camera" && useHud.getState().parkingPhoto) ||
+        useHud.getState().sheet === "camera" ||
         transitioning ||
         tumbling ||
         clock.elapsedTime < crashBrakeUntil.current;
@@ -551,7 +568,16 @@ function ParkedVehicle({
       const shove = shoves.get(v.id);
       if (shove) {
         shoves.delete(v.id);
-        if (!transitioning) slide.current = pushRide(p, shove, rideSpeedLimit(v.model));
+        if (!transitioning) {
+          struckBy = Math.hypot(shove.x, shove.z);
+          if (shove.from && struckBy >= MIN_IMPACT)
+            spin.current = {
+              ...spun(p, shove, shove.from, bounds.half),
+              until: clock.elapsedTime + 1.6,
+            };
+          slide.current = pushRide(p, shove, rideSpeedLimit(v.model));
+          springs.current.vHeave = -0.09 * Math.min(6, struckBy);
+        }
       }
       const next = advanceRide(
         p,
@@ -808,6 +834,29 @@ function ParkedVehicle({
         startBikeFall(v, p, speed, exits, sliding ? (speed / slideRate(speed)) * 1000 : undefined);
         fall = bikeFall(v, mobilityNow());
       };
+      // Nobody stays upright on two wheels after a real blow from another vehicle.
+      if (bike && struckBy >= MIN_IMPACT)
+        throwRiders(Math.min(60, Math.max(THROW_SPEED, struckBy)), true);
+      // A spin never outlives the crash, a fast trip or getting out.
+      if (transitioning || clock.elapsedTime > (spin.current?.until ?? 0)) spin.current = undefined;
+      const turning = spin.current;
+      if (!bike && turning && Math.abs(turning.rate) > 0.02) {
+        // Turn only where there is room, so that the body never swings into a wall. The cars still
+        // touch right after the crash: step back from the other one while the corner swings round.
+        const turn = turning.rate * dt,
+          yaw = p.yaw + turn;
+        const back = Math.abs(turning.rate) * dt * 0.8;
+        for (const step of [0, back]) {
+          const at = { ...p, yaw, x: p.x + turning.x * step, z: p.z + turning.z * step };
+          if (!vacant(at)) continue;
+          next.x += at.x - p.x;
+          next.z += at.z - p.z;
+          next.yaw += turn;
+          Object.assign(p, at);
+          break;
+        }
+        turning.rate *= Math.exp(-2.4 * dt);
+      }
       const hit = distance > 0.0001 ? sweep(dx, dz, distance) : null;
       const touring = tourRegion(p.x, p.z) || entry(p.x, p.z) || tourRegion(next.x, next.z);
       // No invisible edges: private vehicles may leave the road anywhere.
@@ -892,6 +941,12 @@ function ParkedVehicle({
             force < HARD_IMPACT,
             slow,
           );
+          if (force >= DENT_IMPACT) {
+            spawnCrashParts(point.x, p.y + height, point.z, -fx, -fz, force, p.y);
+            // The nose dips and the body rocks back on its springs.
+            springs.current.vDive = Math.sign(p.speed) * Math.min(1.6, force / 16);
+            springs.current.vHeave = -Math.min(0.6, force / 45);
+          }
         };
         // Report even a paint scrape or a low-speed tap that produces no dent.
         let patrol =
@@ -1027,6 +1082,17 @@ function ParkedVehicle({
             patrol = undefined;
             if (force >= HARD_IMPACT) crashBrakeUntil.current = clock.elapsedTime + 0.85;
           }
+          // City traffic holds its place, so the player's car takes the whole blow.
+          if (!bike && other && hit && force >= MIN_IMPACT)
+            spin.current = {
+              until: clock.elapsedTime + 1.6,
+              ...spun(
+                p,
+                blow?.self ?? { x: hit.normal1.x * force * 0.6, z: hit.normal1.z * force * 0.6 },
+                other,
+                bounds.half,
+              ),
+            };
           if (blow) slide.current = pushRide(p, blow.self, rideSpeedLimit(v.model));
           else p.speed = Math.max(-4, -0.2 * p.speed);
         } else if (blow) slide.current = pushRide(p, blow.self, rideSpeedLimit(v.model));
@@ -1103,8 +1169,16 @@ function ParkedVehicle({
           useGame.getState().setToast("Medan berbahaya. Mobil dipindahkan ke tepi jalan.");
         }
       }
-      if (!transitioning && !flying && rideHazard(v, { x: startX, z: startZ }, p, dt))
-        springs.current.vHeave = -0.5;
+      const hazard = !transitioning && !flying && rideHazard(v, { x: startX, z: startZ }, p, dt);
+      if (hazard) springs.current.vHeave = -0.5;
+      if (hazard === "lubang") {
+        const speed = Math.abs(p.speed);
+        springs.current.vDive = 0.7 * Math.sign(p.speed);
+        rideJolt.level = Math.max(rideJolt.level, Math.min(0.6, 0.15 + speed / 45));
+        rideLanding(4 + speed / 3);
+        if (bike && p.speed >= POTHOLE_FALL) throwRiders(p.speed, true);
+        else p.speed *= 0.82;
+      }
       const pays = tollCar(v, bromo);
       if (pays)
         p.speed = Math.min(p.speed, tollLimit(p, useToll.getState().paid === tollLane(p)?.id));
@@ -1390,7 +1464,11 @@ function ParkedVehicle({
       visible && !airborne && !fall && !tip && !plunge.current && !rocks
         ? gravelContact(p, v.model)
         : undefined;
-    const shake = reduced ? undefined : gravel;
+    const hole =
+      visible && !airborne && !fall && !tip && !plunge.current && !rocks
+        ? potholeContact(p, v.model)
+        : undefined;
+    const shake = reduced ? undefined : (hole ?? gravel);
     const settled = reduced || airborne || fall || tip || !travelled || !visible || rocks;
     if (settled) springs.current = suspension();
     else
@@ -1658,7 +1736,7 @@ export function PlayerVehicles({
       const pose = renderedVehicles.get(v.id);
       if (!box || !pose || v.occupants.some((s) => s.connectionId === connectionId)) return [];
       const rpm = remoteEngineRpm(v, box.rpm);
-      return rpm === undefined ? [] : [{ id: v.id, pose, kind: box.kind, rpm, load: box.load }];
+      return rpm === undefined ? [] : [{ id: v.id, model: v.model, pose, box, rpm }];
     });
     engines.update(nearby, playerPos, camera.matrixWorld.elements, !!inside);
   });

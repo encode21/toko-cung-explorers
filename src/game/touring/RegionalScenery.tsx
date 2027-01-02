@@ -1,7 +1,7 @@
 /** @jsxImportSource @/game/jsx */
 import { useGLTF } from "@react-three/drei";
 import { useFrame } from "@react-three/fiber";
-import { Suspense, useMemo, useRef, useState } from "react";
+import { Suspense, useMemo, useRef, useState, type RefObject } from "react";
 import { CrowdAvatar } from "../npc/CrowdAvatar";
 import { ConvexHullCollider, CuboidCollider, RigidBody } from "@react-three/rapier";
 import * as T from "three";
@@ -15,6 +15,7 @@ import { floatHull, lakeScale, waveSeconds } from "../swimming/wave-contact";
 import { tideTime } from "../swimming/shoreline";
 import { pierRows, pierX, pierY } from "./piers";
 import { LAKE_Y, launchAt, LAUNCHES } from "./patenggang";
+import { LaunchSkipper } from "./LaunchSkipper";
 import { berths, LAUNCH, launchPose } from "./launch";
 import { MeshGround } from "./MeshGround";
 import { mobilityNow } from "../mobility/store";
@@ -220,7 +221,7 @@ type Launch = T.Mesh<T.BufferGeometry, T.MeshStandardMaterial>;
 
 // Local coordinates on the benches in GEO-Kapal*. Keep the crew on the
 // moving hull, before the dequantization transform of the Blender mesh.
-function LaunchCrew({ skipper, sailing = false }: { skipper: string; sailing?: boolean }) {
+function LaunchCrew({ skipper, helm }: { skipper: string; helm?: RefObject<number> }) {
   const seat = useRef<T.Group>(null);
   const eye = useMemo(() => new T.Vector3(), []);
   const check = useRef(0);
@@ -236,11 +237,14 @@ function LaunchCrew({ skipper, sailing = false }: { skipper: string; sailing?: b
     <group ref={seat} name="PatenggangCrew">
       {near && (
         <Suspense fallback={null}>
-          <group position={[0.4, 0.66, -2.5]}>
-            <CrowdAvatar avatarId={skipper} animation={sailing ? "RideDrive" : "Sit"} speed={0} />
-          </group>
-          {sailing && (
+          {!helm && (
+            <group position={[0.4, 0.66, -2.5]}>
+              <CrowdAvatar avatarId={skipper} animation="Sit" speed={0} />
+            </group>
+          )}
+          {helm && (
             <>
+              <LaunchSkipper avatarId={skipper} helm={helm} />
               <group position={[-0.42, 0.66, 1.4]}>
                 <CrowdAvatar avatarId="npc-visitor-window" animation="Sit" speed={0} />
               </group>
@@ -328,11 +332,19 @@ function MooredLaunches({ mesh, items }: { mesh: Launch; items: OutdoorPart[] })
 function LakeLaunch({ mesh, boat }: { mesh: Launch; boat: number }) {
   const root = useRef<T.Group>(null);
   const hull = useRef<T.Group>(null);
+  const helm = useRef(0);
   useFrame(() => {
     const t = waveSeconds(mobilityNow());
     const { x, z, yaw } = launchAt(t, boat);
     root.current!.position.set(x, LAKE_Y, z);
     root.current!.rotation.y = yaw;
+    // An outboard's tiller points to the outside of the turn.
+    const turn = launchAt(t + 0.6, boat).yaw - launchAt(t - 0.6, boat).yaw;
+    helm.current = T.MathUtils.clamp(
+      -2.4 * Math.atan2(Math.sin(turn), Math.cos(turn)),
+      -0.38,
+      0.38,
+    );
     const pose = launchPose(boat, t, tideTime.value);
     hull.current!.position.y = pose.position.y - LAKE_Y;
     hull.current!.rotation.set(pose.rotation.x, 0, pose.rotation.z);
@@ -349,7 +361,7 @@ function LakeLaunch({ mesh, boat }: { mesh: Launch; boat: number }) {
           castShadow
           dispose={null}
         />
-        <LaunchCrew skipper={boat ? "npc-agus" : "seribu-captain"} sailing />
+        <LaunchCrew skipper={boat ? "npc-agus" : "seribu-captain"} helm={helm} />
         <BowSpray {...LAUNCH} />
       </group>
     </group>

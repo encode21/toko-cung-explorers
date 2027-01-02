@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import {
   contactMotion,
   crashExchange,
+  crashSpin,
   pushRide,
   crashTimeScale,
   dentAt,
@@ -245,4 +246,20 @@ test("a struck car takes its share of the blow and heavier cars move less", () =
   // The server rejects anything below -4 m/s or above the model's limit.
   assert.equal((pushRide(b, { x: 0, z: -90 }, 70), b.speed), -4);
   assert.equal((pushRide(b, { x: 0, z: 900 }, 70), b.speed), 70);
+});
+
+test("only an off-centre hit spins a car, towards the side that was pushed", () => {
+  const half = [0.9, 0.7, 2.2],
+    me = { x: 0, z: 0, yaw: 0 };
+  // Square from behind, then on the left and the right corner of the tail.
+  assert.ok(Math.abs(crashSpin(me, { x: 0, z: 8 }, { x: 0, z: -4.4 }, half)) < 1e-9);
+  const left = crashSpin(me, { x: 0, z: 8 }, { x: 1.2, z: -4.4 }, half);
+  const right = crashSpin(me, { x: 0, z: 8 }, { x: -1.2, z: -4.4 }, half);
+  assert.ok(left < -0.5 && Math.abs(left + right) < 1e-9);
+  // A hit on the front wing pushes the nose away. The result does not depend on the heading.
+  const nose = crashSpin(me, { x: 6, z: 0 }, { x: -2, z: 3 }, half);
+  assert.ok(nose > 0.5);
+  const turned = crashSpin({ ...me, yaw: Math.PI / 2 }, { x: 0, z: -6 }, { x: 3, z: 2 }, half);
+  assert.ok(Math.abs(turned - nose) < 1e-9);
+  assert.equal(crashSpin(me, { x: 99, z: 0 }, { x: -2, z: 3 }, half), 2.4);
 });

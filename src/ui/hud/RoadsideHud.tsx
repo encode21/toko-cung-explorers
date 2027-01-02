@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Camera, Flag, MoveUp, Package, Wrench, X } from "lucide-react";
+import { Camera, Flag, Ship, MoveUp, Package, Wrench, X } from "lucide-react";
 import { PATCH_PRICE, nearestWorkshop, stallById } from "@/game/touring/roadside/places";
 import {
   PATCH_ROUNDS,
@@ -12,8 +12,11 @@ import {
   useRoadside,
   visitTripStop,
 } from "@/game/touring/roadside/store";
+import { isBerthSeat, isLaunchSeat } from "@/game/touring/launch";
+import { launchClock, nextLaunch } from "@/game/touring/patenggang";
+import { waveSeconds } from "@/game/swimming/wave-contact";
 import { connectionId } from "@/net/channel-store";
-import { useMobility } from "@/game/mobility/store";
+import { mobilityNow, useMobility } from "@/game/mobility/store";
 import { vehicleFor } from "@/game/vehicles/model";
 import { renderedVehicles } from "@/game/vehicles/runtime";
 import { useGame } from "@/state/game-store";
@@ -39,13 +42,43 @@ export function RoadsideHud() {
     const timer = setInterval(() => void visitTripStop(), 1000);
     return () => clearInterval(timer);
   }, []);
-  return useRoadside((s) => !!(s.flat || s.patch || s.parcel || s.arrival)) ? <Cards /> : null;
+  const aboard = useGame((s) => s.sitting && isLaunchSeat(s.sittingBenchId));
+  const shown = useRoadside((s) => !!(s.flat || s.patch || s.parcel || s.arrival));
+  return shown || aboard ? <Cards /> : null;
+}
+
+const clock = (s: number) =>
+  s < 60
+    ? `${Math.ceil(s)} dtk`
+    : `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
+
+/** When the lake boat under the player leaves, and when it is back. */
+function BoatCard({ seat }: { seat: string }) {
+  const seconds = waveSeconds(mobilityNow());
+  const moored = isBerthSeat(seat);
+  const { docked, left } = launchClock(seconds, Number(seat.split("-")[1]) || 0);
+  let title = docked ? `Berangkat dalam ${clock(left)}` : "Keliling pulau";
+  let note = docked ? "Tetap duduk, nakhoda sudah siap" : `Sampai di dermaga ${clock(left)} lagi`;
+  if (moored) {
+    title = "Perahu ini tidak berangkat";
+    note = `Ke ujung dermaga tengah · berangkat ${clock(nextLaunch(seconds))} lagi`;
+  }
+  return (
+    <div className="roadside-card roadside-boat" role="status">
+      <Ship size={20} aria-hidden />
+      <span>
+        <b>{title}</b>
+        <small>{note}</small>
+      </span>
+    </div>
+  );
 }
 
 function Cards() {
   const { flat, tyres, patch, wheel, parcel, busy, helping, arrival } = useRoadside();
   const ride = useMobility((s) => vehicleFor(s.vehicles ?? [], connectionId));
   const [x, , z] = useGame((s) => s.playerPos);
+  const seat = useGame((s) => (s.sitting ? s.sittingBenchId : null));
   const [, tick] = useState(0);
   useEffect(() => {
     const timer = setInterval(() => {
@@ -101,8 +134,10 @@ function Cards() {
           action={["Cabut", "Tambal", "Pompa"][patch.round]!}
         />
         <div>
-          <GameButton onPointerDown={() => pressPatch()}>Tekan saat hijau</GameButton>
-          <GameIconButton label="Batal menambal" onClick={stopPatch}>
+          <GameButton className="roadside-press" onPointerDown={() => pressPatch()}>
+            Tekan saat hijau
+          </GameButton>
+          <GameIconButton className="roadside-cancel" label="Batal menambal" onClick={stopPatch}>
             <X size={18} aria-hidden />
           </GameIconButton>
         </div>
@@ -111,6 +146,7 @@ function Cards() {
   const closeTrip = () => useRoadside.setState({ arrival: null });
   return (
     <div className="roadside-hud">
+      {seat && isLaunchSeat(seat) && <BoatCard seat={seat} />}
       {arrival && (
         <div className="roadside-card" role="status">
           <Flag size={18} aria-hidden />

@@ -6,7 +6,7 @@ import * as pakis from "../src/game/touring/pakis.ts";
 import * as pakisWorld from "../src/game/touring/pakis-world.ts";
 import * as tour from "../src/game/touring/model.ts";
 import * as land from "../src/game/touring/land.ts";
-import { gravelContact } from "../src/game/touring/gravel.ts";
+import { gravelContact, potholeContact } from "../src/game/touring/gravel.ts";
 import * as bikeFeel from "../src/game/vehicles/bike-feel.ts";
 import { bend, offset } from "../src/game/touring/curve.ts";
 import * as bromo from "../src/game/bromo/model.ts";
@@ -147,12 +147,13 @@ function setup(inside, world = { castShape: () => null, intersectionWithShape: (
     ...pakisWorld,
     ...land,
     gravelContact,
+    potholeContact,
     raise,
     lifting,
     liftProgress,
     ...bikeFeel,
     touchingSand: () => false,
-    rideHazard: () => false,
+    rideHazard: () => world.hazard?.(),
     ...panorama,
     ...offroad,
     ...airtime,
@@ -193,6 +194,7 @@ function setup(inside, world = { castShape: () => null, intersectionWithShape: (
     playScrapeSfx: () => effects.push("scrape"),
     playNpcHitSfx: () => effects.push("pedestrian"),
     spawnImpactBurst: (...args) => effects.push(args[7] ? "sparks" : "debris"),
+    spawnCrashParts: () => effects.push("glass"),
     publishImpact: (v, speed, at, dents, npc, fall, patrol, shove) =>
       effects.push({ speed, dents, npc, patrol, shove }),
     busted: () => held,
@@ -1903,6 +1905,42 @@ test("a motorcycle falls when its tyres stay overloaded, sooner in the rain", (t
   assert.equal(ride(1, 0.3, 2), false, "gentle riding stays up in the rain");
 });
 
+test("a pothole throws a fast rider, and only jolts a slow bike or a car", () => {
+  const cross = (kind, speed) => {
+    let hazard = "lubang";
+    const world = {
+      castShape: () => null,
+      intersectionWithShape: () => null,
+      hazard: () => [hazard, (hazard = undefined)][0],
+    };
+    const s = setup(null, world);
+    const v = driver({ ...city, speed }, kind);
+    const scene = s.mount(v);
+    scene.frame();
+    const fell = s.effects.some((e) => e.ejected);
+    const left = s.renderedVehicles.get(v.id).speed;
+    scene.unmount();
+    return fell ? "fell" : left < speed * 0.9 ? "slowed" : "nothing";
+  };
+  assert.equal(cross("motorcycle", 20), "fell");
+  assert.equal(cross("motorcycle", 8), "slowed");
+  assert.equal(cross("sedan", 20), "slowed");
+});
+
+test("a driver who stopped for a picture stays put until the camera closes", () => {
+  const s = setup(null);
+  const v = driver({ ...city, speed: 0 }, "motorcycle");
+  const scene = s.mount(v);
+  s.useHud.setState({ sheet: "camera" });
+  s.useVehicleInput.setState({ throttle: 1 });
+  for (let i = 0; i < 25; i++) scene.frame();
+  assert.equal(s.renderedVehicles.get(v.id).speed, 0);
+  s.useHud.setState({ sheet: null });
+  for (let i = 0; i < 15; i++) scene.frame();
+  assert.ok(s.renderedVehicles.get(v.id).speed > 0);
+  scene.unmount();
+});
+
 test("a low-side slides to rest with its rider instead of stopping in one frame", (t) => {
   const s = setup(null);
   const v = driver({ ...city, speed: 20 }, "motorcycle");
@@ -2066,4 +2104,23 @@ test("scenery loads in steps only when driving on from a prepared Pakis junction
   } finally {
     junction.ready = ready;
   }
+});
+
+test("a rider who is hit by another vehicle falls, a light touch or a car does not", () => {
+  for (const [kind, force, falls] of [
+    ["motorcycle", 9, true],
+    ["motorcycle", 2, false],
+    ["sedan", 9, false],
+  ])
+    for (const speed of [0, 12]) {
+      const s = setup(null);
+      const v = driver({ x: 0, y: 0, z: 0, yaw: 0, speed }, kind);
+      const scene = s.mount(v);
+      s.shoves.set(v.id, { x: 0, z: force, from: { x: 1, z: -4 } });
+      for (let i = 0; i < 10; i++) scene.frame();
+      assert.equal(s.effects.filter((e) => e.ejected).length, Number(falls), `${kind} ${force}`);
+      const { yaw } = s.renderedVehicles.get(v.id);
+      assert.equal(Math.abs(yaw) > 0.05, kind === "sedan");
+      scene.unmount();
+    }
 });

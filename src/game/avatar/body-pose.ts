@@ -1,4 +1,4 @@
-import { Euler, MathUtils, Quaternion, Vector3, type Object3D } from "three";
+import { Euler, MathUtils, Matrix4, Quaternion, Vector3, type Object3D } from "three";
 import type { BodyPose } from "../vehicles/fall-motion";
 
 const { clamp } = MathUtils;
@@ -170,9 +170,57 @@ export function createBodyPose(scene: Object3D) {
     swingTo(l.lower.bone, hand.sub(elbow), shoulder.addScaledVector(axis, span).sub(elbow), w);
   }
 
+  const save = () => {
+    for (const j of joints) j.saved.copy(j.bone.quaternion);
+    savedHips.copy(hipBone.position);
+  };
+  const hands = arms.map(({ end }) =>
+    end
+      ? {
+          bone: end,
+          bind: frame0.clone().multiply(end.getWorldQuaternion(new Quaternion())),
+          saved: new Quaternion(),
+        }
+      : null,
+  );
+  /** Rotation that points x along `to` with the back of the hand up. */
+  const flat = (to: Vector3) => {
+    const x = to.clone().normalize(),
+      y = new Vector3(0, 1, 0).addScaledVector(x, -x.y).normalize();
+    return new Quaternion().setFromRotationMatrix(
+      new Matrix4().makeBasis(x, y, new Vector3().crossVectors(x, y)),
+    );
+  };
+  // Palms down, fingers ahead towards the knee. The same turn on every frame.
+  const palms = arms.map((l) =>
+    flat(d.set(-0.22 * l.sign, -0.14, 1)).multiply(flat(l.d1).invert()),
+  );
+  let resting = false;
   return {
+    /** Lay both hands on the thighs of a seated clip. */
+    rest(amount: number) {
+      if (weight || amount <= 0) return;
+      weight = Math.min(1, amount);
+      resting = true;
+      save();
+      scene.getWorldQuaternion(frame);
+      legs.forEach((l, i) => {
+        if (!arms[i]) return;
+        l.upper.bone.getWorldPosition(a).lerp(l.lower.bone.getWorldPosition(b), 0.5);
+        c.set(l.sign * 0.025, 0.1, 0).applyQuaternion(frame);
+        grab(arms[i], a.add(c), weight);
+        const hand = hands[i];
+        if (!hand) return;
+        hand.saved.copy(hand.bone.quaternion);
+        hand.bone.parent!.getWorldQuaternion(parent).invert();
+        base.copy(parent).multiply(frame).multiply(palms[i]!).multiply(hand.bind);
+        hand.bone.quaternion.slerp(base, weight);
+      });
+    },
     restore() {
       if (!weight) return;
+      if (resting) for (const hand of hands) hand?.bone.quaternion.copy(hand.saved);
+      resting = false;
       for (const { bone, saved } of joints) bone.quaternion.copy(saved);
       hipBone.position.copy(savedHips);
       weight = 0;
@@ -180,8 +228,7 @@ export function createBodyPose(scene: Object3D) {
     apply(pose: RiderAction) {
       if (weight || pose.weight <= 0) return;
       weight = Math.min(1, pose.weight);
-      for (const j of joints) j.saved.copy(j.bone.quaternion);
-      savedHips.copy(hipBone.position);
+      save();
       scene.getWorldQuaternion(frame);
       hipBone.position.lerp(rest, weight);
       set(hips, turn.identity());

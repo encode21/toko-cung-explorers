@@ -5,7 +5,7 @@ type Planar = { x: number; z: number };
 export type Dent = { id: string; x: number; z: number; power: number; at: number };
 // Relative speed into the surface in m/s. Sliding along it only scuffs the paint.
 export const MIN_IMPACT = 18 / 3.6;
-const DENT_IMPACT = 50 / 3.6;
+export const DENT_IMPACT = 50 / 3.6;
 export const HARD_IMPACT = 90 / 3.6;
 // Keep heavy damage compatible with traffic recovery and existing saves.
 export const CRUSH_POWER = 0.7;
@@ -100,6 +100,34 @@ export function pushRide(p: RidePose, push: Planar, topSpeed: number): Planar {
   const along = speed - p.speed;
   p.speed = speed;
   return { x: push.x - x * along, z: push.z - z * along };
+}
+
+/** Turn rate in rad/s after an off-centre hit. The middle between both cars stands in for the contact,
+ *  because two flat bumpers touch at an arbitrary point of the face. */
+export function crashSpin(
+  p: Planar & { yaw: number },
+  push: Planar,
+  other: Planar,
+  half: readonly number[],
+) {
+  const sin = Math.sin(p.yaw),
+    cos = Math.cos(p.yaw);
+  const local = (x: number, z: number) => [x * cos - z * sin, x * sin + z * cos] as const;
+  const clamp = (n: number, max: number) => Math.max(-max, Math.min(max, n));
+  const [x, z] = local((other.x - p.x) / 2, (other.z - p.z) / 2);
+  const [px, pz] = local(push.x, push.z);
+  const torque = clamp(z, half[2]!) * px - clamp(x, half[0]!) * pz;
+  return clamp((3 * torque) / (half[0]! ** 2 + half[2]! ** 2), 2.4);
+}
+
+/** The spin together with the way out, straight away from the other car. */
+export function spun(...[p, push, other, half]: Parameters<typeof crashSpin>) {
+  const d = Math.hypot(p.x - other.x, p.z - other.z) || 1;
+  return {
+    rate: crashSpin(p, push, other, half),
+    x: (p.x - other.x) / d,
+    z: (p.z - other.z) / d,
+  };
 }
 
 /** Coordinates in the struck car's own frame, normalized by its half-extents (+Z forward). */

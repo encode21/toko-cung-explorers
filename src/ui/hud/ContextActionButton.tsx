@@ -316,15 +316,19 @@ export function ContextActionButton() {
   if (!actions.length) return null;
   const action = currentContextAction(actions);
   if (!touch && !showDrivingShortcuts && action?.id === "vehicle:exit") return null;
-  const parcel = action?.id.startsWith("delivery-handover:")
-    ? "Serahkan"
-    : action?.id.startsWith("delivery-take:") || action?.id.startsWith("delivery-piles:")
-      ? action.label
-      : null;
+  const parcel =
+    action?.id.startsWith("delivery-handover:") || action?.id === "jalan:serahkan"
+      ? "Serahkan"
+      : action?.id.startsWith("delivery-take:") || action?.id.startsWith("delivery-piles:")
+        ? action.label
+        : null;
   const petRide = action && petRideAction(action);
   const shopping =
     modern && action?.id.startsWith("pasar:") && !action.id.startsWith("pasar:talk:");
-  const hook = actions.find((a) => a.id === "world:fishing:coast" && a !== action);
+  // The second choice at a stall, such as taking a parcel beside the menu, needs its own button.
+  const hook = actions.find(
+    (a) => a !== action && (a.id === "world:fishing:coast" || a.id === "jalan:titipan"),
+  );
   const conversation = action?.anchor
     ? action
     : actions.find((candidate) => candidate.anchor && !isShowroomVehicleAction(candidate));
@@ -353,7 +357,12 @@ export function ContextActionButton() {
         />
       ))}
       {hook && (
-        <div className="context-action coastal-hook" data-hud-control>
+        <div
+          className="context-action coastal-hook"
+          data-parcel-action={hook.id === "jalan:titipan" || undefined}
+          data-keyboard={(hook.id === "jalan:titipan" && !touch) || undefined}
+          data-hud-control
+        >
           <button
             type="button"
             className="context-action-button"
@@ -362,7 +371,10 @@ export function ContextActionButton() {
             disabled={submitting}
             onClick={() => void performContextAction(hook.id)}
           >
-            <FishingHook aria-hidden />
+            {hook.id === "jalan:titipan" ? <ParcelArt /> : <FishingHook aria-hidden />}
+            {hook.id === "jalan:titipan" && !touch && (
+              <ActionKey primary={false} label={hook.label} title={hook.title} />
+            )}
           </button>
         </div>
       )}

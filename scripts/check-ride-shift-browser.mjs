@@ -67,7 +67,8 @@ try {
         layers: [0, 1].map((rev) => ({ rev, buffer: sample })),
       };
       const engines = createNearbyEngines();
-      const ride = { id: "peer", pose: { x, y: 0, z: 0, speed: 0 }, rpm: 0.8, load: 0, kind };
+      const box = { kind, gear: 0, rpm: 0.8, load: 0, lift: 0, upshiftAge: Infinity };
+      const ride = { id: "peer", model: kind, pose: { x, y: 0, z: 0, speed: 0 }, rpm: 0.8, box };
       if (engines.due(0)) engines.update([ride], [0, 0, 0], [1, 0, 0], inside);
       if (muted) {
         globalThis.probe.audible = false;
@@ -276,8 +277,8 @@ try {
   // Test the actual banks on one page so a shared cache cannot silently swap cars.
   const { vehiclePerformance } = await import(moduleUrl(imports["../vehicles/performance.ts"]));
   for (const [model, file, revLimit, shifts, duration, starterOffset] of [
-    ["sport-bike", "trail-mx.wav", 0.1, 3, 10],
-    ["cung-eclipse", "ducati-v4r.wav", 0.1, 5, 10],
+    ["sport-bike", "trail-mx.wav", 0.86, 3, 10],
+    ["cung-eclipse", "ducati-v4r.wav", 0.9, 5, 10],
     ["cung-velocity", "mclaren-spider.wav?v=720s-rev", 0.82, 6, 11.64],
     ["cung-supra", "toyota-supra-mk4.wav?v=jz-revo", 0.9, 5, 13.08],
     ["cung-eclipse-gsx", "mitsubishi-eclipse-gsx.wav", 0.92, 4, 13.54, 11.64],

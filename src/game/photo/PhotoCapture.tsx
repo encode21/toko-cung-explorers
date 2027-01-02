@@ -1,6 +1,8 @@
 import { useEffect, useRef } from "react";
 import { addAfterEffect, useFrame, useThree } from "@react-three/fiber";
 import { useHud } from "@/state/hud-store";
+import { useMobility } from "@/game/mobility/store";
+import { ownVehicle } from "@/game/vehicles/runtime";
 import { usePhoto } from "./photo-store";
 import { cancelVideo, recordVideoFrame } from "./video";
 import { photoCrop } from "./photo-camera";
@@ -21,8 +23,12 @@ function PhotoLens() {
   }, 1);
   return null;
 }
+/** Only a selfie on foot softens the background. Scenery and vehicles stay sharp. */
 function OpenLens() {
-  return useHud((s) => s.sheet === "camera") ? <PhotoLens /> : null;
+  const open = useHud((s) => s.sheet === "camera" && !s.parkingPhoto);
+  const selfie = usePhoto((s) => s.mode === "selfie");
+  const riding = useMobility(() => !!ownVehicle());
+  return open && selfie && !riding ? <PhotoLens /> : null;
 }
 
 /** Copy immediately after rendering, without retaining every WebGL drawing buffer. */

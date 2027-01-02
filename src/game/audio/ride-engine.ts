@@ -424,6 +424,21 @@ function bankFor(model?: string | undefined) {
   return undefined;
 }
 
+/** The recording of this exact model, for its driver and for everyone nearby. */
+export function startModelEngine(
+  ctx: AudioContext,
+  output: AudioNode,
+  kind: RideKind,
+  model?: string | undefined,
+): Pick<Voice, "race" | "raptor" | "gtr"> {
+  const bank = bankFor(model);
+  if (bank) return { race: bank.start(ctx, output) };
+  if (model === RAPTOR && kind === "car") return { raptor: startRaptorEngine(ctx, output) };
+  if (model === "sport" && kind === "sport-car")
+    return { gtr: startGtrEngine(ctx, output, sharedNoise(ctx)) };
+  return {};
+}
+
 /** Use the door animation to load the recording without delaying boarding. */
 export function preloadRideAudio(model: string) {
   const bank = bankFor(model);
@@ -503,10 +518,10 @@ function playRide(ctx: AudioContext, state: RideAudioState, box: RideGearbox, la
     !!voice.gtr !== gtr
   ) {
     stop();
-    voice = start(ctx, state.kind);
-    if (bank) voice.race = bank.start(ctx, audioBus("vehicle"));
-    if (raptor) voice.raptor = startRaptorEngine(ctx, audioBus("vehicle"));
-    if (gtr) voice.gtr = startGtrEngine(ctx, audioBus("vehicle"), sharedNoise(ctx));
+    voice = {
+      ...start(ctx, state.kind),
+      ...startModelEngine(ctx, audioBus("vehicle"), state.kind, state.model),
+    };
     // Joining mid-drive (unmute, tab back): start in the right gear instead of "shifting" up to it.
     gear = box.gear;
   }

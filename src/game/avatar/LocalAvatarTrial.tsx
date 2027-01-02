@@ -170,6 +170,7 @@ function createTrial(
   const lean = createTurnLean();
   let active: T.AnimationAction | undefined;
   let lastPhase: string | undefined;
+  let resting = 0;
   let lead: JumpLead = 0;
   let velocity = 0,
     walking = false,
@@ -399,7 +400,9 @@ function createTrial(
     );
     const crouch = jumpFeel(requested, inputSpeed, dt, scene);
     const action = riderAction(props.dancePlayerId) ?? props.bodyAction?.() ?? crouch;
+    resting = T.MathUtils.damp(resting, phase === "Sit" ? 1 : 0, 9, dt);
     if (action) body?.apply(action);
+    else if (phase === "Sit") body?.rest(resting);
     else if ((ride || bike) && !onPet && props.dancePlayerId) {
       const pose = carBoardingPose(props.dancePlayerId);
       if (pose) ride?.apply(pose.seat, pose, undefined, undefined, seatOffset);

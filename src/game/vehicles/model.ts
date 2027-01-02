@@ -127,7 +127,7 @@ export function vehicleTransitioning(v: RideVehicle) {
 /** A passenger shoots out of their own window. Centre-line pillions use the right side. */
 export function passengerCameraSide(v: RideVehicle, id: string) {
   const seat = v.occupants.find((s) => s.connectionId === id && s.status === "active");
-  if (!seat || !seat.seat || (seat.transition && seat.transition.phase !== "seated")) return 0;
+  if (!seat || (seat.transition && seat.transition.phase !== "seated")) return 0;
   return VEHICLE_DEFINITIONS[v.model].seats[seat.seat]!.cushion[0] < 0 ? -1 : 1;
 }
 /** Only the driver's own transition matters for ignition and exterior lights. */

@@ -2,29 +2,42 @@ import type { RidePose } from "../vehicles/model";
 import { getAudioContext } from "./audio-context";
 import { audioBus, useAudioSettings, worldAudioAudible } from "./audio-manager";
 import { engineLayers } from "./engine-layers";
-import { reverseVoice, startEngine } from "./ride-engine";
-import { rideEngineParams, type RideKind } from "./ride-engine-params";
+import { reverseVoice, startEngine, startModelEngine } from "./ride-engine";
+import { rideEngineParams, type RideGearbox, type RideKind } from "./ride-engine-params";
 import { distanceGain } from "./world-acoustics";
 
-type Ride = { id: string; pose: RidePose; kind: RideKind; rpm: number; load: number };
+type Ride = { id: string; model: string; pose: RidePose; box: RideGearbox; rpm: number };
 
-function voice(ctx: AudioContext, kind: RideKind) {
+function voice(ctx: AudioContext, kind: RideKind, model: string, speed: number) {
   const volume = ctx.createGain();
   volume.gain.value = 0;
   const stereo = ctx.createStereoPanner();
   volume.connect(stereo).connect(audioBus("vehicle"));
   const layers = engineLayers(kind);
-  const motor = startEngine(ctx, volume, kind, layers);
+  const own = startModelEngine(ctx, volume, kind, model);
+  let motor: ReturnType<typeof startEngine> | undefined;
   const reverse = reverseVoice(ctx, volume, kind);
   return {
     kind,
     layers,
-    motor,
+    own,
+    /** The common engine, for models without a recording or while it is not available. */
+    get motor() {
+      const needed = own.raptor ? !own.raptor.ready : !own.gtr && (!own.race || own.race.failed);
+      if (needed) return (motor ??= startEngine(ctx, volume, kind, layers));
+      motor?.stop();
+      return (motor = undefined);
+    },
     reverse,
+    speed,
+    /** Smoothed acceleration. Packets carry no throttle. */
+    push: 0,
+    at: ctx.currentTime,
     volume,
     stereo,
     stop() {
-      motor.stop();
+      motor?.stop();
+      (own.race ?? own.raptor ?? own.gtr)?.stop();
       reverse.stop();
       volume.disconnect();
       stereo.disconnect();
@@ -59,7 +72,7 @@ export function createNearbyEngines() {
       if (!ctx) return;
       const selected = rides
         .flatMap((ride) => {
-          if (ride.kind === "electric") return [];
+          if (ride.box.kind === "electric") return [];
           const dx = ride.pose.x - x,
             dz = ride.pose.z - z;
           const distance = Math.hypot(dx, ride.pose.y - y, dz);
@@ -72,23 +85,35 @@ export function createNearbyEngines() {
         .slice(0, 3);
       for (const [id, v] of voices) {
         const current = selected.find(({ ride }) => ride.id === id);
-        if (!current || current.ride.kind !== v.kind || v.layers !== engineLayers(v.kind)) {
+        if (!current || current.ride.box.kind !== v.kind || v.layers !== engineLayers(v.kind)) {
           v.stop();
           voices.delete(id);
         }
       }
       for (const { ride, distance, pan } of selected) {
-        const v = voices.get(ride.id) ?? voice(ctx, ride.kind);
+        const v = voices.get(ride.id) ?? voice(ctx, ride.box.kind, ride.model, ride.pose.speed);
         voices.set(ride.id, v);
         const level =
           (distanceGain(distance, 60) * (inside ? 0.15 : 0.75)) / Math.sqrt(selected.length);
         const now = ctx.currentTime;
         v.stereo.pan.setTargetAtTime(pan, now, 0.06);
         v.volume.gain.setTargetAtTime(level, now, 0.08);
-        const load = Math.max(ride.load, ride.rpm * 0.65);
-        const params = rideEngineParams(ride.kind, ride.pose.speed, load, false, ride.rpm);
-        v.reverse.mix(params, ride.pose.speed, now);
-        v.motor.tune(params, load, now);
+        const { speed } = ride.pose;
+        if (now > v.at) {
+          v.push += ((speed - v.speed) / (now - v.at) - v.push) * 0.25;
+          v.speed = speed;
+          v.at = now;
+        }
+        const gas = v.push * Math.sign(speed) > -1.5;
+        const load = gas ? Math.max(ride.box.load, ride.rpm * 0.65) : ride.box.load;
+        const params = rideEngineParams(ride.box.kind, speed, load, false, ride.rpm);
+        v.reverse.mix(params, speed, now);
+        v.motor?.tune(params, load, now);
+        const box = { ...ride.box, rpm: ride.rpm, load };
+        const motor = params.motor * (1 - 0.65 * box.lift);
+        v.own.race?.tune(box, speed, false, motor, now);
+        v.own.raptor?.tune(box, Number(gas), motor, now);
+        v.own.gtr?.tune(box, false, Number(gas), motor, now);
       }
     },
   };

@@ -60,6 +60,34 @@
   display: flex;
   gap: 8px;
 }
+/* Over the road and the car, so the buttons bring their own solid colours. */
+.roadside-patch .roadside-press,
+.roadside-patch .roadside-cancel {
+  min-height: 54px;
+  border: 3px solid #fff;
+  border-radius: 18px;
+  opacity: 1;
+  box-shadow: 0 5px 18px #152e4566;
+}
+.roadside-patch .roadside-press {
+  padding: 6px 26px;
+  background: #12805a;
+  color: #fff;
+  font-size: 18px;
+  font-weight: 800;
+}
+.roadside-patch .roadside-press:active {
+  background: #0c6245;
+}
+.roadside-patch .roadside-cancel {
+  min-width: 54px;
+  background: #fffdf5;
+  color: #173c50;
+}
+.roadside-boat {
+  padding-right: 18px;
+  font-variant-numeric: tabular-nums;
+}
 @media (max-height: 500px) {
   .roadside-hud {
     top: calc(max(6px, env(safe-area-inset-top)) + 44px);

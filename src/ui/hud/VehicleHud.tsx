@@ -131,6 +131,39 @@ export function VehicleHud({ touch }: { touch: boolean }) {
   );
 }
 
+/** The driver can only take pictures while standing still. */
+function StoppedCamera({
+  vehicle,
+  className,
+  text,
+}: {
+  vehicle: RideVehicle;
+  className: string;
+  text?: boolean;
+}) {
+  const [stopped, setStopped] = useState(false);
+  useEffect(() => {
+    const timer = window.setInterval(
+      () => setStopped(Math.abs((renderedVehicles.get(vehicle.id) ?? vehicle.pose).speed) < 0.3),
+      250,
+    );
+    return () => window.clearInterval(timer);
+  }, [vehicle]);
+  if (!stopped) return null;
+  return (
+    <button
+      type="button"
+      className={className}
+      aria-label="Buka kamera"
+      title="Kamera"
+      onClick={() => useHud.getState().setSheet("camera")}
+    >
+      <Camera aria-hidden />
+      {text && "Kamera"}
+    </button>
+  );
+}
+
 function VehicleDriveControls({
   vehicle,
   driver,
@@ -248,6 +281,7 @@ function VehicleDriveControls({
               Derek
             </button>
           )}
+          <StoppedCamera vehicle={vehicle} className="vehicle-shortcut" text />
           <TalkButton className="vehicle-shortcut" label />
         </div>
         {gauge}
@@ -319,6 +353,7 @@ function VehicleDriveControls({
               <Truck aria-hidden />
             </button>
           )}
+          <StoppedCamera vehicle={vehicle} className="vehicle-drive-action vehicle-tool" />
           <TalkButton className="vehicle-drive-action vehicle-tool" />
         </div>
       )}

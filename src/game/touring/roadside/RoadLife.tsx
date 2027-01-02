@@ -38,7 +38,8 @@ import {
   stopLine,
   type RoadEvent,
 } from "./events";
-import { hazards, stalls, workshops, type Hazard, type Workshop } from "./places";
+import { hazards, stalls, workshops, type Hazard, type RoadStall, type Workshop } from "./places";
+import { boxAt, handover, handoverPose } from "./handover";
 import { Cones, type ConeSpot } from "./Cones";
 import { Landslide } from "./Landslide";
 import { askMechanic, say, workLine } from "./mechanic-talk";
@@ -166,19 +167,20 @@ const pothole = () => {
     [0, y, 0],
     [-Math.PI / 2, 0, 0],
   ];
-  // Locals plant a branch beside the hole so that riders see it in time.
+  return build([disc(0.7, "#5b5246", 0.02), disc(0.55, "#1d1a17", 0.032), ...rim]);
+};
+/** Locals plant a branch in the hole so that riders see it in time. */
+const BRANCH: ConeSpot[] = [[0.02, -0.42]];
+const branch = () => {
   return build([
-    disc(0.7, "#5b5246", 0.02),
-    disc(0.55, "#1d1a17", 0.032),
-    ...rim,
-    [tube(0.018, 0.03, 1.5, 6), "#6f4d2e", [0.1, 0.72, -0.42], [0.12, 0, 0.1]],
+    [tube(0.018, 0.03, 1.5, 6), "#6f4d2e", [0.08, 0.72, 0], [0.12, 0, 0.1]],
     ...Array.from({ length: 16 }, (_, i): Piece => {
       const a = i * 2.4,
         r = 0.1 + 0.16 * Math.abs(Math.sin(i * 1.9));
       return [
         new T.OctahedronGeometry(0.13).scale(1, 0.32, 0.6),
         i % 3 ? "#5f8f3c" : "#416d2c",
-        [0.05 + r * Math.cos(a), 0.8 + i * 0.045, -0.35 + r * Math.sin(a)],
+        [0.03 + r * Math.cos(a), 0.8 + i * 0.045, 0.07 + r * Math.sin(a)],
         [0.5 * Math.sin(a), -a, 0.5],
       ];
     }),
@@ -220,10 +222,15 @@ function makeKit() {
     kiosk: kiosk(),
     paku: nails(),
     lubang: pothole(),
+    branch: branch(),
     cows: coats.map(([a, b]) => ({ body: cow(a, b), leg: leg(a) })),
     cone: build(cone(0, 0)),
     tape: tape(),
     warning: build(warning(0, 0)),
+    parcel: build([
+      [box(0.34, 0.24, 0.26), "#be9564", [0, 0, 0]],
+      [box(0.07, 0.246, 0.266), "#e8d6a8", [0, 0, 0]],
+    ]),
     board: new T.MeshStandardMaterial({
       map: label("TAMBAL BAN", "#f7c52d", "#1d2733"),
       roughness: 0.7,
@@ -293,6 +300,58 @@ function Person({
       <PersonCollider target={world} npcId={id} disabled={knocked} />
     </>
   );
+}
+
+/** Turns to the player while a parcel changes hands, and waves after receiving one. */
+function Keeper({ stall }: { stall: RoadStall }) {
+  const wave = useRef(0);
+  const act: ComponentProps<typeof Person>["act"] = (shell, animation, dt) => {
+    const now = performance.now();
+    const running = handover();
+    const h = running?.stall === stall.id ? running : undefined;
+    if (h) wave.current = now + (h.give ? 1500 : 400);
+    const busy = now < wave.current;
+    const face = h
+      ? Math.atan2(h.player[0] - h.keeper[0], h.player[2] - h.keeper[2])
+      : busy
+        ? shell.rotation.y
+        : stall.yaw;
+    const turn = face - shell.rotation.y;
+    shell.rotation.y += Math.atan2(Math.sin(turn), Math.cos(turn)) * (1 - Math.exp(-9 * dt));
+    animation.current = busy && !h ? "Wave" : "Idle";
+    return h && handoverPose(h, "keeper");
+  };
+  return (
+    <Person
+      avatar={
+        ["npc-bu-sri", "npc-mang-udin", "npc-hijab-b", "npc-pak-darman"][Math.round(stall.at) % 4]!
+      }
+      at={stall.keeper}
+      yaw={stall.yaw}
+      act={act}
+    />
+  );
+}
+
+/** The parcel while it changes hands. */
+function HandoverBox() {
+  const ref = useRef<T.Mesh>(null);
+  useFrame(() => {
+    const h = handover(),
+      mesh = ref.current!;
+    mesh.visible = !!h;
+    if (!h) return;
+    const { at, turn, size } = boxAt(h);
+    mesh.position.set(...at);
+    mesh.rotation.set(
+      turn,
+      Math.atan2(h.player[0] - h.keeper[0], h.player[2] - h.keeper[2]),
+      0,
+      "YXZ",
+    );
+    mesh.scale.setScalar(Math.max(0.001, size));
+  });
+  return <mesh ref={ref} geometry={shapes().parcel} material={paint} visible={false} castShadow />;
 }
 
 function TyreShop({ shop }: { shop: Workshop }) {
@@ -604,14 +663,10 @@ function Incident({ event }: { event: RoadEvent }) {
 function RoadHazard({ hazard: h }: { hazard: Hazard }) {
   const pieces = shapes();
   return (
-    <mesh
-      name={"Bahaya-" + h.kind}
-      geometry={pieces[h.kind]}
-      material={paint}
-      position={h.p}
-      rotation={[0, h.yaw, 0]}
-      castShadow
-    />
+    <group position={h.p} rotation={[0, h.yaw, 0]}>
+      <mesh name={"Bahaya-" + h.kind} geometry={pieces[h.kind]} material={paint} castShadow />
+      {h.kind === "lubang" && <Cones spots={BRANCH} cone={pieces.branch} material={paint} />}
+    </group>
   );
 }
 
@@ -637,17 +692,9 @@ export function RoadLife({ x, z }: { x: number; z: number }) {
       {stalls
         .filter((s) => close(s.p, LOW_QUALITY ? 70 : 105))
         .map((s) => (
-          <Person
-            key={s.id}
-            avatar={
-              ["npc-bu-sri", "npc-mang-udin", "npc-hijab-b", "npc-pak-darman"][
-                Math.round(s.at) % 4
-              ]!
-            }
-            at={s.keeper}
-            yaw={s.yaw}
-          />
+          <Keeper key={s.id} stall={s} />
         ))}
+      <HandoverBox />
       {workshops
         .filter((w) => close(w.p, 190))
         .map((w) => (

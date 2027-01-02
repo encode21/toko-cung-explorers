@@ -151,6 +151,7 @@ for (const s of segments) {
     }
   }
 }
+export const holes = hazards.filter((h) => h.kind === "lubang");
 const nearestTo = <T extends { p: Point }>(list: readonly T[], x: number, z: number) => {
   let best: T | undefined,
     distance = Infinity;

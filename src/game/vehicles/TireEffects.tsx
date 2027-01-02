@@ -293,6 +293,17 @@ export function TireEffects({ vehicles }: { vehicles: RideVehicle[] }) {
       ];
       for (const tip of tips.slice(0, 2)) put(0.7, soot, tip.x, tip.y, tip.z - 0.15);
     }
+
+    // Revving on the spot, seen by everyone because the driver's rpm is shared.
+    if (bike && Math.abs(p.speed) < 0.3 && (box?.rpm ?? 0) > 0.45 && state.puff <= 0) {
+      state.puff = LOW_QUALITY ? 0.3 : 0.16;
+      const tip = exhaustTipsFor(v.model, v.tuning?.bodyKit)?.[0] ?? {
+        x: 0.16,
+        y: 0.34,
+        z: -half[2],
+      };
+      put(0.35 + 0.4 * box!.rpm, soot, tip.x, tip.y, tip.z - 0.15);
+    }
     const dent = bike ? undefined : useDents.getState()[`ride-${v.id}`];
     if (!dent || dent.power < CRUSH_POWER || state.puff > 0) return;
     state.puff = LOW_QUALITY ? 0.34 : 0.19;
