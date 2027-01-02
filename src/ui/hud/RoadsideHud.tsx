@@ -39,11 +39,11 @@ export function RoadsideHud() {
     const timer = setInterval(() => void visitTripStop(), 1000);
     return () => clearInterval(timer);
   }, []);
-  return useRoadside((s) => !!(s.flat || s.patch || s.parcel || s.tripDone)) ? <Cards /> : null;
+  return useRoadside((s) => !!(s.flat || s.patch || s.parcel || s.arrival)) ? <Cards /> : null;
 }
 
 function Cards() {
-  const { flat, tyres, patch, wheel, parcel, busy, helping, tripDone } = useRoadside();
+  const { flat, tyres, patch, wheel, parcel, busy, helping, arrival } = useRoadside();
   const ride = useMobility((s) => vehicleFor(s.vehicles ?? [], connectionId));
   const [x, , z] = useGame((s) => s.playerPos);
   const [, tick] = useState(0);
@@ -108,15 +108,15 @@ function Cards() {
         </div>
       </div>
     );
-  const closeTrip = () => useRoadside.setState({ tripDone: null });
+  const closeTrip = () => useRoadside.setState({ arrival: null });
   return (
     <div className="roadside-hud">
-      {tripDone && (
+      {arrival && (
         <div className="roadside-card" role="status">
           <Flag size={18} aria-hidden />
           <span>
-            <b>Touring tuntas!</b>
-            <small>{rupiah(tripDone)} masuk</small>
+            <b>{arrival.title}</b>
+            <small>{arrival.note}</small>
           </span>
           <GameButton
             disabled={speed > 1}

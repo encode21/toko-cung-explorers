@@ -53,8 +53,8 @@ export const useRoadside = create(() => ({
   chat: null as { shop: string; text: string; until: number } | null,
   parcel: null as Parcel | null,
   trip: null as Trip | null,
-  /** What the card paid, from its last stop until the player closes the notice. */
-  tripDone: null as number | null,
+  /** The stop that was just paid, until the player leaves it or closes the notice. */
+  arrival: null as { title: string; note: string } | null,
   busy: false,
   /** Riders this player already got moving: "site:window". */
   helped: [] as string[],
@@ -101,7 +101,8 @@ let tripRetry = 0;
 /** Arriving at a stop fills its box on today's card. Nothing to press. */
 export async function visitTripStop() {
   const stop = tripStopAt(useGame.getState().playerPos);
-  const { trip } = useRoadside.getState();
+  const { trip, arrival } = useRoadside.getState();
+  if (!stop && arrival) useRoadside.setState({ arrival: null });
   if (!stop || Date.now() < tripRetry) return;
   const stops = trip?.day === tripDay() ? trip.stops : [];
   if (trip && (stops.includes(stop.id) || (stop.id === "bromo" && !stops.length))) return;
@@ -113,14 +114,14 @@ export async function visitTripStop() {
     syncWallet(r);
     if (!r.paid) return;
     playWarungSfx("cash");
-    if (r.full) useRoadside.setState({ tripDone: r.paid });
-    else
-      useGame
-        .getState()
-        .setToast(
-          `${stop.label}: ${money(r.paid)} masuk${r.convoy ? ", termasuk bonus konvoi" : ""}. ` +
-            `Kartu touring ${boxesFilled(r.trip?.stops ?? [])}/${tripBoxes.length}.`,
-        );
+    useRoadside.setState({
+      arrival: {
+        title: r.full ? "Touring tuntas!" : `Sampai di ${stop.label}`,
+        note:
+          `${money(r.paid)} masuk${r.convoy ? ", termasuk bonus konvoi" : ""} · ` +
+          `Kartu ${boxesFilled(r.trip?.stops ?? [])}/${tripBoxes.length}`,
+      },
+    });
   } catch {
     // Still on the move or not connected yet. The next look tries again.
   }
