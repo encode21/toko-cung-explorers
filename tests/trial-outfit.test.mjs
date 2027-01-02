@@ -10,10 +10,21 @@ import { AnimationMixer, MeshBasicMaterial, ShaderLib, Texture, Vector3 } from "
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
 import { clone } from "three/addons/utils/SkeletonUtils.js";
-import { attachStarterBody, createTrialOutfit } from "../src/game/avatar/trial-outfit.ts";
+import { createTrialOutfit } from "../src/game/avatar/trial-outfit.ts";
 import { createTrialProportions, trialScale } from "../src/game/avatar/trial-proportions.ts";
 import { trimPath } from "../src/game/avatar/collection-mesh.ts";
 import { DEFAULT_EXPLORER } from "../src/identity/explorer.ts";
+import lensa from "../src/game/avatar/lensa-outfit.json" with { type: "json" };
+
+// Each fitted accessory must contain one copy of its complete source panel.
+// A Lensa record is three int16 coordinates, RGB and the skin flag.
+function panelSize(panel) {
+  const bytes = Buffer.from(panel.vertices, "base64").length;
+  assert.ok(bytes > 0 && bytes % 10 === 0);
+  return bytes / 10;
+}
+const neckSizes = { none: 0, "awan-scarf": 417, "lensa-necklace": panelSize(lensa.neck) };
+const bagSizes = { none: 0, "awan-bag": 389, "lensa-bag": panelSize(lensa.bag) };
 
 async function asset(file) {
   const bytes = await readFile(
@@ -35,7 +46,7 @@ for (const [id, base] of [
   ["oguri", "oguri-v3"],
 ]) {
   test(
-    id + " keeps the stock suit until dressing, with one animated mesh per complete outfit",
+    id + " cuts the bundled suit and uses one animated mesh for neutral and selected outfits",
     async () => {
       const { scene: bind, animations } = await asset(base);
       const scene = clone(bind),
@@ -43,12 +54,13 @@ for (const [id, base] of [
       const original = body.geometry;
       const stock = { ...DEFAULT_EXPLORER, gender: modelGender(id) };
       assert.equal(hasTrialOutfit(stock), false);
-      assert.equal(createTrialOutfit(scene, id, source, stock, bind), undefined);
       const proportions = createTrialProportions(scene, id);
       const mixer = new AnimationMixer(scene);
       mixer.clipAction(animations.find((c) => c.name === "Run")).play();
       // Include the combinations from the shop, then exercise every individual cut.
+      let neutralSkin;
       const sets = [
+        stock,
         ...availableStyles(stock.gender).values(),
         { ...stock, top: "basic-casual-top" },
         { ...stock, bottom: "mampang-65-bottom" },
@@ -58,7 +70,8 @@ for (const [id, base] of [
         const look = { ...stock, top, bottom, footwear, age: "child", build: "heavy" };
         assert.ok(compatibleLook(look));
         const night = { value: 0.75 };
-        const remove = createTrialOutfit(scene, id, source, look, bind, night);
+        const neutral = !hasTrialOutfit(look);
+        const remove = createTrialOutfit(scene, id, neutral ? null : source, look, bind, night);
         const outfit = scene.getObjectByName("SharedOutfit");
         assert.equal(outfit.skeleton, body.skeleton);
         assert.notEqual(body.geometry, original);
@@ -69,7 +82,21 @@ for (const [id, base] of [
         proportions.apply(look, "Run");
         scene.updateMatrixWorld(true);
         const g = outfit.geometry;
+        if (neutral) {
+          assert.deepEqual(new Set(g.attributes.garmentSlot.array), new Set([0, 1, 2, 3]));
+          assert.ok(g.attributes.fabricUV.array.every((x) => x === 0));
+        }
         const mask = g.attributes.outfitSkin;
+        // With the same pants and shoes, both crew openings must expose the
+        // same skin rings. A missing ring leaves a straight gap below the neck.
+        if (
+          neutral ||
+          (top === "basic-casual-top" && bottom === stock.bottom && footwear === stock.footwear)
+        ) {
+          const skin = g.attributes.position.array.filter((_, i) => mask.getX(Math.floor(i / 3)));
+          if (neutral) neutralSkin = skin;
+          else assert.deepEqual(skin, neutralSkin);
+        }
         assert.equal(mask.count, g.attributes.position.count);
         assert.deepEqual(new Set(mask.array), new Set([0, 1]));
         const shader = { ...ShaderLib.lambert, uniforms: {} };
@@ -235,7 +262,8 @@ for (const [id, file] of [
     }
   });
   test(
-    sex + " – scarf and bag follow the wearer independently on stock, set and mixed prints",
+    sex +
+      " – scarves, necklaces and bags follow the wearer independently on neutral, set and mixed prints",
     () => {
       const scene = clone(bind),
         mixer = new AnimationMixer(scene);
@@ -250,25 +278,24 @@ for (const [id, file] of [
         bottom: supports("senja-bottom", stock.gender) ? "senja-bottom" : "basic-casual-bottom",
       };
       for (const base of [stock, ...shopLooks, mixed]) {
-        for (const scarf of [false, true])
-          for (const bag of [false, true]) {
-            const look = {
-              ...base,
-              neck: scarf ? "awan-scarf" : "none",
-              bag: bag ? "awan-bag" : "none",
-            };
-            assert.deepEqual(
-              trimPath(look),
-              scarf || bag ? ["/assets/wardrobe/fabric/awan.webp"] : [],
-            );
+        for (const neck of ["none", "awan-scarf", "lensa-necklace"])
+          for (const bag of ["none", "awan-bag", "lensa-bag"]) {
+            const look = { ...base, neck, bag };
+            const printed = neck === "awan-scarf" || bag === "awan-bag";
+            assert.deepEqual(trimPath(look), printed ? ["/assets/wardrobe/fabric/awan.webp"] : []);
             const maps = {
               ...(base === mixed ? { top, bottom } : {}),
-              ...(scarf || bag ? { trim } : {}),
+              ...(printed ? { trim } : {}),
             };
-            const remove =
-              base === stock
-                ? attachStarterBody(scene, id, look, bind, undefined, maps)
-                : createTrialOutfit(scene, id, source, look, bind, undefined, maps);
+            const remove = createTrialOutfit(
+              scene,
+              id,
+              base === stock ? null : source,
+              look,
+              bind,
+              undefined,
+              maps,
+            );
             const mesh = scene.getObjectByName("SharedOutfit");
             const { garmentSlot, fabricUV } = mesh.geometry.attributes;
             const shader = { ...ShaderLib.lambert, uniforms: {} };
@@ -286,10 +313,11 @@ for (const [id, file] of [
               const channel = garmentSlot.getX(i);
               if (channel < 4) continue;
               counts[channel - 4]++;
-              assert.equal(fabricUV.getZ(i), channel);
+              const piece = channel === 4 ? neck : bag;
+              assert.equal(fabricUV.getZ(i), piece.startsWith("lensa-") ? 0 : channel);
               assert.ok(Number.isFinite(mesh.getVertexPosition(i, v).lengthSq()));
             }
-            assert.deepEqual(counts, [scarf ? 417 : 0, bag ? 389 : 0]);
+            assert.deepEqual(counts, [neckSizes[neck], bagSizes[bag]]);
             remove();
             assert.equal(scene.getObjectByName("SharedOutfit"), undefined);
           }
@@ -333,10 +361,7 @@ for (const [id, file] of [
     const body = scene.getObjectByName(id === "oguri" ? "Object_710" : "Object_7"),
       original = body.geometry;
     for (const look of [stock, ...shopLooks]) {
-      const remove =
-        look === stock
-          ? attachStarterBody(scene, id, look, bind)
-          : createTrialOutfit(scene, id, source, look, bind);
+      const remove = createTrialOutfit(scene, id, look === stock ? null : source, look, bind);
       const mesh = scene.getObjectByName("SharedOutfit"),
         g = mesh.geometry,
         attr = g.attributes;

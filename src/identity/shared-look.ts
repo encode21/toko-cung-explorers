@@ -17,9 +17,8 @@ export function hasTrialOutfit(look: ExplorerAppearance) {
   );
 }
 
-// The unedited starter slots represent the GLB's built-in costume. Picking
-// a starter garment explicitly dresses the character in the catalog palette.
-// This uses ordinary, editable dyes, without introducing new ownership IDs.
+// The same starter IDs select neutral pieces on both player rigs.
+// Explicit starter selections can still carry the catalog dyes in saved looks.
 export function dressStarter(look: ExplorerAppearance, item: WardrobeItem): ExplorerAppearance {
   if (hasTrialOutfit(look) || !(item.preset?.top || garments.some((slot) => slot === item.slot)))
     return look;

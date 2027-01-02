@@ -17,8 +17,10 @@ const sheets = [
   ["08-Forest", "Anak Hutan", "set-forest"],
   ["09-Senja", "Senja", "444"],
   ["10-Awan", "Awan", "555"],
-  ["11-Stock", "Kostum bawaan", "000"],
-  ["12-001", "Potongan netral", "001"],
+  ["11-Stock", "Potongan netral", "000"],
+  ["12-001", "Netral + sepatu Basic Casual", "001"],
+  ["13-Lensa", "Lensa", "666"],
+  ["14-Arsa", "Set Arsa", "set-arsa"],
 ];
 const matrix = ["male", "female"].map((gender) => {
   const mixes = mixCodes(gender);
@@ -34,30 +36,33 @@ const matrix = ["male", "female"].map((gender) => {
 const parts = [
   [
     "Atasan",
-    "Bawaan",
+    "Kaus netral",
     "Kaos Basic Casual",
     "Polo Toko Cung Starter",
     "Jaket Mampang 65",
     "Blus Rajut Senja",
     "Rajut Awan",
+    "Blazer Lensa",
   ],
   [
     "Bawahan",
-    "Bawaan",
+    "Celana netral",
     "Jeans Basic Casual",
     "Bawahan Toko Cung Starter",
     "Denim Mampang 65",
     "Rok Lipit Senja",
     "Rok Lilit Awan",
+    "Celana Lensa",
   ],
   [
     "Alas kaki",
-    "Bawaan",
+    "Sepatu netral",
     "Sepatu Basic Casual",
     "Sepatu Toko Cung Starter",
     "Sepatu Mampang 65",
     "Bot Kulit Senja",
     "Sandal Hak Awan",
+    "Sepatu Hak Lensa",
   ],
 ];
 const angles = [
@@ -266,7 +271,7 @@ const selected=(el,on)=>el.setAttribute("aria-pressed",String(on));
 const labels=["Sebelum","Sesudah"];
 const people=["Cowok","Cewek"];
 let moving=false, frame=2;
-const motions=["basic-casual","toko-cung-starter","midnight-comet","mampang-65","bromo-sunrise","gloomy","oasis","forest","senja","awan","stock","neutral"];
+const motions=["basic-casual","toko-cung-starter","midnight-comet","mampang-65","bromo-sunrise","gloomy","oasis","forest","senja","awan","stock","neutral","lensa","arsa"];
 let sex=0,design=1,mixed=false,mix="231",diag=false,crop=-1,zoom=1,version=0;
 let sheets=matrix[sex].designs,valid=matrix[sex].mixes;
 const gender=()=>people[sex];
@@ -370,7 +375,7 @@ function show(){
   shot.setAttribute("aria-label","Perbesar "+img.alt);
   if(img.getAttribute("src")!==url)img.src=url;
  });
- $("help").textContent=mix==="000"?"Semua bagian bawaan menampilkan kostum awal karakter.":mix.includes("0")?"Saat dipadukan dengan item lain, pilihan bawaan memakai potongan netral.":"Tiga angka menunjukkan pilihan atasan, bawahan dan alas kaki.";
+ $("help").textContent=mix==="000"?"Karakter memakai kaus berkerah bundar, celana dan sepatu netral.":mix.includes("0")?"Setiap angka nol menunjukkan potongan netral.":"Tiga angka menunjukkan pilihan atasan, bawahan dan alas kaki.";
  $("note").textContent=(mixed?"Kombinasi "+(valid.indexOf(mix)+1)+" dari "+valid.length:sheets[design][2]==="001"?"Atasan dan bawahan netral · Sepatu Basic Casual":"T-Pose · Kamera ortografis")+" · Klik gambar untuk memperbesar";
  if(moving)$("note").textContent="Cuplikan animasi setelah perbaikan · Klik untuk melihat ukuran penuh";
  $("jump").hidden=moving||diag&&crop===4;$("jump").firstChild.nodeValue=mixed&&!sheets.some(s=>s[2]===mix)?"Perbesar hasil ":"Periksa bahu ";

@@ -145,10 +145,21 @@ function fitChest(mount: T.Group, id: Model, look: ExplorerAppearance, collar = 
   mount.position.set(0, height - sy * 1.63, front).divideScalar(unit);
 }
 
+// Local accessories are built with the outfit or directly on the head.
+// Only the rigid socket items need the older equipment file.
+export function needsAccessorySource(look: ExplorerAppearance) {
+  return slots.some((slot) => {
+    const key = look[slot];
+    return (
+      key !== "none" && key !== "awan-scarf" && key !== "lensa-necklace" && key !== "awan-eyewear"
+    );
+  });
+}
+
 export function createTrialAccessories(
   scene: T.Object3D,
   id: Model,
-  source: T.Object3D,
+  source: T.Object3D | null,
   look: ExplorerAppearance,
   hair?: string,
 ) {
@@ -184,11 +195,11 @@ export function createTrialAccessories(
   for (const slot of slots) {
     if (slot === "eyewear" && glasses) continue;
     const key = look[slot];
-    // The scarf and the bag are skinned in SharedOutfit. Never mount
+    // Necklaces, scarves and bags are skinned in SharedOutfit. Never mount
     // a second, rigid scarf when the accessory layer is also requested.
-    if (key === "none" || key === "awan-scarf") continue;
+    if (key === "none" || key === "awan-scarf" || key === "lensa-necklace") continue;
     const template = source
-      .getObjectByName("Socket_" + slot)
+      ?.getObjectByName("Socket_" + slot)
       ?.children.find((child) => child.name === key);
     if (!template) continue;
     // The published V4 equipment is rigid. Reuse its geometry, textures

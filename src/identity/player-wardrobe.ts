@@ -12,6 +12,7 @@ export const fittedCuts = [
   "salon-aether-short",
   "salon-senja",
   "salon-awan",
+  "salon-lensa",
 ] as const;
 export function isFittedCut(id?: string): id is (typeof fittedCuts)[number] {
   return fittedCuts.some((style) => style === id);
@@ -26,8 +27,8 @@ const sets = WARDROBE.filter(
 // The crossbody bag has its own slot. Wings still use the legacy back slot.
 const accessories = {
   eyewear: new Set(["awan-eyewear"]),
-  neck: new Set(["awan-scarf"]),
-  bag: new Set(["awan-bag"]),
+  neck: new Set(["awan-scarf", "lensa-necklace"]),
+  bag: new Set(["awan-bag", "lensa-bag"]),
   back: wings,
 };
 type AccessorySlot = keyof typeof accessories;
@@ -72,7 +73,7 @@ export function hasSet(look: ExplorerAppearance, set: WardrobeItem) {
   );
 }
 
-// Rebuild from a neutral costume when switching to or removing a complete set.
+// Clearing a set restores the neutral shirt, trousers and shoes on either rig.
 // A bundle's legacy hairstyle, expression and decorations never replace the GLB head.
 export function changeSet(look: ExplorerAppearance, set?: WardrobeItem): ExplorerAppearance {
   if (set) {

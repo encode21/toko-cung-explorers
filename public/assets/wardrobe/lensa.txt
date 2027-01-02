@@ -1,0 +1,14 @@
+Koleksi Lensa • Toko Cung World
+
+Adapted from (Umamusume) Etsuko Otonashi by symbol aughhhh
+https://sketchfab.com/yabadiba
+https://sketchfab.com/3d-models/umamusume-etsuko-otonashi-f0c3f2b701164d19811347d8dddc8d37
+Creative Commons Attribution 4.0 International (CC BY 4.0)
+https://creativecommons.org/licenses/by/4.0/
+
+The blazer and camisole, slim trousers and pumps have separate female
+cuts. The shoulder bag and gold necklace are independent accessories on
+both rigs. Sleeves and side seams were tailored in the bind pose. The
+original UVs of the jacket and trousers use a shared WebP atlas. Leather,
+metal and shoe colours were baked into vertices, and exposed skin follows
+the player palette. All pieces are reweighted to the player's skeleton.

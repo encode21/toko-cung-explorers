@@ -4,7 +4,10 @@ import test from "node:test";
 import * as T from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
-import { createTrialAccessories } from "../src/game/avatar/trial-accessories.ts";
+import {
+  createTrialAccessories,
+  needsAccessorySource,
+} from "../src/game/avatar/trial-accessories.ts";
 import { createTrialProportions } from "../src/game/avatar/trial-proportions.ts";
 import { sharedAssetUrl } from "../src/game/avatar/aether-hair.ts";
 import { DEFAULT_EXPLORER } from "../src/identity/explorer.ts";
@@ -21,6 +24,7 @@ async function asset(path) {
 }
 const { scene: source } = await asset("/assets/characters/chibi-v4.glb");
 const plain = { ...DEFAULT_EXPLORER, headwear: "none", back: "none" };
+const sewn = ["awan-scarf", "awan-bag", "lensa-necklace", "lensa-bag"];
 const slots = ["headwear", "eyewear", "audio", "hairDecoration", "neck", "bag", "back"];
 for (const id of ["aether", "oguri"]) {
   const oguri = id === "oguri";
@@ -32,10 +36,12 @@ for (const id of ["aether", "oguri"]) {
       const { scene } = await asset(sharedAssetUrl(id));
       for (const { id: key, slot, wing } of WARDROBE.filter((i) => slots.includes(i.slot))) {
         const look = { ...plain, [slot]: key };
-        const remove = createTrialAccessories(scene, id, source, look);
+        const required = needsAccessorySource(look);
+        assert.equal(required, key !== "awan-eyewear" && !sewn.includes(key), key);
+        const remove = createTrialAccessories(scene, id, required ? source : null, look);
         const bone = scene.getObjectByName(["neck", "back"].includes(slot) ? chestName : headName);
-        if (key === "awan-scarf" || key === "awan-bag") {
-          // These two follow multiple bones in the outfit draw (trial-outfit.test).
+        if (sewn.includes(key)) {
+          // These accessories follow multiple bones in the outfit draw (trial-outfit.test).
           // Equipping glasses or wings must not add a second, rigid copy.
           assert.equal(scene.getObjectByName("Socket_" + slot), undefined);
           assert.equal(scene.getObjectByName(key), undefined);

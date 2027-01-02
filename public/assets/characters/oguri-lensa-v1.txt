@@ -1,0 +1,16 @@
+Rambut Pita Biru Lensa • Toko Cung World • salon-lensa
+
+Character from (Umamusume) Oguri Cap Anime by symbol aughhhh
+https://sketchfab.com/3d-models/umamusume-oguri-cap-anime-9a0be3afd69b40099129093a394a8015
+Hair from (Umamusume) Etsuko Otonashi by symbol aughhhh
+https://sketchfab.com/yabadiba
+https://sketchfab.com/3d-models/umamusume-etsuko-otonashi-f0c3f2b701164d19811347d8dddc8d37
+
+Creative Commons Attribution 4.0 International (CC BY 4.0)
+https://creativecommons.org/licenses/by/4.0/
+
+Adapted the bangs, face-framing locks and low ponytail to the player's head.
+Retargeted 21 moving joints to 52 clips. Moved the blue bow into a dedicated
+UV region so that coloring the hair preserves the ribbon. Includes the
+Lensa WebP atlas, LOD preview adaptation and wardrobe icon.
+See oguri-v3.txt for the base character.

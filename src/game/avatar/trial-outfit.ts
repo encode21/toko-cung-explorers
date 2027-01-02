@@ -1,13 +1,19 @@
 import { compatibleLook } from "../../identity/garment-variants.ts";
 import { sleeveGuide, sleeveStation } from "./collection-pattern";
+import { drawLensa, lensaFit } from "./lensa-outfit";
 import { awanFit, drawAwan } from "./awan-outfit";
 import { senjaFit } from "./senja-outfit";
 import { createSkirt, outerSkirt } from "./trial-skirt.ts";
-import { applyPrints, designFor, drawCollection, type Fabrics } from "./collection-mesh";
+import {
+  applyPrints,
+  designFor,
+  drawCollection,
+  usesCollection,
+  type Fabrics,
+} from "./collection-mesh";
 import { appendPlayerBody, collarLimit } from "./player-body.ts";
 import * as T from "three";
 import { lightCharacterMaterial } from "./trial-lighting";
-import { hasTrialOutfit } from "../../identity/shared-look.ts";
 import type { ExplorerAppearance } from "../../identity/explorer.ts";
 
 type Model = "aether" | "oguri";
@@ -47,29 +53,18 @@ function standingPositions(mesh: T.Mesh) {
   return out;
 }
 
-// The suit, ears and old hands share primitives. Keep the face details
-// for both layers, but retain the sewn-in costume only in starter mode.
-const trimmed = [
-  new WeakMap<T.BufferGeometry, T.BufferGeometry>(),
-  new WeakMap<T.BufferGeometry, T.BufferGeometry>(),
-];
-function cutTemplate(src: T.BufferGeometry, oguri: boolean, stock: boolean) {
-  const cache = trimmed[stock ? 1 : 0]!;
-  const cached = cache.get(src);
+// Both neutral and selected clothes use the same head-only cut. The jaw
+// and earring share the standing collar's height but occupy a different UV region.
+const trimmed = new WeakMap<T.BufferGeometry, T.BufferGeometry>();
+function cutTemplate(src: T.BufferGeometry, oguri: boolean) {
+  const cached = trimmed.get(src);
   if (cached) return cached;
   const pos = src.getAttribute("position");
   const index = src.index!;
   const uv = src.getAttribute("uv");
   const keep = (i: number) => {
-    const x = Math.abs(pos.getX(i)),
-      y = pos.getY(i);
-    if (!stock) {
-      // Two strips of the original standing collar share the
-      // head primitive and the same height as the jaw and earring.
-      // Only the latter use the lower half of the atlas.
-      return oguri ? y > 1.397 : y > 16.59 && (y > 16.78 || Math.abs(uv.getY(i)) > 0.5);
-    }
-    return !(oguri ? x > 0.54 : x > 4.8 && x - (y - 12.81) * 0.57 > 5.41);
+    const y = pos.getY(i);
+    return oguri ? y > 1.397 : y > 16.59 && (y > 16.78 || Math.abs(uv.getY(i)) > 0.5);
   };
   const ids: number[] = [];
   for (let i = 0; i < index.count; i += 3) {
@@ -99,76 +94,16 @@ function cutTemplate(src: T.BufferGeometry, oguri: boolean, stock: boolean) {
       for (let k = 0; k < attr.itemSize; k++) dest.setComponent(to, k, attr.getComponent(from, k));
     cut.setAttribute(name, dest);
   }
-  if (stock) fitStarter(cut, oguri);
-  cache.set(src, cut);
+  trimmed.set(src, cut);
   return cut;
 }
-// In the starter suit even the midriff shares the cloth atlas. Morph
-// contiguous triangles in bind space, keeping the collar, shoe soles and
-// wrists pinned. Distances below are metres in the standing reference.
-function fitStarter(geometry: T.BufferGeometry, female: boolean) {
-  const pos = geometry.getAttribute("position");
-  const unit = female ? 1.11755 : 0.0916;
-  const axis = female ? -0.043 : 0.028;
-  for (let i = 0; i < pos.count; i++) {
-    const x = pos.getX(i) * unit,
-      y = pos.getY(i) * unit,
-      z = pos.getZ(i) * unit - axis;
-    const core =
-      (1 - smoothstep(Math.abs(x), 0.142, 0.225)) *
-      smoothstep(y, 0.78, 1) *
-      (1 - smoothstep(y, 1.39, 1.475));
-    const waist = 1 - smoothstep(Math.abs(y - 1.185), 0.02, 0.156);
-    const hips = 1 - smoothstep(y, 1.045, 1.188);
-    const widen = female ? lerp(0.055, 0.092, hips) : lerp(0.07, 0.012, hips);
-    const scale = core * lerp(widen, female ? 0.17 : 0.145, waist);
-    // Retain the embroidered collar while rolling the stock jacket
-    // from the base of the neck toward the armhole.
-    const roll =
-      smoothstep(Math.abs(x), 0.06, female ? 0.148 : 0.175) *
-      (1 - smoothstep(Math.abs(x), 0.185, 0.278)) *
-      smoothstep(y, 1.397, 1.478) *
-      (1 - smoothstep(y, 1.53, 1.56));
-    pos.setY(i, (y - roll * (female ? 0.011 : 0.007)) / unit);
-    pos.setX(i, (x * (1 + scale)) / unit);
-    pos.setZ(i, (axis + z * (1 + scale * 0.55)) / unit);
-    if (female) {
-      // The native jacket binds with horizontal arms. Keep its cuff,
-      // embroidery, shoulder seam and joint palette untouched.
-      const distance = Math.abs(x);
-      const section =
-        smoothstep(distance, 0.15, 0.19) *
-        (1 - smoothstep(distance, 0.435, 0.475)) *
-        (1 - smoothstep(Math.abs(z + 0.024), 0.067, 0.1));
-      const h = y - 1.481;
-      if (section > 0 && Math.abs(h) < 0.09) {
-        const top = lerp(0.034, 0.039, smoothstep(distance, 0.19, 0.32));
-        const bottom = lerp(-0.056, -0.048, smoothstep(distance, 0.19, 0.33));
-        const edge = smoothstep(Math.abs(h + 0.006), 0.018, 0.039);
-        const goal = h > -0.006 ? top : bottom;
-        pos.setY(i, (y + (goal - h) * section * edge * 0.8) / unit);
-      }
-      // Round the transition from the rib cage into the flared waist.
-      const waistEdge = 1 - smoothstep(Math.abs(y - 1.334), 0.001, 0.053);
-      if (waistEdge > 0)
-        pos.setX(
-          i,
-          pos.getX(i) *
-            (1 +
-              0.056 *
-                waistEdge *
-                smoothstep(distance, 0.074, 0.12) *
-                (1 - smoothstep(distance, 0.18, 0.21))),
-        );
-    }
-  }
-}
+
 // The replacement geometry contains only immutable bind attributes. All
 // clones of the same asset can share one GPU buffer until the last unmount.
 const cutUsers = new WeakMap<T.BufferGeometry, number>();
-function trimSuit(mesh: T.SkinnedMesh, oguri: boolean, stock: boolean) {
+function trimSuit(mesh: T.SkinnedMesh, oguri: boolean) {
   const src = mesh.geometry;
-  const cut = cutTemplate(src, oguri, stock);
+  const cut = cutTemplate(src, oguri);
   cutUsers.set(cut, (cutUsers.get(cut) ?? 0) + 1);
   mesh.geometry = cut;
   return () => {
@@ -187,36 +122,16 @@ const { smoothstep, lerp, clamp } = T.MathUtils;
 export function createTrialOutfit(
   scene: T.Object3D,
   id: Model,
-  source: T.Object3D,
-  look: ExplorerAppearance,
-  bindScene: T.Object3D,
-  night = { value: 0 },
-  fabrics: Fabrics = {},
-) {
-  if (!compatibleLook(look, id === "oguri" ? "female" : "male") || !hasTrialOutfit(look)) return;
-  return dress(scene, id, source, look, bindScene, night, fabrics);
-}
-export function attachStarterBody(
-  scene: T.Object3D,
-  id: Model,
-  look: ExplorerAppearance,
-  bindScene: T.Object3D,
-  night = { value: 0 },
-  fabrics: Fabrics = {},
-) {
-  if (hasTrialOutfit(look)) return;
-  return dress(scene, id, null, look, bindScene, night, fabrics);
-}
-function dress(
-  scene: T.Object3D,
-  id: Model,
   source: T.Object3D | null,
   look: ExplorerAppearance,
   bindScene: T.Object3D,
-  night: { value: number },
+  night = { value: 0 },
   fabrics: Fabrics = {},
 ) {
   const oguri = id === "oguri";
+  if (!compatibleLook(look, oguri ? "female" : "male")) return;
+  const tailored = usesCollection(look);
+  if (!source && !tailored) return;
   const body = scene.getObjectByName(oguri ? "Object_710" : "Object_7");
   const rest = body && bindScene.getObjectByName(body.name);
   if (!(body instanceof T.SkinnedMesh) || !(rest instanceof T.SkinnedMesh)) return;
@@ -297,6 +212,8 @@ function dress(
       (look.bottom === "toko-cung-starter-bottom" || look.bottom === "mampang-65-bottom"),
   ) {
     const { arm, elbow, wrist, thigh, knee, ankle } = limbs[side > 0 ? 1 : 0]!;
+    if (look[slot] === "lensa-" + slot)
+      return lensa!.garment(x, y, z, c, slot, limbs[side > 0 ? 1 : 0]!);
     if (slot === "top" && look.top === "awan-top") return awan!.blouse(x, y, z, c, arm, elbow);
     if (slot === "footwear" && look.footwear === "awan-footwear")
       return awan!.boot(x, y, z, c, knee, ankle);
@@ -460,7 +377,15 @@ function dress(
         }
         skirt.add(positions.length / 3, x, y, z);
       }
-      if (oguri && tailored && y > 0.99) {
+      if (look.bottom === "arsa-bottom" && y > 0.99) {
+        // The belt wraps the tucked shirt and shares its waist weights.
+        const t = (y - 0.99) / 0.616;
+        const blend = smoothstep(y, 0.99, 1.04);
+        q.x = lerp(q.x, x * width, blend);
+        q.y = lerp(q.y, lerp(hips.p.y, neck.p.y, t), blend);
+        q.z = lerp(q.z, lerp(hips.p.z, neck.p.z, t) + z * width, blend);
+        put(c, hips, waist, smoothstep(t, 0, 0.26));
+      } else if (oguri && tailored && y > 0.99) {
         // Shape the high waistband around the tucked hem, leaving the hip,
         // pleats and any trim below it in their original positions.
         const t = (q.y - hips.p.y) / (neck.p.y - hips.p.y);
@@ -482,16 +407,37 @@ function dress(
         const seam = tailored
           ? (1 - smoothstep(Math.abs(x), 0, 0.075)) * smoothstep(y, 0.73, 0.8)
           : 0;
-        put(c, thigh, hips, Math.max(seam, smoothstep(y, 0.77, 1)));
+        if (look.bottom === "arsa-bottom") {
+          // Raise the central gusset gradually where the two inseams meet.
+          // Pin their shared edge while allowing each panel to follow the hip flexor.
+          const bridge =
+            (1 - smoothstep(Math.abs(x), 0.001, 0.076)) *
+            (1 - smoothstep(Math.abs(z), 0.035, 0.115));
+          q.y += width * 0.064 * bridge * (1 - smoothstep(Math.abs(y - 0.811), 0.01, 0.108));
+          put(
+            c,
+            thigh,
+            hips,
+            Math.max(seam * smoothstep(y, 0.764, 0.808), smoothstep(y, 0.773, 0.99)),
+          );
+        } else put(c, thigh, hips, Math.max(seam, smoothstep(y, 0.77, 1)));
       } else if (y < 0.34) put(c, ankle, knee, smoothstep(y, 0.15, 0.31));
       else put(c, knee, thigh, smoothstep(y, 0.48, 0.66));
     }
   }
-  const tailored =
-    !!source &&
-    !!(designFor(look, "top") || designFor(look, "bottom") || designFor(look, "footwear"));
   const scarf = look.neck === "awan-scarf";
   const bag = look.bag === "awan-bag";
+  const pendant = look.neck === "lensa-necklace";
+  const satchel = look.bag === "lensa-bag";
+  const trimmedPanels = scarf || bag || pendant || satchel;
+  const lensa =
+    pendant ||
+    satchel ||
+    look.top === "lensa-top" ||
+    look.bottom === "lensa-bottom" ||
+    look.footwear === "lensa-footwear"
+      ? lensaFit(look, oguri, width, q, put, hips, waist, spine, chest, neck)
+      : undefined;
   const collectionTop = tailored && !designFor(look, "top") ? "basic-casual-top" : look.top;
   const tucked =
     oguri && (collectionTop === "basic-casual-top" || collectionTop === "toko-cung-starter-top");
@@ -506,8 +452,7 @@ function dress(
   const fabricUV: number[] = [],
     slots: number[] = [];
   const seams: number[] = [];
-  const collection =
-    source && drawCollection(look, oguri, skin, fit, indices, fabricUV, slots, seams);
+  const collection = drawCollection(look, oguri, skin, fit, indices, fabricUV, slots, seams);
   if (source && !collection)
     sourceGroups(source).forEach((group) => {
       const data = group.userData;
@@ -560,9 +505,8 @@ function dress(
           indices.push(start + (idx ? idx.getX(i) : i));
       });
     });
-  // Sew the selected parts into this draw, even with the original GLB suit.
   // Only these panels sample the Awan print when worn over another collection.
-  if (scarf || bag) {
+  if (trimmedPanels) {
     if (!collection) {
       for (let i = 0; i < skinMask.length; i++) slots.push(0);
       for (let i = 0; i < positions.length; i++) fabricUV.push(0);
@@ -572,6 +516,8 @@ function dress(
       awan!.blouse(x, y, z, c, arm, elbow, panel);
     }
     if (scarf) drawAwan("neck", skin, accessory, indices, fabricUV, slots, oguri);
+    if (pendant) drawLensa("neck", skin, lensa!.accessory, indices, fabricUV, slots);
+    if (satchel) drawLensa("bag", skin, lensa!.accessory, indices, fabricUV, slots);
     if (bag) drawAwan("bag", skin, accessory, indices, fabricUV, slots, oguri);
   }
   const lining = new T.Color("#262237");
@@ -579,7 +525,7 @@ function dress(
   appendPlayerBody(
     restRig,
     oguri,
-    source ? look : null,
+    look,
     indices,
     !!collection,
     (x, y, z, a, b, t, shade, height, sock, lined, overlap) => {
@@ -599,7 +545,16 @@ function dress(
       // the shin so wide builds and bent knees keep the same cuff alignment.
       if (sock > 0) {
         const { ankle, knee } = limbs[x > 0 ? 1 : 0]!;
-        const inset = sock === 180 ? 265 : sock === 278 ? 378 : sock === 165 ? 270 : 164;
+        const inset =
+          look.footwear === "lensa-footwear"
+            ? 185
+            : sock === 180
+              ? 265
+              : sock === 278
+                ? 378
+                : sock === 165
+                  ? 270
+                  : 164;
         const keep = lerp(0.6, 1, smoothstep(height, inset - 64, inset + 18));
         const u = clamp((y - ankle.p.y) / (knee.p.y - ankle.p.y), 0, 1);
         x = lerp(lerp(ankle.p.x, knee.p.x, u), x, keep);
@@ -628,7 +583,7 @@ function dress(
   g.setAttribute("skinWeight", new T.Float32BufferAttribute(weights, 4));
   g.setAttribute("color", new T.Float32BufferAttribute(colors, 3));
   g.setAttribute("outfitSkin", new T.Uint8BufferAttribute(skinMask, 1));
-  if (collection || scarf || bag) {
+  if (collection || trimmedPanels) {
     // Head, neck and hands share this draw but are never printed or sold.
     const uv = new Float32Array(positions.length);
     uv.set(fabricUV);
@@ -654,7 +609,7 @@ function dress(
     side: T.DoubleSide,
   });
   lightCharacterMaterial(material, night);
-  if (collection || scarf || bag) applyPrints(material, fabrics, look);
+  if (collection || trimmedPanels) applyPrints(material, fabrics, look);
   const garment = new T.SkinnedMesh(g, material);
   garment.name = "SharedOutfit";
   garment.bind(body.skeleton, body.bindMatrix);
@@ -662,9 +617,9 @@ function dress(
   garment.castShadow = true;
   garment.frustumCulled = false;
   body.parent!.add(garment);
-  const restore = [trimSuit(body, oguri, !source)];
+  const restore = [trimSuit(body, oguri)];
   const second = oguri && scene.getObjectByName("Object_711");
-  if (second instanceof T.SkinnedMesh) restore.push(trimSuit(second, oguri, !source));
+  if (second instanceof T.SkinnedMesh) restore.push(trimSuit(second, oguri));
   return () => {
     garment.removeFromParent();
     g.dispose();

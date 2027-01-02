@@ -23,7 +23,7 @@ const shortSleeves = new Set([
 // Use the existing upper chest rings under a lower crew opening.
 // Only the visible cutoff changes. The bind pose and body cage stay fixed.
 export function collarLimit(top?: string) {
-  return top === "basic-casual-top" ? 1455 : 1480;
+  return top === "basic-casual-top" || top === "explorer-jacket" ? 1455 : 1480;
 }
 
 // Region boundaries follow the continuous loops of the Blender control cage.
@@ -31,7 +31,7 @@ export function collarLimit(top?: string) {
 export function appendPlayerBody(
   rig: Skeleton,
   female: boolean,
-  clothes: ExplorerAppearance | null,
+  clothes: ExplorerAppearance,
   indices: number[],
   collection: boolean,
   vertex: (
@@ -60,35 +60,34 @@ export function appendPlayerBody(
     if (i === undefined) throw Error("Missing body joint " + name);
     return i;
   });
-  const open = clothes?.top === "forest-dress";
+  const open = clothes.top === "forest-dress";
   const short =
-    clothes &&
-    (shortSleeves.has(clothes.top) ||
-      ["basic-casual-top", "toko-cung-starter-top", "bromo-sunrise-top"].includes(clothes.top) ||
-      (collection && clothes.top === "explorer-jacket"));
+    shortSleeves.has(clothes.top) ||
+    ["basic-casual-top", "toko-cung-starter-top", "bromo-sunrise-top"].includes(clothes.top) ||
+    (collection && clothes.top === "explorer-jacket");
   const skirt =
-    clothes?.bottom === "senja-bottom" ||
-    clothes?.bottom === "awan-bottom" ||
+    clothes.bottom === "senja-bottom" ||
+    clothes.bottom === "awan-bottom" ||
     (female &&
-      (clothes?.bottom === "mampang-65-bottom" || clothes?.bottom === "toko-cung-starter-bottom"));
+      (clothes.bottom === "mampang-65-bottom" || clothes.bottom === "toko-cung-starter-bottom"));
   const cropped =
-    clothes?.bottom === "bromo-sunrise-bottom" ||
-    clothes?.bottom === "toko-cung-starter-bottom" ||
+    clothes.bottom === "bromo-sunrise-bottom" ||
+    clothes.bottom === "toko-cung-starter-bottom" ||
     skirt;
-  const shorts = cropped || (clothes && ["shorts", "skater", "sprint"].includes(clothes.bottom));
+  const shorts = cropped || ["shorts", "skater", "sprint"].includes(clothes.bottom);
   const sock =
-    clothes?.footwear === "senja-footwear"
+    clothes.footwear === "senja-footwear" || clothes.footwear === "lensa-footwear"
       ? 180
-      : !cropped || clothes?.footwear === "bromo-sunrise-footwear"
+      : !cropped || clothes.footwear === "bromo-sunrise-footwear"
         ? 278
-        : clothes?.footwear === "toko-cung-starter-footwear" ||
-            (female && clothes?.footwear === "mampang-65-footwear")
+        : clothes.footwear === "toko-cung-starter-footwear" ||
+            (female && clothes.footwear === "mampang-65-footwear")
           ? 165
-          : clothes?.footwear === "awan-footwear"
+          : clothes.footwear === "awan-footwear"
             ? 136
             : 85;
-  const hem = skirt ? 940 : clothes?.bottom === "bromo-sunrise-bottom" && female ? 772 : 690;
-  const limit = open ? 1345 : collection ? collarLimit(clothes?.top) : 1449;
+  const hem = skirt ? 940 : clothes.bottom === "bromo-sunrise-bottom" && female ? 772 : 690;
+  const limit = open ? 1345 : collection ? collarLimit(clothes.top) : 1449;
   const count = points.byteLength / 11;
   const ids = new Int32Array(count).fill(-1);
   for (let i = 0; i < count; i++) {
@@ -97,15 +96,16 @@ export function appendPlayerBody(
     const limb = i < 668 ? -1 : (i - 668) % 1808;
     const visible =
       limb < 0
-        ? (clothes && y >= limit) || (skirt && y <= 1020)
+        ? y >= limit || (skirt && y <= 1020)
         : limb < 705
           ? shorts && limb < 484 && y >= sock && y <= hem
           : limb < 825
-            ? open || (clothes?.top === "oasis-bodice" && limb >= 777)
+            ? open || (clothes.top === "oasis-bodice" && limb >= 777)
             : open ||
-              (clothes?.top === "awan-top" && limb >= 873) ||
+              (clothes.top === "arsa-top" && y <= 1170) ||
+              (clothes.top === "awan-top" && limb >= 873) ||
               (short && (!collection || female || limb >= 849)) ||
-              y <= (clothes ? 1030 : 1000);
+              y <= 1030;
     if (!visible) continue;
     // Five 24-point rings bridge the torso to the sleeve. Draw the
     // underarm in sooner than the exposed slope at the top of the arm.
@@ -115,7 +115,7 @@ export function appendPlayerBody(
       const inside = (1 + Math.cos(((limb - 709) * Math.PI) / 12)) / 2;
       overlap = 0.38 * Math.min(1, ring / 2) + (open ? 0.31 * inside : 0);
     } else if (limb >= 825 && limb < 945) {
-      const cuff = clothes?.top === "awan-top" ? 1185 : 1210;
+      const cuff = clothes.top === "awan-top" ? 1185 : 1210;
       overlap = 0.28 * Math.min(1, Math.max(0, (y - cuff) / 70));
     }
     const collar =

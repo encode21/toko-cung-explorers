@@ -4,12 +4,20 @@
 
 ### Pakaian karakter
 
+- Game-New: Set Arsa untuk karakter pria kini hadir di Toko dengan kemeja putih berlengan gulung, celana bahan hitam, ikat pinggang bergesper perak dan sepatu pantofel.
+- Game-New: Blazer, celana, sepatu hak, kalung cincin, tas bahu dan rambut berpita biru dari koleksi Lensa kini bisa dibeli satuan di Toko.
+- Game-Fix: Karakter pria dan wanita kini memakai pakaian netral sejak awal, termasuk saat menunggu pakaian pilihanmu dimuat.
+- Game-Fix: Kerah kaus netral kini membulat mengikuti leher seperti kaus Basic Casual.
 - Game-New: Toko dan lemari kini menampilkan pakaian sesuai karakter yang dipilih. Koleksimu tetap tersimpan saat berganti karakter.
 - Game-Fix: Lengan, motif, kelim dan sepatu Basic Casual, Toko Cung Starter, Midnight Comet, Mampang ’65 dan Bromo Sunrise kini lebih rapi saat dipakai.
 - Game-Fix: Kerah bundar kaus Basic Casual kini terlihat utuh saat diam, berjalan dan berlari.
 - Game-Fix: Pakaian tanpa tas tetap bisa disimpan saat pembaruan Toko berlangsung.
 - Game-Fix: Sambungan bahu, sisi pinggang dan manset kini lebih rapi, termasuk saat bergerak memakai jaket Mampang ’65 dan atasan Awan.
 - Game-Fix: Garis pundak dan lengan kaus, polo, hoodie, jaket, dan rompi kini lebih rata saat karakter merentangkan tangan.
+
+Pilih karakter pria, lalu buka Penampilan → Toko → Set outfit. Set Arsa seharga Rp89.000 memasang ketiga bagian sekaligus dan tetap memakai gaya rambut pilihanmu.
+
+Buka Penampilan lalu pilih Toko. Tiga potongan pakaian Lensa tersedia untuk karakter wanita. Rambut, kalung di Aksesori dan tas di kategori Tas bisa dipakai kedua karakter.
 
 Lihat hasilnya di Penampilan pada Basic Casual, Toko Cung Starter, Midnight Comet, Mampang ’65 dan Bromo Sunrise.
 

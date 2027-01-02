@@ -1,6 +1,6 @@
 /** @jsxImportSource @/game/jsx */
 import { useGLTF } from "@react-three/drei";
-import { fabricPath, trimPath } from "./collection-mesh";
+import { fabricPath, trimPath, usesCollection } from "./collection-mesh";
 import { useFrame, useLoader, useThree } from "@react-three/fiber";
 import { useRenderBudget } from "../engine/AdaptiveQuality";
 import { Suspense, useLayoutEffect, useMemo, useRef } from "react";
@@ -24,12 +24,11 @@ import { sharedAssetUrl, dyeFittedHair, usesFittedHair } from "./aether-hair";
 import { createTrialProportions, trialScale } from "./trial-proportions";
 import { stairAt } from "../player/stairs";
 import { createTrialGround } from "./trial-ground";
-import { createTrialCloth } from "./trial-cloth";
 import { createRunStop, STOP_RELEASE } from "./run-stop";
 import { bindTrialRod, trialCarryJump } from "./trial-carry";
 import { jumpLead, type JumpLead } from "./trial-jump";
 import { createStrideCycle } from "./stride-cycle";
-import { trialJump, trialStride, type StrideFit } from "./trial-stride";
+import { trialJump, trialStride } from "./trial-stride";
 import { createAetherCombat } from "./aether-combat";
 import { createMotorcyclePose } from "./motorcycle-pose";
 import { createAetherRide } from "./aether-ride";
@@ -42,11 +41,11 @@ import { isSwimAnimation } from "./swim-clips";
 import { playerLook } from "../../identity/player-wardrobe";
 import { characterNight, lightCharacter } from "./trial-lighting";
 import { applyTrialSkin } from "./trial-skin";
-import { hasTrialOutfit } from "../../identity/shared-look";
+import { starterGarments } from "../../identity/shared-look";
 import type { ExplorerAppearance } from "../../identity/explorer";
 import { EXPLORER_URL } from "./explorer-rig";
-import { attachStarterBody, createTrialOutfit } from "./trial-outfit";
-import { createTrialAccessories } from "./trial-accessories";
+import { createTrialOutfit } from "./trial-outfit";
+import { createTrialAccessories, needsAccessorySource } from "./trial-accessories";
 
 const stride = /^(Carry)?(Walk|Run)$/;
 const single = new Set([
@@ -89,7 +88,6 @@ function createTrial(
   asset: { scene: T.Group; animations: T.AnimationClip[] },
   id: LocalAvatar,
   arena: boolean,
-  fit: StrideFit,
 ) {
   const model = models[id];
   const clips = new Map(asset.animations.map((c) => [c.name, c]));
@@ -102,9 +100,9 @@ function createTrial(
   const stop = worldStride ? createRunStop() : null;
   if (worldStride) {
     for (const key of ["Stroll", "StopLeft", "StopRight"] as const)
-      clips.set(key, trialStride(asset.scene, id, clips.get("Walk")!, key, fit));
+      clips.set(key, trialStride(asset.scene, id, clips.get("Walk")!, key, "wardrobe"));
     for (const key of ["Walk", "Run"])
-      clips.set(key, trialStride(asset.scene, id, clips.get(key)!, undefined, fit));
+      clips.set(key, trialStride(asset.scene, id, clips.get(key)!, undefined, "wardrobe"));
   }
   const scene = clone(asset.scene);
   // Mesh data is shared with useGLTF. Each instance owns its skeleton and mixer.
@@ -163,8 +161,7 @@ function createTrial(
   const ride = !arena && id === "aether" ? createAetherRide(scene) : null;
   const bike = !arena && id !== "valeriy" ? createMotorcyclePose(scene, id) : null;
   const saddle = arena ? null : createLocalSaddle(scene, id);
-  const feet = worldStride ? createTrialGround(scene, id, fit === "wardrobe") : null;
-  const cloth = worldStride && fit !== "wardrobe" ? createTrialCloth(scene, id) : null;
+  const feet = worldStride ? createTrialGround(scene, id, true) : null;
   const proportions = createTrialProportions(scene, id);
   const blend = createActionBlend();
   const cycle = worldStride ? createStrideCycle(mixer, clips) : null;
@@ -265,7 +262,7 @@ function createTrial(
       (held && !worldStride && clips.get("HeldFish_" + phase)) ||
       clips.get(mealClip(phase)) ||
       clips.get(locomotion)!;
-    if (airborne) clip = trialJump(asset.scene, id, clip, lead, fit);
+    if (airborne) clip = trialJump(asset.scene, id, clip, lead, "wardrobe");
     if (worldStride && held && !movingLanding) clip = trialCarryJump(clip, clips.get("CarryIdle")!);
     const next = mixer.clipAction(clip);
     if (active !== next) {
@@ -338,7 +335,6 @@ function createTrial(
     }
     if (dance && clip.name === phase)
       next.time = Math.max(0, (clubNow() - dance.startedAt) / 1000) % clip.duration;
-    cloth?.restore();
     feet?.restore();
     body?.restore();
     combat?.restore();
@@ -401,7 +397,6 @@ function createTrial(
       cycle?.lift,
       phase === "Idle",
     );
-    cloth?.apply(dt, velocity, !!footTravel || airborne);
     const action = riderAction(props.dancePlayerId) ?? props.bodyAction?.();
     if (action) body?.apply(action);
     else if ((ride || bike) && !onPet && props.dancePlayerId) {
@@ -445,32 +440,49 @@ function createTrial(
   return { scene, update, dispose };
 }
 
-// Load the existing wardrobe only on characters wearing a custom item.
+type OutfitTarget = {
+  scene: T.Object3D;
+  bindScene: T.Object3D;
+  id: "aether" | "oguri";
+  look: ExplorerAppearance;
+};
+
+// No loader or async dependency. Install the neutral cut before the first
+// frame, both for empty slots and while a selected outfit is suspended.
+function NeutralOutfit({ scene, bindScene, id, look }: OutfitTarget) {
+  const night = useThree((s) => characterNight(s.scene));
+  const {
+    gender,
+    colors: { skin },
+  } = look;
+  useLayoutEffect(() => {
+    const neutral = playerLook(undefined, skin, gender);
+    return createTrialOutfit(scene, id, null, neutral, bindScene, night);
+  }, [scene, id, bindScene, skin, gender, night]);
+  return null;
+}
+
 function TrialWardrobe({
   scene,
   bindScene,
-  trim,
   id,
   look,
   avatar,
   speed,
   previewTrail,
   remoteGroup,
-}: AvatarV2Props & {
-  scene: T.Object3D;
-  bindScene: T.Object3D;
-  trim: T.Texture | undefined;
-  id: "aether" | "oguri";
-  look: ExplorerAppearance;
-}) {
-  const { scene: source } = useGLTF(EXPLORER_URL);
+}: AvatarV2Props & OutfitTarget) {
+  const needsSource = !usesCollection(look) || needsAccessorySource(look);
+  const [equipment] = useGLTF(needsSource ? [EXPLORER_URL] : []);
+  const source = equipment?.scene ?? null;
   // Cache by texture URL, not by combination. A complete set uses one map.
   const [top] = useLoader(T.TextureLoader, fabricPath(id, look, "top"));
   const [bottom] = useLoader(T.TextureLoader, fabricPath(id, look, "bottom"));
+  const [trim] = useLoader(T.TextureLoader, trimPath(look));
   const night = useThree((s) => characterNight(s.scene));
   const accessories = useRef<ReturnType<typeof createTrialAccessories> | null>(null);
   useLayoutEffect(() => {
-    for (const texture of [top, bottom])
+    for (const texture of [top, bottom, trim])
       if (texture) {
         texture.colorSpace = T.SRGBColorSpace;
         texture.flipY = false;
@@ -514,36 +526,24 @@ export default function LocalAvatarTrial(props: AvatarV2Props & { localTrial: Lo
       : sharedAssetUrl(id, props.avatar?.hair),
   );
   const arena = !!props.arena;
-  const dressed = hasTrialOutfit(look);
-  const [trim] = useLoader(T.TextureLoader, trimPath(look));
-  const fit = dressed
-    ? "wardrobe"
-    : look.build === "heavy" || look.build === "muscular"
-      ? "wide"
-      : "costume";
-  const trial = useMemo(() => createTrial(asset, id, arena, fit), [asset, id, arena, fit]);
+  const trial = useMemo(() => createTrial(asset, id, arena), [asset, id, arena]);
   const root = useRef<T.Group>(null),
     placement = useRef<T.Group>(null),
     shadow = useRef<T.Mesh>(null);
   useLayoutEffect(() => trial.dispose, [trial]);
   const night = useThree((s) => characterNight(s.scene));
-  useLayoutEffect(() => {
-    if (trim) {
-      trim.colorSpace = T.SRGBColorSpace;
-      trim.flipY = false;
-    }
-    if (!dressed && id !== "valeriy")
-      return attachStarterBody(trial.scene, id, look, asset.scene, night, { trim });
-    return undefined;
-  }, [dressed, trial, asset.scene, id, look, night, trim]);
+  const neutral = id !== "valeriy" && (
+    <NeutralOutfit scene={trial.scene} id={id} bindScene={asset.scene} look={look} />
+  );
   const customized =
-    dressed ||
+    !starterGarments(look) ||
     [
       look.headwear,
       look.hairDecoration,
       look.eyewear,
       look.audio,
-      look.neck === "awan-scarf" ? "none" : look.neck,
+      look.neck,
+      look.bag,
       look.back,
       look.aura,
     ].some((item) => item !== "none");
@@ -568,17 +568,18 @@ export default function LocalAvatarTrial(props: AvatarV2Props & { localTrial: Lo
     <group ref={root} name={model.name + "LocalTrial"}>
       <group ref={placement}>
         <primitive object={trial.scene} scale={trialScale(id, look)} dispose={null} />
-        {id !== "valeriy" && customized && (
-          <Suspense fallback={null}>
+        {id !== "valeriy" && customized ? (
+          <Suspense fallback={neutral}>
             <TrialWardrobe
               {...props}
               scene={trial.scene}
               id={id}
               bindScene={asset.scene}
-              trim={trim}
               look={look}
             />
           </Suspense>
+        ) : (
+          neutral
         )}
         {props.groundToWorld && <SoftShadow ref={shadow} />}
       </group>

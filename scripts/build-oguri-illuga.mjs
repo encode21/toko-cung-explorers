@@ -1,12 +1,20 @@
 // Rebuild from the two published, fitted rigs. Neither user download is needed.
 import assert from "node:assert/strict";
 import { readFileSync, writeFileSync } from "node:fs";
-import { Box3, Matrix4, Vector3 } from "three";
+import { Box3, MathUtils, Matrix4, Vector3 } from "three";
 import { finishFittedOguri, weldedIslands } from "./build-oguri-clean.mjs";
 
 // No flag rebuilds the historical donor for build-oguri-clean. Named
 // styles go through the ear-free adapter directly.
 const cuts = {
+  "--lensa": {
+    hairName: "Lensa_Hair",
+    donorFile: "aether-lensa-v1.glb",
+    output: "oguri-lensa-v1.glb",
+    jointCount: 21,
+    adaptation:
+      " Lensa: fitted the ponytail, side locks and blue bow to 52 player clips with 21 moving joints. Isolated the bow UVs for recoloring.",
+  },
   "--awan": {
     hairName: "Awan_Hair",
     donorFile: "aether-awan-v1.glb",
@@ -157,11 +165,31 @@ keepEars();
 // scales. Both published rigs have their head axes aligned with world XYZ.
 const shape = short ? new Vector3(0.845, 0.833, 0.87) : new Vector3(0.845, 0.85, 0.87);
 const scale = new Vector3().copy(shape).multiplyScalar(ref.nodes[1].matrix[0]);
-const fit = (v) =>
-  v
-    .multiply(scale)
+const fit = (v) => {
+  v.multiply(scale)
     .sub(new Vector3(0, 1.6, 0.122).multiply(shape))
     .add(new Vector3(0, 1.489, 0.035));
+  if (key === "--lensa") {
+    const { smoothstep } = MathUtils;
+    // The ear-free head ends below the donor's temple. Ease the inner
+    // nape edge forward under both side locks to close that opening.
+    const temple =
+      smoothstep(Math.abs(v.x), 0.025, 0.058) *
+      (1 - smoothstep(Math.abs(v.y - 1.47), 0.014, 0.043)) *
+      (1 - smoothstep(Math.abs(v.z + 0.071), 0.005, 0.015));
+    // Follow the lapels with the two long front sections and their pivots.
+    // Preserve the fringe, the curved free ends and the low ponytail.
+    const chest =
+      smoothstep(v.z, -0.065, -0.018) *
+      smoothstep(v.y, 1.115, 1.24) *
+      (1 - smoothstep(v.y, 1.298, 1.416));
+    // Keep the ribbon still and give the moving half of the ponytail
+    // clearance over the blazer hem during the long stride.
+    const tail = (1 - smoothstep(v.z, -0.125, -0.072)) * (1 - smoothstep(v.y, 0.92, 1.34));
+    v.z += 0.019 * temple + 0.052 * chest - 0.065 * tail;
+  }
+  return v;
+};
 const donor = ref.meshes.find((m) => m.name === hairName).primitives[0];
 const srcSkin = ref.skins[0],
   body = g.skins[0];

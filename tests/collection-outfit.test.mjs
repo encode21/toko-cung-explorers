@@ -26,7 +26,7 @@ const sets = WARDROBE.filter((item) => item.setOnly);
 const combinations = [
   ...sets.map((item) => item.preset),
   ...SEPARATE_GARMENTS.map((item) => ({ [item.slot]: item.id })),
-  ...["basic-casual", "mampang-65", "toko-cung-starter", "senja", "awan"].map((name) =>
+  ...["basic-casual", "mampang-65", "toko-cung-starter", "senja", "awan", "lensa"].map((name) =>
     Object.fromEntries(slots.map((slot) => [slot, name + "-" + slot])),
   ),
   {
@@ -35,6 +35,8 @@ const combinations = [
     footwear: "basic-casual-footwear",
   },
   { top: "senja-top", bottom: "awan-bottom", footwear: "awan-footwear" },
+  { top: "lensa-top", bottom: "awan-bottom", footwear: "senja-footwear" },
+  { top: "senja-top", bottom: "lensa-bottom", footwear: "lensa-footwear" },
   {
     top: "mampang-65-top",
     bottom: "toko-cung-starter-bottom",
@@ -74,14 +76,14 @@ for (const [model, base] of [
         const maps = {};
         for (const slot of ["top", "bottom"]) {
           const [url] = fabricPath(model, look, slot);
-          if (!pieces[slot]) {
+          if (!pieces[slot] || pieces[slot] === "arsa-" + slot) {
             assert.equal(url, undefined);
             continue;
           }
           const name = pieces[slot].slice(0, -slot.length - 1);
           assert.equal(
             url,
-            name === "senja" || name === "awan"
+            ["senja", "awan", "lensa"].includes(name)
               ? "/assets/wardrobe/fabric/" + name + ".webp"
               : "/assets/wardrobe/fabric/" + name + "-" + model + ".webp",
           );
@@ -134,10 +136,77 @@ for (const [model, base] of [
         assert.equal(body.geometry, original);
         assert.equal(scene.getObjectByName("SharedOutfit"), undefined);
       }
-      assert.equal(cache.size, gender === "female" ? 7 : 5);
+      assert.equal(cache.size, gender === "female" ? 8 : 5);
     },
   );
 }
+
+test("Arsa keeps its rolled white sleeves, dark trousers, front buckle and both shoes", () => {
+  const suit = sets.find((item) => item.id === "set-arsa");
+  assert.ok(suit);
+  const look = { ...DEFAULT_EXPLORER, gender: "male", ...suit.preset };
+  assert.ok(compatibleLook(look));
+  const skin = new Color(0x835b42);
+  const indices = [],
+    uv = [],
+    channels = [],
+    points = [];
+  assert.ok(
+    drawCollection(
+      look,
+      false,
+      skin,
+      (x, y, z, color, slot, sleeve) => {
+        points.push({ x, y, z, slot, sleeve, tone: color === skin ? null : color.getHSL({}).l });
+      },
+      indices,
+      uv,
+      channels,
+    ),
+  );
+  assert.equal(uv.length, 3 * points.length);
+  assert.ok(
+    uv.every((n) => n === 0),
+    "no external fabrics needed",
+  );
+  for (let i = 0; i < indices.length; i += 3) {
+    const slot = channels[indices[i]];
+    assert.ok(slot >= 1 && slot <= 3);
+    assert.equal(channels[indices[i + 1]], slot);
+    assert.equal(channels[indices[i + 2]], slot);
+  }
+  const cloth = points.filter((p) => p.tone !== null);
+  for (const side of [-1, 1]) {
+    const half = cloth.filter((p) => p.x * side > 0);
+    const sleeve = half.filter((p) => p.slot === "top" && p.sleeve);
+    const hem = Math.max(...sleeve.map((p) => Math.abs(p.x)));
+    const end = sleeveStation(sleeveGuide(false), hem);
+    // At the open edge, the sleeve, turned band and lining meet exactly.
+    const lip = new Map();
+    for (const p of sleeve.filter((p) => Math.abs(p.x) === hem)) {
+      const point = [p.y.toFixed(6), p.z.toFixed(6)].join("/");
+      lip.set(point, (lip.get(point) ?? 0) + 1);
+    }
+    assert.ok(lip.size >= 20 && [...lip.values()].every((n) => n >= 3), "unbroken rolled edge");
+    assert.ok(
+      sleeve.some((p) => Math.abs(p.x) === hem && p.tone > 0.55),
+      "white fabric",
+    );
+    assert.ok(end > 0.61 && end < 0.67, "white sleeve rolled below elbow");
+    assert.ok(
+      half.some((p) => p.slot === "bottom" && p.y < 0.32 && p.tone < 0.09),
+      "dark trouser leg",
+    );
+    assert.ok(
+      half.some((p) => p.slot === "footwear" && p.y < 0.12),
+      "shoe",
+    );
+  }
+  const buckle = cloth.filter(
+    (p) => p.slot === "bottom" && Math.abs(p.x) < 0.08 && p.y > 0.9 && p.z > 0.1 && p.tone > 0.17,
+  );
+  assert.ok(buckle.length >= 4, "contrasting buckle on front of belt");
+});
 
 test("Awan knit excludes the separately sold scarf and bag on the female rig", () => {
   const skin = new Color(0x835b42);
@@ -285,50 +354,50 @@ for (const female of [false, true]) {
 // inside a perfectly straight T-pose shirt even with correct sleeve weights.
 for (const model of ["aether", "oguri"]) {
   const gender = modelGender(model);
-  test(gender + " – crew collar is open in front, continuous and wider than the neck", () => {
-    const look = {
-      ...DEFAULT_EXPLORER,
-      gender,
-      top: "basic-casual-top",
-      bottom: "basic-casual-bottom",
-      footwear: "basic-casual-footwear",
-    };
-    assert.ok(compatibleLook(look));
-    const panels = [];
-    drawTop(
-      {
-        grid(cols, rows, point, paint, side) {
-          if (!side) panels.push({ cols, rows, point, paint });
-          return 0;
-        },
-      },
-      "basic-casual",
-      gender === "female",
-    );
-    const faces = panels.filter((p) => typeof p.paint === "function");
-    assert.equal(faces.length, 2);
-    const [back, front] = faces;
-    assert.ok(front.point(0.5, 0)[1] < back.point(0.5, 0)[1] - 0.03);
-    for (const face of faces) {
-      const trim = panels.find(
-        (p) =>
-          typeof p.paint === "string" &&
-          p.cols === face.cols &&
-          Math.abs(p.point(0.5, 1)[2] - face.point(0.5, 0)[2]) < 1e-6,
-      );
-      assert.ok(trim);
-      for (let i = 0; i <= face.cols; i++)
-        assert.ok(
-          new Vector3(...face.point(i / face.cols, 0)).distanceTo(
-            new Vector3(...trim.point(i / face.cols, 1)),
-          ) < 1e-9,
+  for (const style of ["basic-casual", "neutral"]) {
+    test(
+      gender + " " + style + " – crew collar is open in front, continuous and wider than the neck",
+      () => {
+        const look = { ...DEFAULT_EXPLORER, gender };
+        if (style === "basic-casual") look.top = "basic-casual-top";
+        assert.ok(compatibleLook(look));
+        const panels = [];
+        drawTop(
+          {
+            grid(cols, rows, point, paint, side) {
+              if (!side) panels.push({ cols, rows, point, paint });
+              return 0;
+            },
+          },
+          style,
+          gender === "female",
         );
-      assert.ok(Math.abs(face.point(0, 0)[0]) > 0.1);
-    }
-    for (const end of [0, 1])
-      assert.ok(
-        new Vector3(...back.point(end, 0)).distanceTo(new Vector3(...front.point(1 - end, 0))) <
-          1e-6,
-      );
-  });
+        const faces = panels.filter((p) => p.rows > 1);
+        assert.equal(faces.length, 2);
+        const [back, front] = faces;
+        assert.ok(front.point(0.5, 0)[1] < back.point(0.5, 0)[1] - 0.03);
+        for (const face of faces) {
+          const trim = panels.find(
+            (p) =>
+              typeof p.paint === "string" &&
+              p.cols === face.cols &&
+              Math.abs(p.point(0.5, 1)[2] - face.point(0.5, 0)[2]) < 1e-6,
+          );
+          assert.ok(trim);
+          for (let i = 0; i <= face.cols; i++)
+            assert.ok(
+              new Vector3(...face.point(i / face.cols, 0)).distanceTo(
+                new Vector3(...trim.point(i / face.cols, 1)),
+              ) < 1e-9,
+            );
+          assert.ok(Math.abs(face.point(0, 0)[0]) > 0.1);
+        }
+        for (const end of [0, 1])
+          assert.ok(
+            new Vector3(...back.point(end, 0)).distanceTo(new Vector3(...front.point(1 - end, 0))) <
+              1e-6,
+          );
+      },
+    );
+  }
 }

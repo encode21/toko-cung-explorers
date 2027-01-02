@@ -24,8 +24,10 @@ export interface WardrobeItem {
     | "mampang-65"
     | "senja"
     | "awan"
+    | "lensa"
     | "midnight-comet"
-    | "bromo-sunrise";
+    | "bromo-sunrise"
+    | "arsa";
   /** The three preset IDs describe one suit. They aren't separately priced or owned. */
   setOnly?: boolean;
   tier?: WardrobeTier;
@@ -46,7 +48,8 @@ export function isSeparate(item: WardrobeItem): item is WardrobeItem & { slot: G
       item.collection === "toko-cung-starter" ||
       item.collection === "mampang-65" ||
       item.collection === "senja" ||
-      item.collection === "awan")
+      item.collection === "awan" ||
+      item.collection === "lensa")
   );
 }
 

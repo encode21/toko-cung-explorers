@@ -1,3 +1,4 @@
+import { cottonDye, shirtDrape, sleeveDye, rolledBand, shirtFinish } from "./arsa-tailoring";
 import { MathUtils } from "three";
 import {
   mix,
@@ -16,6 +17,7 @@ import {
 type Pattern = { front: Point[]; back: Point[] };
 function pattern(style: Style, female: boolean): Pattern | undefined {
   switch (style) {
+    case "arsa":
     case "neutral":
       return undefined;
     case "basic-casual":
@@ -195,7 +197,10 @@ function pattern(style: Style, female: boolean): Pattern | undefined {
 
 export function drawTop(d: ClothBuilder, style: Style, female: boolean) {
   const print = pattern(style, female);
+  const formal = style === "arsa";
   const neutral = "#737f93";
+  const plain = style === "neutral";
+  const crewNeck = plain || style === "basic-casual";
   const hoodie = style === "midnight-comet",
     varsity = style === "mampang-65",
     vest = style === "bromo-sunrise";
@@ -203,35 +208,39 @@ export function drawTop(d: ClothBuilder, style: Style, female: boolean) {
   const long = hoodie || varsity;
   const tucked = female && !long && !vest;
   // Extend tucked shirts past the lowest point of the curved skirt rim.
-  const hem = tucked
-    ? 1.056
-    : vest
-      ? female
-        ? 1.084
-        : 1.038
-      : long
+  const hem = formal
+    ? 1.06
+    : tucked
+      ? 1.056
+      : vest
         ? female
-          ? 1.045
-          : 0.983
-        : style === "neutral"
-          ? 0.924
-          : 0.93;
+          ? 1.084
+          : 1.038
+        : long
+          ? female
+            ? 1.045
+            : 0.983
+          : style === "neutral"
+            ? 0.924
+            : 0.93;
   const guide = sleeveGuide(female);
   const radius = (female ? 0.09 : 0.094) + (hoodie ? 0.012 : varsity ? 0.006 : 0);
   const highSeam = radius - (varsity ? 0.007 : 0.011);
-  const top = hoodie ? 1.641 : vest ? 1.626 : varsity || polo ? 1.617 : 1.601;
+  const top = formal ? 1.617 : hoodie ? 1.641 : vest ? 1.626 : varsity || polo ? 1.617 : 1.601;
   // The shoulder is shared by a dropped sleeve and the body. Ease is greatest
   // across the ribs and gathered at the band, not a uniform scale of the rig.
   const ease = hoodie ? 0.021 : varsity ? 0.014 : vest ? 0.006 : 0;
   const shoulder = (female ? 0.235 : 0.25) + ease;
-  const chest = (female ? 0.236 : 0.252) + ease;
+  const chest = (female ? 0.236 : formal ? 0.248 : 0.252) + ease;
   const front = female ? 0.016 : 0.009;
   const depth = (female ? 0.151 : 0.153) + ease;
   const back = (female ? (tucked ? 0.221 : 0.226) : 0.246) + ease;
-  const hip = tucked ? 0.197 : (female ? 0.229 : 0.251) + ease;
-  const hemDepth = tucked
-    ? 0.139
-    : (female ? 0.165 : polo || style === "basic-casual" ? 0.195 : 0.172) + ease;
+  const hip = formal ? 0.192 : tucked ? 0.197 : (female ? 0.229 : 0.251) + ease;
+  const hemDepth = formal
+    ? 0.132
+    : tucked
+      ? 0.139
+      : (female ? 0.165 : polo || style === "basic-casual" ? 0.195 : 0.172) + ease;
   const gather = hoodie ? 0.009 : varsity ? 0.005 : tucked ? 0.003 : 0.002;
   const inner = hoodie ? 0.154 : 0.113;
   const outer = shoulder - 0.024;
@@ -242,7 +251,7 @@ export function drawTop(d: ClothBuilder, style: Style, female: boolean) {
     const high = mix(top - 0.018, 1.553, across);
     const slope = (female ? 0 : 0.008) - (female ? 0.024 : 0.014) * across;
     const rise = Math.max(0, guide.height + highSeam + slope - high);
-    const neck = !long && !vest && !polo ? (female ? 0.028 : 0.023) : 0;
+    const neck = !formal && !long && !vest && !polo ? (female ? 0.028 : 0.023) : 0;
     const reach = MathUtils.smoothstep(Math.abs(x), 0.04, 0.111);
     return y + mix(neck, rise, reach) * MathUtils.smoothstep(y, 1.431, 1.55);
   }
@@ -253,12 +262,24 @@ export function drawTop(d: ClothBuilder, style: Style, female: boolean) {
     [1.553, outer, 0.128 + ease],
     [1.511, shoulder, 0.14 + ease, front * 0.42],
     [1.406, chest, depth, front],
-    [1.315, chest - 0.007, depth - 0.002, front * 0.68],
-    [1.224, back, depth - 0.005, front * 0.34],
-    [hem + 0.106, tucked ? 0.213 : hip + gather * 0.65, hemDepth + gather * 0.62],
-    [hem + 0.082, tucked ? 0.209 : hip + gather * 0.8, hemDepth + gather * 0.72],
-    [hem + 0.063, tucked ? 0.205 : hip + gather * 0.57, hemDepth + gather * 0.44],
-    [hem + 0.044, tucked ? 0.201 : hip, hemDepth],
+    [1.315, formal ? 0.24 : chest - 0.007, depth - 0.002, front * 0.68],
+    [1.224, formal ? 0.233 : back, depth - 0.005, front * 0.34],
+    ...(formal
+      ? ([
+          [1.172, 0.228, 0.153],
+          [1.14, 0.225, 0.155],
+          [1.119, 0.223, 0.15],
+          [1.096, 0.204, 0.137],
+        ] as Section[])
+      : []),
+    ...(!formal
+      ? ([
+          [hem + 0.106, tucked ? 0.213 : hip + gather * 0.65, hemDepth + gather * 0.62],
+          [hem + 0.082, tucked ? 0.209 : hip + gather * 0.8, hemDepth + gather * 0.72],
+          [hem + 0.063, tucked ? 0.205 : hip + gather * 0.57, hemDepth + gather * 0.44],
+          [hem + 0.044, tucked ? 0.201 : hip, hemDepth],
+        ] as Section[])
+      : []),
     [hem + 0.013, hip, hemDepth],
     [hem, hip - 0.004, hemDepth - 0.004],
     [hem - 0.006, hip * 0.82, hemDepth * 0.82],
@@ -294,6 +315,7 @@ export function drawTop(d: ClothBuilder, style: Style, female: boolean) {
           Math.sin((Math.PI * (v + 0.06)) / 0.37) ** 0.6;
       if (vest && face > 0 && v > 0.49 && v < 0.91)
         z += 0.028 * Math.sin(((v - 0.49) * Math.PI) / 0.42) * Math.sin(2 * Math.PI * u) ** 2;
+      if (formal) z += face * shirtDrape(x, y);
       const absX = Math.abs(x);
       const rolled = (low: number, high: number, w: number) =>
         MathUtils.smoothstep(absX, low - w, low) * (1 - MathUtils.smoothstep(absX, high, high + w));
@@ -342,7 +364,7 @@ export function drawTop(d: ClothBuilder, style: Style, female: boolean) {
     }
     function shape(u: number, v: number): Point {
       const j = v * levels;
-      if (style !== "basic-casual" || j >= 8) return torso(u, v);
+      if (!crewNeck || j >= 8) return torso(u, v);
       // Open a round neck rather than letting the centre of the yoke
       // close across the rib. Hold every shared armhole point fixed.
       const edge = Math.abs(2 * u - 1);
@@ -462,7 +484,8 @@ export function drawTop(d: ClothBuilder, style: Style, female: boolean) {
       }
       return [px, py];
     }
-    panels.push(d.grid(columns, levels, shape, chart ? artwork : neutral));
+    panels.push(d.grid(columns, levels, shape, chart ? artwork : formal ? cottonDye : neutral));
+    if (formal) shirtFinish(d, shape, face);
     // The elastic hem and the turned edge of the short jacket are separate
     // from the cloth above. Narrow raised rows catch light as the avatar turns.
     if (hoodie || (varsity && face < 0)) {
@@ -500,16 +523,16 @@ export function drawTop(d: ClothBuilder, style: Style, female: boolean) {
         });
       }
     }
-    if (style === "basic-casual") {
+    if (crewNeck) {
       // The facing rolls inward to meet the existing neck, then the
       // visible knit runs to the first row of the shirt on the same grid.
       const band = (a: number, b: number, color: string) =>
         d.grid(columns, 1, (u, v) => crew(u, mix(a, b, v)), color);
 
-      band(-0.16, 0, female ? "#bd5b72" : "#b4a4af");
-      band(0, 0.25, female ? "#ffb3bc" : "#fffaf6");
-      band(0.25, 0.81, female ? "#ef98a8" : "#f1e9ec");
-      band(0.81, 1, female ? "#ad516b" : "#ac9fae");
+      band(-0.16, 0, plain ? "#445067" : female ? "#bd5b72" : "#b4a4af");
+      band(0, 0.25, plain ? "#a2afc3" : female ? "#ffb3bc" : "#fffaf6");
+      band(0.25, 0.81, plain ? "#8493ab" : female ? "#ef98a8" : "#f1e9ec");
+      band(0.81, 1, plain ? "#4e5c74" : female ? "#ad516b" : "#ac9fae");
     }
     // Knit edging around the jacket neck, the polo fold and the raised hood.
     // Its inner lip sits over the same neck opening on both rigs.
@@ -545,10 +568,10 @@ export function drawTop(d: ClothBuilder, style: Style, female: boolean) {
     // Horizontal sections, shoulder = 0, elbow = .5, wrist = 1. The
     // pattern starts at the armhole shared with the shoulder yoke.
     // Add the ease under the arm, keeping the upper contour almost level.
-    const end = long ? 0.969 : female ? 0.405 : 0.448;
+    const end = formal ? 0.635 : long ? 0.969 : female ? 0.405 : 0.448;
     const span = (t: number) =>
       guide.shoulder + 2 * (Math.min(t, 0.5) * guide.upper + Math.max(0, t - 0.5) * guide.lower);
-    const cuff = long ? (hoodie ? 0.07 : 0.066) : radius - (polo ? 0.003 : 0);
+    const cuff = formal ? 0.084 : long ? (hoodie ? 0.07 : 0.066) : radius - (polo ? 0.003 : 0);
     // Give each section independent distances above and below the arm.
     // shell() traverses its stations in descending order, hence -t.
     const section = (t: number, high: number, low: number, depth: number): Section => [
@@ -559,12 +582,19 @@ export function drawTop(d: ClothBuilder, style: Style, female: boolean) {
       (side * (high - low)) / 2,
     ];
 
-    const cuffHigh = long ? cuff : highSeam;
-    const cuffLow = long ? cuff : radius;
+    const cuffHigh = formal || long ? cuff : highSeam;
+    const cuffLow = formal || long ? cuff : radius;
     const arm: Section[] = [
       section(-0.028, highSeam, radius + 0.005, radius * 1.115),
       section(0.115, highSeam, radius + (varsity ? 0.006 : 0.003), radius * 1.035),
       section(0.245, highSeam, radius + (varsity ? 0.007 : 0.003), radius),
+      ...(formal
+        ? [
+            section(0.455, 0.082, 0.091, 0.091),
+            section(0.49, 0.082, 0.09, 0.084),
+            section(0.514, 0.083, 0.089, 0.081),
+          ]
+        : []),
       ...(long
         ? [
             section(0.48, highSeam - 0.004, radius - 0.002, radius * 0.96),
@@ -572,7 +602,7 @@ export function drawTop(d: ClothBuilder, style: Style, female: boolean) {
             section(0.884, cuff, cuff, cuff * 1.035),
           ]
         : []),
-      section(end - 0.074, cuffHigh, cuffLow, cuff * 1.035),
+      section(end - 0.074, cuffHigh, cuffLow, formal ? 0.083 : cuff * 1.035),
       section(end - 0.016, cuffHigh, cuffLow, cuff * 1.025),
       section(end, cuffHigh, cuffLow, cuff * 1.025),
     ];
@@ -599,7 +629,16 @@ export function drawTop(d: ClothBuilder, style: Style, female: boolean) {
           143.5 + 42 * side * face * Math.sin((u - 0.5) * Math.PI),
           206 + 243 * v,
         ]);
-      const rim = d.grid(segments, long ? 28 : 16, cut, sleeve ?? neutral, side, "top", true, true);
+      const rim = d.grid(
+        segments,
+        long ? 28 : formal ? 22 : 16,
+        cut,
+        sleeve ?? (formal ? sleeveDye : neutral),
+        side,
+        "top",
+        true,
+        true,
+      );
       if (d.join) {
         const firstRow =
           panels[face > 0 ? 1 : 0]! + first * (columns + 1) + (side * face > 0 ? columns : 0);
@@ -608,15 +647,20 @@ export function drawTop(d: ClothBuilder, style: Style, female: boolean) {
         }
       }
       // A rolled-in facing gives the opening thickness and a shaded interior.
-      const lining = hoodie
-        ? "#27172f"
-        : varsity || polo
-          ? "#782331"
-          : vest
-            ? "#b16a21"
-            : female
-              ? "#9e485b"
-              : "#bcb6bb";
+      if (formal) rolledBand(d, cut, side, guide.height);
+      const lining = formal
+        ? "#a3a5b1"
+        : plain
+          ? "#48566d"
+          : hoodie
+            ? "#27172f"
+            : varsity || polo
+              ? "#782331"
+              : vest
+                ? "#b16a21"
+                : female
+                  ? "#9e485b"
+                  : "#bcb6bb";
       d.grid(
         segments,
         3,
