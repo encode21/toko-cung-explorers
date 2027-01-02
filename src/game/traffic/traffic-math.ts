@@ -1,4 +1,5 @@
 import { vehiclePerformance } from "../vehicles/performance.ts";
+import { FALL_MS } from "../vehicles/fall-motion.ts";
 import type { Point } from "../world/outdoor-layout.ts";
 
 export type VehicleKind = "car" | "truck" | "motorcycle";
@@ -10,6 +11,10 @@ export type VehiclePose = Point & {
   dx: number;
   dz: number;
   speed: number;
+  /** 0..1 while an NPC stands on the brakes with its wheels locked. */
+  skid?: number;
+  /** Slope of the road, nose down positive. */
+  pitch?: number;
   halfWidth?: number;
   halfLength?: number;
   kind?: VehicleKind;
@@ -152,19 +157,17 @@ export function impactVelocity(p: Point, v: VehiclePose) {
   return { x: (dx / len) * force, z: (dz / len) * force, y: 2.1 };
 }
 
-export const HIT_DURATION_FALL = 1.25;
-export const HIT_DURATION_LAUNCH = 0.55;
-/** Max window — dipakai cooldown / clamp umum. */
-export const HIT_DURATION = HIT_DURATION_FALL;
-export const INVULNERABILITY = 2.4;
-
-export function hitDurationFor(kind: VehicleKind | undefined) {
-  return kind === "truck" ? HIT_DURATION_LAUNCH : HIT_DURATION_FALL;
-}
+/** Longer than any fall, so nobody is hit again while getting up. */
+export const INVULNERABILITY = 2.9;
+/** Seconds until the player can move again. */
+export const HIT_SECONDS = FALL_MS / 1000;
 
 export function canImpact(now: number, lastHit: number) {
   return now - lastHit >= INVULNERABILITY;
 }
+/** Locked wheels, 0..1: only when the road ahead asks for less than half the speed at once. */
+export const skidOf = (speed: number, target: number) =>
+  speed > 2 && target < speed * 0.5 ? Math.min(0.9, speed / 7) : 0;
 export function approachSpeed(speed: number, target: number, dt: number) {
   const change = (target < speed ? 9 : 2.2) * Math.min(dt, 0.05);
   return speed < target ? Math.min(target, speed + change) : Math.max(target, speed - change);

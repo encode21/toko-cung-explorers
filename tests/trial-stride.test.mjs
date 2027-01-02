@@ -26,7 +26,13 @@ import { clone } from "three/addons/utils/SkeletonUtils.js";
 import { sharedAssetUrl } from "../src/game/avatar/aether-hair.ts";
 import { createTrialProportions, trialScale } from "../src/game/avatar/trial-proportions.ts";
 import { jumpLead } from "../src/game/avatar/trial-jump.ts";
-import { strideRate, trialStride, trialJump } from "../src/game/avatar/trial-stride.ts";
+import {
+  RUN_METRES,
+  strideRate,
+  trialStride,
+  trialJump,
+  WALK_METRES,
+} from "../src/game/avatar/trial-stride.ts";
 import { WALK_SPEED, RUN_SPEED } from "../src/game/player/movement.ts";
 
 async function load(model, hair) {
@@ -450,7 +456,7 @@ for (const model of ["aether", "oguri"]) {
           const compress = sample(run, strideStart + 0.08, lead);
           assert.ok(up.hip.y >= push.hip.y && up.knee.y > push.knee.y + 0.12);
           assert.ok(peak.knee.y > peak.hip.y - 0.05 && peak.knee.z > peak.hip.z + 0.35);
-          assert.ok(peak.rear.y > up.rear.y + 0.12 && peak.rear.z < peak.hip.z - 0.3);
+          assert.ok(peak.rear.y > up.rear.y + 0.05 && peak.rear.z < peak.hip.z - 0.3);
           assert.ok(peak.hand.z < peak.hip.z - 0.12 && peak.opposite.z > peak.hip.z + 0.3);
           assert.ok(down.foot.y < peak.foot.y && down.foot.z > peak.foot.z);
           assert.ok(contact.foot.y < 0.18 && contact.rear.y > 0.5);
@@ -512,7 +518,7 @@ test("gait fades keep heel strikes in phase at 30 and 60 Hz, including reversals
           "forward phase, no paused frame or skipped foot",
         );
         if (n > fps * 0.4) {
-          const period = key === "Run" ? 0.6 : 0.9;
+          const period = (key === "Run" ? RUN_METRES : WALK_METRES) / speed;
           assert.ok(Math.abs(delta - dt / period) < 1e-6);
         }
         phase = cycle(next);

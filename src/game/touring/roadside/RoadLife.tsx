@@ -29,7 +29,6 @@ import { LOW_QUALITY } from "@/game/engine/quality";
 import { strandedAt } from "./actions";
 import {
   besideRoad,
-  cowAt,
   eventAt,
   HERD,
   mayPass,
@@ -41,6 +40,7 @@ import {
 import { hazards, stalls, workshops, type Hazard, type RoadStall, type Workshop } from "./places";
 import { boxAt, handover, handoverPose } from "./handover";
 import { Cones, type ConeSpot } from "./Cones";
+import { Cow } from "./Cow";
 import { Landslide } from "./Landslide";
 import { askMechanic, say, workLine } from "./mechanic-talk";
 import { createMechanic, stepMechanic, tyrePose, TYRE_SECONDS, type Mechanic } from "./tyre-work";
@@ -187,34 +187,6 @@ const branch = () => {
   ]);
 };
 
-const cow = (coat: string, patch: string) =>
-  build([
-    [ball(0.5, 0.62, 0.66, 1.28), coat, [0, 1.02, -0.05]],
-    [ball(0.4, 0.66, 0.72, 0.9), coat, [0, 1.06, 0.48]],
-    [ball(0.3, 1.02, 0.7, 1), patch, [0.07, 1.14, -0.35]],
-    [ball(0.27, 0.64, 0.84, 1), coat, [0, 1.3, 0.82], [-0.5, 0, 0]],
-    [ball(0.2, 0.8, 0.84, 1.45), coat, [0, 1.42, 1.1], [0.42, 0, 0]],
-    [ball(0.12, 0.95, 0.8, 1), "#d9b7a0", [0, 1.31, 1.35]],
-    ...[-1, 1].flatMap((s): Piece[] => [
-      [ball(0.1, 1.5, 0.5, 0.8), patch, [0.24 * s, 1.5, 0.98]],
-      [tube(0.008, 0.035, 0.2, 7), "#e8dcc0", [0.13 * s, 1.63, 1], [0, 0, -0.5 * s]],
-      [ball(0.025), "#171311", [0.14 * s, 1.47, 1.19]],
-    ]),
-    [ball(0.13, 1, 0.8, 1), "#dba593", [0, 0.7, -0.36]],
-    [tube(0.022, 0.03, 0.75, 6), coat, [0, 0.86, -0.72], [0.14, 0, 0]],
-    [ball(0.07, 0.8, 1.4, 0.8), "#3a2b22", [0, 0.48, -0.78]],
-  ]);
-const leg = (coat: string) =>
-  build([
-    [tube(0.085, 0.055, 0.66, 8), coat, [0, -0.33, 0]],
-    [tube(0.065, 0.07, 0.1, 8), "#2b231e", [0, -0.69, 0]],
-  ]);
-const coats = [
-  ["#8b5330", "#a86a40"],
-  ["#eee7da", "#3c332d"],
-  ["#5f3d28", "#794f33"],
-] as const;
-
 /** Mount-once geometry. Small enough to keep for the session. */
 let kit: ReturnType<typeof makeKit> | undefined;
 function makeKit() {
@@ -223,7 +195,6 @@ function makeKit() {
     paku: nails(),
     lubang: pothole(),
     branch: branch(),
-    cows: coats.map(([a, b]) => ({ body: cow(a, b), leg: leg(a) })),
     cone: build(cone(0, 0)),
     tape: tape(),
     warning: build(warning(0, 0)),
@@ -458,68 +429,6 @@ function TyreShop({ shop }: { shop: Workshop }) {
   );
 }
 
-function Cow({ n, event }: { n: number; event: RoadEvent }) {
-  const root = useRef<T.Group>(null),
-    body = useRef<RapierRigidBody>(null);
-  const legs = useRef<(T.Mesh | null)[]>([]);
-  const { cows } = shapes();
-  const look = cows[(n * 2 + event.site.id) % cows.length]!;
-  useFrame(() => {
-    const g = root.current,
-      rb = body.current;
-    if (!g) return;
-    const now = mobilityNow() / 1000;
-    const { lateral, along, way, moving } = cowAt(n, now);
-    const { p, yaw } = event.site;
-    const sin = Math.sin(yaw),
-      cos = Math.cos(yaw);
-    const x = p[0] + lateral * cos + along * sin,
-      z = p[2] - lateral * sin + along * cos,
-      y = p[1] + along * event.site.grade - (Math.abs(lateral) > 5.3 ? 0.14 : 0);
-    g.position.set(x, y + (moving ? 0.02 * Math.abs(Math.sin(now * 5 + n)) : 0), z);
-    g.rotation.y = yaw + (way * Math.PI) / 2;
-    legs.current.forEach((m, i) => {
-      if (m) m.rotation.x = moving ? 0.42 * Math.sin(now * 5 + n + (i % 3 ? Math.PI : 0)) : 0;
-    });
-    if (!rb?.isValid()) return;
-    const q = { x: 0, y: Math.sin(g.rotation.y / 2), z: 0, w: Math.cos(g.rotation.y / 2) };
-    if (rb.translation().y < -400) {
-      // First frame: place it, a sweep from below would hit like a cannonball.
-      rb.setTranslation({ x, y, z }, true);
-      rb.setRotation(q, true);
-      return;
-    }
-    rb.setNextKinematicTranslation({ x, y, z });
-    rb.setNextKinematicRotation(q);
-  });
-  return (
-    <>
-      <RigidBody ref={body} type="kinematicPosition" colliders={false} position={[0, -500, 0]}>
-        <CuboidCollider args={[0.33, 0.7, 0.85]} position={[0, 0.85, 0.1]} />
-      </RigidBody>
-      <group ref={root}>
-        <mesh geometry={look.body} material={paint} castShadow />
-        {[
-          [-0.19, 0.45],
-          [0.19, 0.45],
-          [-0.19, -0.45],
-          [0.19, -0.45],
-        ].map(([x, z], i) => (
-          <mesh
-            key={i}
-            ref={(m) => {
-              legs.current[i] = m;
-            }}
-            geometry={look.leg}
-            material={paint}
-            position={[x!, 0.74, z!]}
-          />
-        ))}
-      </group>
-    </>
-  );
-}
-
 /** A flagman turns the lollipop sign with the same clock that releases the queue. */
 function Flagman({ event, direction }: { event: RoadEvent; direction: 1 | -1 }) {
   const post = besideRoad(event.site, -direction * (stopLine(event.kind) - 3), direction * 5.6);
@@ -645,7 +554,7 @@ function Incident({ event }: { event: RoadEvent }) {
         {kind === "longsor" && <Barrier side={site.side} />}
         {kind === "mogok" && <Stranded event={event} />}
         {kind === "sapi" && (
-          <Person avatar="npc-mang-udin" at={[7.6, -0.12, -3.4]} yaw={-Math.PI / 2} />
+          <Person avatar="npc-mang-udin" at={[6.9, -0.12, -6.6]} yaw={-Math.PI / 2} />
         )}
       </group>
       {posts.map(({ p, yaw }, i) => (

@@ -26,7 +26,7 @@ export function HelpPanel({ hotkeys = false }: { hotkeys?: boolean } = {}) {
           { title: "Spasi", detail: "Lompat atau berenang" },
           { title: "Q / E", detail: "Putar kamera" },
           { title: "F · Esc", detail: "Interaksi · tutup panel" },
-          { title: "G", detail: "Pukul pemain terdekat" },
+          { title: "G", detail: "Pukul. Tekan lagi untuk kombo, pukulan ketiga menjatuhkan lawan" },
           { title: "M", detail: "Buka Peta Dunia" },
           { title: "1 · 2", detail: "Senter · papan summit" },
           { title: "Enter", detail: "Tulis atau kirim pesan" },

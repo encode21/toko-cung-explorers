@@ -8,7 +8,9 @@ import {
   vehicleOverlaps,
   canImpact,
   approachSpeed,
-  hitDurationFor,
+  HIT_SECONDS,
+  skidOf,
+  INVULNERABILITY,
   driverClearance,
   trafficDelay,
 } from "../src/game/traffic/traffic-math.ts";
@@ -89,8 +91,7 @@ test("car impact is moderate fall-knock; truck launches farther", () => {
   assert.ok(Math.hypot(car.x, car.z) <= 7);
   assert.ok(Math.hypot(truck.x, truck.z) > Math.hypot(car.x, car.z));
   assert.ok(truck.y > car.y);
-  assert.equal(hitDurationFor("car"), 1.25);
-  assert.equal(hitDurationFor("truck"), 0.55);
+  assert.ok(HIT_SECONDS > 2 && HIT_SECONDS < INVULNERABILITY);
 });
 
 test("impact cooldown and city braking are bounded", () => {
@@ -144,4 +145,11 @@ test("a blocked city lane suppresses spawns without stopping a free lane", () =>
   assert.ok(!queuedLane({ ...start, dx: -1 }, cars));
   cars[2].speed = 3;
   assert.ok(!queuedLane(start, cars));
+});
+
+test("only an emergency stop locks the tyres", () => {
+  assert.equal(skidOf(10, 8), 0);
+  assert.equal(skidOf(1.5, 0), 0);
+  assert.ok(skidOf(5, 0) > 0.5);
+  assert.equal(skidOf(12, 0), 0.9);
 });

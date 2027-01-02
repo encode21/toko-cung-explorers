@@ -9,6 +9,7 @@ import { ridgeFog } from "../time/atmosphere";
 import { lots, hamlets, type House } from "./estate";
 import { reliefAt } from "./Terrain";
 import { MeshGround } from "./MeshGround";
+import { StairFlight } from "../player/StairFlight";
 import { landAt } from "./land";
 
 // Through the noses of the steps, including the ones below that reach sloping ground.
@@ -65,7 +66,8 @@ function treads(house: OutdoorPart): OutdoorPart[] | undefined {
 
 /** The ground arrives tile by tile, so each house gets its steps once its plot is there. */
 function PorchSteps({ houses, mesh }: { houses: OutdoorPart[]; mesh: T.Mesh }) {
-  const [items, show] = useState<OutdoorPart[]>([]);
+  const [flights, show] = useState<OutdoorPart[][]>([]);
+  const items = useMemo(() => flights.flat(), [flights]);
   useEffect(() => {
     const ready = new Map<OutdoorPart, OutdoorPart[]>();
     const look = () => {
@@ -74,7 +76,7 @@ function PorchSteps({ houses, mesh }: { houses: OutdoorPart[]; mesh: T.Mesh }) {
         const steps = ready.has(house) ? undefined : treads(house);
         if (steps) ready.set(house, steps);
       }
-      if (ready.size > before) show([...ready.values()].flat());
+      if (ready.size > before) show([...ready.values()].filter((steps) => steps.length));
       if (ready.size === houses.length) clearInterval(timer);
     };
     const timer = setInterval(look, 500);
@@ -83,11 +85,28 @@ function PorchSteps({ houses, mesh }: { houses: OutdoorPart[]; mesh: T.Mesh }) {
   }, [houses]);
   if (!items.length) return null;
   return (
-    <CulledOutdoorBatch
-      items={items}
-      geometry={stairs(mesh.geometry).step}
-      material={mesh.material as T.Material}
-    />
+    <>
+      <CulledOutdoorBatch
+        items={items}
+        geometry={stairs(mesh.geometry).step}
+        material={mesh.material as T.Material}
+      />
+      {/* Only the steps above the soil, so a boot never reaches for a buried tread. */}
+      {flights.map((steps) => {
+        const { p, s, ry = 0 } = steps[0]!;
+        const n = steps.length;
+        return (
+          <group key={p.join("/") + n} position={p} rotation-y={ry} scale={s}>
+            <StairFlight
+              bottom={[0, 0.26 - 0.19 * n, 5.65 + 0.27 * n]}
+              top={[0, 0.26, 5.65]}
+              width={3.6 * s[0]}
+              count={n}
+            />
+          </group>
+        );
+      })}
+    </>
   );
 }
 

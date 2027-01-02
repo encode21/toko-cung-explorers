@@ -4,6 +4,7 @@ import { readFileSync } from "node:fs";
 import ts from "typescript";
 import { isMeal } from "../src/game/avatar/meal.ts";
 import { sameGang } from "../src/game/gang/model.ts";
+import * as fight from "../src/game/social/fight.ts";
 
 function load(path, dependencies = {}) {
   const source = readFileSync(new URL(path, import.meta.url), "utf8");
@@ -23,6 +24,7 @@ function setup() {
     pendingTeleport: null,
     setToast: (text) => toasts.push(text),
   };
+  fight.resetFights();
   const toasts = [],
     broadcasts = [];
   const state = { gang: 22 };
@@ -39,9 +41,17 @@ function setup() {
     },
     "@/net/net-store": { useNet: { getState: () => ({ name: "Sari" }) } },
     "@/state/game-store": { useGame: { getState: () => game } },
+    "./fight": fight,
     "./chat-emotes": { CHAT_EMOTES: [], isChatEmoteAnimation: () => false },
   });
-  actions.registerLocalPose(() => ({ x: game.playerPos[0], z: game.playerPos[2] }));
+  actions.registerLocalPose(() => ({
+    x: game.playerPos[0],
+    y: 0.83,
+    z: game.playerPos[2],
+    ry: 0,
+    down: false,
+    busy: false,
+  }));
   const incoming = (kind = "wave", gangId = 22) =>
     actions.handleSocialAction({
       from: "peer",
@@ -49,8 +59,6 @@ function setup() {
       to: "me",
       kind,
       gangId,
-      vx: 1,
-      vz: 0,
       at: Date.now(),
     });
   return { actions, state, game, peers, toasts, broadcasts, incoming };
@@ -64,7 +72,7 @@ test("identical coordinates in Gang 1 and 22 cannot offer social actions, send g
     s.incoming(kind, 1);
   }
   assert.equal(s.broadcasts.length, 0);
-  assert.equal(s.actions.consumeSocialHit(), null);
+  assert.equal(fight.fightTarget("peer"), undefined);
   assert.equal(s.actions.peekRemoteSocialAnim("peer"), null);
   assert(s.toasts.every((text) => text === "Pemain sudah menjauh"));
 });
@@ -78,7 +86,7 @@ test("visiting the same gang restores nearby greetings and carry target selectio
   s.incoming("wave", 1);
   assert.equal(s.toasts.at(-1), "Budi menyapa kamu");
   s.incoming("punch", 1);
-  assert.deepEqual(s.actions.consumeSocialHit(), { vx: 1, vz: 0, vy: 2.1, source: "punch" });
+  assert.equal(fight.fightTarget("peer"), "me");
 });
 
 test("stale gang broadcasts, distance, vertical separation and travel block interactions", () => {

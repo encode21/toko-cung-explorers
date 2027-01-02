@@ -1332,7 +1332,7 @@ function ParkedVehicle({
           queueSocialHit(impulse.vx, impulse.vz, impulse.vy, "ride");
         } else {
           predictRideHit(id, now - dt * (1 - contact.time_of_impact), impulse);
-          setRemoteSocialAnim(id, "Hit", 220);
+          setRemoteSocialAnim(id, "Fall", 1900);
         }
       }
     }

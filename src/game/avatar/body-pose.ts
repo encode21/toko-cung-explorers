@@ -32,7 +32,10 @@ export type RiderAction = BodyPose & {
   contact: number;
   /** World points for the character's left and right hand. */
   hands?: [number, number, number][];
-  grip?: number;
+  /** How firmly the hands hold their points, for both or for [left, right]. */
+  grip?: number | [number, number];
+  /** Close both hands. */
+  fists?: boolean;
 };
 
 /** One pose layer for every avatar. Limbs are aimed in the body's own frame, so a T-pose rig and a
@@ -98,6 +101,34 @@ export function createBodyPose(scene: Object3D) {
       .map((l, i) => ({ ...l, sign: i ? -1 : 1 }));
   const legs = limbs("leg"),
     arms = limbs("arm");
+
+  // Every finger bone folds towards the palm, which the knuckles and the side of the hand give.
+  const fingers = ["Left", "Right"].flatMap((side, i) => {
+    const bone = (finger: string, n: number) =>
+      nodes.get(`${side}Hand${finger}${n}`) ?? nodes.get(`${finger}_0${n}_${side[0]}`);
+    const index = bone("Index", 1),
+      pinky = bone("Pinky", 1);
+    if (!index || !pinky) return [];
+    const knuckles = at(pinky).sub(at(index));
+    return ["Index", "Middle", "Ring", "Pinky", "Thumb"].flatMap((finger) =>
+      [1.3, 1.6, 0.9].flatMap((angle, n) => {
+        const from = bone(finger, n + 1),
+          to = bone(finger, n + 2) ?? from?.children[0];
+        if (!from || !to) return [];
+        const along = at(to).sub(at(from));
+        const palm = new Vector3().crossVectors(at(bone("Index", 2)!).sub(at(index)), knuckles);
+        const axis = along.cross(palm.multiplyScalar(i ? 1 : -1)).normalize();
+        axis.applyQuaternion(from.getWorldQuaternion(new Quaternion()).invert());
+        const closed = from.quaternion
+          .clone()
+          .multiply(
+            new Quaternion().setFromAxisAngle(axis, finger === "Thumb" ? 0.35 * angle : angle),
+          );
+        joint(from);
+        return [{ bone: from, closed }];
+      }),
+    );
+  });
 
   const frame = new Quaternion(),
     turn = new Quaternion(),
@@ -254,6 +285,7 @@ export function createBodyPose(scene: Object3D) {
         const [swing, out, elbow] = pose.arms[i]!;
         aim(l, swing, out, swing + elbow);
       });
+      if (pose.fists) for (const f of fingers) f.bone.quaternion.slerp(f.closed, weight);
       if (pose.planted) {
         pivot.set(0, 0, 0);
         for (const l of legs) pivot.add(tipOf(l, a)).sub(l.upper.bone.getWorldPosition(c));
@@ -283,7 +315,10 @@ export function createBodyPose(scene: Object3D) {
       const lift = pose.ground - low;
       shift(b.set(0, (lift > 0 ? lift : lift * pose.contact) * weight, 0));
       if (pose.hands && pose.grip)
-        arms.forEach((l, i) => grab(l, a.fromArray(pose.hands![i]!), pose.grip! * weight));
+        arms.forEach((l, i) => {
+          const grip = typeof pose.grip === "number" ? pose.grip : pose.grip![i]!;
+          if (grip) grab(l, a.fromArray(pose.hands![i]!), grip * weight);
+        });
     },
   };
 }

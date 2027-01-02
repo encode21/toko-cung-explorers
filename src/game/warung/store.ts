@@ -1046,7 +1046,7 @@ export function punchThief() {
   const t = thiefInReach();
   if (!t || (t.stunnedUntil ?? 0) > Date.now() + 400) return;
   // Lazy: social-actions pulls in the network layer (same reason game-store imports it dynamically).
-  void import("@/game/social/social-actions").then((m) => m.setLocalSocialAnim("Hit", 420));
+  void import("@/game/social/social-actions").then((m) => m.performSocialAct("punch", "", ""));
   const hits = (t.hits ?? 0) + 1;
   if (hits >= 2) {
     catchThief();

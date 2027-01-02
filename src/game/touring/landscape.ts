@@ -10,6 +10,7 @@ import { terrain } from "../bromo/model";
 import { PAKIS_MOUTH, pakisBank, pakisFlare } from "./pakis";
 import { powerLine } from "../bromo/MalangRoadside";
 import { entrances } from "./roadside/places";
+import { herdGaps } from "./roadside/events";
 import { railBuilder, type Post } from "../bromo/guardrail";
 import {
   type Point,
@@ -141,6 +142,7 @@ export function landscape(group: Segment[]) {
       const water = (side < 0 && style === "coast") || (side > 0 && style === "lake");
       // No barrier or shrubs between the road and a warung or tambal ban.
       const entrance = entrances.has(s.route + i + side);
+      const herd = herdGaps.has(s.route + i);
       const flat = atStop(s.a[0], s.a[2]) || style === "town";
       function bank(k: number, d: number) {
         const p = offset(curve[k]!, side * d);
@@ -187,6 +189,7 @@ export function landscape(group: Segment[]) {
       };
       if (
         !entrance &&
+        !herd &&
         s.a[2] >= 892 &&
         (s.route !== "pakis" || s.a[0] < 8425) &&
         spans(0) &&
@@ -283,7 +286,7 @@ export function landscape(group: Segment[]) {
             ry: i + j * 2.4,
             color: j % 3 ? "#929b54" : "#718649",
           });
-          if (j % 3 === 0 && style !== "town" && !entrance) {
+          if (j % 3 === 0 && style !== "town" && !entrance && !herd) {
             const pos = root(7.75 + 0.36 * seed, k);
             if (!clear(pos)) continue;
             pos[1] += 0.46;
@@ -297,7 +300,7 @@ export function landscape(group: Segment[]) {
         }
       }
       if (water) {
-        if (i % 5 !== 1) {
+        if (i % 5 !== 1 && !herd) {
           for (let j = 0; j < 4; j++) {
             const [x, y, z] = root(8 + rng() * 1.5);
             bushes.push({
@@ -346,7 +349,7 @@ export function landscape(group: Segment[]) {
         continue;
       }
       if (entrance) continue;
-      if (style === "tea") {
+      if (style === "tea" && !herd) {
         for (const d of [10.2, 12.5]) {
           for (let j = 0; j < Math.ceil(len / 2.3); j++) {
             const p = root(d, j / Math.ceil(len / 2.3));
@@ -370,7 +373,7 @@ export function landscape(group: Segment[]) {
           ry: i + j,
           color: "#908958",
         });
-        if (!clear(p)) continue;
+        if (herd || !clear(p)) continue;
         ferns.push({
           p,
           s: [size, size, size],
@@ -393,7 +396,7 @@ export function landscape(group: Segment[]) {
         if ((field || style === "tea") && (distance > 12 || rng() < 0.8)) continue;
         const p = root(distance),
           k = 0.87 + rng() * 1.2;
-        if (!clear(p)) continue;
+        if (!clear(p) || (herd && distance < 13)) continue;
         if (s.route === "high" && rng() < 0.68)
           pines.push({ p, s: [k, k, k], ry: i, color: "#34492e" });
         else

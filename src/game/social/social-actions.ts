@@ -16,6 +16,7 @@ import {
   type ChatEmoteAnimation,
   type ChatEmoteId,
 } from "./chat-emotes";
+import { BLOWS, helpless, nextBlow, startSwing } from "./fight";
 
 export { CHAT_EMOTES, type ChatEmoteId } from "./chat-emotes";
 
@@ -26,10 +27,11 @@ export interface SocialAction {
   fromName: string;
   to: string;
   kind: SocialKind;
-  vx: number;
-  vz: number;
   at: number;
   gangId?: number | null;
+  /** Punch: which blow of the combo, and the ms it takes to step up first. */
+  step?: number;
+  wait?: number;
 }
 
 export type RemoteAnim = MealPose | "Wave" | "Hit" | "Fall" | "GetUp" | ChatEmoteAnimation;
@@ -39,6 +41,8 @@ interface PendingHit {
   vz: number;
   vy: number;
   source: "punch" | "ride" | "traffic";
+  /** Falls on the back, still facing the other one. */
+  back?: boolean;
 }
 
 interface RemoteAnimState {
@@ -49,7 +53,8 @@ interface RemoteAnimState {
 let pendingHit: PendingHit | null = null;
 const remoteAnims = new Map<string, RemoteAnimState>();
 let localAnim: { anim: RemoteAnim; until: number } | null = null;
-let getLocalPose: (() => { x: number; z: number } | null) | null = null;
+type LocalPose = { x: number; y: number; z: number; ry: number; down: boolean; busy: boolean };
+let getLocalPose: (() => LocalPose | null) | null = null;
 let chatEmoteGuard: (() => string | null) | null = null;
 
 /** The live controller supplies physics checks without coupling HUD actions to Rapier. */
@@ -85,26 +90,19 @@ export function cancelChatEmote() {
   if (isChatEmoteAnimation(localAnim?.anim)) localAnim = null;
 }
 
-export function registerLocalPose(fn: (() => { x: number; z: number } | null) | null) {
+export function registerLocalPose(fn: (() => LocalPose | null) | null) {
   getLocalPose = fn;
 }
-
-/** Impuls pukulan — gaya Fall seperti mobil (bukan launch truk). */
-export function punchImpulse(from: { x: number; z: number }, to: { x: number; z: number }) {
-  const dx = to.x - from.x;
-  const dz = to.z - from.z;
-  const len = Math.hypot(dx, dz) || 1;
-  const force = 4.2;
-  return { x: (dx / len) * force, z: (dz / len) * force, y: 2.1 };
-}
+export const localPose = () => getLocalPose?.() ?? null;
 
 export function queueSocialHit(
   vx: number,
   vz: number,
   vy = 2.1,
   source: PendingHit["source"] = "traffic",
+  back?: boolean,
 ) {
-  pendingHit = { vx, vz, vy, source };
+  pendingHit = { vx, vz, vy, source, ...(back ? { back } : {}) };
 }
 
 export function consumeSocialHit() {
@@ -158,30 +156,34 @@ export function canInteractWithPlayer(id: string) {
 }
 
 export function handleSocialAction(action: SocialAction) {
-  if (
-    action.from === playerId ||
-    !sameGang(localGangId(), action.gangId) ||
-    !canInteractWithPlayer(action.from)
-  )
-    return;
-
-  if (action.kind === "wave") {
-    setRemoteSocialAnim(action.from, "Wave", 2400);
-    if (action.to === playerId) {
-      useGame.getState().setToast(`${action.fromName} menyapa kamu`);
-    }
-    return;
-  }
-
-  setRemoteSocialAnim(action.from, "Hit", 450);
+  if (action.from === playerId || !sameGang(localGangId(), action.gangId)) return;
+  if (action.kind === "punch") return watchPunch(action);
+  if (!canInteractWithPlayer(action.from)) return;
+  setRemoteSocialAnim(action.from, "Wave", 2400);
   if (action.to === playerId) {
-    queueSocialHit(action.vx, action.vz, 2.1, "punch");
-    useGame.getState().setToast(`${action.fromName} memukul kamu!`);
-  } else {
-    setRemoteSocialAnim(action.to, "Hit", 220);
-    window.setTimeout(() => setRemoteSocialAnim(action.to, "Fall", 450), 220);
-    window.setTimeout(() => setRemoteSocialAnim(action.to, "GetUp", 600), 670);
+    useGame.getState().setToast(`${action.fromName} menyapa kamu`);
   }
+}
+/** Everybody nearby sees the swing. Whether it lands is judged at the moment of contact. */
+function watchPunch(action: SocialAction) {
+  const from = remoteStates.get(action.from);
+  const me = localPose();
+  const target = action.to === playerId ? me : remoteStates.get(action.to);
+  if (!from || !me || Math.hypot(from.x - me.x, from.z - me.z) > 60) return;
+  // A blow at this player only counts from somebody who is really there.
+  if (action.to === playerId && !canInteractWithPlayer(action.from)) return;
+  const step = BLOWS[Number(action.step)] ? Number(action.step) : 0;
+  const wait = Math.min(300, Math.max(0, Number(action.wait) || 0));
+  startSwing(
+    action.from,
+    step,
+    performance.now(),
+    from,
+    target ? { x: target.x, z: target.z, id: action.to } : undefined,
+    wait,
+  );
+  if (action.to === playerId && step === 0)
+    useGame.getState().setToast(`${action.fromName} mengajak berantem!`);
 }
 
 export function sendSocialAction(
@@ -199,42 +201,33 @@ export function sendSocialAction(
   return payload;
 }
 
-/** Dipanggil dari HUD / F — sapa atau pukul pemain terdekat. */
+/** Dipanggil dari HUD / F — sapa atau pukul pemain terdekat. Pukul tanpa sasaran = memukul angin. */
 export function performSocialAct(kind: SocialKind, to: string, toName: string) {
-  const from = getLocalPose?.();
+  const from = localPose();
   const target = remoteStates.get(to);
-  if (!from || !target || !canInteractWithPlayer(to)) {
+  if (!from || (to && (!target || !canInteractWithPlayer(to)))) {
     useGame.getState().setToast("Pemain sudah menjauh");
     return;
   }
-
-  const name = useNet.getState().name || "Pengunjung";
-  const impulse = punchImpulse(from, target);
+  const fromName = useNet.getState().name || "Pengunjung";
 
   if (kind === "wave") {
     setLocalSocialAnim("Wave", 2400);
-    sendSocialAction(null, {
-      fromName: name,
-      to,
-      kind: "wave",
-      vx: 0,
-      vz: 0,
-    });
+    sendSocialAction(null, { fromName, to, kind });
     useGame.getState().setToast(`Kamu menyapa ${toName}`);
     return;
   }
 
-  setLocalSocialAnim("Hit", 420);
-  // Optimistic di sisi penyerang — broadcast self:false tidak mengembalikan event ke kita.
-  setRemoteSocialAnim(to, "Hit", 220);
-  window.setTimeout(() => setRemoteSocialAnim(to, "Fall", 450), 220);
-  window.setTimeout(() => setRemoteSocialAnim(to, "GetUp", 600), 670);
-  sendSocialAction(null, {
-    fromName: name,
-    to,
-    kind: "punch",
-    vx: impulse.x,
-    vz: impulse.z,
-  });
-  useGame.getState().setToast(`Kamu memukul ${toName}`);
+  const now = performance.now();
+  const step = nextBlow(playerId, now);
+  if (step === undefined || from.down || helpless(playerId, now)) return;
+  cancelChatEmote();
+  const swing = startSwing(
+    playerId,
+    step,
+    now,
+    from,
+    target && { x: target.x, z: target.z, id: to },
+  );
+  sendSocialAction(null, { fromName, to, kind, step, wait: Math.round(swing.wait) });
 }

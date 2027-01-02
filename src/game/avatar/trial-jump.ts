@@ -25,7 +25,7 @@ export function jumpPose(lead: JumpLead, falling: boolean, t: number) {
   const advance = (push: number, up: number, peak: number, land: number) =>
     lerp(push + (up - push) * rise + (peak - up) * tuck, land, down);
   return {
-    height: advance(0.967, 0.99, 0.98, still ? 1.029 : 0.951),
+    height: still ? advance(0.99, 1.05, 1.05, 1.029) : advance(0.967, 0.99, 0.98, 0.951),
     sway: side * advance(-0.009, -0.004, 0, 0.002),
     lean: still ? advance(5, 2, 4, 4) : advance(12, 10, 8, 12.7),
     twist: side * advance(0.66, 0.92, 0.83, 0.91) * (still ? 0.28 : 1),
@@ -37,27 +37,29 @@ export function jumpPose(lead: JumpLead, falling: boolean, t: number) {
       const front = sign === side;
       // Drive one thigh up, let the back heel follow later and reach
       // forward with the leading foot only after passing the apex.
-      const pitch = front ? advance(18, 30, 28, -4) : advance(50, 63, 72, 82);
+      const pitch = front ? advance(18, 30, 28, -4) : advance(50, 58, 60, 82);
       const lift = front
         ? lerp(advance(0.19, 0.31, 0.39, 0.39), 0.004, reach)
-        : advance(0, 0.145, 0.38, 0.43);
+        : advance(0, 0.11, 0.26, 0.43);
       const z = front
         ? advance(0.24, 0.28, 0.24, 0.32) + 0.095 * open
-        : advance(-0.49, -0.57, -0.44, -0.446);
+        : advance(-0.49, -0.57, -0.5, -0.446);
       const shoulder = front
         ? advance(52, 55, 58, 43) + 2 * open
         : advance(-16, -22, -20, -13) + 4 * open;
       const flex = front ? advance(41, 40, 32, 37) - 6 * open : advance(84, 88, 75, 81) - 9 * open;
       if (still) {
-        // No forward reach on a standing hop. Unfold both legs together
-        // so stopping or jumping in place never forces an extra step.
-        const flight = rise * (1 - down);
+        // No forward reach on a standing hop. Long legs off the toes, a light bend at the top,
+        // then both legs down together so a jump in place never forces an extra step.
+        const flight = tuck * (1 - down);
         return {
-          pitch: degToRad(advance(16, 30, front ? 29 : 44, 0)),
-          lift: (front ? 0.19 : 0.14) * flight,
-          z: (front ? 0.08 : -0.21) * flight,
-          shoulder: advance(8, front ? -4 : -23, front ? 4 : -15, -20),
-          flex: advance(30, 48, 41, 22),
+          pitch: degToRad(advance(38, 34, front ? 20 : 28, 0)),
+          // Pointed toes already raise the ankle, so let them hang below the level sole.
+          lift: (front ? 0.01 : -0.05) * flight,
+          z: (front ? 0.05 : -0.09) * flight,
+          // Both arms swing up in front with the push and sink outward on the way down.
+          shoulder: advance(14, front ? -34 : -42, front ? -24 : -30, -8),
+          flex: advance(24, 42, 36, 24),
         };
       }
       return { pitch: degToRad(pitch), lift, z, shoulder, flex };

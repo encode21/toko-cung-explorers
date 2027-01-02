@@ -19,6 +19,8 @@ export function SkyEnvironment() {
         fog: false,
         // Solid at alpha 1. Shares one program with the sun patch below.
         blending: THREE.CustomBlending,
+        // Keep the canvas opaque where the patch fades, or the white page shines through as a ring.
+        blendSrcAlpha: THREE.OneFactor,
         uniforms: {
           patchOnly: { value: 0 },
           topColor: { value: light.top },
@@ -153,7 +155,7 @@ export function SkyEnvironment() {
             float edge=max(.5*fwidth(alignment),1.e-7);
             vec2 halo=discCos-vec2(.00084*lowSun,0.);
             vec2 discs=smoothstep(halo-edge,halo+edge,vec2(alignment,-alignment))*visibility*exposed;
-            gl_FragColor.rgb=mix(gl_FragColor.rgb,mix(sunColor,vec3(1.,1.,.986),smoothstep(0.,.46,lowSun)),discs.x);
+            gl_FragColor.rgb=mix(gl_FragColor.rgb,vec3(1.,1.,.986),discs.x);
             gl_FragColor.rgb=mix(gl_FragColor.rgb,moonColor,discs.y);
             #include <colorspace_fragment>
             if(patchOnly>0.) gl_FragColor.a=smoothstep(.992,.999,alignment);

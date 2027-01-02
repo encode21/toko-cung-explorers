@@ -102,6 +102,8 @@ import { BaseAvatarV2 } from "@/game/avatar/BaseAvatarV2";
 import { AVATAR_ANIMATIONS, type AvatarAnimation } from "@/game/avatar/avatar-source";
 import { avatarFromSeed, type AvatarConfig } from "@/identity/avatar";
 import { roleById } from "@/identity/roles";
+import { useBodyAction } from "@/game/player/use-body-action";
+import { kickedDown } from "@/game/social/fight";
 import { PersonCollider } from "@/game/physics/PersonCollider";
 import { peekRemoteSocialAnim } from "@/game/social/social-actions";
 import { isChatEmoteAnimation } from "@/game/social/chat-emotes";
@@ -168,6 +170,17 @@ function RemoteAvatar({
   const ref = useRef<THREE.Group>(null);
   const gait = useRef(0);
   const poseAnim = useRef<AvatarAnimation | undefined>(undefined);
+  const visual = useRef<THREE.Group>(null);
+  const thrownAt = useRef(NaN);
+  const bodyAction = useBodyAction(
+    id,
+    visual,
+    () => {
+      const kick = kickedDown(id, performance.now());
+      return { age: performance.now() - (kick?.at ?? thrownAt.current), back: kick?.back };
+    },
+    gait,
+  );
   const [outfit, setOutfit] = useState<MountainOutfitId | null>(null);
   const [onLrt, setOnLrt] = useState(false);
   const side = useMobility((s) => {
@@ -278,7 +291,7 @@ function RemoteAvatar({
         }}
       >
         {userId && <DungeonParcel playerId={userId} />}
-        <group name="CharacterVisual">
+        <group name="CharacterVisual" ref={visual}>
           {ski !== null ? (
             <JetSkiMount index={ski}>
               <BaseAvatarV2 {...playerRig} animation="RideBike" sportPose={sitOnJetSki} />
@@ -314,6 +327,7 @@ function RemoteAvatar({
               kalderaId={!vehicleId ? id : undefined}
               speed={gait}
               animation={poseAnim}
+              bodyAction={bodyAction}
               holdingFish={() => !!remoteStates.get(id)?.trophy}
               holdingParcel={() => parcel || !!remoteStates.get(id)?.summitBoard}
               selfieCamera={selfie}
@@ -338,7 +352,14 @@ function RemoteAvatar({
           />
           <PlayerChatBubble senderId={id} />
         </group>
-        <MotionClip id={id} target={ref} speedRef={gait} animRef={poseAnim} petMount={petMount} />
+        <MotionClip
+          id={id}
+          target={ref}
+          speedRef={gait}
+          animRef={poseAnim}
+          thrownAt={thrownAt}
+          petMount={petMount}
+        />
       </group>
       {ski !== null && <JetSkiWake remoteGroup={ref} />}
       {/* Remove the passenger capsule so a return to the same bay cannot hit its old door position. */}
@@ -360,6 +381,7 @@ function MotionClip({
   target,
   speedRef,
   animRef,
+  thrownAt,
   petMount,
 }: {
   petMount: number | null;
@@ -367,6 +389,7 @@ function MotionClip({
   target: { current: THREE.Group | null };
   speedRef: { current: number };
   animRef: { current: AvatarAnimation | undefined };
+  thrownAt: { current: number };
 }) {
   // Bound interpolation spikes without clipping a flying mount's glide speed.
   const maxGait = petMount != null && wingedMount(petMount) ? 14 : 7.4;
@@ -404,6 +427,10 @@ function MotionClip({
       isFlightAnimation(netAnim)
         ? netAnim
         : (social ?? netAnim);
+    // A kick was already judged here. Anything else that throws them down arrives as this pose.
+    if (ride || (pose !== "Fall" && pose !== "GetUp")) thrownAt.current = NaN;
+    else if (pose === "Fall" && animRef.current !== "Fall" && !kickedDown(id, performance.now()))
+      thrownAt.current = performance.now();
     animRef.current =
       isMeal(pose) &&
       (isClubSeat(remoteStates.get(id)?.seatId) || isBromoSeat(remoteStates.get(id)?.seatId))

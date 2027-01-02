@@ -17,9 +17,9 @@ export type StrideFit = "wardrobe" | "costume" | "wide";
 const cache = new WeakMap<AnimationClip, Map<string, AnimationClip>>();
 const { clamp, degToRad } = MathUtils;
 
-// A full two-step cycle. At a relaxed stick speed the walk takes 27 frames
-// at 30 fps. Beyond that, increase cadence rather than overextend the knee.
-export const WALK_METRES = 2.376;
+// A full two-step cycle: a metre per step. Any shorter and the legs would turn over faster
+// in a walk than in a run.
+export const WALK_METRES = 2;
 export const RUN_METRES = 4.44;
 export const STROLL_METRES = 1.38;
 
@@ -64,13 +64,13 @@ const stroll = {
 };
 const walk = {
   distance: WALK_METRES,
-  start: 0.423,
-  pitch: [-15, -6, 0, 0, 0, 0, 1, 6, 19, 37, 57, 64, 55, 39, 22, 7, -4, -12, -17, -19],
+  start: 0.356,
+  pitch: [-13, -5, 0, 0, 0, 0, 1, 5, 17, 33, 50, 56, 48, 34, 19, 6, -4, -11, -15, -17],
   lift: [
     0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0.019, 0.052, 0.076, 0.071, 0.058, 0.048, 0.043, 0.034, 0.016,
   ],
   // Travel relative to the ground until toe-off, then relative to the hips.
-  swing: [-0.604, -0.532, -0.397, -0.216, -0.024, 0.169, 0.334, 0.44, 0.474],
+  swing: [-0.497, -0.437, -0.325, -0.175, -0.015, 0.145, 0.283, 0.371, 0.399],
 };
 const run = {
   distance: RUN_METRES,
@@ -417,7 +417,7 @@ function bakeMotion(
         ? 0.954 + 0.041 * bounce
         : shortStep
           ? 1.001 + 0.019 * bounce
-          : 0.96 + 0.024 * bounce);
+          : 0.974 + 0.022 * bounce);
     const sway = pose?.sway ?? (running ? 0.015 : 0.025) * weight;
     const shift = new Vector3(sway, height - hip.pos.y, pose?.shift ?? 0)
       .applyQuaternion(parentInv)

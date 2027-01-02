@@ -2,7 +2,7 @@
 export const FALL_MS = 2650;
 
 /** Smooth curve through uneven keys. Flat at turning points, so nothing overshoots. */
-function curve(keys: readonly (readonly number[])[], at: number, k: number) {
+export function curve(keys: readonly (readonly number[])[], at: number, k: number) {
   const last = keys.length - 1;
   if (at <= keys[0]![0]!) return keys[0]![k]!;
   if (at >= keys[last]![0]!) return keys[last]![k]!;

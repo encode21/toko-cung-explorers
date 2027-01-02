@@ -184,11 +184,11 @@ test("running landings meet the floor on the last tick without sinking or bounci
       assert.ok(height >= -0.004, hz + "Hz sank to " + height);
       if (landed) assert.ok(ground.grounded && height <= 0.004, hz + "Hz bounced to " + height);
       else if (ground.grounded) {
-        assert.ok(i / hz > 0.6 && i / hz < 0.67);
+        assert.ok(i / hz > 0.52 && i / hz < 0.6);
         landed = true;
       }
     }
-    assert.ok(landed && peak > 0.97 && peak < 1.04);
+    assert.ok(landed && peak > 0.74 && peak < 0.8);
   }
 });
 

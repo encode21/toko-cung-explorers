@@ -235,3 +235,30 @@ export function fallenRider(
     contact: clamp((at - 380) / 110),
   };
 }
+
+/** The same way down for somebody on foot, thrown along the way they face, or `back` away from it. */
+const knockedSide = (yaw: number) => (Math.sin(yaw) < 0 ? -1 : 1);
+export function knockedBody(at: number, yaw: number, back = false) {
+  if (!(at >= 0 && at < FALL_MS)) return;
+  const side = knockedSide(yaw);
+  const { pitch, roll, hips } = fallBody(at, back, true);
+  // Roll along sideways, then turn back to the front while getting up.
+  const ry = side * (back ? 0.2 : 1.2) * clamp(at / 620) ** 1.5 * clamp((FALL_MS - at) / 900);
+  return {
+    x: -HIPS * Math.sin(ry) * Math.sin(pitch),
+    y: hips + 0.22 * arcHeight(clamp(at / 430)) - HIPS * Math.cos(pitch),
+    z: -HIPS * Math.cos(ry) * Math.sin(pitch),
+    ...eulerOf(pitch, ry, side * roll),
+  };
+}
+export function knockedLimbs(at: number, yaw: number, ground: number, back = false) {
+  if (!(at >= 0 && at < FALL_MS)) return;
+  return {
+    ...fallLimbs(at, back, knockedSide(yaw)),
+    weight: clamp(at / 130) * clamp((FALL_MS - at) / 260),
+    ground,
+    contact: clamp((at - 380) / 110),
+  };
+}
+/** Share of the throwing speed left: free flight, then sliding to rest by 1.15 s. */
+export const knockedCarry = (at: number) => (at < 430 ? 1 : clamp((1150 - at) / 720));

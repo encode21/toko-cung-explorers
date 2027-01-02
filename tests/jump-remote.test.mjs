@@ -92,6 +92,7 @@ function harness() {
     "@/game/avatar/swim-clips": { SWIM_ANIMATIONS, isSwimAnimation },
     "@/game/avatar/jump-clips": { JUMP_ANIMATIONS, isJumpAnimation },
     "@/game/social/chat-emotes": { isChatEmoteAnimation },
+    "@/game/social/fight": { kickedDown: () => undefined },
     "@/game/social/social-actions": { peekRemoteSocialAnim: () => socialAnim },
   };
   const exports = {};
@@ -171,7 +172,13 @@ test("production remote consumer recognizes jump phases, overrides stale wave an
   const speedRef = { current: 0 },
     animRef = { current: undefined };
   const remote = new THREE.Group();
-  h.exports.MotionClip({ id: "remote", target: { current: remote }, speedRef, animRef });
+  h.exports.MotionClip({
+    id: "remote",
+    target: { current: remote },
+    speedRef,
+    animRef,
+    thrownAt: {},
+  });
   const frame = h.frames[0];
   const tick = (phase, dx, dy) => {
     h.remoteStates.set("remote", { anim: phase });
@@ -207,7 +214,13 @@ test("swim states reuse immediate broadcast and override stale remote social pos
   const speedRef = { current: 0 },
     animRef = { current: undefined };
   const remote = new THREE.Group();
-  h.exports.MotionClip({ id: "swimmer", target: { current: remote }, speedRef, animRef });
+  h.exports.MotionClip({
+    id: "swimmer",
+    target: { current: remote },
+    speedRef,
+    animRef,
+    thrownAt: {},
+  });
   h.setSocial("Wave");
   for (const phase of SWIM_ANIMATIONS) {
     h.remoteStates.set("swimmer", { anim: phase });
@@ -222,7 +235,13 @@ test("confirmed passengers keep the piggyback pose over stale movement and socia
   const speedRef = { current: 0 },
     animRef = { current: undefined };
   const remote = new THREE.Group();
-  h.exports.MotionClip({ id: "remote", target: { current: remote }, speedRef, animRef });
+  h.exports.MotionClip({
+    id: "remote",
+    target: { current: remote },
+    speedRef,
+    animRef,
+    thrownAt: {},
+  });
   h.remoteStates.set("remote", { anim: "Jump" });
   h.setSocial("Wave");
   h.frames[0]({}, 1 / 60);
@@ -241,7 +260,7 @@ test("flight poses reach peers immediately and override stale social emotes", ()
   const speedRef = { current: 0 },
     animRef = { current: undefined };
   const remote = new THREE.Group();
-  h.exports.MotionClip({ id: "gm", target: { current: remote }, speedRef, animRef });
+  h.exports.MotionClip({ id: "gm", target: { current: remote }, speedRef, animRef, thrownAt: {} });
   h.setSocial("Wave");
   for (const [i, phase] of FLIGHT_ANIMATIONS.entries()) {
     h.setAnim(phase);
@@ -261,6 +280,7 @@ test("remote campers see cooking and the correct dish, including seated bites", 
     id: "cook",
     target: { current: remote },
     speedRef: { current: 0 },
+    thrownAt: {},
     animRef,
   });
   for (const anim of ["PickItem", ...meals.FOOD_POSES, "Drink"]) {

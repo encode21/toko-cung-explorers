@@ -9,8 +9,19 @@
   z-index: 30;
 }
 .roadside-hud {
-  top: calc(max(8px, env(safe-area-inset-top)) + 52px);
+  /* A row in the notification column, so a toast lands below the cards, never on top. */
+  position: relative;
+  left: auto;
+  transform: none;
+  flex-shrink: 0;
   pointer-events: none;
+}
+/* The repair sits mid-screen: give it the whole screen to centre in. */
+.hud-notifications:has(.roadside-patch) {
+  inset: 0;
+  width: 100%;
+  max-height: none;
+  padding-top: var(--notice-top);
 }
 .roadside-card {
   display: flex;
@@ -87,9 +98,4 @@
 .roadside-boat {
   padding-right: 18px;
   font-variant-numeric: tabular-nums;
-}
-@media (max-height: 500px) {
-  .roadside-hud {
-    top: calc(max(6px, env(safe-area-inset-top)) + 44px);
-  }
 }

@@ -291,9 +291,13 @@ import {
   canImpact,
   atTrafficHeight,
   impactVelocity,
-  hitDurationFor,
+  HIT_SECONDS,
   INVULNERABILITY,
 } from "@/game/traffic/traffic-math";
+import { useBodyAction } from "./use-body-action";
+import { fightDrift, fightShake } from "../social/fight";
+import { FightEffects } from "../social/FightEffects";
+import { knockedCarry } from "../vehicles/bike-fall";
 import { emptyImpact, ImpactVfx } from "@/game/traffic/ImpactReaction";
 import { findNearestWalkablePosition } from "@/game/world/outdoor-layout";
 import { BRT_STOPS } from "@/game/world/transjakarta";
@@ -551,6 +555,18 @@ export function Player() {
   const avatarAnimation = useRef<AvatarAnimation | undefined>(undefined);
   const bedMotion = useRef<ReturnType<typeof createHomeBedMotion> | null>(null);
   const impact = useRef(emptyImpact());
+  const bodyAction = useBodyAction(
+    playerId,
+    avatarVisual,
+    () => ({
+      age: (clock.elapsedTime - impact.current.at) * 1000,
+      back: impact.current.back,
+    }),
+    gait,
+  );
+  /** On foot with both hands free. */
+  const canFight = useRef(false);
+  const fightable = useRef(false);
   const jump = useRef({ anticipation: 0, landing: 0, wasAirborne: false });
   const fallSpeed = useRef(0);
   const touchdown = useRef({ at: -Infinity, force: 0 });
@@ -637,7 +653,16 @@ export function Player() {
     useControls.getState().setPlayerReady(true);
     registerLocalPose(() => {
       const p = body.current?.translation();
-      return p ? { x: p.x, z: p.z } : null;
+      return p
+        ? {
+            x: p.x,
+            y: p.y,
+            z: p.z,
+            ry: visual.current?.rotation.y ?? 0,
+            down: !canFight.current,
+            busy: !fightable.current,
+          }
+        : null;
     });
     registerChatEmoteGuard(() => {
       const rb = body.current;
@@ -650,7 +675,7 @@ export function Player() {
       if (swim.current !== "dry") return "Keluar dari air dulu untuk memakai emote.";
       if (usePulang.getState().sleepMode === "resort") return "Bangun dulu untuk memakai emote.";
       if (game.sitting) return "Berdiri dari bangku dulu untuk memakai emote.";
-      if (clock.elapsedTime - impact.current.at < hitDurationFor(impact.current.kind))
+      if (clock.elapsedTime - impact.current.at < HIT_SECONDS)
         return "Tunggu sampai karakter pulih.";
       if (
         game.overlay !== "none" ||
@@ -689,7 +714,11 @@ export function Player() {
         const rb = body.current;
         if (
           !rb ||
-          !atTrafficHeight(rb.translation()) ||
+          // Roads in the hills lie far above the city, so measure from the vehicle.
+          !atTrafficHeight({
+            ...rb.translation(),
+            y: rb.translation().y - (vehicle.y ?? 0),
+          }) ||
           activePair(useMobility.getState().carries, playerId)?.passenger === playerId ||
           useMobility.getState().flying ||
           !!ownVehicle() ||
@@ -712,7 +741,7 @@ export function Player() {
         };
         useGame.getState().setSitting(false);
         // Saat terpental/jatuh: lepas static supaya tidak tersangkut bangku/trotoar.
-        rb.collider(0).setCollisionGroups(interactionGroups(1, kind === "truck" ? [] : [0]));
+        rb.collider(0).setCollisionGroups(interactionGroups(1, [0]));
         rb.setLinvel(velocity, true);
         if (visual.current) visual.current.rotation.y = Math.atan2(velocity.x, velocity.z);
         return true;
@@ -811,6 +840,8 @@ export function Player() {
   useFrame(gaze.restore, -2);
   useFrame(({ clock, size }, rawDelta) => {
     strideMeter.beginFrame();
+    // Only the walking branch below turns these on.
+    canFight.current = fightable.current = false;
     const leftSlope = walkSurface.current !== null;
     walkSurface.current = null;
     gaze.set(0, 0);
@@ -1059,16 +1090,19 @@ export function Player() {
         kind: "car",
         // Player hits keep floor contacts. Get up where we land, even outside the old town.
         recovered: social.source !== "traffic",
+        ...(social.back ? { back: true } : {}),
       };
       useGame.getState().setSitting(false);
       rb.collider(0).setCollisionGroups(interactionGroups(1, [0]));
       rb.setLinvel({ x: social.vx, y: social.vy, z: social.vz }, true);
-      if (visual.current) visual.current.rotation.y = Math.atan2(social.vx, social.vz);
+      // Kicked from the front, they land on their back and still face the other one.
+      const turn = social.back ? -1 : 1;
+      if (visual.current)
+        visual.current.rotation.y = Math.atan2(turn * social.vx, turn * social.vz);
     }
 
     const hitAge = clock.elapsedTime - impact.current.at;
-    const hitKind = impact.current.kind;
-    const recovering = hitAge < hitDurationFor(hitKind);
+    const recovering = hitAge < HIT_SECONDS;
     const game = useGame.getState();
     const prolog = useProlog.getState();
     const position = rb.translation();
@@ -2569,18 +2603,30 @@ export function Player() {
     // Use the normal movement path so colliders and walk animation still follow the body.
     if (guidedWalkSpeed > 0) speed = guidedWalkSpeed;
 
+    fightable.current =
+      pedestrian &&
+      !pair &&
+      !sitting &&
+      !swimming &&
+      !locked &&
+      !isDungeonRoom() &&
+      !useMissions.getState().session.active?.carrying &&
+      !carryingCarton(useWarung.getState().data, !!stowedCargo()) &&
+      !useEasyJobs.getState().kuli?.carrying;
+    canFight.current = fightable.current && onFoot && !recovering;
+    const drift = canFight.current ? fightDrift(playerId, performance.now()) : undefined;
+
     let beltSpeed = 0;
     if (recovering) {
-      if (hitKind === "truck") {
-        const fade = hitAge < 0.4 ? Math.exp(-4.2 * hitAge) : 0;
-        const pop = hitAge < 0.22 ? impact.current.vy * (1 - hitAge / 0.22) : Math.min(vel.y, 0);
-        rb.setLinvel(
-          { x: impact.current.vx * fade, y: pop > 0 ? pop : vel.y, z: impact.current.vz * fade },
-          true,
-        );
-      } else {
-        const fade = hitAge < 0.7 ? Math.exp(-3.5 * hitAge) : 0;
-        rb.setLinvel({ x: impact.current.vx * fade, y: vel.y, z: impact.current.vz * fade }, true);
+      const fade = knockedCarry(hitAge * 1000);
+      rb.setLinvel({ x: impact.current.vx * fade, y: vel.y, z: impact.current.vz * fade }, true);
+    } else if (drift) {
+      rb.setLinvel({ x: drift.x, y: vel.y, z: drift.z }, true);
+      walkVelocity.current.x = walkVelocity.current.z = 0;
+      if (visual.current && drift.ry !== undefined) {
+        const turn = drift.ry - visual.current.rotation.y;
+        visual.current.rotation.y +=
+          Math.atan2(Math.sin(turn), Math.cos(turn)) * (1 - Math.exp(-24 * delta));
       }
     } else if (sitting && sittingBench) {
       const rig = profile?.equippedCharacter ? "base" : "explorer";
@@ -2715,13 +2761,10 @@ export function Player() {
         ? "Swim"
         : "SwimIdle"
       : recovering
-        ? hitKind === "truck"
-          ? "Hit"
-          : hitAge < 0.22
-            ? "Hit"
-            : hitAge < 0.65
-              ? "Fall"
-              : "GetUp"
+        ? // Other players start the same fall when this arrives.
+          hitAge < 1.9
+          ? "Fall"
+          : "GetUp"
         : camp?.using === "bed"
           ? "LieDown"
           : socialAnim
@@ -3378,6 +3421,12 @@ export function Player() {
     }
     if (visual.current)
       visual.current.visible = camera.position.distanceTo(v.focus.set(p.x, p.y + 0.6, p.z)) > 0.85;
+    const blow = fightShake(playerId, performance.now());
+    if (blow && useGameSettings.getState().cameraShake && !reducedCameraMotion.current) {
+      const amount = (LOW_QUALITY ? 0.008 : 0.014) * blow;
+      camera.rotateZ(Math.sin(clock.elapsedTime * 97) * amount);
+      camera.rotateX(Math.cos(clock.elapsedTime * 81) * amount * 0.6);
+    }
     if (hitAge < 0.23) {
       // Angular shake leaves the already collision-safe camera position untouched.
       const amount = (LOW_QUALITY ? 0.006 : 0.012) * (1 - hitAge / 0.23);
@@ -3537,6 +3586,7 @@ export function Player() {
 
   return (
     <>
+      <FightEffects />
       <Footprints />
       <RigidBody
         name="Player"
@@ -3619,6 +3669,7 @@ export function Player() {
                 character={fitting ? null : profile?.equippedCharacter}
                 speed={gait}
                 animation={avatarAnimation}
+                bodyAction={bodyAction}
                 holdingFish={() => !!useFishingPose.getState().trophy}
                 holdingParcel={() => {
                   if (getLocalParcel()) return true;

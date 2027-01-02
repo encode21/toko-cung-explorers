@@ -373,6 +373,8 @@ Saat aset atau kursi berubah, jalankan juga `node --import tsx scripts/check-veh
   - Mobil warga pindah lajur dengan belokan halus. Perpindahan gigi naik memutus tenaga sesaat, menganggukkan bodi dan kamera, serta mengeluarkan asap knalpot kecuali pada kendaraan listrik.
   - Paku membocorkan dua ban di sisi yang melindas untuk mobil dan ban belakang untuk motor. Lubang membocorkan ban depan. [Tukang tambal dan pemain](../src/game/touring/roadside/tyre-work.ts) mendatangi tiap ban satu per satu. Biaya tetap satu kali untuk semua ban.
   - Tombol lepas dari macet di touring mengantar ke tempat istirahat terdekat. Simpang Pakis rata dengan jalan utama dan rambunya di bahu.
+  - Mobil warga mengerem paling kuat sesuai `approachSpeed`, jadi orang yang tiba-tiba menyeberang bisa tertabrak. `skidOf` mengunci roda, menundukkan bodi, serta memunculkan decit, asap dan bekas ban. Mobil warga tidak saling menabrak.
+  - Pejalan kaki yang tertabrak atau ditendang jatuh dengan `knockedBody` di [bike-fall.ts](../src/game/vehicles/bike-fall.ts), lalu kebal sampai berdiri lagi. Debu dari orang masuk lewat [dust.ts](../src/game/vehicles/dust.ts) ke kumpulan asap ban yang sama.
   - ID, harga dan batas laju tetap. Cek dengan `tests/touring-solid.test.mjs`, `tests/bike-fall.test.mjs` dan `node scripts/check-bike-fall-browser.mjs`.
 
 - **1 Januari 2027** — Kemudi semua motor dan Viar menyatukan gerak setang, garpu, spakbor, rem dan roda depan pada model standar dan ringan. Gerak pergelangan tangan di kamera pengendara mengikuti kemiringan setang. Sudut belok di jalan dan batas kecepatan tetap sama.

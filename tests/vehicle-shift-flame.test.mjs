@@ -20,6 +20,7 @@ import {
   stepGearbox,
   stepStationaryRev,
 } from "../src/game/audio/ride-engine-params.ts";
+import { plantWheels, stepSuspension, suspension } from "../src/game/vehicles/bike-feel.ts";
 import { VEHICLE_DEFINITIONS, visualDefinition } from "../src/game/vehicles/definitions.ts";
 import { EXHAUST_TIPS, exhaustTipsFor } from "../src/game/vehicles/exhaust-tips.ts";
 import { hasMotorcycleBody } from "../src/game/vehicles/motorcycles.ts";
@@ -83,6 +84,9 @@ const { Hardtop } = component("bromo/Hardtop", {
   ShiftFlame,
 });
 const { VehicleModel } = component("traffic/VehicleModel", {
+  plantWheels,
+  stepSuspension,
+  suspension,
   ShiftFlame,
   exhaustTipsFor,
   hasMotorcycleBody,

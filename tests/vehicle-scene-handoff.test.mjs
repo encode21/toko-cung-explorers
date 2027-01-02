@@ -1245,7 +1245,7 @@ test("the driver sees the pedestrian clear the car before a network update, with
   scene.frame(0.05);
   assert.deepEqual(s.effects, []);
   assert.ok(s.renderedVehicles.get("ride").z > 1);
-  assert.deepEqual(s.reactions, [{ id: "peer", anim: "Hit" }]);
+  assert.deepEqual(s.reactions, [{ id: "peer", anim: "Fall" }]);
   const first = renderPose.remoteRenderPose("peer", pose, 1, 0.05);
   assert.ok(first.x > 0 && first.z > pose.z && first.y > pose.y);
   const airborne = renderPose.remoteRenderPose("peer", pose, 1.2, 0.05);

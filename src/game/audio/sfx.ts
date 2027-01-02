@@ -9,6 +9,7 @@ import type { FootSurface } from "./world-acoustics";
 import { ensureAudioContext, getAudioContext } from "./audio-context";
 import type { VehicleKind } from "@/game/traffic/traffic-math";
 import { HORNS } from "./vehicle-horns";
+import { sharedNoise } from "./sound-palette";
 import { crashBuffers } from "./crash-synth";
 
 const VOLUME_KEY = "tokocung-explorers-sfx-volume";
@@ -218,6 +219,56 @@ export async function playBrakeSfx(level = 1) {
   const out = audioBus("vehicle");
   noiseBurst(ctx, out, 0.31, 0.075 * level, 640);
   noiseBurst(ctx, out, 0.19, 0.024 * level, 1100, 0.045);
+}
+
+/** Air torn by a fist or a foot. */
+export function playSwingSfx(level: number, heavy = false) {
+  const ctx = getAudioContext();
+  if (!ctx || !audioAudible() || level <= 0.02) return;
+  noiseBurst(ctx, bus().bus, heavy ? 0.2 : 0.13, 0.05 * level, heavy ? 700 : 1300);
+}
+/** A dull body blow with a short slap on top. */
+export function playBlowSfx(level: number, step: number) {
+  const ctx = getAudioContext();
+  if (!ctx || !audioAudible() || level <= 0.02) return;
+  const { bus: out } = bus();
+  thump(ctx, out, [150, 122, 92][step]!, [0.24, 0.32, 0.46][step]! * level, 0.1 + 0.04 * step);
+  noiseBurst(ctx, out, 0.05, 0.13 * level, 2600);
+}
+
+let lastSkidAt = 0;
+/** Locked tyres of a car that has to stop at once: rubber squealing lower as it slows down. */
+export function playSkidSfx(level = 1) {
+  const ctx = getAudioContext();
+  const now = performance.now();
+  if (!ctx || !worldAudioAudible() || now - lastSkidAt < 1400 || level <= 0) return;
+  lastSkidAt = now;
+  const out = audioBus("vehicle");
+  const t = ctx.currentTime,
+    length = 0.95;
+  const src = ctx.createBufferSource();
+  src.buffer = sharedNoise(ctx);
+  const nodes: AudioNode[] = [src];
+  for (const [hz, q, peak] of [
+    [860, 25, 1.1],
+    [1540, 34, 0.55],
+  ] as const) {
+    const rubber = ctx.createBiquadFilter();
+    rubber.type = "bandpass";
+    rubber.Q.value = q;
+    rubber.frequency.setValueAtTime(hz, t);
+    rubber.frequency.linearRampToValueAtTime(hz * 0.74, t + length);
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0, t);
+    g.gain.linearRampToValueAtTime(peak * level, t + 0.05);
+    g.gain.setValueAtTime(peak * level, t + length * 0.6);
+    g.gain.linearRampToValueAtTime(0, t + length);
+    src.connect(rubber).connect(g).connect(out);
+    nodes.push(rubber, g);
+  }
+  noiseBurst(ctx, out, 0.7, 0.06 * level, 900);
+  src.onended = () => nodes.forEach((n) => n.disconnect());
+  src.start(t, Math.random() * 0.5, length);
 }
 
 let lastStepAt = 0;

@@ -15,6 +15,8 @@ export interface ImpactState {
   /** truck = terpental; car = jatuh duduk. */
   kind: VehicleKind;
   recovered: boolean;
+  /** Falls on the back instead of forward. */
+  back?: boolean;
 }
 export const emptyImpact = (): ImpactState => ({
   at: -Infinity,
@@ -54,7 +56,7 @@ export function ImpactVfx({ hit }: { hit: { current: ImpactState } }) {
   });
   return (
     <group ref={root} visible={false} userData={{ ignoreCameraCollision: true }}>
-      <Billboard position={[0, 1.4, 0]}>
+      <Billboard position={[0, 1.75, 0]}>
         <Text fontSize={0.22} color="#ffdf80" outlineWidth={0.014} outlineColor="#624839">
           Waduh!
         </Text>

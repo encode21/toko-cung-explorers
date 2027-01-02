@@ -277,7 +277,6 @@ export function Hud() {
         </div>
         {/* The guide's dialogue portals out of the hidden gameplay layer. */}
         {overlay === "none" && !visiting && !inWarung && <BromoHud />}
-        {overlay === "none" && !visiting && !inWarung && !sheet && <RoadsideHud />}
         {overlay === "none" && !visiting && !inWarung && <JetCharterPanel />}
         <BusRideCaption />
         <LrtHud />
@@ -307,6 +306,7 @@ export function Hud() {
             {playing && driving && !servicing && !sheet && !visiting && !inWarung && (
               <TollRoutePicker />
             )}
+            {overlay === "none" && !visiting && !inWarung && !sheet && <RoadsideHud />}
             <Toast />
             <RewardNotice visible={playing && !dungeon && !servicing} />
             <RestInvite

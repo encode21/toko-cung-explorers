@@ -64,6 +64,18 @@ Lihat hasilnya di Penampilan pada Basic Casual, Toko Cung Starter, Midnight Come
 - Game-Fix: Suara kendaraan pemain lain kini sama dengan suara aslinya.
 - Game-Fix: Tangan karakter kini bertumpu di paha saat duduk.
 - Game-Fix: Tombol saat menambal ban sendiri kini lebih jelas.
+- Game-New: Mobil warga kini mengerem mendadak dengan ban mengunci, suara decit dan asap. Kalau tidak sempat berhenti, kamu terpental lalu bangun lagi.
+- Game-Fix: Sapi kini berbentuk lebih nyata dan menyeberang di tengah jalan. Mobil menunggu sampai rombongan lewat.
+
+### Berantem dan gerak karakter
+
+- Game-New: Pemain kini bisa berantem. Tekan G atau tombol pukul tiga kali untuk jab, pukulan silang dan tendangan yang menjatuhkan lawan.
+- Game-New: Pukulan kini punya kuda-kuda, ancang-ancang, kilatan, suara dan debu saat kena. Getaran kamera hanya terasa oleh yang berantem dan bisa dimatikan di Pengaturan.
+- Game-Fix: Lompatan kini setinggi orang biasa, dan langkah berjalan serta naik turun tangga tidak lagi terlalu lebar.
+- Game-Fix: Karakter yang memilih Duduk kini benar-benar duduk di tanah.
+- Game-Fix: Matahari tidak lagi terlihat seperti cincin, dan dua pemberitahuan tidak lagi saling menimpa.
+
+Dekati pemain lain lalu tekan G tiga kali. Kamu bisa menghindar dengan mundur sebelum pukulannya sampai.
 
 Coba belok dari aspal ke rumput di jalur touring. Rumput dan tanjakan memperlambat kendaraan. Kalau sampai di ujung peta, kamu diantar kembali ke jalan.
 

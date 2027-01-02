@@ -40,6 +40,7 @@ import {
   vehicleOverlaps,
   vehicleYaw,
   impactVelocity,
+  skidOf,
   canImpact,
   driverClearance,
   vehicleGapAhead,
@@ -561,7 +562,9 @@ function VehicleController({
     }
     if (target === 0 && speed.current > 1 && now >= brakeUntil.current)
       trafficAudio.emit("brake", pose);
+    const skid = skidOf(speed.current, target);
     speed.current = approachSpeed(speed.current, target, dt);
+    if (skid) trafficAudio.emit("skid", pose);
     const stop = Math.min(signalGap, junctionGap, room, pedestrianGap);
     const advance = Math.min(speed.current * dt, stop);
     if (advance >= stop) speed.current = 0;
@@ -618,6 +621,7 @@ function VehicleController({
       ...next,
       kind: vehicleKind,
       visualKind: delivery ? "van" : (variant ?? kind),
+      skid,
       ...footprint,
     });
     if (host)

@@ -149,7 +149,7 @@ export function useKeyboard(swim: { readonly current: SwimPhase }) {
         return;
       }
       if (e.code === "KeyG") {
-        if (store.nearby?.kind === "player") store.socialAct("punch");
+        if (!e.repeat) store.socialAct("punch");
         return;
       }
       if (e.code === "Escape") {

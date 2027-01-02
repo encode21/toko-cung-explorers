@@ -17,11 +17,11 @@ export type Invitation = {
 };
 export type Inbox = {
   touring?: {
-    leader:boolean;
-    room:string;
-    branch:"high"|"coast";
-    meeting:string;
-    members:{id:string;name:string}[];
+    leader: boolean;
+    room: string;
+    branch: "high" | "coast";
+    meeting: string;
+    members: { id: string; name: string }[];
   } | null;
   invitations: Invitation[];
   peers: Record<string, string>;

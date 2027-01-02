@@ -93,12 +93,13 @@ export const reach = { sapi: 6, longsor: 15, mogok: 5 };
 const CHANGE = 17;
 /** Oncoming cars need that distance past the obstacle to return to their own lane, and some air. */
 export const stopLine = (kind: EventKind) => reach[kind] + (kind === "sapi" ? 4 : 22);
-const COWS = 60;
+const COWS = 48;
 const TURN = { longsor: 52, mogok: 36 };
 
 /** Whether traffic in this direction may enter the blocked stretch now. */
 export function mayPass({ kind, site }: RoadEvent, direction: number, seconds: number) {
-  if (kind === "sapi") return seconds % COWS > 36;
+  // Closed again a moment early: the first cow is on the lane within three seconds.
+  if (kind === "sapi") return seconds % COWS > 30 && seconds % COWS < COWS - 1.5;
   const turn = (seconds % TURN[kind]) / TURN[kind];
   return direction === site.side ? turn < 0.34 : turn >= 0.5 && turn < 0.84;
 }
@@ -148,16 +149,25 @@ export function laneAt({ kind, site }: RoadEvent, direction: number, along: numb
 }
 
 export const HERD = 6;
-/** The herd crosses in file, waits on the other verge, then walks back. */
+/** Metres per second, slow enough for the stride of the Walk clip. */
+const AMBLE = 0.95;
+/** The herd crosses in file, turns round on the other verge, grazes, then walks back. */
 export function cowAt(n: number, seconds: number) {
   const turn = Math.floor(seconds / COWS),
-    t = seconds - turn * COWS;
-  const walk = Math.min(1, Math.max(0, (t - n * 3.4) / 17));
+    t = seconds - turn * COWS - n * 2.6;
+  // Neighbours wait one step further back, so that nobody stands inside another.
+  const verge = 7.9 + (n % 2) * 1.2;
+  const walked = Math.min(2 * verge, Math.max(0, t * AMBLE));
   const way = turn % 2 ? -1 : 1;
+  const arrived = t - (2 * verge) / AMBLE;
   return {
-    lateral: way * (18.4 * walk - 9.2),
-    along: (n % 3) * 1.9 - 1.9 + 0.5 * Math.sin(n * 5 + walk * 4),
-    way,
-    moving: walk > 0 && walk < 1,
+    lateral: way * (walked - verge),
+    along: (n - 2.5) * 1.8,
+    /** Away from the line of the road, in radians. */
+    heading: way * (Math.PI / 2) + Math.PI * smooth((arrived - 0.5) / 3.5),
+    walked,
+    moving: walked > 0 && arrived < 0,
   };
 }
+/** Road edges without a rail or shrubs, where the herd steps on and off: route and segment. */
+export const herdGaps = new Set(sites.flatMap((s) => [s.route + s.i, s.route + (s.i - 1)]));

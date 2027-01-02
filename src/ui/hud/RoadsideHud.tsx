@@ -58,7 +58,9 @@ function BoatCard({ seat }: { seat: string }) {
   const moored = isBerthSeat(seat);
   const { docked, left } = launchClock(seconds, Number(seat.split("-")[1]) || 0);
   let title = docked ? `Berangkat dalam ${clock(left)}` : "Keliling pulau";
-  let note = docked ? "Tetap duduk, nakhoda sudah siap" : `Sampai di dermaga ${clock(left)} lagi`;
+  let note = docked
+    ? "Tetap duduk · tekan lompat untuk turun"
+    : `Sampai di dermaga ${clock(left)} lagi · lompat untuk kembali`;
   if (moored) {
     title = "Perahu ini tidak berangkat";
     note = `Ke ujung dermaga tengah · berangkat ${clock(nextLaunch(seconds))} lagi`;

@@ -37,6 +37,7 @@ import { bindCabin } from "../player/cabin-camera";
 import { renderedVehicleMotion, renderedVehicles } from "../vehicles/runtime";
 import { useWorkshop } from "../vehicles/workshop";
 import { reducedMotion, rideVisual } from "../vehicles/visual";
+import { plantWheels, stepSuspension, suspension } from "../vehicles/bike-feel";
 import { playCue, playVehicleDoor } from "../audio/sound-palette";
 import { rideSpeedLimit } from "../vehicles/performance";
 import { exhaustTipsFor } from "../vehicles/exhaust-tips";
@@ -251,6 +252,8 @@ export function VehicleModel({
     () => ({
       vehicle: undefined as RideVehicle | undefined,
       wheelTravel: 0,
+      springs: suspension(),
+      npcSpeed: 0,
       wheelOffsets: undefined as readonly number[] | undefined,
       steer: 0,
       now: 0,
@@ -327,7 +330,9 @@ export function VehicleModel({
           : 1;
     // Allow full NOS travel at low frame rates, but ignore portal jumps.
     const stepLimit = Math.max(1, wheelSpeedLimit * Math.min(dt, 0.1));
-    state.wheelTravel += (distance < stepLimit ? distance : 0) * direction;
+    const npc = npcTraffic ? trafficVehicles.get(trafficId!) : undefined;
+    // Locked wheels slide without turning.
+    if (!npc?.skid) state.wheelTravel += (distance < stepLimit ? distance : 0) * direction;
     if (speed > 0.3 && clock.elapsedTime > state.splashAt) {
       state.splashAt = clock.elapsedTime + 0.28;
       root.current.getWorldQuaternion(state.rotation);
@@ -359,6 +364,13 @@ export function VehicleModel({
     // Traffic physics uses the road datum. The wagon's GLB tyres start at local y = 0.
     shell.current.position.y = v.lift + (setup?.lift ?? 0) + (patrol ? ASPHALT_Y : 0);
     shell.current.rotation.z = v.roll;
+    if (npc && near && !reducedMotion()) {
+      stepSuspension(state.springs, { speed: state.npcSpeed }, { speed: npc.speed, rise: 0 }, dt);
+      shell.current.rotation.x = state.springs.dive;
+      shell.current.position.y += state.springs.heave;
+      state.wheelOffsets = plantWheels(d.wheels, state.springs);
+    }
+    state.npcSpeed = npc?.speed ?? 0;
     for (const seat of vehicle?.occupants ?? []) {
       const t = seat.transition;
       if (!t || t.phase === "seated") continue;

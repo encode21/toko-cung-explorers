@@ -40,6 +40,7 @@ test("Vite resolves the actual touring and Bromo exports, images, CSS and public
     ["src/game/touring/regions.ts", "/assets/touring/daerah.glb"],
     ["src/game/bromo/saddle.ts", "/assets/bromo/horse-rider.glb"],
     ["src/game/touring/RestStop.tsx", "/assets/touring/saung.glb"],
+    ["src/game/touring/roadside/Cow.tsx", "/assets/touring/sapi.glb"],
     ["src/lib/site-meta.ts", "/favicon.png?v=2"],
   ]) {
     const source = readFileSync("public" + url.split("?")[0]);

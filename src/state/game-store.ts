@@ -19,7 +19,7 @@ import { HOME_COMPUTER_SEAT, HOME_SOFA_SEATS } from "@/game/home/seats";
 import { useHud } from "@/state/hud-store";
 import { availableBenchSeat, benchSeatClaims, SHARED_SEATS } from "@/game/world/bench-occupancy";
 import { remoteStates } from "@/net/net-store";
-import { isBerthSeat, isLaunchSeat } from "@/game/touring/launch";
+import { isLaunchSeat } from "@/game/touring/launch";
 
 export type Overlay = "none" | "dialogue" | "shelf" | "pos" | "payment" | "success" | "kiosk";
 
@@ -200,11 +200,9 @@ export const useGame = create<GameState>((set, get) => ({
           ? null
           : HOME_SOFA_SEATS.some((entry) => entry.id === nearby.id)
             ? "Duduk di sofa · tekan lompat untuk berdiri"
-            : isBerthSeat(nearby.id)
-              ? "Perahu ini sedang sandar · perahu keliling pulau singgah di ujung dermaga tengah"
-              : isLaunchSeat(nearby.id)
-                ? "Perahu keliling pulau · tekan lompat untuk kembali ke dermaga"
-                : "Duduk di bangku · tekan lompat untuk berdiri",
+            : isLaunchSeat(nearby.id)
+              ? null // The boat card says it all, with the countdown.
+              : "Duduk di bangku · tekan lompat untuk berdiri",
       });
       if (computer) useHud.getState().setSheet("home-computer");
       return;
@@ -226,10 +224,12 @@ export const useGame = create<GameState>((set, get) => ({
 
   socialAct: (kind) => {
     const { nearby, overlay } = get();
-    if (!nearby || nearby.kind !== "player" || overlay !== "none") return;
+    if (overlay !== "none") return;
+    const peer = nearby?.kind === "player" ? nearby : null;
+    if (!peer && kind === "wave") return;
     // Dynamic import menghindari cyclic dep dengan social-actions → useGame.
     void import("@/game/social/social-actions").then(({ performSocialAct }) => {
-      performSocialAct(kind, nearby.id, nearby.label);
+      performSocialAct(kind, peer?.id ?? "", peer?.label ?? "");
     });
   },
 

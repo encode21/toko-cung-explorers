@@ -8,7 +8,8 @@ import { useGame } from "@/state/game-store";
 import { mobilityNow } from "../mobility/store";
 import { VEHICLE_DEFINITIONS } from "../vehicles/definitions";
 import { renderedVehicles } from "../vehicles/runtime";
-import { trafficVehicles } from "../traffic/traffic-runtime";
+import { trafficActors, trafficAudio, trafficVehicles } from "../traffic/traffic-runtime";
+import { approachSpeed, skidOf, vehicleOverlaps, type VehiclePose } from "../traffic/traffic-math";
 import { VehicleModel } from "../traffic/VehicleModel";
 import { LOW_QUALITY } from "../engine/quality";
 import { carAt, followingSpeed, type Car } from "./traffic";
@@ -102,7 +103,7 @@ function PassingCar({ slot }: { slot: Slot }) {
   const group = useRef<Group>(null),
     body = useRef<RapierRigidBody>(null);
   useEffect(() => () => void trafficVehicles.delete(id), [id]);
-  useFrame((_, dt) => {
+  useFrame(({ clock }, dt) => {
     const rb = body.current,
       g = group.current;
     if (!g || !rb?.isValid()) return;
@@ -141,6 +142,7 @@ function PassingCar({ slot }: { slot: Slot }) {
     const dx = Math.sin(p.yaw),
       dz = Math.cos(p.yaw);
     let gap = 30;
+    let solid = false;
     // Wait at the line until the lane opens. Cars already inside drive on.
     if (event && left !== undefined && left < 120) {
       const hold = holdBefore(event, car.direction, left, slot.speed, seconds, [
@@ -153,20 +155,29 @@ function PassingCar({ slot }: { slot: Slot }) {
       const u = x - p!.x,
         v = z - p!.z,
         ahead = u * dx + v * dz;
-      if (ahead > 0 && Math.abs(u * dz - v * dx) < 2.25) gap = Math.min(gap, ahead);
+      if (ahead > 0 && Math.abs(u * dz - v * dx) < 2.25) {
+        gap = Math.min(gap, ahead);
+        return ahead < 5.2;
+      }
+      return false;
     }
     const [x, , z] = useGame.getState().playerPos;
     if (x < -7400) translate(p, intoBromo);
     check(x, z);
-    for (const v of renderedVehicles.values()) check(v.x, v.z);
-    for (const [other, v] of trafficVehicles) if (other !== id) check(v.x, v.z);
+    for (const v of renderedVehicles.values()) solid = check(v.x, v.z) || solid;
+    for (const [other, v] of trafficVehicles) if (other !== id) solid = check(v.x, v.z) || solid;
     const planned = around && !event ? undefined : plan.travelOf(id, seconds);
     const wantedSpeed = cruise(planned === undefined ? 0 : planned - slot.travel);
-    slot.speed = Math.min(
-      slot.speed + dt * 2.5,
+    const before = slot.speed;
+    const target = Math.min(
+      before + dt * 2.5,
       wantedSpeed,
       gap < 30 ? followingSpeed(gap) : Infinity,
     );
+    // Somebody who steps out right in front cannot be avoided: even locked tyres need their metres.
+    // Two cars never slide into each other.
+    slot.speed = target < before && !solid ? approachSpeed(before, target, dt) : target;
+    const skid = skidOf(before, target);
     slot.travel += slot.speed * Math.min(0.1, dt);
     g.position.set(p.x, p.y, p.z);
     g.rotation.set(p.pitch, p.yaw, roll.current, "YXZ");
@@ -178,16 +189,27 @@ function PassingCar({ slot }: { slot: Slot }) {
       rb.setNextKinematicTranslation(p);
       rb.setNextKinematicRotation(g.quaternion);
     }
-    trafficVehicles.set(id, {
+    const pose: VehiclePose = {
       ...p,
       kind: "car",
       visualKind: kind,
       dx,
       dz,
       speed: slot.speed,
+      skid,
       halfWidth: half[0],
       halfLength: half[2],
-    });
+    };
+    trafficVehicles.set(id, pose);
+    if (skid) trafficAudio.emit("skid", p);
+    const walker = trafficActors.get("player");
+    const at = slot.speed > 1 && walker?.position();
+    if (
+      at &&
+      vehicleOverlaps({ ...at, y: (at.y ?? 0) - p.y }, pose) &&
+      walker!.hit(pose, clock.elapsedTime)
+    )
+      trafficAudio.emit("pedestrian", at, pose);
   });
   return (
     <>

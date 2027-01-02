@@ -9,6 +9,8 @@ import { JAKARTA_GROUND_ROADS, VISITOR_PARKING, rampHeightAt } from "../world/ja
 import { ASPHALT_Y } from "../world/semanggi-mesh";
 import { impactCamera, renderedVehicleMotion, renderedVehicles } from "./runtime";
 import { visualDefinition } from "./definitions";
+import { trafficVehicles } from "../traffic/traffic-runtime";
+import { dustQueue } from "./dust";
 import { CRUSH_POWER } from "./collision";
 import { useDents } from "./damage";
 import { exhaustTipsFor } from "./exhaust-tips";
@@ -375,21 +377,19 @@ export function TireEffects({ vehicles }: { vehicles: RideVehicle[] }) {
         }
       }
     }
-    for (const v of vehicles) {
-      const p = renderedVehicles.get(v.id);
-      if (p) {
-        lift(v, p, dt, camera);
-        engine(v, p, dt, camera);
-        if (standing.level > 0 || soaked.size) soak(v, p, camera);
-      }
-      const slip = renderedVehicleMotion.get(v.id)?.slip ?? 0;
+    const skid = (
+      id: string,
+      p: RidePose | undefined,
+      slip: number,
+      pitch: number,
+      d: ReturnType<typeof visualDefinition>,
+    ) => {
       const active =
         p && slip > 0.14 && Math.hypot(p.x - camera.position.x, p.z - camera.position.z) < 55;
-      if (!active && !previous.size) continue;
-      const d = visualDefinition(v.model, v.tuning?.bodyKit);
+      if (!active && !previous.size) return;
       for (const [x, , z] of d.wheels) {
         if (z >= 0) continue;
-        const key = v.id + ":" + x;
+        const key = id + ":" + x;
         if (!active) {
           previous.delete(key);
           continue;
@@ -409,10 +409,7 @@ export function TireEffects({ vehicles }: { vehicles: RideVehicle[] }) {
           previous.delete(key);
           continue;
         }
-        const motion = renderedVehicleMotion.get(v.id);
-        point.y = country
-          ? p.y - z * Math.tan((motion?.pitch ?? 0) - (motion?.dive ?? 0)) + 0.03
-          : (ramp ?? 0) + ASPHALT_Y + 0.022;
+        point.y = country ? p.y - z * Math.tan(pitch) + 0.03 : (ramp ?? 0) + ASPHALT_Y + 0.022;
         previous.set(key, point);
         // At 20 fps a car on NOS can travel over three metres between frames.
         const maxStep = Math.max(2.5, Math.abs(p.speed) * Math.min(dt, 0.1) * 1.2);
@@ -444,7 +441,35 @@ export function TireEffects({ vehicles }: { vehicles: RideVehicle[] }) {
           at.y += 0.12;
         }
       }
+    };
+    for (const v of vehicles) {
+      const p = renderedVehicles.get(v.id);
+      if (p) {
+        lift(v, p, dt, camera);
+        engine(v, p, dt, camera);
+        if (standing.level > 0 || soaked.size) soak(v, p, camera);
+      }
+      const motion = renderedVehicleMotion.get(v.id);
+      skid(
+        v.id,
+        p,
+        motion?.slip ?? 0,
+        (motion?.pitch ?? 0) - (motion?.dive ?? 0),
+        visualDefinition(v.model, v.tuning?.bodyKit),
+      );
     }
+    for (const d of dustQueue.splice(0))
+      smoke.emit(d.strength, sandDust, d.size).position.set(d.x, d.y + 0.1, d.z);
+    // Ambient cars that stand on the brakes.
+    for (const [id, v] of trafficVehicles)
+      if (v.skid !== undefined)
+        skid(
+          id,
+          { x: v.x, y: v.y ?? 0, z: v.z, yaw: Math.atan2(v.dx, v.dz), speed: v.speed },
+          v.skid,
+          v.pitch ?? 0,
+          visualDefinition(v.visualKind ?? v.kind ?? "car"),
+        );
     tracks.draw(dt, camera);
     smoke.draw(dt, camera);
   });

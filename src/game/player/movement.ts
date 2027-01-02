@@ -1,7 +1,8 @@
 /** Canonical movement tuning shared by Player and traversal checks. */
 export const WALK_SPEED = 3.6;
 export const RUN_SPEED = 7.4; // = BaseAvatarV2 RUN_REF_SPEED, so the Run clip plays at timeScale 1; server allows ~14 m/s.
-export const JUMP_SPEED = 6.4;
+/** About 0.8 m high. Any lower and nobody can jump from a speedboat back onto the jetty. */
+export const JUMP_SPEED = 5.6;
 export const WORLD_GRAVITY = -20;
 /** Hang for a moment at the top of a jump, then come down with weight. */
 export const jumpGravity = (vy: number) => (Math.abs(vy) < 1.4 ? 0.6 : vy < 0 ? 1.15 : 1);
