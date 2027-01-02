@@ -79,6 +79,7 @@ export function createMotorcyclePose(scene: Object3D, id: "aether" | "oguri") {
   const frame = new Quaternion(),
     rotation = new Quaternion(),
     inverse = new Quaternion(),
+    turned = new Quaternion(),
     angles = new Euler();
   function orient(
     { bone, bind }: Joint,
@@ -99,11 +100,14 @@ export function createMotorcyclePose(scene: Object3D, id: "aether" | "oguri") {
   }
   // Analytic two-bone IK, keeping the knee outside the fairing and the
   // elbow below the grip line. Neither bone is rescaled.
-  function reach(upper: Joint, lower: Joint, end: Object3D) {
+  function reach(upper: Joint, lower: Joint, end: Object3D, weight = 1) {
     upper.bone.getWorldPosition(a);
     lower.bone.getWorldPosition(b);
     end.getWorldPosition(c);
-    target.applyQuaternion(frame).add(origin);
+    target
+      .applyQuaternion(frame)
+      .add(origin)
+      .lerp(c, 1 - weight);
     pole.applyQuaternion(frame);
     const l = a.distanceTo(b),
       r = b.distanceTo(c);
@@ -115,7 +119,8 @@ export function createMotorcyclePose(scene: Object3D, id: "aether" | "oguri") {
     mid
       .copy(a)
       .addScaledVector(axis, along)
-      .addScaledVector(bend, Math.sqrt(Math.max(0, l * l - along * along)));
+      .addScaledVector(bend, Math.sqrt(Math.max(0, l * l - along * along)))
+      .lerp(b, 1 - weight);
     point(upper.bone, b.sub(a), mid.sub(a));
     lower.bone.getWorldPosition(b);
     end.getWorldPosition(c);
@@ -129,6 +134,37 @@ export function createMotorcyclePose(scene: Object3D, id: "aether" | "oguri") {
     for (const { shoulder, clavicle } of limbs) shoulder.bone.position.copy(clavicle);
     placement.position.copy(placementBefore);
     applied = false;
+  }
+  /** A closed car: soles on its own floor, which is far higher in a low sports car. */
+  function sit(placement: Object3D, seat: VehicleSeatDefinition, driver: boolean, blend = 1) {
+    if (applied || seat.bike || blend <= 0) return;
+    placement.parent!.getWorldQuaternion(frame);
+    placement.parent!.getWorldPosition(origin);
+    placementBefore.copy(placement.position);
+    for (const { bone, saved } of joints) saved.copy(bone.quaternion);
+    for (const { shoulder, clavicle } of limbs) clavicle.copy(shoulder.bone.position);
+    applied = true;
+    const [cx, cy, cz] = seat.cushion,
+      [fx, fy, fz] = seat.foot;
+    // The legs stretch out further ahead when the seat is close to the floor.
+    const low = clamp((0.44 - cy + fy) / 0.32, 0, 1);
+    for (const { sign, thigh, knee, ankle, arm, elbow, grip } of limbs) {
+      target.set(
+        fx - cx + sign * 0.108,
+        0.36 - cy + fy + (oguri ? 0.1324 : 0.0957) * scene.scale.x,
+        fz - cz + 0.022 + 0.225 * low,
+      );
+      pole.set(sign * 0.16, 0.92, 1);
+      reach(thigh, knee, ankle.bone, blend);
+      turned.copy(ankle.bone.quaternion);
+      orient(ankle, 0, sign * 0.035, 0);
+      ankle.bone.quaternion.slerp(turned, 1 - blend);
+      const [gx, gy, gz] = seat.grips[sign < 0 ? 0 : 1];
+      if (driver) target.set(gx - cx, gy - cy + 0.36, gz - cz);
+      else target.set(sign * 0.117, 0.59, 0.224);
+      pole.set(sign * 0.45, -1, -0.75);
+      reach(arm, elbow, grip, blend);
+    }
   }
   function apply(placement: Object3D, seat: VehicleSeatDefinition, blend = 1) {
     if (applied || !seat.bike || blend <= 0) return;
@@ -305,5 +341,5 @@ export function createMotorcyclePose(scene: Object3D, id: "aether" | "oguri") {
       for (const { shoulder, clavicle } of limbs) shoulder.bone.position.lerp(clavicle, 1 - blend);
     }
   }
-  return { restore, apply };
+  return { restore, apply, sit };
 }

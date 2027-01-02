@@ -251,3 +251,47 @@ for (const id of ["aether", "oguri"]) {
     },
   );
 }
+
+test("Oguri's soles stand on the floor of every car, and her hands reach the wheel", async () => {
+  const { scene } = await load(sharedAssetUrl("oguri"));
+  const anchor = new Group(),
+    placement = new Group();
+  anchor.add(placement);
+  placement.add(scene);
+  scene.scale.setScalar(trialScale("oguri"));
+  const layer = createMotorcyclePose(scene, "oguri");
+  const at = (pattern) => {
+    let bone;
+    scene.traverse((o) => pattern.test(o.name) && (bone ??= o));
+    return bone;
+  };
+  const hip = at(/^Hip_/),
+    hand = at(/^Hand_Attach_R_/);
+  const ankles = [at(/^Ankle_L_/), at(/^Ankle_R_/)];
+  const rest = ankles[0].quaternion.clone(),
+    p = new Vector3();
+  for (const [model, { seats }] of Object.entries(VEHICLE_DEFINITIONS)) {
+    if (motorcycleFit[model]) continue;
+    for (const [index, seat] of seats.entries()) {
+      // The origin of the pose is 36 cm below the cushion, with the hips 16 cm above it.
+      placement.position.set(0, 0, 0);
+      anchor.updateWorldMatrix(true, true);
+      placement.position.copy(hip.getWorldPosition(p)).negate();
+      placement.position.y += 0.52;
+      anchor.updateWorldMatrix(true, true);
+      layer.sit(placement, seat, index === 0);
+      anchor.updateWorldMatrix(true, true);
+      for (const ankle of ankles) {
+        const sole = ankle.getWorldPosition(p).y - 0.1324 * scene.scale.x + seat.cushion[1] - 0.36;
+        assert(Math.abs(sole - seat.foot[1]) < 0.02, `${model}/${index}: sole ${sole}`);
+      }
+      if (index === 0) {
+        hand.getWorldPosition(p).add(new Vector3(...seat.cushion));
+        p.y -= 0.36;
+        assert(p.distanceTo(new Vector3(...seat.grips[0])) < 0.05, `${model}: hand misses wheel`);
+      }
+      layer.restore(placement);
+      assert(ankles[0].quaternion.equals(rest));
+    }
+  }
+});

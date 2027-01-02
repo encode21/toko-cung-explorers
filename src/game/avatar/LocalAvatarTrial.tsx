@@ -406,6 +406,13 @@ function createTrial(
     else if ((ride || bike) && !onPet && props.dancePlayerId) {
       const pose = carBoardingPose(props.dancePlayerId);
       if (pose) ride?.apply(pose.seat, pose, undefined, undefined, seatOffset);
+      if (pose && !ride && !pose.bikeGrips)
+        bike?.sit(
+          placement,
+          pose.seat,
+          pose.driver,
+          T.MathUtils.smoothstep(pose.progress, 0.67, 0.97),
+        );
       if (
         pose?.bikeGrips ||
         (!pose && (phase === "RideDrive" || phase === "RideBike" || phase === "RidePassenger"))
@@ -418,7 +425,9 @@ function createTrial(
             pose ? T.MathUtils.smoothstep(pose.progress, 0.63, 0.96) : 1,
           );
         } else if (seat && !pose) {
-          ride?.apply(seat, undefined, phase !== "RidePassenger", false, seatOffset);
+          const driver = phase !== "RidePassenger";
+          if (ride) ride.apply(seat, undefined, driver, false, seatOffset);
+          else bike?.sit(placement, seat, driver);
         }
       }
     }

@@ -32,6 +32,8 @@ Lihat hasilnya di Penampilan pada Basic Casual, Toko Cung Starter, Midnight Come
 - Game-New: Cap Touring Tuntas di Paspor untuk yang menuntaskan kartunya di 10 hari berbeda.
 - Game-Fix: Mobil warga dan antrean buka-tutup di jalur touring kini sama untuk semua pemain.
 - Game-Fix: Bahu karakter kini ikut bergerak saat berjalan, berlari dan melompat.
+- Game-Fix: Kaki karakter perempuan kini menapak di lantai mobil dan tidak lagi menembus sasis. Tangannya juga memegang setir.
+- Game-Fix: Foto dan video swafoto kini tajam sampai ke latarnya, tanpa blur.
 - Game-New: Jari-jari roda kini membaur saat kendaraan melaju kencang. Bisa dimatikan lewat pengaturan blur gerak.
 - Game-New: Motor, mobil dan pejalan kaki kini bebas keluar jalan touring ke rumput, kebun dan bukit tanpa batas tak terlihat.
 - Game-Fix: Motor yang menabrak rumah atau pohon di luar jalan kini menjatuhkan pengendaranya, tidak lagi tersangkut.
