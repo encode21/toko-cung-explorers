@@ -42,6 +42,12 @@ export type RiderAction = BodyPose & {
 export type SeatSurface = { top: number; floor: number };
 /** Height of the hip joints above whatever a seated body rests on. */
 const SEAT_PAD = 0.15;
+/** Thumb bones of a fist: along the hand, off its back, and to the side of the thumb. */
+const thumb = [
+  [0.95, -0.4, 0.1],
+  [0.75, -0.45, -0.45],
+  [0.35, -0.05, -0.93],
+] as const;
 /** How somebody sits. Distances in metres, outward from the body: how far the foot stands from the
  *  hip and the hand from the thigh, which way knee and elbow point, and where on the thigh the hand
  *  lies (0 at the hip, 1 at the knee) and how far above its bone. */
@@ -115,34 +121,6 @@ export function createBodyPose(scene: Object3D) {
   const legs = limbs("leg"),
     arms = limbs("arm");
 
-  // Every finger bone folds towards the palm, which the knuckles and the side of the hand give.
-  const fingers = ["Left", "Right"].flatMap((side, i) => {
-    const bone = (finger: string, n: number) =>
-      nodes.get(`${side}Hand${finger}${n}`) ?? nodes.get(`${finger}_0${n}_${side[0]}`);
-    const index = bone("Index", 1),
-      pinky = bone("Pinky", 1);
-    if (!index || !pinky) return [];
-    const knuckles = at(pinky).sub(at(index));
-    return ["Index", "Middle", "Ring", "Pinky", "Thumb"].flatMap((finger) =>
-      [1.3, 1.6, 0.9].flatMap((angle, n) => {
-        const from = bone(finger, n + 1),
-          to = bone(finger, n + 2) ?? from?.children[0];
-        if (!from || !to) return [];
-        const along = at(to).sub(at(from));
-        const palm = new Vector3().crossVectors(at(bone("Index", 2)!).sub(at(index)), knuckles);
-        const axis = along.cross(palm.multiplyScalar(i ? 1 : -1)).normalize();
-        axis.applyQuaternion(from.getWorldQuaternion(new Quaternion()).invert());
-        const closed = from.quaternion
-          .clone()
-          .multiply(
-            new Quaternion().setFromAxisAngle(axis, finger === "Thumb" ? 0.35 * angle : angle),
-          );
-        joint(from);
-        return [{ bone: from, closed }];
-      }),
-    );
-  });
-
   const frame = new Quaternion(),
     turn = new Quaternion(),
     parent = new Quaternion(),
@@ -173,15 +151,15 @@ export function createBodyPose(scene: Object3D) {
   }
   const tipOf = (l: (typeof legs)[number], out: Vector3) =>
     l.end ? l.end.getWorldPosition(out) : l.lower.bone.localToWorld(out.copy(l.reach));
-  function aim(l: (typeof legs)[number], swing: number, out: number, bend: number) {
-    for (const [j, from, angle] of [
-      [l.upper, l.d0, swing],
-      [l.lower, l.d1, bend],
+  function aim(l: (typeof legs)[number], swing: number, out: number, bend: number, outLower = out) {
+    for (const [j, from, angle, out_] of [
+      [l.upper, l.d0, swing, out],
+      [l.lower, l.d1, bend, outLower],
     ] as const) {
       d.set(
-        l.sign * Math.sin(out),
-        -Math.cos(out) * Math.cos(angle),
-        Math.cos(out) * Math.sin(angle),
+        l.sign * Math.sin(out_),
+        -Math.cos(out_) * Math.cos(angle),
+        Math.cos(out_) * Math.sin(angle),
       );
       set(j, turn.setFromUnitVectors(from, d));
     }
@@ -257,6 +235,7 @@ export function createBodyPose(scene: Object3D) {
       set(foot, turn.setFromEuler(euler.set(0, l.sign * style.toes, 0)));
     });
   }
+  let resting = false;
   const hands = arms.map(({ end }) =>
     end
       ? {
@@ -274,11 +253,83 @@ export function createBodyPose(scene: Object3D) {
       new Matrix4().makeBasis(x, y, new Vector3().crossVectors(x, y)),
     );
   };
+  const axes = (x: Vector3, up: Vector3) => {
+    const y = up.clone().addScaledVector(x, -up.dot(x)).normalize();
+    return new Quaternion().setFromRotationMatrix(
+      new Matrix4().makeBasis(x, y, new Vector3().crossVectors(x, y)),
+    );
+  };
+  const fingers: (Joint & { closed: Quaternion })[] = [];
+  /** Wrists, with what undoes the way forearm and hand point in the bind pose. Read from the bones of
+   *  the hand itself: x runs to the middle knuckle and y is the back of the hand. */
+  const wrists = arms.map(({ lower, end }, i) => {
+    const bone = (finger: string, n: number) => {
+      const side = i ? "Right" : "Left";
+      return nodes.get(`${side}Hand${finger}${n}`) ?? nodes.get(`${finger}_0${n}_${side[0]}`);
+    };
+    const index = bone("Index", 1),
+      middle = bone("Middle", 1),
+      pinky = bone("Pinky", 1);
+    // Oguri's arm ends in a marker in the palm, next to the fingers.
+    const wrist = middle?.parent;
+    if (!end || !index || !middle || !pinky || !wrist) return null;
+    const line = (from: Object3D, to: Object3D) =>
+      at(to).sub(at(from)).applyQuaternion(frame0).normalize();
+    const x = line(wrist, middle);
+    const back = new Vector3().crossVectors(x, line(index, pinky)).multiplyScalar(i ? -1 : 1);
+    const along = line(lower.bone, wrist);
+    const hand = axes(x, back);
+    // A fist: the fingers fold side by side, and the thumb lies across them.
+    for (const finger of ["Index", "Middle", "Ring", "Pinky", "Thumb"]) {
+      let above = frame0.clone().multiply(wrist.getWorldQuaternion(new Quaternion()));
+      [1.5, 3.1, 4].forEach((angle, n) => {
+        const from = bone(finger, n + 1),
+          to = bone(finger, n + 2);
+        if (!from) return;
+        // Without a joint at the tip the last bone goes straight on.
+        const now = to ? line(from, to) : line(from.parent!, from);
+        const world = new Quaternion();
+        if (finger === "Thumb") {
+          const [ahead, up, out] = thumb[n]!;
+          const goal = new Vector3(ahead, up, out * (i ? -1 : 1)).normalize();
+          world.setFromUnitVectors(now, goal.applyQuaternion(hand));
+        } else
+          world
+            .setFromAxisAngle(new Vector3(0, 0, 1), -angle)
+            .premultiply(hand)
+            .multiply(axes(now, back).invert());
+        world.multiply(frame0.clone().multiply(from.getWorldQuaternion(new Quaternion())));
+        fingers.push({ ...joint(from), closed: above.invert().multiply(world) });
+        above = world.clone();
+      });
+    }
+    return {
+      ...joint(wrist),
+      along,
+      arm: axes(along, back).invert(),
+      hand: hand.invert(),
+    };
+  });
+  /** A straight wrist. The back of the fist is up in a punch and turned outward in the guard. */
+  function clench(l: (typeof arms)[number], i: number) {
+    const wrist = wrists[i];
+    if (!wrist) return;
+    const along = wrist.bone
+      .getWorldPosition(new Vector3())
+      .sub(l.lower.bone.getWorldPosition(a))
+      .normalize()
+      .applyQuaternion(base.copy(frame).invert());
+    const raised = clamp(along.y * 1.4, 0, 1);
+    const goal = axes(along, c.set(l.sign * 0.85 * raised, 1 - raised, 0.55 * raised));
+    // The forearm takes half of the roll, so the sleeve does not wring at the wrist.
+    turn.setFromUnitVectors(wrist.along, along).slerp(goal.clone().multiply(wrist.arm), 0.5);
+    set(l.lower, turn);
+    set(wrist, goal.multiply(wrist.hand));
+  }
   // Palms down, fingers ahead towards the knee. The same turn on every frame.
   const palms = arms.map((l) =>
     flat(d.set(-0.22 * l.sign, -0.14, 1)).multiply(flat(l.d1).invert()),
   );
-  let resting = false;
   return {
     /** Put a seated clip on its real seat and lay both hands on the thighs. */
     rest(amount: number, seat?: SeatSurface | null, free = true, kind: Sitting = "closed") {
@@ -339,7 +390,8 @@ export function createBodyPose(scene: Object3D) {
       });
       arms.forEach((l, i) => {
         const [swing, out, elbow] = pose.arms[i]!;
-        aim(l, swing, out, swing + elbow);
+        // Raised fists come together in front of the chin.
+        aim(l, swing, out, swing + elbow, pose.fists ? -0.15 * Math.min(1, elbow / 1.5) : out);
       });
       if (pose.fists) for (const f of fingers) f.bone.quaternion.slerp(f.closed, weight);
       if (pose.planted) {
@@ -375,6 +427,7 @@ export function createBodyPose(scene: Object3D) {
           const grip = typeof pose.grip === "number" ? pose.grip : pose.grip![i]!;
           if (grip) grab(l, a.fromArray(pose.hands![i]!), grip * weight);
         });
+      if (pose.fists) arms.forEach(clench);
     },
   };
 }

@@ -232,7 +232,13 @@ export function playBlowSfx(level: number, step: number) {
   const ctx = getAudioContext();
   if (!ctx || !audioAudible() || level <= 0.02) return;
   const { bus: out } = bus();
-  thump(ctx, out, [150, 122, 92][step]!, [0.24, 0.32, 0.46][step]! * level, 0.1 + 0.04 * step);
+  thump(
+    ctx,
+    out,
+    [150, 122, 92, 105][step]!,
+    [0.24, 0.32, 0.46, 0.4][step]! * level,
+    0.1 + 0.04 * step,
+  );
   noiseBurst(ctx, out, 0.05, 0.13 * level, 2600);
 }
 

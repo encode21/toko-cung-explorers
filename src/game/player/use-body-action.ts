@@ -23,10 +23,15 @@ export function useBodyAction(
 ) {
   const last = useRef(NaN);
   const calm = useRef(0);
+  const height = useRef(0);
   useFrame((_, dt) => {
     const g = visual.current;
     if (!g) return;
-    calm.current = MathUtils.damp(calm.current, speed.current < 0.35 ? 1 : 0, 9, dt);
+    // The guard is for somebody standing still, not for a jump.
+    const y = g.parent!.matrixWorld.elements[13];
+    const still = speed.current < 0.35 && Math.abs(y - height.current) < 0.6 * dt;
+    height.current = y;
+    calm.current = MathUtils.damp(calm.current, still ? 1 : 0, 9, dt);
     const { age, back } = fall();
     const body = knockedBody(age, g.parent!.rotation.y, back);
     if (!body && Number.isNaN(last.current)) return;

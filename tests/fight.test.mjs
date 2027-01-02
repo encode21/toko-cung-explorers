@@ -94,3 +94,20 @@ test("somebody in a seat, in a vehicle or with full hands stays out of the fight
   swing("a", 0);
   assert.equal(judge(200).length, 0);
 });
+
+test("a jump gives its own blow, which pushes hard and opens the combo", () => {
+  const { at } = ring(1.4);
+  at.a.y = 0.6;
+  assert.equal(nextBlow("a", 0, true), 3);
+  const swing = startSwing("a", 3, 0, at.a, { ...at.b, id: "b" });
+  const contact = swing.at + BLOWS[3].contact;
+  assert.ok(contact < 300, "before the landing");
+  assert.ok(fightDrift("a", swing.at + 20, true).z > 0, "leaps at the other one");
+  assert.equal(fightDrift("a", contact, true), undefined, "then falls on with its own speed");
+  const [hit] = judgeBlows(contact, (id) => at[id]);
+  assert.ok(Math.abs(hit.y - BLOWS[3].height) < 1e-9, "at the height of the one who is hit");
+  assert.ok(!kickedDown("b", contact + 50) && fightDrift("b", contact + 120).z > 1);
+  assert.equal(nextBlow("a", swing.at + BLOWS[3].end), 1);
+  startSwing("a", 3, 5000, at.a);
+  assert.equal(fightDrift("a", 5020, true), undefined, "a blow in the air keeps the jump going");
+});

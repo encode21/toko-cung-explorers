@@ -667,6 +667,7 @@ export function Player() {
             z: p.z,
             ry: visual.current?.rotation.y ?? 0,
             down: !canFight.current,
+            air: jump.current.wasAirborne,
             busy: !fightable.current,
           }
         : null;
@@ -2620,8 +2621,8 @@ export function Player() {
       !useMissions.getState().session.active?.carrying &&
       !carryingCarton(useWarung.getState().data, !!stowedCargo()) &&
       !useEasyJobs.getState().kuli?.carrying;
-    canFight.current = fightable.current && onFoot && !recovering;
-    const drift = canFight.current ? fightDrift(playerId, performance.now()) : undefined;
+    canFight.current = fightable.current && (onFoot || airborne) && !recovering;
+    const drift = canFight.current ? fightDrift(playerId, performance.now(), airborne) : undefined;
 
     let beltSpeed = 0;
     if (recovering) {

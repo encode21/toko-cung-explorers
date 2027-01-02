@@ -53,7 +53,15 @@ interface RemoteAnimState {
 let pendingHit: PendingHit | null = null;
 const remoteAnims = new Map<string, RemoteAnimState>();
 let localAnim: { anim: RemoteAnim; until: number } | null = null;
-type LocalPose = { x: number; y: number; z: number; ry: number; down: boolean; busy: boolean };
+type LocalPose = {
+  x: number;
+  y: number;
+  z: number;
+  ry: number;
+  down: boolean;
+  busy: boolean;
+  air?: boolean;
+};
 let getLocalPose: (() => LocalPose | null) | null = null;
 let chatEmoteGuard: (() => string | null) | null = null;
 
@@ -219,7 +227,7 @@ export function performSocialAct(kind: SocialKind, to: string, toName: string) {
   }
 
   const now = performance.now();
-  const step = nextBlow(playerId, now);
+  const step = nextBlow(playerId, now, from.air);
   if (step === undefined || from.down || helpless(playerId, now)) return;
   cancelChatEmote();
   const swing = startSwing(

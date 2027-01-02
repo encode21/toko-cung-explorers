@@ -5,7 +5,7 @@ import type { RiderAction } from "../avatar/body-pose";
    [swing forward, out, bend] for the left leg, right leg, left arm and right arm. The left foot
    leads, and both feet keep their angles through a punch so that they never slide. */
 const GUARD = [
-  0.16, -0.35, 0, -0.08, 0.3, 0.42, 0.14, 0.5, -0.12, 0.2, 0.3, 1, 0.12, 1.45, 0.75, 0.1, 1.85,
+  0.16, -0.35, 0, -0.08, 0.3, 0.42, 0.14, 0.5, -0.12, 0.2, 0.3, 0.8, 0.12, 1.5, 0.55, 0.1, 1.9,
 ];
 const STANCE = GUARD.slice(5, 11);
 const JAB = [
@@ -36,6 +36,14 @@ const KICK = [
   [520, 0.2, -0.2, 0, 0, 0.15, 0.25, 0.12, 0.36, 0.75, 0.12, 1.5, 1, 0.2, 1.45, 0.7, 0.2, 1.6],
   [760, ...GUARD],
 ];
+/** From the air: the right fist cocks back, then comes down with the legs trailing. */
+const FLYING = [
+  [0, ...GUARD],
+  [90, 0, -0.75, 0, -0.1, 0.65, 0.95, 0.12, 1.5, -0.1, 0.12, 1.1, 1.3, 0.1, 0.9, -0.35, 0.5, 2.1],
+  [170, 0.42, 0.65, 0, -0.1, -0.55, 0.5, 0.1, 1.3, -0.45, 0.14, 1, 0.5, 0.3, 1.9, 1.35, 0, 0.04],
+  [260, 0.42, 0.6, 0, -0.1, -0.5, 0.4, 0.1, 0.9, -0.3, 0.14, 0.8, 0.6, 0.25, 1.9, 1.3, 0, 0.1],
+  [480, ...GUARD],
+];
 export type Blow = {
   keys: number[][];
   /** ms from the start until it lands, and until the next one may start. */
@@ -55,7 +63,10 @@ export const BLOWS: Blow[] = [
   { keys: JAB, contact: 140, end: 420, stop: 60, push: 1.3, near: 0.95, height: 1.28, fist: 0 },
   { keys: CROSS, contact: 180, end: 520, stop: 85, push: 2, near: 0.95, height: 1.22, fist: 1 },
   { keys: KICK, contact: 260, end: 760, stop: 115, push: 3.4, near: 1.05, height: 0.95 },
+  { keys: FLYING, contact: 170, end: 480, stop: 95, push: 2.8, near: 0.95, height: 1.3, fist: 1 },
 ];
+/** The blow that only a jump gives. It counts as the first of a combo. */
+const AIR = 3;
 const COMBO_MS = 900;
 const STAGGER_MS = 460;
 export const REACH = 1.75;
@@ -95,11 +106,12 @@ export function helpless(id: string, now: number) {
   return since(hit?.at, now) < (hit?.step === 2 ? FALL_MS + 250 : STAGGER_MS * 0.6);
 }
 /** The next blow of the combo, or undefined while the last one is still under way. */
-export function nextBlow(id: string, now: number) {
+export function nextBlow(id: string, now: number, air = false) {
   const last = swings.get(id);
   const age = since(last?.at, now);
-  if (!last || age > BLOWS[last.step]!.end + COMBO_MS) return 0;
+  if (!last || age > BLOWS[last.step]!.end + COMBO_MS) return air ? AIR : 0;
   if (age < BLOWS[last.step]!.end - 60) return undefined;
+  if (air) return AIR;
   // A kick only follows two blows that landed.
   return last.landed ? (last.step + 1) % 3 : 0;
 }
@@ -117,7 +129,7 @@ export function startSwing(
     dz = target ? target.z - from.z : 0;
   const far = Math.hypot(dx, dz) || 1;
   const travel = target ? Math.max(0, far - blow.near) : 0;
-  wait ??= clamp((far - 1.5) / 4, 0, 0.3) * 1000;
+  wait ??= clamp((far - 1.5) / 4, 0, step === AIR ? 0.08 : 0.3) * 1000;
   const speed = Math.min(5, (travel / (wait + blow.contact * 0.8)) * 1000);
   const swing: Swing = {
     step,
@@ -180,17 +192,17 @@ export function judgeBlows(now: number, feet: (id: string) => Feet | null | unde
       to: s.to,
       ...hit,
       x: b.x - hit.dx * 0.24,
-      y: a.y + blow.height,
+      y: b.y + blow.height,
       z: b.z - hit.dz * 0.24,
     });
   }
   return landed;
 }
 /** Ground speed that the fight gives a body now, which wins over walking. */
-export function fightDrift(id: string, now: number) {
+export function fightDrift(id: string, now: number, air = false) {
   const hit = struck.get(id);
   const age = since(hit?.at, now);
-  if (hit && hit.step < 2 && age < 300) {
+  if (hit && hit.step !== 2 && age < 300) {
     const { stop, push } = BLOWS[hit.step]!;
     const k = age < stop ? 0 : push * Math.exp(-(age - stop) / 110);
     return { x: hit.dx * k, z: hit.dz * k, ry: undefined };
@@ -198,6 +210,8 @@ export function fightDrift(id: string, now: number) {
   const s = swings.get(id);
   if (!s || now > s.at + BLOWS[s.step]!.end * 0.7) return;
   const go = now < s.at + BLOWS[s.step]!.contact * 0.8 ? 1 : 0;
+  // In the air only the leap at somebody steers. Otherwise the jump keeps its own speed.
+  if (air || s.step === AIR) if (s.step !== AIR || !s.to || !go) return;
   return {
     x: s.vx * go,
     z: s.vz * go,
@@ -221,7 +235,7 @@ export function fighterPose(
   const s = swings.get(id),
     hit = struck.get(id);
   const age = since(s?.at, now),
-    hurt = hit && hit.step < 2 ? since(hit.at, now) : Infinity;
+    hurt = hit && hit.step !== 2 ? since(hit.at, now) : Infinity;
   const last = Math.min(age, hurt);
   if (last > GUARD_MS + 400) return;
   const blow = s && BLOWS[s.step]!;
@@ -295,7 +309,11 @@ export function fighterPose(
     // The fist stops on the other body instead of passing through it.
     if (far < REACH && far > 0.3) {
       const k = (far - 0.24) / far;
-      const at: [number, number, number] = [feet.x + dx * k, feet.y + blow.height, feet.z + dz * k];
+      const at: [number, number, number] = [
+        feet.x + dx * k,
+        target.y + blow.height,
+        feet.z + dz * k,
+      ];
       const grip =
         smooth((t - blow.contact + 50) / 50) * (1 - smooth((t - blow.contact - 50) / 110));
       pose.hands = [at, at];
@@ -310,7 +328,7 @@ export function fightShake(id: string, now: number) {
   const feel = (at: number, step: number, share: number) => {
     const age = now - at;
     if (age >= 0 && age < 260)
-      shake = Math.max(shake, share * [0.45, 0.7, 1][step]! * (1 - age / 260));
+      shake = Math.max(shake, share * [0.45, 0.7, 1, 0.85][step]! * (1 - age / 260));
   };
   const hit = struck.get(id),
     s = swings.get(id);

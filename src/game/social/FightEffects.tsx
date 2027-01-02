@@ -189,8 +189,8 @@ export function FightEffects() {
       const { step, x, y, z } = hit;
       pool.emit([x, y, z], [0, 1, 0], {
         life: 0.16,
-        w: [0.5, 0.65, 0.95][step]!,
-        h: [0.5, 0.65, 0.95][step]!,
+        w: [0.5, 0.65, 0.95, 0.8][step]!,
+        h: [0.5, 0.65, 0.95, 0.8][step]!,
         spin: Math.random() * 3,
         streak: false,
       });
