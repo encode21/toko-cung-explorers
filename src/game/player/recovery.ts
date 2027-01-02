@@ -4,6 +4,7 @@ import { inMandalika, MANDALIKA_DOCK } from "../mandalika/model";
 import { AIRPORT_ENTRY, inAirport } from "@/game/airport/model";
 import { inBromo, post } from "@/game/bromo/model";
 import { besideRoad } from "@/game/bromo/offroad";
+import { nearestRest, tourRegion } from "@/game/touring/model";
 import { siteAt } from "@/game/venues/layout";
 import { isGangPosition, useGang } from "@/game/gang/store";
 import { isMountainPosition, mountainRespawn } from "@/game/mountain/model";
@@ -128,6 +129,12 @@ export async function returnToSpawn(
               ? besideRoad([p.x + 3 * Math.cos(p.yaw), p.y + 1.5, p.z - 3 * Math.sin(p.yaw)])
               : [...post],
         );
+      return;
+    }
+    if (tourRegion(position[0], position[2])) {
+      const rest = nearestRest(position[0], position[2]);
+      useGame.getState().requestTeleport([...rest.spawn]);
+      useGame.getState().setToast(`Kamu di ${rest.label}. Panggil kendaraanmu untuk lanjut.`);
       return;
     }
     const site = siteAt(position[0], position[2]);

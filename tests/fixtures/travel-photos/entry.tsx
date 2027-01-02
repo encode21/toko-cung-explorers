@@ -11,6 +11,9 @@ import AirportScene from "@/game/airport/AirportScene";
 import { MANDALIKA_VIEW } from "@/game/mandalika/model";
 import MandalikaScene from "@/game/mandalika/MandalikaScene";
 import BromoScene from "@/game/bromo/BromoScene";
+import { TouringScene } from "@/game/touring/TouringScene";
+import { nearPakis } from "@/game/touring/pakis-world";
+import { roadLevel } from "@/game/touring/model";
 import { Battleground } from "@/game/arena/Battleground";
 import { CawangBase } from "@/game/arena/CawangBase";
 import { elevation, loadBromo } from "@/game/bromo/model";
@@ -38,6 +41,12 @@ import { SkyEnvironment } from "@/game/world/SkyEnvironment";
 import { SceneEnvironment } from "@/game/time/SceneEnvironment";
 import { Snowfall } from "@/game/weather/Snowfall";
 import { useGame } from "@/state/game-store";
+import { useMobility } from "@/game/mobility/store";
+import { useRoadside } from "@/game/touring/roadside/store";
+import { workshops } from "@/game/touring/roadside/places";
+import { tyrePlace, tyrePose } from "@/game/touring/roadside/tyre-work";
+import { renderedVehicles } from "@/game/vehicles/runtime";
+import { VehicleModel } from "@/game/traffic/VehicleModel";
 import { startGangFixture } from "../obby/gang";
 import { createSnapshot } from "../warung/data";
 import "@/styles.css";
@@ -50,9 +59,19 @@ const eye = numbers("eye") as [number, number, number],
 const [side, distance, ground] = numbers("koko") as [number, number, number];
 const site = ALL_SITES.find((s) => s.key === place);
 const outdoors =
-  ["kota", "grosir", "gang", "bromo", "mandalika", "bandara", "gunung", "cawang"].includes(place) ||
+  [
+    "kota",
+    "grosir",
+    "gang",
+    "bromo",
+    "mandalika",
+    "bandara",
+    "gunung",
+    "cawang",
+    "touring",
+  ].includes(place) ||
   (!!site && !site.indoor);
-if (place === "bromo") await loadBromo();
+if (place === "bromo" || place === "touring") await loadBromo();
 window.sceneTime?.setWorldTime("09:30");
 useGame.setState({ playerPos: [at[0], ground + 0.83, at[2]], overlay: "none" });
 if (place === "gang") {
@@ -88,6 +107,55 @@ if (place === "misi")
     } as never,
   });
 
+// ?clock=6245 shows the incidents of that server second.
+if (query.has("clock"))
+  useMobility.setState({
+    serverTime: Number(query.get("clock")) * 1000,
+    confirmedAt: performance.now(),
+  });
+// ?service=main-62,0,1 parks a car at that tambal ban, its people work on those wheels and so does a guest.
+const [shopId, ...punctures] = (query.get("service") ?? "").split(",");
+const shop = workshops.find((w) => w.id === shopId);
+const parkedCar = shop && {
+  x: shop.p[0] + 4.4 * Math.sin(shop.yaw),
+  y:
+    roadLevel(shop.p[0] + 4.4 * Math.sin(shop.yaw), shop.p[2] + 4.4 * Math.cos(shop.yaw)) ??
+    shop.p[1],
+  z: shop.p[2] + 4.4 * Math.cos(shop.yaw),
+  yaw: shop.yaw + Math.PI / 2,
+  speed: 0,
+};
+if (shop && parkedCar) {
+  renderedVehicles.set("qa-car", parkedCar);
+  useRoadside.setState({
+    service: {
+      shop: shop.id,
+      id: "qa-car",
+      model: "sedan",
+      pose: parkedCar,
+      tyres: punctures.map(Number),
+    },
+  });
+}
+function Guest() {
+  const p = parkedCar!;
+  const { hub, spot } = tyrePlace("sedan", p, 0, [p.x, p.y, p.z]);
+  const pose = () => tyrePose(hub, { x: spot[0], z: spot[2] }, p.y, performance.now() / 1000);
+  return (
+    <>
+      <group position={[p.x, p.y, p.z]} rotation-y={p.yaw}>
+        <VehicleModel kind="sedan" />
+      </group>
+      <group
+        position={[spot[0], p.y, spot[2]]}
+        rotation-y={Math.atan2(hub[0] - spot[0], hub[2] - spot[2])}
+      >
+        <LodAvatar avatarId="npc-pedestrian-1" bodyAction={pose} />
+      </group>
+    </>
+  );
+}
+
 const session = new GarageSession(() => undefined);
 const garage = parkRow(
   (["cung-supra", "cung-mini", "cung-taycan"] as const).map((model, i) => ({
@@ -107,6 +175,7 @@ function Scene() {
   if (place === "gang") return <GangScene />;
   if (place === "warung") return <WarungScene />;
   if (place === "bromo") return <BromoScene />;
+  if (place === "touring") return <TouringScene />;
   if (place === "kaldera") return <Battleground gun={false} size={2} stage={3} dungeon />;
   if (place === "cawang") return <CawangBase />;
   if (place === "mandalika") return <MandalikaScene />;
@@ -134,7 +203,12 @@ function Scene() {
   );
 }
 // Bromo heights are given above the ground.
-const level = (p: number[]) => (place === "bromo" ? elevation(p[0]!, p[2]!) : 0);
+const level = (p: number[]) =>
+  place === "bromo" || (place === "touring" && nearPakis(p[0]!, p[2]!) && p[0]! < 0)
+    ? elevation(p[0]!, p[2]!)
+    : place === "touring"
+      ? (roadLevel(p[0]!, p[2]!) ?? 0)
+      : 0;
 const yaw = Math.atan2(at[0] - eye[0], at[2] - eye[2]);
 // Hold the greeting; the Wave clip would be over before the photo is taken.
 const wave = (scene: Object3D) => {
@@ -186,6 +260,7 @@ createRoot(document.getElementById("root")!).render(
     <Suspense fallback={null}>
       <Physics paused>
         <Scene />
+        {parkedCar && <Guest />}
       </Physics>
     </Suspense>
     <Suspense fallback={null}>

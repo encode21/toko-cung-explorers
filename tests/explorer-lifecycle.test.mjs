@@ -87,7 +87,12 @@ function harness(remoteGroup, props = {}) {
     "../seribu/sunbeds": { onLounger: () => false },
     "../arena/KalderaBlade": { KalderaBlade: () => null },
     "./ride-pose": { createRidePose: pose },
-    "../vehicles/runtime": { riderSeat: () => undefined, carBoardingPose: () => undefined },
+    "./body-pose": { createBodyPose: () => null },
+    "../vehicles/runtime": {
+      riderSeat: () => undefined,
+      carBoardingPose: () => undefined,
+      riderAction: () => undefined,
+    },
     "./ride-clips": { isRideAnimation: () => false },
     "./flight-clips": { isFlightAnimation: () => false },
     "./swim-clips": { isSwimAnimation: () => false },

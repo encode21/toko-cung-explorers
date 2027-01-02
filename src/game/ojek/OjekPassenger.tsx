@@ -6,7 +6,9 @@ import { LodAvatar } from "@/game/npc/LodAvatar";
 import type { AvatarAnimation } from "@/game/avatar/avatar-source";
 import { vehicleSeatAnchor } from "@/game/vehicles/definitions";
 import { mobilityNow } from "@/game/mobility/store";
-import { bikeFall, fallAnimation, thrownRider } from "@/game/vehicles/bike-fall";
+import { FALL_MS } from "@/game/vehicles/fall-motion";
+import type { RiderAction } from "@/game/avatar/body-pose";
+import { bikeFall, fallAnimation, fallenRider, thrownRider } from "@/game/vehicles/bike-fall";
 import {
   bikeModel,
   npcSeats,
@@ -82,6 +84,7 @@ function Passenger({ order }: { order: OjekOrder }) {
     },
     [],
   );
+  const tumble = useRef<RiderAction | undefined>(undefined);
   const landed = useRef<[number, number, number] | null>(null);
   const anim = useRef<AvatarAnimation | undefined>("Idle");
   const speed = useRef(0);
@@ -111,23 +114,26 @@ function Passenger({ order }: { order: OjekOrder }) {
       const now = mobilityNow();
       const fall = bikeFall(v, now);
       if (fall?.exits[1]) {
-        if (!landed.current) useOjek.setState({ passengerDownUntil: Date.now() + 2000 });
+        if (!landed.current) useOjek.setState({ passengerDownUntil: Date.now() + FALL_MS });
         if (speech.current) speech.current.visible = false;
         const rider = thrownRider(fall, 1, seat, now, pose);
         landed.current = fall.exits[1];
         g.position.set(rider.x, rider.y - 0.83, rider.z);
         g.rotation.set(rider.rx, rider.ry, rider.rz, "YXZ");
         anim.current = fallAnimation(fall, now);
+        tumble.current = fallenRider(fall, 1, pose.yaw, now, pose);
         speed.current = 0;
         return;
       }
       landed.current = null;
+      tumble.current = undefined;
       // The anchor is the physics root; the avatar root sits .83 below it (as for players).
       g.position.set(seat.x, seat.y - 0.83, seat.z);
       g.rotation.set(0, seat.ry, seat.rz);
       anim.current = bikeModel(v.model) ? "RideBike" : "RidePassenger";
       speed.current = 0;
     } else if (aboard && landed.current) {
+      tumble.current = undefined;
       // Keep the NPC waiting here until the driver gets back on a bike.
       const [x, y, z] = landed.current;
       g.position.set(x, y - 0.83, z);
@@ -172,7 +178,13 @@ function Passenger({ order }: { order: OjekOrder }) {
     <>
       <group ref={ref} name="OjekPassenger">
         <group ref={body}>
-          <LodAvatar avatarId={avatarId} animation={anim} speed={speed} groundToWorld={false} />
+          <LodAvatar
+            avatarId={avatarId}
+            animation={anim}
+            speed={speed}
+            groundToWorld={false}
+            bodyAction={() => tumble.current}
+          />
         </group>
         {knocked && <ImpactVfx hit={hit} />}
         <group ref={speech}>

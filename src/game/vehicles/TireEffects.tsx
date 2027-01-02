@@ -9,8 +9,11 @@ import { JAKARTA_GROUND_ROADS, VISITOR_PARKING, rampHeightAt } from "../world/ja
 import { ASPHALT_Y } from "../world/semanggi-mesh";
 import { impactCamera, renderedVehicleMotion, renderedVehicles } from "./runtime";
 import { visualDefinition } from "./definitions";
+import { CRUSH_POWER } from "./collision";
+import { useDents } from "./damage";
+import { exhaustTipsFor } from "./exhaust-tips";
 import { reducedMotion } from "./visual";
-import type { RidePose, RideVehicle } from "./model";
+import { bikeModel, type RidePose, type RideVehicle } from "./model";
 import { wetness } from "../time/atmosphere";
 import { onTour } from "../touring/model";
 import { roadWet } from "../touring/puddles";
@@ -60,6 +63,8 @@ type Shade = readonly [number, number, number];
 const white: Shade = [1, 1, 1];
 const roadDust: Shade = [0.98, 0.9, 0.78];
 const sandDust: Shade = [0.86, 0.72, 0.55];
+const soot: Shade = [0.42, 0.42, 0.44];
+const engineSmoke: Shade = [0.3, 0.3, 0.32];
 const spray: Shade = [0.93, 1, 1.06];
 /** Metres between the puffs that a rolling tyre lifts from a country road. */
 const DUST_STEP = LOW_QUALITY ? 3.6 : 2;
@@ -140,6 +145,8 @@ export function TireEffects({ vehicles }: { vehicles: RideVehicle[] }) {
   const previous = useMemo(() => new Map<string, T.Vector3>(), []);
   /** Water still on each tyre (0 to 1), and where it last touched the road. */
   const soaked = useMemo(() => new Map<string, { wet: number; at: T.Vector3 }>(), []);
+  /** Time since the last upshift and until the next puff from a wrecked engine bay. */
+  const engines = useMemo(() => new Map<string, { shifted: number; puff: number }>(), []);
   const rolled = useMemo(() => new Map<string, number>(), []);
   const lastImpact = useRef(-Infinity);
   useEffect(
@@ -198,6 +205,38 @@ export function TireEffects({ vehicles }: { vehicles: RideVehicle[] }) {
           p.z + z * cos - x * sin,
         );
     }
+  }
+  /** A puff from the exhaust on each upshift, and smoke from a body that took a fatal crash. */
+  function engine(v: RideVehicle, p: RidePose, dt: number, camera: T.Camera) {
+    const state = engines.get(v.id) ?? { shifted: Infinity, puff: 0 };
+    engines.set(v.id, state);
+    const box = renderedVehicleMotion.get(v.id)?.gearbox;
+    const age = box?.upshiftAge ?? Infinity;
+    const shifted = age < state.shifted && age < 0.3;
+    state.shifted = age;
+    state.puff -= dt;
+    if (reducedMotion() || Math.hypot(p.x - camera.position.x, p.z - camera.position.z) > 48)
+      return;
+    const bike = bikeModel(v.model);
+    const { half } = visualDefinition(v.model, v.tuning?.bodyKit).collision;
+    const put = (strength: number, shade: Shade, x: number, y: number, z: number) =>
+      smoke
+        .emit(strength, shade)
+        .position.set(
+          p.x + x * Math.cos(p.yaw) + z * Math.sin(p.yaw),
+          p.y + y,
+          p.z + z * Math.cos(p.yaw) - x * Math.sin(p.yaw),
+        );
+    if (shifted && box!.kind !== "electric") {
+      const tips = exhaustTipsFor(v.model, v.tuning?.bodyKit) ?? [
+        { x: bike ? 0.16 : -0.45, y: 0.34, z: -half[2] },
+      ];
+      for (const tip of tips.slice(0, 2)) put(0.7, soot, tip.x, tip.y, tip.z - 0.15);
+    }
+    const dent = bike ? undefined : useDents.getState()[`ride-${v.id}`];
+    if (!dent || dent.power < CRUSH_POWER || state.puff > 0) return;
+    state.puff = LOW_QUALITY ? 0.34 : 0.19;
+    put(0.8 + 0.3 * Math.random(), engineSmoke, dent.x * half[0] * 0.5, 1, dent.z * half[2] * 0.75);
   }
   /** Tyres splash through a pool, then print a wet trail that runs dry over some 25 metres. */
   function soak(v: RideVehicle, p: RidePose, camera: T.Camera) {
@@ -269,6 +308,7 @@ export function TireEffects({ vehicles }: { vehicles: RideVehicle[] }) {
       const p = renderedVehicles.get(v.id);
       if (p) {
         lift(v, p, dt, camera);
+        engine(v, p, dt, camera);
         if (standing.level > 0 || soaked.size) soak(v, p, camera);
       }
       const slip = renderedVehicleMotion.get(v.id)?.slip ?? 0;

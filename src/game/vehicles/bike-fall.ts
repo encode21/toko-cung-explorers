@@ -1,5 +1,6 @@
 import type { RidePose, RideVehicle } from "./model";
 import { isMotorcycle } from "./motorcycles.ts";
+import { FALL_MS, fallBody, fallLimbs } from "./fall-motion.ts";
 
 export const THROW_SPEED = 7;
 /** How close an overloaded tyre is to letting go: the bike falls at 1. A larger overload gets there
@@ -32,7 +33,7 @@ export function bikeFall(v: RideVehicle, now: number) {
   if (!fall || !Number.isFinite(now)) return;
   const driver = v.occupants.find((s) => s.seat === 0);
   if (
-    now > fall.at + 3200 + (fall.slide ?? 0) ||
+    now > fall.at + 3900 + (fall.slide ?? 0) ||
     driver?.connectionId !== fall.driver ||
     (v.revision !== fall.revision && driver.transition?.phase !== "exiting")
   ) {
@@ -130,12 +131,22 @@ const downAge = (fall: BikeFall, now: number) => {
   return age < 700 ? age : Math.max(700, age - (fall.slide ?? 0));
 };
 
+/** The clip under the fall pose. It only shows while that pose fades in and out. */
 export function fallAnimation(fall: BikeFall, now: number) {
   const age = downAge(fall, now);
   if (age < 280) return "Hit" as const;
-  if (age < 1160) return "Fall" as const;
-  return age < 1760 ? ("GetUp" as const) : ("Idle" as const);
+  return age < 1900 ? ("Fall" as const) : ("Idle" as const);
 }
+
+/** Hip height of a standing rider, the point the body turns around. */
+const HIPS = 0.75;
+/** A hard crash rolls the rider over once. */
+const tumbles = (fall: BikeFall) => fall.speed >= 10;
+const fallSide = (fall: BikeFall, seat: number, yaw: number, bike: { x: number; z: number }) => {
+  const [ox, , oz] = fall.origin ?? [bike.x, 0, bike.z];
+  const [x, , z] = fall.exits[seat]!;
+  return (x - ox) * Math.cos(yaw) - (z - oz) * Math.sin(yaw) < 0 ? -1 : 1;
+};
 
 export function thrownRider(
   fall: BikeFall,
@@ -144,37 +155,83 @@ export function thrownRider(
   now: number,
   bike: { x: number; y: number; z: number },
 ) {
-  const roadY = bike.y;
   const [ox, oy, oz] = fall.origin ?? [bike.x, bike.y, bike.z];
   const exit = fall.exits[seat]!;
   const x = exit[0] + bike.x - ox,
     y = exit[1] + bike.y - oy,
     z = exit[2] + bike.z - oz;
-  const age = now - fall.at;
-  // Keep horizontal velocity continuous at touchdown, then brake to rest by 1.1 s.
-  const flight = clamp(age / 420);
-  const slide = clamp((age - 420) / 680);
-  const distance = (420 * flight + 340 * slide * (2 - slide)) / 760;
-  const up = clamp((downAge(fall, now) - 1160) / 640);
-  const arc = arcHeight(flight);
-  const lean = flight * (1 - up * up * (3 - 2 * up));
+  const age = now - fall.at,
+    at = downAge(fall, now);
+  // Keep horizontal velocity continuous at touchdown, then brake to rest by 1.15 s.
+  const flight = clamp(age / 430);
+  const slide = clamp((age - 430) / 720);
+  const distance = (430 * flight + 360 * slide * (2 - slide)) / 790;
   const force = clamp((fall.speed - THROW_SPEED) / 18);
-  const bounce = arcHeight(clamp((age - 420) / 160)) * force;
-  const ground = roadY + 0.83;
-  const side = Math.sign((x - from.x) * Math.cos(from.ry) - (z - from.z) * Math.sin(from.ry));
+  const sliding = fall.slide !== undefined;
+  const side = fallSide(fall, seat, from.ry, bike);
+  const { pitch, roll, hips } = fallBody(at, sliding, tumbles(fall));
+  // A tumbling body lies across its path, so that it rolls along instead of skidding.
+  const ry = from.ry + side * (sliding ? 0.25 : 1.2) * clamp(at / 620) ** 1.5;
+  const turn = side * roll;
+  // The avatar root is at the feet. Swing it around the hips.
+  const up = {
+    x: Math.sin(ry) * Math.sin(pitch),
+    y: Math.cos(pitch),
+    z: Math.cos(ry) * Math.sin(pitch),
+  };
+  const ground = bike.y + (y - 0.83 - bike.y) * distance;
+  const seatHeight = from.y - 0.83 - ground;
+  const height =
+    hips +
+    seatHeight * (1 - flight) +
+    arcHeight(flight) * (sliding ? 0 : 0.08 + 0.2 * force) -
+    HIPS * up.y;
+  const spin = eulerOf(pitch, ry, turn);
   return {
-    x: from.x + (x - from.x) * distance,
-    // Avatar roots are at the feet. Lift the hips while the torso lies on its side.
-    y:
-      ground +
-      (y - ground) * distance +
-      (from.y - ground) * (1 - flight) +
-      arc * (fall.slide === undefined ? 0.24 + 0.16 * force : 0.05) +
-      0.18 * lean * lean +
-      0.08 * bounce,
-    z: from.z + (z - from.z) * distance,
-    rx: (fall.slide === undefined ? 0.5 + 0.4 * force : 0) * arc + 0.2 * bounce,
-    ry: from.ry + side * (0.45 + 0.72 * slide) * lean,
-    rz: -side * (1.36 * lean - 0.14 * bounce),
+    x: from.x + (x - from.x) * distance - HIPS * up.x,
+    y: ground + 0.83 + height,
+    z: from.z + (z - from.z) * distance - HIPS * up.z,
+    ...spin,
+  };
+}
+
+/** Lean the whole body, turned to face `ry` and rolled around its own length, as YXZ angles. */
+function eulerOf(pitch: number, ry: number, roll: number) {
+  const cp = Math.cos(pitch),
+    sp = Math.sin(pitch),
+    cr = Math.cos(roll),
+    sr = Math.sin(roll);
+  // Rx(pitch) * Ry(roll), read back as Ry(a) * Rx(b) * Rz(c).
+  const rx = Math.asin(Math.max(-1, Math.min(1, sp * cr)));
+  return { rx, ry: ry + Math.atan2(sr, cp * cr), rz: Math.atan2(sp * sr, cp) };
+}
+
+/** Bikes lying on their side, by vehicle id: how far the drawn bike leans right now. */
+export const fallenBikes = new Map<string, number>();
+/** How far the bike is up again while its rider lifts it: a slow start, then it swings upright. */
+export const bikeRaised = (lift: number) => {
+  const t = clamp((lift - 0.34) / 0.6) ** 1.5;
+  return t * t * (3 - 2 * t);
+};
+
+/** Limbs for the same moment, laid over the clip by every avatar. */
+export function fallenRider(
+  fall: BikeFall,
+  seat: number,
+  yaw: number,
+  now: number,
+  bike: { x: number; y: number; z: number },
+) {
+  const at = downAge(fall, now),
+    age = now - fall.at;
+  if (at >= FALL_MS) return;
+  const exit = fall.exits[seat]!;
+  const shake = fall.slide && age < fall.slide ? 1 - age / fall.slide : 0;
+  const floor = exit[1] - 0.83 + bike.y - (fall.origin?.[1] ?? bike.y);
+  return {
+    ...fallLimbs(at, fall.slide !== undefined, fallSide(fall, seat, yaw, bike), shake),
+    weight: clamp(at / 130) * clamp((FALL_MS - at) / 260),
+    ground: bike.y + (floor - bike.y) * clamp(age / 1150),
+    contact: clamp((at - 380) / 110),
   };
 }

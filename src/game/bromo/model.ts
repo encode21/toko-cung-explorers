@@ -1,4 +1,5 @@
 import { pakisLink, roadLevel } from "../touring/model.ts";
+import { pakisBank, pakisGround } from "../touring/pakis.ts";
 import { gates, returnPoint } from "../arena/gates.ts";
 import roads from "./roads.json" with { type: "json" };
 import { ngadasHeight, prepareNgadas } from "./ngadas.ts";
@@ -39,7 +40,7 @@ export const landmarks = [
 /** Places a visitor can return to once reached. Keep in step with WorldBromo::CHECKPOINTS. */
 export const checkpoints: Record<string, readonly [string, number, number, number]> = {
   tol: ["Tol Malang", -8504, 370.83, 3342.5],
-  pakis: ["GT Pakis", -8502.3, 378.54, 2233.7],
+  pakis: ["GT Pakis", -8502.3, 378.86, 2233.7],
   tumpang: ["Tumpang", -8560.3, 485.65, 1320.3],
   ngadas: ["Ngadas", -8870, 734.85, -809.6],
   jemplang: ["Pos Jemplang", ...post],
@@ -98,12 +99,15 @@ export function setHeightData(data: ArrayBuffer) {
   heights = new Uint16Array(data.slice(0));
   detailCrater(heights);
   prepareNgadas(heights, nearRoad);
-  // Grade the west shoulder under the physical Pakis junction, including the terrain colliders.
-  for (let x = -9540; x <= -8490; x += 10) {
-    for (const z of [2170, 2180, 2190])
-      heights[((z + 9900) / 10) * 901 + (x + 9900) / 10] = Math.round(
-        (roadLevel(Math.min(8450, x + 16945), 7284)! - (x >= -8500 ? 0.04 : 0.18)) * 50,
-      );
+  // Carry the Malang road into the junction and ease the main road through it without a step.
+  for (let x = -9540; x < -8430; x += 10) {
+    const road = roadLevel(Math.min(8450, x + 16945), 7284)! - (x >= -8520 ? 0.04 : 0.18);
+    for (let z = 2110; z <= 2250; z += 10) {
+      const k = ((z + 9900) / 10) * 901 + (x + 9900) / 10,
+        share = pakisGround(x, z);
+      const level = (road - pakisBank(x) * (z - 2180)) * 50;
+      if (share) heights[k] = Math.round(heights[k]! + (level - heights[k]!) * share);
+    }
   }
   // Raise a continuous shoulder on Batok, leaving the cleft and its two
   // walkable floor cells open. Both the physics mesh and the map sample this grid.

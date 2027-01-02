@@ -1,5 +1,6 @@
 /** @jsxImportSource @/game/jsx */
 import { useFrame, useThree } from "@react-three/fiber";
+import { BallCollider, CuboidCollider, RigidBody, TrimeshCollider } from "@react-three/rapier";
 import { useEffect, useMemo, useRef, useState } from "react";
 import * as T from "three";
 import { LOW_QUALITY } from "@/game/engine/quality";
@@ -7,6 +8,7 @@ import { MountainNatureBatch } from "@/game/mountain/MountainNatureBatch";
 import { mountainTexture } from "@/game/mountain/MountainTextures";
 import { useShrub } from "@/game/world/BoulevardTrees";
 import type { OutdoorPart } from "@/game/world/OutdoorBatch";
+import { beam, registerRaised } from "../raised";
 import type { Site } from "./events";
 import { FROM, HALF, TO, slideDepth, slideNoise } from "./slide";
 
@@ -174,6 +176,8 @@ function build(site: Site, at: (l: number, v: number) => [number, number], groun
     });
   }
   // Two trees came down with the slope and lie with their crowns towards the road.
+  // Everything that can be climbed: the soil itself, the heavy blocks and the two trunks.
+  const logs: { a: T.Vector3; b: T.Vector3; r: number }[] = [];
   const turn = new T.Quaternion(),
     euler = new T.Euler(),
     up = new T.Vector3(0, 1, 0);
@@ -196,6 +200,7 @@ function build(site: Site, at: (l: number, v: number) => [number, number], groun
     const a = new T.Vector3(...spot(root, bend, 0.45)),
       b = new T.Vector3(...spot(tip, bend * 0.35, 0.62));
     limb(a, b, r);
+    logs.push({ a, b, r });
     // Torn roots.
     for (let i = 0; i < 9; i++) {
       const way = new T.Vector3(rng() - 0.5, rng() - 0.35, rng() - 0.5).normalize();
@@ -237,7 +242,40 @@ function build(site: Site, at: (l: number, v: number) => [number, number], groun
       color: i % 3 ? "#5c6b33" : "#84763f",
     });
   }
-  return { soil, mud, stones, bark, leaves };
+  const sin = Math.sin(site.yaw),
+    cos = Math.cos(site.yaw);
+  const [x, z] = at((FROM + TO) / 2, 0);
+  const far = Math.hypot((TO - FROM) / 2, HALF);
+  const walk: [Float32Array, Uint32Array] = [
+    new Float32Array(soil.getAttribute("position").array),
+    new Uint32Array(soil.index!.array),
+  ];
+  const rocks = stones.filter((r) => r.s[0] > 0.25);
+  const raised = [
+    {
+      box: { x0: x - far, x1: x + far, z0: z - far, z1: z + far },
+      height(x: number, z: number, base: number) {
+        const dx = x - site.p[0],
+          dz = z - site.p[2];
+        const l = side * (dx * cos - dz * sin),
+          v = dx * sin + dz * cos;
+        const depth = l > 0 && l < TO && Math.abs(v) < HALF ? slideDepth(l, v, site.id) : 0;
+        return depth > 0 ? ground(l, v) + depth : base;
+      },
+    },
+    ...rocks.map(({ p: [x, y, z], s: [r] }) => {
+      const reach = r * 1.35;
+      return {
+        box: { x0: x - reach, x1: x + reach, z0: z - reach, z1: z + reach },
+        height(u: number, w: number, base: number) {
+          const d = ((u - x) ** 2 + (w - z) ** 2) / reach ** 2;
+          return d < 1 ? base + Math.max(0, y + r * 0.72 - base) * (1 - d) ** 2 : base;
+        },
+      };
+    }),
+    ...logs.map(({ a, b, r }) => beam([a.x, a.y + r, a.z], [b.x, b.y + r, b.z], r)),
+  ];
+  return { soil, mud, stones, bark, leaves, rocks, logs, raised, walk };
 }
 
 const trunk = new T.CylinderGeometry(0.62, 1, 1, 9, 1).translate(0, 0.5, 0);
@@ -287,6 +325,7 @@ export function Landslide({ site }: { site: Site }) {
     },
     [slide],
   );
+  useEffect(() => (slide ? registerRaised(slide.raised) : undefined), [slide]);
   useFrame(({ clock }) => {
     if (slide || clock.elapsedTime < next.current) return;
     next.current = clock.elapsedTime + 0.6;
@@ -302,6 +341,23 @@ export function Landslide({ site }: { site: Site }) {
   if (!slide) return null;
   return (
     <group name="Longsor">
+      <RigidBody type="fixed" colliders={false} userData={{ rampDeck: true }}>
+        <TrimeshCollider args={slide.walk} />
+        {slide.rocks.map(({ p, s }, i) => (
+          <BallCollider key={i} args={[s[0] * 0.8]} position={p} />
+        ))}
+        {slide.logs.map(({ a, b, r }, i) => (
+          <CuboidCollider
+            key={"batang" + i}
+            args={[r * 0.8, a.distanceTo(b) / 2, r * 0.8]}
+            position={a.clone().lerp(b, 0.5)}
+            quaternion={new T.Quaternion().setFromUnitVectors(
+              new T.Vector3(0, 1, 0),
+              b.clone().sub(a).normalize(),
+            )}
+          />
+        ))}
+      </RigidBody>
       <mesh geometry={slide.soil} material={materials.soil} castShadow receiveShadow />
       <mesh geometry={slide.mud} material={materials.mud} receiveShadow />
       <MountainNatureBatch

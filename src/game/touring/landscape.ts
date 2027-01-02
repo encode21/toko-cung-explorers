@@ -1,10 +1,13 @@
 import { looseShoulder, shoulderDrop } from "./gravel";
 import { bend, offset } from "./curve";
+import { beam } from "./raised";
+import { fixture } from "../world/roadside";
 import { farmland } from "./regions";
 import { lots } from "./estate";
 import * as T from "three";
 import { type OutdoorPart } from "../world/OutdoorBatch";
 import { terrain } from "../bromo/model";
+import { PAKIS_MOUTH, pakisBank, pakisFlare } from "./pakis";
 import { powerLine } from "../bromo/MalangRoadside";
 import { entrances } from "./roadside/places";
 import { railBuilder, type Post } from "../bromo/guardrail";
@@ -23,7 +26,7 @@ import {
 function shoulder(p: Point, d: number, s: Segment): Point {
   const [x, y, z] = p;
   const n = nearest(x, z);
-  if (s.route === "pakis" && x > 7500 && Math.abs(d) > 9.5) {
+  if (s.route === "pakis" && x > 7500 && (Math.abs(d) > 9.5 || x > 8380)) {
     const weight = T.MathUtils.smoothstep(x, 7500, 7630);
     return [x, T.MathUtils.lerp(y, terrain(x - 16945, z - 5104), weight) - 0.16, z];
   }
@@ -35,6 +38,17 @@ function shoulder(p: Point, d: number, s: Segment): Point {
   const water = d < 0 && biome(s) === "coast";
   const slope = water ? -0.72 : village ? 0.09 : (0.28 + 0.078 * wave) * (d < 0 ? 1.24 : 0.66);
   return [x, y + rise * slope - 0.19, z];
+}
+
+// The edges at Pakis curve out. Keep the centre line straight and the edge lines at their own width.
+const mouthPaint = [-halfRoad, 0.6 - halfRoad, -4, 4, halfRoad - 0.6, halfRoad];
+function mouth(p: ReturnType<typeof bend>, column: number): Point {
+  const u = mouthPaint[column]!;
+  const q = offset(p, u + (Math.abs(u) > 4 ? Math.sign(u) * pakisFlare(p.x) : 0));
+  const fall = q[2] - 7284;
+  // The asphalt slides under that of the main road, which passes at a slight angle.
+  q[1] -= pakisBank(p.x) * fall + 0.1 * T.MathUtils.smoothstep(p.x + 0.066 * fall, 8445.4, 8446.3);
+  return q;
 }
 
 export function landscape(group: Segment[]) {
@@ -56,8 +70,17 @@ export function landscape(group: Segment[]) {
     gravel: OutdoorPart[] = [],
     pines: OutdoorPart[] = [];
   const rails = railBuilder();
+  const kerbs: ReturnType<typeof beam>[] = [],
+    poles: ReturnType<typeof fixture>[] = [];
   const ink = new T.Color();
-  function strip(quad: Point[], color: string, dy = 0, walk = false, paint = false) {
+  function strip(
+    quad: Point[],
+    color: string,
+    dy = 0,
+    walk = false,
+    paint: boolean | [number, number] = false,
+  ) {
+    const [u0, u1] = paint === true ? [-halfRoad, halfRoad] : paint || [0, 0];
     const k = vertices.length / 3;
     ink.set(color);
     for (const [x, y, z] of quad) {
@@ -65,10 +88,7 @@ export function landscape(group: Segment[]) {
       colors.push(ink.r, ink.g, ink.b);
     }
     for (const [i, [x, , z]] of quad.entries()) {
-      uv.push(
-        paint ? (i % 2 === 0 ? -halfRoad : halfRoad) : x + 12000,
-        paint ? (i < 2 ? s0 : s1) : z,
-      );
+      uv.push(paint ? (i % 2 === 0 ? u0 : u1) : x + 12000, paint ? (i < 2 ? s0 : s1) : z);
     }
     indices.push(k, k + 2, k + 1, k + 1, k + 2, k + 3);
     if (walk) {
@@ -93,21 +113,29 @@ export function landscape(group: Segment[]) {
     const start = bend(s.route, i, 0),
       end = bend(s.route, i, 1);
     const turn = Math.hypot(start.nx - end.nx, start.nz - end.nz);
-    const steps = turn > 0.23 ? 12 : turn > 0.09 ? 6 : 4;
+    const pakis = s.route === "pakis";
+    const steps = pakis && s.b[0] > 8432 ? 12 : turn > 0.23 ? 12 : turn > 0.09 ? 6 : 4;
     const curve = Array.from({ length: steps + 1 }, (_, k) => bend(s.route, i, k / steps));
-    const width = open ? 9 : halfRoad;
+    const width = open && !pakis ? 9 : halfRoad;
     for (let k = 1; k <= steps; k++) {
       const a = curve[k - 1]!,
         b = curve[k]!;
       s0 = s1;
       s1 += len / steps;
-      strip(
-        [offset(a, -width), offset(a, width), offset(b, -width), offset(b, width)],
-        open ? "#48474a" : "#404146",
-        0.018,
-        true,
-        !open,
-      );
+      if (pakis && b.x > PAKIS_MOUTH - 9) {
+        for (let j = 1; j < mouthPaint.length; j++)
+          strip(
+            [mouth(a, j - 1), mouth(a, j), mouth(b, j - 1), mouth(b, j)],
+            "#404146",
+            0.018,
+            true,
+            [mouthPaint[j - 1]!, mouthPaint[j]!],
+          );
+        continue;
+      }
+      const quad = [offset(a, -width), offset(a, width), offset(b, -width), offset(b, width)];
+      if (pakis) for (const q of quad) q[1] -= pakisBank(q[0]) * (q[2] - 7284);
+      strip(quad, open && !pakis ? "#48474a" : "#404146", 0.018, true, !open || pakis);
     }
     for (const side of [-1, 1]) {
       const water = (side < 0 && style === "coast") || (side > 0 && style === "lake");
@@ -117,11 +145,12 @@ export function landscape(group: Segment[]) {
       function bank(k: number, d: number) {
         const p = offset(curve[k]!, side * d);
         if (d > 7.6) return shoulder(p, side * d, s);
-        p[1] -= shoulderDrop(d);
+        p[1] -= shoulderDrop(d) + (pakis ? pakisBank(p[0]) * (p[2] - 7284) : 0);
         return p;
       }
       const verge = water ? "#9b8766" : style === "tea" ? "#708040" : flat ? "#757554" : "#505834";
       for (let k = 1; k <= steps; k++) {
+        if (pakis && curve[k]!.x > PAKIS_MOUTH - 9) break;
         strip(
           [bank(k - 1, halfRoad), bank(k - 1, 7.6), bank(k, halfRoad), bank(k, 7.6)],
           "#575241",
@@ -182,9 +211,20 @@ export function landscape(group: Segment[]) {
           for (let k = 1; k < posts.length; k++) {
             const a = posts[k - 1]!,
               b = posts[k]!;
+            // Walkers step up a low bank over the same kerb that vehicles ride over.
             const j = solid.length / 3;
-            for (const p of [a, b]) solid.push(p.x, p.y - 0.2, p.z, p.x, p.y + 0.49, p.z);
-            faces.push(j, j + 2, j + 3, j, j + 3, j + 1);
+            for (const p of [a, b])
+              for (const [d, h] of [
+                [-0.85, -0.14],
+                [-0.19, 0.47],
+                [0.19, 0.47],
+                [0.85, -0.14],
+              ] as const)
+                solid.push(p.x + p.nx * d, p.y + h, p.z + p.nz * d);
+            for (const k of [j, j + 1, j + 2])
+              if (side > 0) faces.push(k, k + 4, k + 1, k + 1, k + 4, k + 5);
+              else faces.push(k, k + 1, k + 4, k + 1, k + 5, k + 4);
+            kerbs.push(beam([a.x, a.y + 0.47, a.z], [b.x, b.y + 0.47, b.z], 0.19));
             parts.push({
               p: [(a.x + b.x) / 2, (a.y + b.y) / 2 + 0.18, (a.z + b.z) / 2],
               ry: Math.atan2(b.x - a.x, b.z - a.z),
@@ -204,6 +244,7 @@ export function landscape(group: Segment[]) {
         const pole = { x, y, z, yaw, nx: dz / len, nz: -dx / len };
         powerLine(parts, pole, last);
         last = pole;
+        poles.push({ ...fixture("lamp", x, y, z), rooted: true });
         const at = (d: number, h: number): Point => [x + pole.nx * d, y + h, z + pole.nz * d];
         parts.push(
           { p: at(1.27, 5.66), s: [2.65, 0.085, 0.1], ry: yaw, color: "#55584f" },
@@ -374,6 +415,8 @@ export function landscape(group: Segment[]) {
   return {
     ground,
     rails: rails.build(),
+    kerbs,
+    poles,
     collider: [new Float32Array(solid), new Uint32Array(faces)] as [Float32Array, Uint32Array],
     parts,
     heads,

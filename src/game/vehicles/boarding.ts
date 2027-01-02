@@ -1,9 +1,10 @@
 import { Vector3 } from "three";
 import { isMotorcycle } from "./motorcycles.ts";
-import { bikeFalls } from "./bike-fall.ts";
+import { bikeFalls, fallenBikes } from "./bike-fall.ts";
 import { VEHICLE_DEFINITIONS, type VehicleSeatDefinition } from "./definitions.ts";
 import type { RidePose, RideSeat, RideVehicle, SeatTransition } from "./model.ts";
 
+const ease01 = (n: number) => Math.max(0, Math.min(1, n));
 export function ease(start: number, end: number, value: number) {
   const t = Math.max(0, Math.min(1, (value - start) / (end - start)));
   return t * t * (3 - 2 * t);
@@ -31,8 +32,61 @@ export function syncBoardingClocks(
   }
 }
 
+/** Pulling a fallen bike upright comes before the ordinary mount, in one longer transition. */
+const LIFT_MS = 1600;
+export const lifting = (t?: SeatTransition | null) =>
+  t?.phase === "entering" && t.durationMs > 3000;
+/** 0 to 1 while the rider lifts the bike. Undefined for everyone else. */
+export function liftProgress(s: RideSeat, now: number) {
+  const t = s.transition;
+  if (!t || !lifting(t)) return;
+  const at = (now - (t.visualStartedAt ?? t.startedAt)) / LIFT_MS;
+  return at < 1 ? Math.max(0, at) : undefined;
+}
+/** Feet of a rider at a bike that lies on, or is rising from, the side they stand on. */
+export function liftStand(
+  v: RideVehicle,
+  p: RidePose,
+  t: SeatTransition,
+  at: number,
+): ApproachOrigin {
+  const side = (t.to[0] - p.x) * Math.cos(p.yaw) - (t.to[2] - p.z) * Math.sin(p.yaw) < 0 ? -1 : 1;
+  const tilt = -Math.sin(fallenBikes.get(v.id) ?? 0) * side;
+  const out = side * (0.5 + 0.72 * Math.max(0, tilt));
+  const x = p.x + out * Math.cos(p.yaw) + 0.12 * Math.sin(p.yaw),
+    z = p.z - out * Math.sin(p.yaw) + 0.12 * Math.cos(p.yaw);
+  const step = ease(0, 0.24, at);
+  return {
+    x: t.from[0] + (x - t.from[0]) * step,
+    y: t.to[1] + (t.from[1] - t.to[1]) * (1 - step),
+    z: t.from[2] + (z - t.from[2]) * step,
+    ry: p.yaw - (side * Math.PI) / 2,
+  };
+}
+/** World points for the character's left and right hand: the near grip and the back of the seat. */
+export function liftHands(v: RideVehicle, s: RideSeat, p: RidePose) {
+  const t = s.transition!;
+  const side = (t.to[0] - p.x) * Math.cos(p.yaw) - (t.to[2] - p.z) * Math.sin(p.yaw) < 0 ? -1 : 1;
+  const seat = VEHICLE_DEFINITIONS[v.model].seats[0]!;
+  const bar = seat.grips.find(([x]) => x * side > 0) ?? seat.grips[0];
+  const tilt = fallenBikes.get(v.id) ?? 0;
+  const hands = [bar, [side * 0.16, 0.72, seat.cushion[2] - 0.42] as const].map(
+    ([x, y, z]): [number, number, number] => {
+      const u = x * Math.cos(tilt) - y * Math.sin(tilt),
+        w = x * Math.sin(tilt) + y * Math.cos(tilt) + 0.26 * (Math.abs(tilt) / 1.41) ** 4;
+      return [
+        p.x + u * Math.cos(p.yaw) + z * Math.sin(p.yaw),
+        p.y + w,
+        p.z - u * Math.sin(p.yaw) + z * Math.cos(p.yaw),
+      ];
+    },
+  );
+  return side > 0 ? hands : hands.reverse();
+}
 export function transitionProgress(s: RideSeat, now: number) {
   const t = s.transition;
+  if (t && lifting(t))
+    return ease01((now - (t.visualStartedAt ?? t.startedAt) - LIFT_MS) / (t.durationMs - LIFT_MS));
   return !t || t.phase === "seated"
     ? 1
     : Math.max(

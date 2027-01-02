@@ -33,6 +33,9 @@ import { bumpGlsl } from "./surface";
 import { shoreField } from "./mirror";
 import { TouringWater } from "./TouringWater";
 import { Lens } from "./Lens";
+import { registerRaised } from "./raised";
+import { registerFixtures } from "../world/roadside";
+import { RootedBodies } from "./RootedBodies";
 import { Puddles } from "../weather/Puddles";
 import { underWater } from "../weather/ground-mirror";
 import { hills, puddleLevel } from "../weather/store";
@@ -209,6 +212,8 @@ const Section = memo(function Section({
   const {
     ground,
     rails,
+    kerbs,
+    poles,
     collider,
     parts,
     heads,
@@ -229,6 +234,8 @@ const Section = memo(function Section({
     },
     [ground, rails],
   );
+  useEffect(() => registerRaised(kerbs), [kerbs]);
+  useEffect(() => registerFixtures(poles), [poles]);
   return (
     <>
       <mesh
@@ -426,13 +433,14 @@ function Corridor({ x, z }: { x: number; z: number }) {
           <Roadside x={x} z={z} />
           <RoadLife x={x} z={z} />
           <RoadPuddles />
+          <RootedBodies />
           <RegionalScenery x={x} z={z} />
         </Suspense>
       )}
       {sections.map((group) => (
         <Section group={group} key={group[0]!.route + group[0]!.i} plants={plants} />
       ))}
-      {!!local.length && <DirectionSigns sites={local} ground={level} />}
+      {!!local.length && <DirectionSigns sites={local} ground={level} solid />}
       {lake && <Lake />}
       {field && <TouringWater field={field} x={x} z={z} />}
       {restAreas

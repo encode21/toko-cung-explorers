@@ -1,4 +1,5 @@
 import { test } from "node:test";
+import { FALL_MS } from "../src/game/vehicles/fall-motion.ts";
 import assert from "node:assert/strict";
 import {
   bikeFalls,
@@ -55,10 +56,11 @@ test("riders separate in the air, slide, get up and finish at their server exits
     const early = pos(720).x - pos(420).x;
     const late = pos(1020).x - pos(720).x;
     assert.ok(early > late && late > 0);
-    assert.equal(pos(1100).x, pos(1340).x);
-    assert.equal(anim(1340), "GetUp");
-    assert.equal(anim(1800), "Idle");
-    const end = pos(1810);
+    // Only the last of the slide is left.
+    assert.ok(Math.abs(pos(1340).x - pos(1100).x) < 0.02);
+    assert.equal(anim(1340), "Fall");
+    assert.equal(anim(FALL_MS + 1), "Idle");
+    const end = pos(FALL_MS + 1);
     [end.x, end.y, end.z].forEach((value, i) =>
       assert.ok(Math.abs(value - crash.exits[s.seat][i]) < 1e-8),
     );

@@ -48,6 +48,10 @@ export function stepSuspension(
   return s;
 }
 
+/** The clutch opens during an upshift: the drive is gone for a moment and the nose drops. */
+export const shiftCut = (box: { lift: number; upshiftAge: number } | undefined, speed: number) =>
+  box && box.upshiftAge < 0.6 ? box.lift * Math.min(1, Math.abs(speed) / 4) : 0;
+
 /** Four wheels and a long wheelbase move the same body far less. */
 export const carSprings = (s: Suspension): Suspension => ({
   ...s,

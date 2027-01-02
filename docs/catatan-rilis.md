@@ -6,6 +6,15 @@
 
 - Game-New: Motor, mobil dan pejalan kaki kini bebas keluar jalan touring ke rumput, kebun dan bukit tanpa batas tak terlihat.
 - Game-Fix: Motor yang menabrak rumah atau pohon di luar jalan kini menjatuhkan pengendaranya, tidak lagi tersangkut.
+- Game-New: Saat ban bocor, kamu turun dan menambal di ban yang kena. Kalau lebih dari satu, kamu pindah ke ban berikutnya.
+- Game-New: Tukang tambal kini mendatangi ban yang bocor dan mengerjakannya. Kamu juga bisa mengajaknya ngobrol.
+- Game-New: Perahu yang bersandar di Situ Patenggang bisa dinaiki dan perahu keliling kini lebih banyak.
+- Game-New: Perpindahan gigi kini terasa di badan kendaraan dan kamera. Tabrakan keras mematikan mesin mobil dan membuatnya berasap sampai diservis.
+- Game-New: Tombol pindah ke tempat aman di jalur touring kini mengantar ke tempat istirahat terdekat.
+- Game-Fix: Pengendara yang jatuh kini terguling lemas lalu bangun, dan mengangkat motornya sebelum naik lagi.
+- Game-Fix: Kendaraan menaiki trotoar dan tanah longsor, tidak lagi menembusnya. Cone jatuh saat tertabrak dan petugas jalan tidak bisa ditembus.
+- Game-Fix: Mobil warga berpindah lajur lebih halus di jalur buka-tutup.
+- Game-Fix: Pertigaan Pakis kini rata dan rambunya tidak lagi berdiri di tengah jalan.
 
 Coba belok dari aspal ke rumput di jalur touring. Rumput dan tanjakan memperlambat kendaraan. Kalau sampai di ujung peta, kamu diantar kembali ke jalan.
 

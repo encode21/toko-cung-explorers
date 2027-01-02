@@ -170,7 +170,7 @@ Bak kayu, bak panjang, dan box memakai `stockColor` untuk mengenali varian. Cat 
 
 - **Kamera belakang mobil** mengikuti [ukuran bodi](../src/game/player/chase-camera.ts), termasuk mobil showroom yang memakai GLB. Pada layar 855 × 401 dengan zoom bawaan dan jalan datar, kamera RX-7 berada sekitar 3,2 m di belakang bumper dan 2,26 m di atas jalan. Jarak menyesuaikan ukuran mobil dan rasio layar agar bumper terlihat di antara kontrol sentuh. Saat melaju atau mundur, kamera mengikuti perpindahan mobil langsung dan menghaluskan perubahan sudut. Kendaraan roda tiga dan truk mempertahankan jarak semula.
 - **Kamera motor** mengikuti dari jarak sekitar 4,4 m dari pusat motor pada zoom bawaan, dengan sasaran 39 cm di atas jok. **V** atau ikon kamera beralih ke pandangan pengendara di atas setang. Kamera mengikuti kemiringan motor, kecuali saat pengurangan gerakan aktif. [Tampilan pengendara](../src/game/assets/RiderCockpit.tsx) memakai grip tiap model dan menampilkan kecepatan, gigi serta putaran mesin dari telemetri HUD. Pergelangan kanan mengikuti gas. Kamera kembali ke luar saat turun.
-- **Naik dan turun motor** memakai [waktu transisi kursi](../src/game/vehicles/boarding.ts) untuk pengemudi dan penumpang. Karakter melangkah dari sisi masing-masing, bertumpu pada kaki terdekat, mengayunkan kaki lain di atas jok dan duduk. Tangan pengemudi mengikuti setang. Turun membalik urutan ini. Saat terlempar karena benturan, pertahankan animasi jatuh.
+- **Naik dan turun motor** memakai [waktu transisi kursi](../src/game/vehicles/boarding.ts) untuk pengemudi dan penumpang. Karakter melangkah dari sisi masing-masing, bertumpu pada kaki terdekat, mengayunkan kaki lain di atas jok dan duduk. Tangan pengemudi mengikuti setang. Turun membalik urutan ini. Saat terlempar karena benturan, [pose jatuh](../src/game/vehicles/fall-motion.ts) membuat badan lemas, mengikuti tanah, lalu bangun. Motor yang rebah harus diangkat dahulu: pengendara jongkok, memegang motor dan menegakkannya sebelum naik.
 - **Kamera kabin** tersedia setelah pengemudi duduk di mobil, termasuk truk Garasi dan jip sewaan Bromo. Tekan **V** atau ketuk ikon kamera untuk berpindah antara pandangan luar dan kursi pengemudi. Geser layar atau tahan klik kanan sambil menggeser mouse untuk menoleh. Setelah dilepas, pandangan kembali ke depan. Mesin boleh mati. Turun atau kehilangan kursi pengemudi mengembalikan kamera luar.
 - [Kamera kabin](../src/game/player/cabin-camera.ts) mengikuti bodi yang dirender, termasuk suspensi dan perubahan tinggi dari Bengkel. Saat mengubah model, ukur posisi mata dari bantalan kursi 0 dan cek kaca depan pada GLB biasa dan versi ringan. Hanya kaca kabin pada salinan lokal dan avatar pengemudi lokal yang disembunyikan. Model lama tanpa GLB memakai [setir dan panel instrumen](../src/game/assets/cars/LegacyCabin.tsx) saat dilihat dari dalam. Tandai komponen sederhana yang digantikan dengan `simpleCockpit`.
 - Di kamera kabin, gunakan **A/D**, tombol panah atau mode kemudi sentuh yang dipilih di Pengaturan. [Tangan pengemudi](../src/game/assets/cars/driver-hands.ts) dan setir memakai nilai kemudi yang sama sebelum pembatas sudut roda depan berdasarkan kecepatan. Pergelangan berputar saat tangan naik. Warna kulit dan lengan mengikuti tampilan avatar. Kamera luar tetap memakai pose avatar biasa.
@@ -224,7 +224,7 @@ Menabrak pemain yang berjalan atau berlari tidak merusak kendaraan. Di atas 1,5 
 | Di bawah 18 km/j | Bodi utuh |
 | 18 sampai kurang dari 50 km/j | Cat lecet tanpa perubahan bentuk |
 | 50 sampai kurang dari 90 km/j | Panel penyok bertahap |
-| Mulai 90 km/j | Panel bisa remuk dan kamera benturan mobil aktif |
+| Mulai 90 km/j | Panel bisa remuk, kamera benturan mobil aktif, mesin mati sekali dan asap keluar dari penyok sampai diservis |
 
 [Efek bodi](../src/game/vehicles/crumple.ts) dan notifikasi bengkel menggunakan nilai `power` yang sama. Hingga 0,2 berarti lecet, mulai 0,7 berarti remuk dan nilai di antaranya berarti penyok. Pecahan dan guncangan terkuat hanya muncul pada benturan keras. Simpan benturan terkuat tanpa menjumlahkan sentuhan kecil. Saat kendaraan dipanggil ulang, terapkan bekas benturan juga setelah GLB selesai dimuat. Servis menghilangkan goresan dan mengembalikan bentuk bodi. Ambang jatuh pengendara motor tetap terpisah.
 
@@ -363,6 +363,14 @@ npm run build
 Saat aset atau kursi berubah, jalankan juga `node --import tsx scripts/check-vehicle-fit.mjs` dan tes khusus model bersangkutan. Lihat [kode model GLB](../src/game/assets/cars/), [kontrol mobil](../src/ui/hud/CarControls.tsx), [Garasi](../src/ui/hud/GarasiPanel.tsx), dan [Bengkel](../src/ui/hud/WorkshopHud.tsx).
 
 ## Riwayat perubahan
+
+- **2 Januari 2027** — Kejadian di jalan touring lebih nyata (FEAT-220).
+  - Jatuh dan angkat motor memakai [lapisan pose](../src/game/avatar/body-pose.ts) yang sama untuk semua karakter. Server memberi waktu 3,4 detik untuk mengangkat dan 2,65 detik untuk bangun lewat `vehicleGesture`. Server lama tetap diterima dengan waktu 2 detik.
+  - Trotoar desa, tanah longsor, batu dan batang kayu menaikkan roda lewat [raised.ts](../src/game/touring/raised.ts). Petugas dan papan buka-tutup padat. [Cone](../src/game/touring/roadside/cone-motion.ts) terpental sesuai ukuran kendaraan dan berdiri lagi setelah 45 detik.
+  - Mobil warga pindah lajur dengan belokan halus. Perpindahan gigi naik memutus tenaga sesaat, menganggukkan bodi dan kamera, serta mengeluarkan asap knalpot kecuali pada kendaraan listrik.
+  - Paku membocorkan dua ban di sisi yang melindas untuk mobil dan ban belakang untuk motor. Lubang membocorkan ban depan. [Tukang tambal dan pemain](../src/game/touring/roadside/tyre-work.ts) mendatangi tiap ban satu per satu. Biaya tetap satu kali untuk semua ban.
+  - Tombol lepas dari macet di touring mengantar ke tempat istirahat terdekat. Simpang Pakis rata dengan jalan utama dan rambunya di bahu.
+  - ID, harga dan batas laju tetap. Cek dengan `tests/touring-solid.test.mjs`, `tests/bike-fall.test.mjs` dan `node scripts/check-bike-fall-browser.mjs`.
 
 - **1 Januari 2027** — Kemudi semua motor dan Viar menyatukan gerak setang, garpu, spakbor, rem dan roda depan pada model standar dan ringan. Gerak pergelangan tangan di kamera pengendara mengikuti kemiringan setang. Sudut belok di jalan dan batas kecepatan tetap sama.
 

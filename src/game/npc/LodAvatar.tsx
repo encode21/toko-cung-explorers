@@ -46,7 +46,7 @@ function step(now: number) {
 
 type Props = Pick<
   AvatarV2Props,
-  "speed" | "animation" | "groundToWorld" | "dance" | "sportPose"
+  "speed" | "animation" | "groundToWorld" | "dance" | "sportPose" | "bodyAction"
 > & {
   /** Unique across all LodAvatars (scene-prefix it). */
   lodId?: string;

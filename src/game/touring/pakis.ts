@@ -8,6 +8,24 @@ export const toTourX = (x: number) => (x < 0 ? x - intoBromo.x : x);
 /** Open land on both sides of the Pakis road where the two maps have the same ground. */
 export const PAKIS_SIDE = 330;
 
+const ease = (t: number) =>
+  Math.max(0, Math.min(1, t)) ** 2 * (3 - 2 * Math.max(0, Math.min(1, t)));
+/** Sideways fall of the Malang road where it meets the main road, which runs downhill to the toll. */
+export const pakisBank = (x: number) => 0.05 * ease((toTourX(x) - 8400) / 35);
+/** Extra half width of that road: both edges curve out into the main road. */
+export const PAKIS_MOUTH = 8445.5;
+export function pakisFlare(x: number) {
+  const d = Math.max(0, Math.min(1, (x - PAKIS_MOUTH) / 9 + 1));
+  return 9 * (1 - Math.sqrt(1 - d * d));
+}
+/** How much of the main road's ground follows the junction instead of the hillside. */
+export function pakisGround(x: number, z: number) {
+  const reach = 52 * ease((x + 8610) / 60),
+    d = Math.abs(z - 2180) - 10;
+  const along = d <= 0 ? 1 : reach ? 1 - ease(d / reach) : 0;
+  return along * (1 - ease((x + 8480) / 50));
+}
+
 export function onPakis(p: Position, margin = 12) {
   const x = toTourX(p.x);
   return x >= 7410 && x <= 8450 && Math.abs(p.z - (p.x < 0 ? 2180 : 7284)) <= margin;

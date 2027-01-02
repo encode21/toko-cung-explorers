@@ -312,7 +312,8 @@ function tile(cx: number, cz: number) {
         });
       }
     }
-    if (nearJunction(x, z, 23)) y = h - 0.24;
+    // At Pakis the main road slopes through the junction on ground of its own.
+    if (s.route !== "pakis" && nearJunction(x, z, 23)) y = h - 0.24;
     if (z < 920) y = Math.min(y, -0.24);
     p.setY(i, y);
     c.set(

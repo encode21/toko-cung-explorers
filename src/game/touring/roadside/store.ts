@@ -6,7 +6,18 @@ import { connectionId, useChannels } from "@/net/channel-store";
 import { worldRequest } from "@/services/world/client";
 import { useGame } from "@/state/game-store";
 import type { TimingTarget } from "@/game/timing-ring";
+import { useMobility } from "@/game/mobility/store";
+import { VEHICLE_DEFINITIONS, type VehicleKind } from "@/game/vehicles/definitions";
+import { vehicleDoorPath, type ApproachPoint } from "@/game/vehicles/boarding-path";
+import { vehicleTransitioning, type RidePose } from "@/game/vehicles/model";
+import {
+  leaveVehicle,
+  ownVehicle,
+  renderedVehicles,
+  vehicleWalkClear,
+} from "@/game/vehicles/runtime";
 import { PATCH_PRICE, type Workshop } from "./places";
+import { endTyreWork, startTyreWork, tyreName, tyrePlace } from "./tyre-work";
 import type { RoadEvent } from "./events";
 
 export type Parcel = { from: string; to: string; pay: number; until: number };
@@ -19,12 +30,21 @@ type State = {
   window?: number;
 };
 type Patch = { job: "own" | "help"; round: number; start: number; target: TimingTarget };
+/** The vehicle as it stood when the driver paid. */
+type Service = { shop: string; id: string; model: VehicleKind; pose: RidePose; tyres: number[] };
 export const PATCH_ROUNDS = 3;
 
 export const useRoadside = create(() => ({
   /** Own vehicle with a punctured tyre. Lasts until it is patched or the game reloads. */
   flat: null as string | null,
+  /** Its punctured wheels, as indices into the model's wheels. */
+  tyres: [] as number[],
   patch: null as Patch | null,
+  /** The wheel that the player walks to or works on. */
+  wheel: null as string | null,
+  /** A paid repair that the people at the stand carry out. */
+  service: null as Service | null,
+  chat: null as { shop: string; text: string; until: number } | null,
   parcel: null as Parcel | null,
   busy: false,
   /** Riders this player already got moving: "site:window". */
@@ -69,9 +89,25 @@ const money = (n: number) => `Rp${n.toLocaleString("id-ID")}`;
 export const readRoadside = () => void send({ action: "read" }, false).catch(() => undefined);
 export const payPatch = (shop: Workshop) =>
   run({ action: "patch", workshop: shop.id, amount: PATCH_PRICE }, () => {
-    useRoadside.setState({ flat: null, patch: null });
+    const { flat, tyres } = useRoadside.getState();
+    const v = useMobility.getState().vehicles?.find((v) => v.id === flat);
+    // The tyres count as repaired right away, so nothing is lost by driving off early.
+    useRoadside.setState({
+      flat: null,
+      tyres: [],
+      patch: null,
+      service: v
+        ? {
+            shop: shop.id,
+            id: v.id,
+            model: v.model,
+            pose: { ...(renderedVehicles.get(v.id) ?? v.pose) },
+            tyres,
+          }
+        : null,
+    });
     playWarungSfx("cash");
-    return "Ban sudah ditambal. Hati-hati di jalan!";
+    return "Dibayar. Tunggu sebentar, Bang Jali yang kerjakan.";
   });
 export const takeParcel = (stall: string) =>
   run({ action: "take", stall }, ({ parcel }) => {
@@ -91,9 +127,56 @@ function ring(job: Patch["job"], round: number): Patch {
   const greenAt = start + 900 + Math.random() * 1000;
   return { job, round, start, target: { greenAt, tolerance: 130, expiresAt: start + 2400 } };
 }
-export const startPatch = (event?: RoadEvent) =>
-  useRoadside.setState({ patch: ring(event ? "help" : "own", 0), helping: event ?? null });
-export const stopPatch = () => useRoadside.setState({ patch: null, helping: null });
+const arrive = () =>
+  useRoadside.setState(({ helping }) => ({ patch: ring(helping ? "help" : "own", 0) }));
+export function stopPatch() {
+  endTyreWork();
+  useRoadside.setState({ patch: null, helping: null, wheel: null });
+}
+function stop(blocked: boolean) {
+  stopPatch();
+  if (blocked)
+    useGame.getState().setToast("Ban ini terhalang. Geser kendaraan ke tempat yang lapang.");
+}
+/** Walk to the rider's punctured wheel and kneel. */
+export function helpPatch(
+  event: RoadEvent,
+  place: (from: ApproachPoint) => { hub: ApproachPoint; spot: ApproachPoint },
+) {
+  useRoadside.setState({ helping: event, patch: null, wheel: "Ban belakang" });
+  startTyreWork({ place, path: (_, spot) => [spot], ready: () => true, arrive, stop });
+}
+/** Get out, walk to the first punctured wheel and kneel. The others follow one by one. */
+export async function startPatch() {
+  const { flat, tyres } = useRoadside.getState();
+  const parked = () => useMobility.getState().vehicles?.find((v) => v.id === flat);
+  const v = parked(),
+    tyre = tyres[0];
+  if (!v || tyre === undefined) return;
+  const pose = () => renderedVehicles.get(v.id) ?? parked()?.pose;
+  useRoadside.setState({ helping: null, patch: null, wheel: tyreName(v.model, tyre) });
+  startTyreWork({
+    place: (from) => {
+      const p = pose();
+      return p && tyrePlace(v.model, p, tyre, from);
+    },
+    path: (from, spot) => {
+      const p = pose(),
+        clear = vehicleWalkClear.get(v.id);
+      return p && clear
+        ? vehicleDoorPath(from, spot, p, VEHICLE_DEFINITIONS[v.model].collision.half, clear)
+        : null;
+    },
+    ready: () => !ownVehicle(),
+    arrive,
+    stop,
+  });
+  if (!ownVehicle()) return;
+  await leaveVehicle();
+  const still = ownVehicle();
+  // The door was blocked or the server refused. leaveVehicle already said so.
+  if (still && !vehicleTransitioning(still)) stopPatch();
+}
 
 /** A press in green moves to the next step. Anything else repeats the step. */
 export function pressPatch(now = Date.now()) {
@@ -104,10 +187,15 @@ export function pressPatch(now = Date.now()) {
     useRoadside.setState({ patch: ring(patch.job, patch.round + (hit ? 1 : 0)) });
     return;
   }
-  useRoadside.setState({ patch: null, helping: null });
+  stopPatch();
   if (!helping) {
-    useRoadside.setState({ flat: null });
-    useGame.getState().setToast("Tambalan darurat terpasang. Lanjut jalan!");
+    const tyres = useRoadside.getState().tyres.slice(1);
+    const toast = useGame.getState().setToast;
+    useRoadside.setState(tyres.length ? { tyres } : { tyres, flat: null });
+    if (tyres.length) {
+      toast(`Satu ban beres. Tinggal ${tyres.length} lagi.`);
+      void startPatch();
+    } else toast("Tambalan darurat terpasang. Lanjut jalan!");
     return;
   }
   void run({ action: "help", site: helping.site.id }, ({ paid, window = helping.window }) => {

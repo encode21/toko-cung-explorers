@@ -26,21 +26,21 @@ import { useGame } from "@/state/game-store";
 const signs: DirectionSign[] = [
   {
     x: -8550,
-    z: 2180,
+    z: 2177.8,
     yaw: -Math.PI / 2,
-    postX: -7,
+    postX: -6.2,
     left: ["Tumpang", "Bromo"],
     right: ["Jakarta · tol"],
   },
   {
-    x: -8500,
+    x: -8490,
     z: 2132,
-    yaw: Math.PI,
-    postX: -7,
+    yaw: Math.PI - 0.04,
+    postX: -6.8,
     right: ["Malang · tanpa tol"],
     straight: ["Jakarta · tol"],
   },
-  { x: -8500, z: 2225, yaw: 0, postX: -7, left: ["Malang · tanpa tol"], straight: ["Bromo"] },
+  { x: -8500, z: 2225, yaw: -0.06, postX: -7, left: ["Malang · tanpa tol"], straight: ["Bromo"] },
 ];
 const tasks = [
   ["road", NearPakisRoad],

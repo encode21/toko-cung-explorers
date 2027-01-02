@@ -9,7 +9,8 @@ import { LOW_QUALITY } from "../engine/quality";
 import { useGameSettings } from "@/state/game-settings";
 import { hairTier, hasFittedMotion } from "./hair-motion";
 import { wardrobeIdle } from "./wardrobe-idle";
-import { carBoardingPose, riderSeat } from "../vehicles/runtime";
+import { carBoardingPose, riderAction, riderSeat } from "../vehicles/runtime";
+import { createBodyPose } from "./body-pose";
 import { isRideAnimation } from "./ride-clips";
 import { isFlightAnimation } from "./flight-clips";
 import { createSelfiePose } from "@/game/photo/selfie-pose";
@@ -47,6 +48,7 @@ export function ExplorerAvatar({
   holdingParcel,
   selfieCamera = false,
   sportPose,
+  bodyAction,
   avatar,
   speed = 0,
   animation,
@@ -77,6 +79,7 @@ export function ExplorerAvatar({
   const lastHair = useRef<ReturnType<typeof hairTier> | undefined>(undefined);
   const selfiePose = useMemo(() => createSelfiePose(rig.scene), [rig]);
   const ridePose = useMemo(() => createRidePose(rig.scene, EXPLORER_SCALE), [rig]);
+  const bodyPose = useMemo(() => createBodyPose(rig.scene), [rig]);
   const root = useRef<T.Group>(null),
     placement = useRef<T.Group>(null),
     contact = useRef<T.Mesh>(null),
@@ -143,6 +146,7 @@ export function ExplorerAvatar({
       return;
     }
     selfiePose.restore();
+    bodyPose?.restore();
     ridePose.restore();
     const dt = Math.min(delta, 0.1);
     velocity.current = T.MathUtils.damp(
@@ -221,7 +225,9 @@ export function ExplorerAvatar({
     rig.updateProportions(name);
     updateDrinkCup(rig.cup, rig.scene, name, next.time, true);
     const boarding = carBoardingPose(dancePlayerId);
-    if (boarding) ridePose.apply(boarding.seat, boarding);
+    const action = riderAction(dancePlayerId) ?? bodyAction?.();
+    if (action) bodyPose?.apply(action);
+    else if (boarding) ridePose.apply(boarding.seat, boarding);
     else if (
       requested === "RideDrive" ||
       requested === "RideBike" ||

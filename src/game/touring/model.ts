@@ -1,6 +1,6 @@
 import { lakeDistance, LAKE_Y } from "./patenggang.ts";
 import { atLakefront, pierRows, pierX, pierY } from "./piers.ts";
-import { onPakis } from "./pakis.ts";
+import { onPakis, pakisBank } from "./pakis.ts";
 import { SEA_LIMIT, SEA_Y, seaAt } from "./coast.ts";
 import data from "./roads.json" with { type: "json" };
 
@@ -102,7 +102,8 @@ export function roadLevel(x: number, z: number) {
   if (plaza(x, z)) return 370;
   if (z < 850) return;
   const n = nearest(x, z);
-  if (n && (n.distance <= 7.4 || nearJunction(x, z, 13))) return n.y;
+  if (n && (n.distance <= 7.4 || nearJunction(x, z, 13)))
+    return n.segment.route === "pakis" ? n.y - pakisBank(x) * (z - 7284) : n.y;
   if (n && n.distance < 28) {
     for (const {
       center: [u, h, v],
@@ -214,6 +215,15 @@ export const restAreas = stops.map(([id, label, center]) => {
   ];
   return { id, label, center, yaw, spawn };
 });
+/** GBK lies in the city, so a rider on the road goes back to one of the other stops. */
+export const nearestRest = (x: number, z: number) =>
+  restAreas
+    .slice(1)
+    .reduce((a, b) =>
+      Math.hypot(b.center[0] - x, b.center[2] - z) < Math.hypot(a.center[0] - x, a.center[2] - z)
+        ? b
+        : a,
+    );
 export const activeBranch = (route: Route | undefined, choice: Branch) =>
   route === "high" || route === "coast" ? route : choice;
 

@@ -101,7 +101,8 @@ import { CHASE_PITCH, chaseCarSize, rearCabView, setChaseView } from "./chase-ca
 import { CrashCamera } from "./crash-camera";
 import { carDriveInput, useCarControls } from "@/game/vehicles/car-controls";
 import { useGameSettings } from "@/state/game-settings";
-import { roadTremor, speedLens } from "@/game/vehicles/bike-feel";
+import { tyreWalkSpeed, workingHub } from "@/game/touring/roadside/tyre-work";
+import { roadTremor, shiftCut, speedLens } from "@/game/vehicles/bike-feel";
 import { vehiclePerformance } from "@/game/vehicles/performance";
 import { useLocalAvatar, modelForGender } from "@/state/local-avatar";
 import {
@@ -1943,6 +1944,12 @@ export function Player() {
         camera.position.z += (Math.random() - 0.5) * s;
       }
       rideJolt.level *= Math.exp(-6 * delta);
+      // An upshift lets the vehicle sag back towards the camera before the next gear pulls.
+      if (ridingVehicle && shakes && !boarding)
+        camera.position.addScaledVector(
+          dir,
+          -0.22 * shiftCut(renderedVehicleMotion.get(ridingVehicle.id)?.gearbox, speed),
+        );
       if (carSize && now - rideLookAt.current > 2000) {
         const lead = Math.min(3, speed * 0.12);
         lookAt.current.x += Math.sin(t.yaw) * lead * delta;
@@ -2539,6 +2546,7 @@ export function Player() {
       showroomWalkSpeed(wp, rawDelta, move, onFoot) ||
       buildingWalkSpeed(wp, rawDelta, move, onFoot) ||
       vehicleBoardingWalkSpeed(wp, delta, move, onFoot, locked || manualBoardingInput) ||
+      tyreWalkSpeed(wp, delta, move, onFoot, manualBoardingInput) ||
       (onFoot
         ? showroomEntryCamera.walkSpeed(wp, rawDelta, move) ||
           storeEntryCamera.walkSpeed(wp, rawDelta, move)
@@ -2747,6 +2755,13 @@ export function Player() {
           Math.atan2(Math.sin(turn), Math.cos(turn)) * (1 - Math.exp(-10 * delta));
         avatarAnimation.current = "PickItem";
       }
+    }
+    const hub = workingHub();
+    if (hub && visual.current) {
+      const pos = rb.translation();
+      const turn = Math.atan2(hub[0] - pos.x, hub[2] - pos.z) - visual.current.rotation.y;
+      visual.current.rotation.y +=
+        Math.atan2(Math.sin(turn), Math.cos(turn)) * (1 - Math.exp(-12 * delta));
     }
     const fishing = useFishing.getState();
     const anglingPose = fishing.open && !avatarAnimation.current;

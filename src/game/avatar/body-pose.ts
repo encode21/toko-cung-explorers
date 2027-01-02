@@ -1,0 +1,243 @@
+import { Euler, MathUtils, Quaternion, Vector3, type Object3D } from "three";
+import type { BodyPose } from "../vehicles/fall-motion";
+
+const { clamp } = MathUtils;
+/** Joint names of the explorer, the base avatar, Aether (and Valeriy) and Oguri. */
+const names = {
+  hips: ["Body", "Hips", "Hip"],
+  spine: ["Spine", "Spine1", "Spine2", "Chest"],
+  neck: ["Neck"],
+  head: ["Head"],
+  leg: [
+    ["Leg", "Knee", "Foot"],
+    ["UpperLeg", "LowerLeg", "Foot"],
+    ["UpLeg", "Leg", "Foot"],
+    ["Thigh_", "Knee_", "Ankle_"],
+  ],
+  arm: [
+    ["Arm", "Elbow", ""],
+    ["UpperArm", "LowerArm", "Hand"],
+    ["Arm", "ForeArm", "Hand"],
+    ["Arm_", "Elbow_", "Hand_Attach_"],
+  ],
+};
+
+export type RiderAction = BodyPose & {
+  weight: number;
+  /** World height of the road. The body rests on it with whatever part is lowest. */
+  ground: number;
+  /** Keep the feet under the avatar while its knees bend. */
+  planted?: boolean;
+  /** 0 in the air, 1 on the road. */
+  contact: number;
+  /** World points for the character's left and right hand. */
+  hands?: [number, number, number][];
+  grip?: number;
+};
+
+/** One pose layer for every avatar. Limbs are aimed in the body's own frame, so a T-pose rig and a
+ *  relaxed one end up the same. */
+export function createBodyPose(scene: Object3D) {
+  scene.updateWorldMatrix(true, true);
+  const nodes = new Map<string, Object3D>();
+  scene.traverse((o) => {
+    const name = o.name.replace(/^mixamorig:?/, "").replace(/_0\d+$/, "");
+    if (!nodes.has(name)) nodes.set(name, o);
+  });
+  const frame0 = scene.getWorldQuaternion(new Quaternion()).invert();
+  const at = (o: Object3D) => o.getWorldPosition(new Vector3());
+  type Joint = { bone: Object3D; bind: Quaternion; saved: Quaternion };
+  const joints: Joint[] = [];
+  const joint = (bone: Object3D): Joint => {
+    const j = {
+      bone,
+      bind: frame0.clone().multiply(bone.getWorldQuaternion(new Quaternion())),
+      saved: new Quaternion(),
+    };
+    joints.push(j);
+    return j;
+  };
+  const pick = (list: string[]) => list.flatMap((n) => nodes.get(n) ?? []);
+  const hipBone = nodes.get("Hips") ?? nodes.get("Hip") ?? nodes.get("Body");
+  const head = nodes.get("Head");
+  if (!hipBone || !head) return null;
+  const hips = joint(hipBone);
+  const rest = hipBone.position.clone(),
+    savedHips = new Vector3();
+  const spine = pick(names.spine).map(joint);
+  const neck = pick(names.neck).map(joint);
+  const skull = joint(head);
+  const limbs = (kind: "leg" | "arm") =>
+    ["Left", "Right"]
+      .map((side) => {
+        for (const [a, b, c] of names[kind] as [string, string, string][]) {
+          const name = (part: string) => (part.endsWith("_") ? part + side[0]! : side + part);
+          const upper = nodes.get(name(a)),
+            lower = nodes.get(name(b));
+          if (!upper || !lower || lower.parent === hipBone) continue;
+          const end = c ? nodes.get(name(c)) : undefined;
+          const from = at(upper),
+            mid = at(lower);
+          const tip = end ? at(end) : mid.clone().multiplyScalar(1.85).addScaledVector(from, -0.85);
+          return {
+            upper: joint(upper),
+            lower: joint(lower),
+            end,
+            /** Where the hand is when the rig has no joint for it. */
+            reach: lower.worldToLocal(tip.clone()),
+            d0: mid.clone().sub(from).applyQuaternion(frame0).normalize(),
+            d1: tip.clone().sub(mid).applyQuaternion(frame0).normalize(),
+            sign: 0,
+            x: from.applyQuaternion(frame0).x,
+          };
+        }
+        return null;
+      })
+      .filter((l) => !!l)
+      .sort((l, r) => r.x - l.x)
+      .map((l, i) => ({ ...l, sign: i ? -1 : 1 }));
+  const legs = limbs("leg"),
+    arms = limbs("arm");
+
+  const frame = new Quaternion(),
+    turn = new Quaternion(),
+    parent = new Quaternion(),
+    base = new Quaternion(),
+    euler = new Euler();
+  const a = new Vector3(),
+    b = new Vector3(),
+    c = new Vector3(),
+    d = new Vector3(),
+    pivot = new Vector3();
+  let weight = 0;
+
+  /** Rotation in the body's frame on top of the bind pose. */
+  function set({ bone, bind }: Joint, rotation: Quaternion) {
+    bone.parent!.getWorldQuaternion(parent).invert();
+    base.copy(parent).multiply(frame).multiply(rotation).multiply(bind);
+    bone.quaternion.slerp(base, weight);
+  }
+  const middle = (out: Vector3) => {
+    out.set(0, 0, 0);
+    for (const l of legs) out.add(l.upper.bone.getWorldPosition(c));
+    return out.multiplyScalar(1 / Math.max(1, legs.length));
+  };
+  function shift(world: Vector3) {
+    const p = hipBone!.parent!;
+    hipBone!.getWorldPosition(c).add(world);
+    hipBone!.position.copy(p.worldToLocal(c));
+  }
+  const tipOf = (l: (typeof legs)[number], out: Vector3) =>
+    l.end ? l.end.getWorldPosition(out) : l.lower.bone.localToWorld(out.copy(l.reach));
+  function aim(l: (typeof legs)[number], swing: number, out: number, bend: number) {
+    for (const [j, from, angle] of [
+      [l.upper, l.d0, swing],
+      [l.lower, l.d1, bend],
+    ] as const) {
+      d.set(
+        l.sign * Math.sin(out),
+        -Math.cos(out) * Math.cos(angle),
+        Math.cos(out) * Math.sin(angle),
+      );
+      set(j, turn.setFromUnitVectors(from, d));
+    }
+  }
+  function swingTo(j: Object3D, from: Vector3, to: Vector3, w: number) {
+    turn.identity().slerp(base.setFromUnitVectors(from.normalize(), to.normalize()), w);
+    j.getWorldQuaternion(base).premultiply(turn);
+    j.quaternion.copy(j.parent!.getWorldQuaternion(parent).invert().multiply(base));
+  }
+  /** Two-bone reach with the elbow low. */
+  function grab(l: (typeof arms)[number], target: Vector3, w: number) {
+    const shoulder = l.upper.bone.getWorldPosition(new Vector3()),
+      elbow = l.lower.bone.getWorldPosition(new Vector3()),
+      hand = tipOf(l, new Vector3());
+    const u = shoulder.distanceTo(elbow),
+      f = elbow.distanceTo(hand);
+    const axis = target.clone().sub(shoulder);
+    const span = clamp(axis.length(), Math.abs(u - f) + 0.001, u + f - 0.001);
+    axis.normalize();
+    const along = (u * u - f * f + span * span) / (2 * span);
+    const pole = new Vector3(l.sign * 0.5, -1, -0.5).applyQuaternion(frame);
+    pole.addScaledVector(axis, -pole.dot(axis)).normalize();
+    const mid = shoulder
+      .clone()
+      .addScaledVector(axis, along)
+      .addScaledVector(pole, Math.sqrt(Math.max(0, u * u - along * along)));
+    swingTo(l.upper.bone, elbow.clone().sub(shoulder), mid.sub(shoulder), w);
+    l.lower.bone.getWorldPosition(elbow);
+    tipOf(l, hand);
+    swingTo(l.lower.bone, hand.sub(elbow), shoulder.addScaledVector(axis, span).sub(elbow), w);
+  }
+
+  return {
+    restore() {
+      if (!weight) return;
+      for (const { bone, saved } of joints) bone.quaternion.copy(saved);
+      hipBone.position.copy(savedHips);
+      weight = 0;
+    },
+    apply(pose: RiderAction) {
+      if (weight || pose.weight <= 0) return;
+      weight = Math.min(1, pose.weight);
+      for (const j of joints) j.saved.copy(j.bone.quaternion);
+      savedHips.copy(hipBone.position);
+      scene.getWorldQuaternion(frame);
+      hipBone.position.lerp(rest, weight);
+      set(hips, turn.identity());
+      // Keep the hip joints where they are: the explorer bends its whole body from the feet.
+      const torso = spine.length ? spine : [hips];
+      middle(pivot);
+      torso.forEach((j, i) => {
+        const k = (i + 1) / torso.length;
+        set(j, turn.setFromEuler(euler.set(pose.curl * k, pose.twist * k, pose.bend * k, "YXZ")));
+      });
+      if (!spine.length) shift(pivot.sub(middle(a)));
+      for (const j of neck)
+        set(j, turn.setFromEuler(euler.set(pose.curl + pose.nod / 2, pose.look / 2, pose.bend)));
+      set(
+        skull,
+        turn.setFromEuler(euler.set(pose.curl + pose.nod, pose.twist + pose.look, pose.bend)),
+      );
+      legs.forEach((l, i) => {
+        const [swing, out, knee] = pose.legs[i]!;
+        aim(l, swing, out, swing - knee);
+      });
+      arms.forEach((l, i) => {
+        const [swing, out, elbow] = pose.arms[i]!;
+        aim(l, swing, out, swing + elbow);
+      });
+      if (pose.planted) {
+        pivot.set(0, 0, 0);
+        for (const l of legs) pivot.add(tipOf(l, a)).sub(l.upper.bone.getWorldPosition(c));
+        shift(pivot.multiplyScalar(-weight / legs.length).setY(0));
+      }
+      // Rest on the lowest part of the body, never below the road and only hovering in a leap.
+      let low = Infinity;
+      const touch = (p: Vector3, r: number) => (low = Math.min(low, p.y - r));
+      touch(middle(a), 0.13);
+      if (spine.length) touch(torso.at(-1)!.bone.getWorldPosition(a), 0.13);
+      b.set(0, 1, 0).applyQuaternion(
+        head.getWorldQuaternion(base).multiply(skull.bind.clone().invert()),
+      );
+      touch(
+        head.getWorldPosition(a).addScaledVector(b, spine.length ? 0.1 : 0),
+        spine.length ? 0.14 : 0.24,
+      );
+      for (const l of legs) {
+        touch(l.lower.bone.getWorldPosition(a), 0.07);
+        touch(tipOf(l, a), spine.length ? 0.1 : 0.15);
+      }
+      for (const l of arms) {
+        touch(l.upper.bone.getWorldPosition(a), 0.08);
+        touch(l.lower.bone.getWorldPosition(a), 0.05);
+        touch(tipOf(l, a), 0.04);
+      }
+      const lift = pose.ground - low;
+      shift(b.set(0, (lift > 0 ? lift : lift * pose.contact) * weight, 0));
+      if (pose.hands && pose.grip)
+        arms.forEach((l, i) => grab(l, a.fromArray(pose.hands![i]!), pose.grip! * weight));
+    },
+  };
+}
+export type BodyLayer = ReturnType<typeof createBodyPose>;

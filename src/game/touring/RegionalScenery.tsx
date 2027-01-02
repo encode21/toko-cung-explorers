@@ -15,7 +15,7 @@ import { floatHull, lakeScale, waveSeconds } from "../swimming/wave-contact";
 import { tideTime } from "../swimming/shoreline";
 import { pierRows, pierX, pierY } from "./piers";
 import { LAKE_Y, launchAt, LAUNCHES } from "./patenggang";
-import { LAUNCH, launchPose } from "./launch";
+import { berths, LAUNCH, launchPose } from "./launch";
 import { MeshGround } from "./MeshGround";
 import { mobilityNow } from "../mobility/store";
 import { lots } from "./estate";
@@ -139,18 +139,9 @@ for (const s of segments) {
     }
   }
 }
-for (const z of pierRows) {
-  place("DermagaSitu", [pierX, pierY, z], Math.PI / 2);
-  // Keep the berth at the end of the middle pier free for the lake tour.
-  for (let j = 0; j < (z === pierRows[1] ? 2 : 4); j++)
-    place(
-      j % 2 ? "KapalMerah" : "KapalBiru",
-      [-1944 + Math.floor(j / 2) * 14, 274.44, z + (j % 2 ? 6 : -6)],
-      1.29 + j * 0.19,
-    );
-}
-for (let i = 1; i < 5; i++)
-  place(i % 2 ? "KapalMerah" : "KapalBiru", [-1912 + i * 30, 274.44, 8318 + i * 13], i * 0.88);
+for (const z of pierRows) place("DermagaSitu", [pierX, pierY, z], Math.PI / 2);
+for (const { x, z, yaw, red } of berths)
+  place(red ? "KapalMerah" : "KapalBiru", [x, LAKE_Y + 0.04, z], yaw);
 const copses: OutdoorPart[] = [];
 const rocks: OutdoorPart[] = [];
 for (const s of segments) {
@@ -458,7 +449,7 @@ export function RegionalScenery({ x, z }: { x: number; z: number }) {
           <LakeLaunch
             key={i}
             boat={i}
-            mesh={nodes[i ? "GEO-KapalMerah" : "GEO-KapalBiru"] as Launch}
+            mesh={nodes[i % 2 ? "GEO-KapalMerah" : "GEO-KapalBiru"] as Launch}
           />
         ))}
       {batches.map(({ kind, mesh, items }) =>

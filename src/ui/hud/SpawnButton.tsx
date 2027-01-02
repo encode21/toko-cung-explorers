@@ -3,6 +3,7 @@ import { inAirport } from "@/game/airport/model";
 import { inMandalika } from "@/game/mandalika/model";
 import { useBromoTrip } from "@/game/bromo/trip";
 import { inBromo } from "@/game/bromo/model";
+import { nearestRest, tourRegion } from "@/game/touring/model";
 import { useGang } from "@/game/gang/store";
 import { isMountainPosition } from "@/game/mountain/model";
 import { useMountain } from "@/game/mountain/store";
@@ -18,6 +19,11 @@ export function SpawnButton() {
   const airport = useGame((s) => inAirport(s.playerPos[0], s.playerPos[2]));
   const bromo = useGame((s) => inBromo(s.playerPos[0], s.playerPos[2]));
   const mountain = useGame((s) => isMountainPosition(s.playerPos[0], s.playerPos[2]));
+  const rest = useGame((s) =>
+    tourRegion(s.playerPos[0], s.playerPos[2])
+      ? nearestRest(s.playerPos[0], s.playerPos[2]).label
+      : null,
+  );
   const kampung = useGang((s) => s.inside !== null);
   const checkpoint = useMountain((s) => s.checkpoint);
   const flight = useMountain((s) => !!s.flight);
@@ -39,11 +45,13 @@ export function SpawnButton() {
               ? "Kembali ke pintu bandara"
               : bromo
                 ? "Pilih checkpoint Bromo"
-                : mountain
-                  ? "Kembali ke pos pendakian terakhir"
-                  : kampung
-                    ? "Kembali ke kota"
-                    : "Kembali ke spawn"
+                : rest
+                  ? `Ke peristirahatan terdekat, ${rest}`
+                  : mountain
+                    ? "Kembali ke pos pendakian terakhir"
+                    : kampung
+                      ? "Kembali ke kota"
+                      : "Kembali ke spawn"
       }
       title={
         seribu
@@ -54,11 +62,13 @@ export function SpawnButton() {
               ? "Kembali ke pintu bandara"
               : bromo
                 ? "Pilih checkpoint Bromo"
-                : mountain
-                  ? "Tersangkut? Kembali ke checkpoint atau basecamp"
-                  : kampung
-                    ? "Kembali ke kota"
-                    : "Tersangkut? Kembali ke titik spawn"
+                : rest
+                  ? `Ke peristirahatan terdekat, ${rest}`
+                  : mountain
+                    ? "Tersangkut? Kembali ke checkpoint atau basecamp"
+                    : kampung
+                      ? "Kembali ke kota"
+                      : "Tersangkut? Kembali ke titik spawn"
       }
       disabled={busy || mobilityBusy || teleporting || flight}
       onClick={() =>
@@ -75,13 +85,15 @@ export function SpawnButton() {
               ? "Pintu"
               : bromo
                 ? "Checkpoint"
-                : mountain
-                  ? checkpoint
-                    ? "Pos CP"
-                    : "Basecamp"
-                  : kampung
-                    ? "Ke Kota"
-                    : "Spawn"}
+                : rest
+                  ? "Rest area"
+                  : mountain
+                    ? checkpoint
+                      ? "Pos CP"
+                      : "Basecamp"
+                    : kampung
+                      ? "Ke Kota"
+                      : "Spawn"}
       </span>
     </button>
   );

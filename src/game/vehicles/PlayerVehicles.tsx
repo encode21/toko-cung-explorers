@@ -6,6 +6,7 @@ import { onPakis, PAKIS_SIDE, pakisApproach, localPakisPose } from "../touring/p
 import { crossPakis, junction, onPakisShift, shiftNearby } from "../touring/pakis-world";
 import { entry, onTour, roadLevel, tourRegion } from "../touring/model";
 import { offRoadLevel } from "../touring/land";
+import { raise } from "../touring/raised";
 import { gravelContact } from "../touring/gravel";
 import { inMandalika, onCircuitLand } from "../mandalika/model";
 import {
@@ -40,11 +41,14 @@ import { Quaternion, type Group } from "three";
 import {
   bikeFall,
   bikeLandings,
+  bikeRaised,
   fallenBikeRoll,
+  fallenBikes,
   lowSide,
   slideRate,
   THROW_SPEED,
 } from "./bike-fall";
+import { lifting, liftProgress } from "./boarding";
 import {
   contactMotion,
   crashExchange,
@@ -60,7 +64,7 @@ import {
 import { NitroTrails } from "./NitroTrails";
 import { RideBlur } from "./RideBlur";
 import { rideHazard } from "@/game/touring/roadside/flat";
-import { carSprings, plantWheels, stepSuspension, suspension } from "./bike-feel";
+import { carSprings, plantWheels, shiftCut, stepSuspension, suspension } from "./bike-feel";
 import { touchingSand } from "@/game/bromo/tire-tracks";
 import { repairVehicle, useDents } from "./damage";
 import { mobilityNow, useMobility } from "@/game/mobility/store";
@@ -154,11 +158,25 @@ import { rideSpeedLimit, vehiclePerformance } from "./performance";
 import { TireEffects } from "./TireEffects";
 
 /** +Z is forward. Sample both axles so the car also tilts correctly when reversing or stopped. */
-function roadHeight(x: number, z: number, y: number) {
+function groundHeight(x: number, z: number, y: number) {
   return (
     roadLevel(x, z) ??
     (inBromo(x, z) ? elevation(x, z) : (offRoadLevel(x, z) ?? rampHeightAt(x, z, y)))
   );
+}
+function roadHeight(x: number, z: number, y: number) {
+  const ground = groundHeight(x, z, y);
+  return ground === null ? null : raise(x, z, ground);
+}
+/** Extra height while the wheels or the belly are on a kerb, a landslide or a rock. */
+function rideOver(p: RidePose, run: number) {
+  const over = (d: number) => {
+    const x = p.x + d * Math.sin(p.yaw),
+      z = p.z + d * Math.cos(p.yaw);
+    const ground = groundHeight(x, z, p.y);
+    return ground === null ? 0 : raise(x, z, ground) - ground;
+  };
+  return Math.max((over(run) + over(-run)) / 2, over(0) - 0.26);
 }
 const offRoad = (x: number, z: number) => tourRegion(x, z) && !onTour(x, z);
 function roadPitch(p: RidePose, run: number) {
@@ -555,7 +573,9 @@ function ParkedVehicle({
       }
       // The deck profile already has smooth grades. Damping this height again makes fast
       // vehicles sink on the way up and float on the way down.
-      const ramp = roadHeight(next.x, next.z, p.y);
+      const ground = groundHeight(next.x, next.z, p.y);
+      const over = ground === null ? 0 : rideOver(next, bounds.half[2] * 0.7);
+      const ramp = ground === null ? null : ground + over;
       if (ramp !== null && inBromo(next.x, next.z) && !onTour(next.x, next.z)) {
         const loose = surface(next.x, next.z);
         if (loose && !flying) {
@@ -582,8 +602,13 @@ function ParkedVehicle({
       } else if (ramp !== null) {
         next.y = ramp;
         // Grass and soil slow the wheels, and a steep bank more, but never to a standstill.
-        if (offRoad(next.x, next.z) && Math.abs(next.speed) > 3) {
+        if ((over > 0.03 || offRoad(next.x, next.z)) && Math.abs(next.speed) > 3) {
           const climb = Math.max(0, ramp - p.y) / Math.max(0.01, Math.abs(next.speed) * dt);
+          if (over > 0.03 && climb > 0.2)
+            rideJolt.level = Math.max(
+              rideJolt.level,
+              Math.min(0.5, climb * Math.abs(next.speed) * 0.05),
+            );
           const slowed =
             Math.abs(next.speed) * Math.exp(-0.3 * dt) -
             (9.8 * dt * Math.min(1, climb)) / Math.hypot(1, Math.min(1, climb));
@@ -1054,7 +1079,10 @@ function ParkedVehicle({
         remoteAir = remoteLift.current > 0.025;
         p.y = ground + (remoteAir ? remoteLift.current : 0);
         if (remoteAir) rocks = null;
-      } else if (visible) p.y = roadHeight(p.x, p.z, p.y) ?? p.y;
+      } else if (visible) {
+        const ground = groundHeight(p.x, p.z, p.y);
+        if (ground !== null) p.y = ground + rideOver(p, bounds.half[2] * 0.7);
+      }
       // A stop from 340 km/h drops just over 5 m/s per 10 Hz packet. Ignore coast and teleports.
       const drop = Math.abs(p.speed) - Math.abs(target.speed);
       remoteBrake.current =
@@ -1178,10 +1206,15 @@ function ParkedVehicle({
       else if (!rider || rider.transition?.phase === "exiting") {
         tip = fallenBikeRoll(Infinity, fallenFrom.current);
       } else if (rider.transition?.phase === "entering") {
-        const lift = Math.min(1, transitionProgress(rider, mobilityNow()) / 0.22);
-        tip = fallenBikeRoll(Infinity, fallenFrom.current) * (1 - lift);
+        const pull = liftProgress(rider, mobilityNow());
+        const up = lifting(rider.transition)
+          ? bikeRaised(pull ?? 1)
+          : Math.min(1, transitionProgress(rider, mobilityNow()) / 0.22);
+        tip = fallenBikeRoll(Infinity, fallenFrom.current) * (1 - up);
       } else fallenFrom.current = undefined;
     }
+    if (tip) fallenBikes.set(v.id, tip);
+    else fallenBikes.delete(v.id);
     // The rear wheel kicks up around the front contact patch before the bike flops over.
     const kick =
       fall && fall.slide === undefined && age < 520
@@ -1255,7 +1288,7 @@ function ParkedVehicle({
     else
       stepSuspension(
         springs.current,
-        { speed: previousSpeed },
+        { speed: previousSpeed + 13 * rawDt * shiftCut(gearbox.current, p.speed) },
         { speed: p.speed, rise: rawDt > 0 ? (p.y - startY) / rawDt : 0 },
         rawDt,
       );

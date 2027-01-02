@@ -1,11 +1,23 @@
 import type { ContextAction } from "@/game/interactions/context-action";
 import { useBromoTrip } from "@/game/bromo/trip";
+import { VEHICLE_DEFINITIONS } from "@/game/vehicles/definitions";
 import { mobilityNow } from "@/game/mobility/store";
 import { useGame } from "@/state/game-store";
 import { eventAt, sites, type RoadEvent } from "./events";
-import { MENU, nearestStall, parcelTargets, type Dish, type RoadStall } from "./places";
-import { eventKey, deliverParcel, startPatch, takeParcel, useRoadside } from "./store";
+import {
+  MENU,
+  nearestStall,
+  nearestWorkshop,
+  parcelTargets,
+  type Dish,
+  type RoadStall,
+} from "./places";
+import { eventKey, deliverParcel, helpPatch, takeParcel, useRoadside } from "./store";
+import { askMechanic } from "./mechanic-talk";
+import { tyrePlace } from "./tyre-work";
 
+const wheels = VEHICLE_DEFINITIONS.motorcycle.wheels;
+const REAR = wheels.findIndex(([, , z]) => z === Math.min(...wheels.map((w) => w[2])));
 /** The rider of a broken-down bike stands on the verge beside it. */
 export function strandedAt({ site }: RoadEvent) {
   const d = site.side * 5.6;
@@ -13,6 +25,17 @@ export function strandedAt({ site }: RoadEvent) {
     x: site.p[0] + d * Math.cos(site.yaw),
     y: site.p[1],
     z: site.p[2] - d * Math.sin(site.yaw),
+  };
+}
+/** The broken-down motorcycle, as RoadLife draws it. */
+export function strandedBike({ site }: RoadEvent) {
+  const d = site.side * 3.1;
+  return {
+    x: site.p[0] + d * Math.cos(site.yaw),
+    y: site.p[1],
+    z: site.p[2] - d * Math.sin(site.yaw),
+    yaw: site.yaw + (site.side > 0 ? 0 : Math.PI),
+    speed: 0,
   };
 }
 export const roadStall = (stall: RoadStall, dish: Dish) => ({
@@ -75,6 +98,17 @@ export function roadsideContextActions(): ContextAction[] {
       });
   }
   if (sitting) return actions;
+  const shop = nearestWorkshop(x, z);
+  if (shop && shop.distance < 3.4)
+    actions.push({
+      id: "jalan:ngobrol",
+      label: "Ngobrol",
+      title: "Bang Jali",
+      priority: 1,
+      distance: shop.distance,
+      busy: false,
+      execute: () => askMechanic(shop.item.id),
+    });
   const seconds = mobilityNow() / 1000;
   for (const site of sites) {
     if (Math.abs(site.p[0] - x) > 30 || Math.abs(site.p[2] - z) > 30) continue;
@@ -90,7 +124,8 @@ export function roadsideContextActions(): ContextAction[] {
         priority: 3,
         distance,
         busy,
-        execute: () => startPatch(event),
+        execute: () =>
+          helpPatch(event, (from) => tyrePlace("motorcycle", strandedBike(event), REAR, from)),
       });
   }
   return actions;

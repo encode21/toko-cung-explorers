@@ -94,8 +94,9 @@ function along(distance: number) {
   return { x: a.x + (b.x - a.x) * t, z: a.z + (b.z - a.z) * t };
 }
 
-/** Two launches half a tour apart. The period divides the 256 s wave clock without a jump. */
-export const LAUNCHES = 2;
+/** Four launches a quarter tour apart, so one is nearly always at the pier. The period divides the
+ *  256 s wave clock without a jump. */
+export const LAUNCHES = 4;
 export const LAUNCH_PERIOD = 128;
 export const LAUNCH_STOP = 20;
 const EASE = 9;

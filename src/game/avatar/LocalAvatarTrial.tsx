@@ -18,7 +18,8 @@ import { createTurnLean } from "./turn-lean";
 import { isHandFreeJump, isJumpAnimation, jumpBlendSeconds } from "./jump-clips";
 import { mealClip } from "./meal";
 import { isRideAnimation } from "./ride-clips";
-import { carBoardingPose, riderSeat } from "../vehicles/runtime";
+import { carBoardingPose, riderAction, riderSeat } from "../vehicles/runtime";
+import { createBodyPose } from "./body-pose";
 import { sharedAssetUrl, dyeFittedHair, usesFittedHair } from "./aether-hair";
 import { createTrialProportions, trialScale } from "./trial-proportions";
 import { stairAt } from "../player/stairs";
@@ -158,6 +159,7 @@ function createTrial(
   if (worldStride) bindTrialRod(scene, clips.get("CarryIdle")!);
   const mixer = new T.AnimationMixer(scene);
   const combat = arena && id !== "valeriy" ? createAetherCombat(scene, clips) : null;
+  const body = arena ? null : createBodyPose(scene);
   const ride = !arena && id === "aether" ? createAetherRide(scene) : null;
   const bike = !arena && id !== "valeriy" ? createMotorcyclePose(scene, id) : null;
   const saddle = arena ? null : createLocalSaddle(scene, id);
@@ -337,6 +339,7 @@ function createTrial(
       next.time = Math.max(0, (clubNow() - dance.startedAt) / 1000) % clip.duration;
     cloth?.restore();
     feet?.restore();
+    body?.restore();
     combat?.restore();
     saddle?.restore();
     bike?.restore(placement);
@@ -398,7 +401,9 @@ function createTrial(
       phase === "Idle",
     );
     cloth?.apply(dt, velocity, !!footTravel || airborne);
-    if ((ride || bike) && !onPet && props.dancePlayerId) {
+    const action = riderAction(props.dancePlayerId) ?? props.bodyAction?.();
+    if (action) body?.apply(action);
+    else if ((ride || bike) && !onPet && props.dancePlayerId) {
       const pose = carBoardingPose(props.dancePlayerId);
       if (pose) ride?.apply(pose.seat, pose, undefined, undefined, seatOffset);
       if (

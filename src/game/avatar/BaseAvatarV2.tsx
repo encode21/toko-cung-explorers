@@ -4,7 +4,8 @@ import { sharedAssetUrl } from "./aether-hair";
 import { loungeClip } from "./lounge-clip";
 import { onLounger } from "../seribu/sunbeds";
 import { createRidePose } from "./ride-pose";
-import { carBoardingPose, riderSeat } from "../vehicles/runtime";
+import { carBoardingPose, riderAction, riderSeat } from "../vehicles/runtime";
+import { createBodyPose, type RiderAction } from "./body-pose";
 import { createRideClips, isRideAnimation } from "./ride-clips";
 import { createFlightClips, isFlightAnimation } from "./flight-clips";
 import { createSelfiePose } from "@/game/photo/selfie-pose";
@@ -87,6 +88,8 @@ export interface AvatarV2Props {
   remoteGroup?: { current: T.Group | null };
   /** Apply the active stroke after the locomotion mixer writes the limb transforms. */
   sportPose?: (scene: T.Object3D) => void;
+  /** Whole-body pose for falls of characters that are not players. */
+  bodyAction?: () => RiderAction | undefined;
   mountainOutfit?: MountainOutfitId | null;
   /** Only the locally controlled world avatar may hold the photo-camera prop. */
   selfieCamera?: boolean;
@@ -178,6 +181,7 @@ function Rig({
   mountainOutfit,
   selfieCamera = false,
   sportPose,
+  bodyAction,
   asset,
   avatar: config = DEFAULT_AVATAR,
   character,
@@ -335,9 +339,11 @@ function Rig({
   }, [rig, asset, blend]);
   const selfiePose = useMemo(() => createSelfiePose(rig.scene), [rig]);
   const ridePose = useMemo(() => createRidePose(rig.scene), [rig]);
+  const bodyPose = useMemo(() => createBodyPose(rig.scene), [rig]);
   useFrame(({ camera }, raw) => {
     if (remoteGroup && !remoteGroup.current?.visible) return;
     selfiePose.restore();
+    bodyPose?.restore();
     ridePose.restore();
     const dt = Math.min(raw, 0.05),
       rawSpeed = typeof speed === "number" ? speed : speed.current;
@@ -453,7 +459,9 @@ function Rig({
     );
     updateDrinkCup(rig.cup, rig.scene, target, playing.time, false);
     const boarding = carBoardingPose(dancePlayerId);
-    if (boarding) ridePose.apply(boarding.seat, boarding);
+    const action = riderAction(dancePlayerId) ?? bodyAction?.();
+    if (action) bodyPose?.apply(action);
+    else if (boarding) ridePose.apply(boarding.seat, boarding);
     else if (
       requested === "RideDrive" ||
       requested === "RideBike" ||

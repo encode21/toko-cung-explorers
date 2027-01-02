@@ -37,7 +37,7 @@ export function RoadsideHud() {
 }
 
 function Cards() {
-  const { flat, patch, parcel, busy, helping } = useRoadside();
+  const { flat, tyres, patch, wheel, parcel, busy, helping } = useRoadside();
   const ride = useMobility((s) => vehicleFor(s.vehicles ?? [], connectionId));
   const [x, , z] = useGame((s) => s.playerPos);
   const [, tick] = useState(0);
@@ -64,16 +64,20 @@ function Cards() {
   // Selling or swapping the vehicle also ends its puncture.
   const gone = useMobility((s) => !!flat && !!s.vehicles && !s.vehicles.some((v) => v.id === flat));
   useEffect(() => {
-    if (gone) useRoadside.setState({ flat: null, patch: null });
+    if (!gone) return;
+    stopPatch();
+    useRoadside.setState({ flat: null, tyres: [] });
   }, [gone]);
   const speed = ride ? Math.abs(renderedVehicles.get(ride.id)?.speed ?? 0) : 0;
   const shop = nearestWorkshop(x, z);
-  // Riding or walking off ends the repair, so its keys go back to the player.
+  // The card stays while the driver stands next to the vehicle.
+  const parked = useMobility((s) => s.vehicles?.find((v) => v.id === flat));
+  const spot = parked && (renderedVehicles.get(parked.id) ?? parked.pose);
+  const beside = ride ? ride.id === flat : !!spot && Math.hypot(spot.x - x, spot.z - z) < 9;
+  // Walking off ends the repair, so its keys go back to the player.
   const left =
     !!patch &&
-    (helping
-      ? Math.hypot(helping.site.p[0] - x, helping.site.p[2] - z) > 14
-      : speed > 1 || ride?.id !== flat);
+    (helping ? Math.hypot(helping.site.p[0] - x, helping.site.p[2] - z) > 14 : !!ride || !beside);
   useEffect(() => {
     if (left) stopPatch();
   }, [left]);
@@ -87,7 +91,7 @@ function Cards() {
           target={patch.target}
           start={patch.start}
           clock={Date.now}
-          title={`${patch.round + 1} / ${PATCH_ROUNDS}`}
+          title={`${wheel} · ${patch.round + 1}/${PATCH_ROUNDS}`}
           action={["Cabut", "Tambal", "Pompa"][patch.round]!}
         />
         <div>
@@ -100,11 +104,11 @@ function Cards() {
     );
   return (
     <div className="roadside-hud">
-      {flat && ride?.id === flat && (
+      {flat && beside && !wheel && (
         <div className="roadside-card" data-alert role="status">
           <Wrench size={18} aria-hidden />
           <span>
-            <b>Ban bocor</b>
+            <b>{tyres.length > 1 ? `${tyres.length} ban bocor` : "Ban bocor"}</b>
             {shop && !atShop ? (
               <small>
                 Tambal ban {far(shop.distance)} <Way to={shop.item.p} />
@@ -118,7 +122,7 @@ function Cards() {
               Tambal {rupiah(PATCH_PRICE)}
             </GameButton>
           ) : (
-            <GameButton disabled={speed > 1} onClick={() => startPatch()}>
+            <GameButton disabled={speed > 1} onClick={() => void startPatch()}>
               {speed > 1 ? "Berhenti dulu" : "Tambal sendiri"}
             </GameButton>
           )}

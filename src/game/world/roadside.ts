@@ -46,6 +46,18 @@ export function registerFixtures(items: Fixture[]) {
   };
 }
 
+/** Trunks and posts that never fall over, near a walker. */
+export function rootedNear(x: number, z: number, y: number) {
+  const list: Fixture[] = [],
+    base = cell(x, z);
+  for (let i = -1; i <= 1; i++)
+    for (let j = -1; j <= 1; j++)
+      for (const item of grid.get(base + i * 10000 + j) ?? [])
+        if (item.rooted && Math.hypot(item.x - x, item.z - z) < 9 && Math.abs(item.y - y) < 4)
+          list.push(item);
+  return list;
+}
+
 // Sweep the oriented bumper rather than adding thousands of fixed physics bodies.
 export function roadsideHit(
   p: Position,

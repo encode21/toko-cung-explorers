@@ -1,12 +1,28 @@
 /** @jsxImportSource @/game/jsx */
 import { useFrame } from "@react-three/fiber";
 import { CuboidCollider, RigidBody, type RapierRigidBody } from "@react-three/rapier";
-import { Suspense, useEffect, useMemo, useRef, useState } from "react";
+import {
+  Suspense,
+  useCallback,
+  useEffect,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+  type ComponentProps,
+  type ReactNode,
+} from "react";
 import * as T from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { useGame } from "@/state/game-store";
 import { mobilityNow } from "@/game/mobility/store";
 import { LodAvatar } from "@/game/npc/LodAvatar";
+import { SpeechBubble } from "@/game/net/PlayerChatBubble";
+import { renderedVehicles } from "@/game/vehicles/runtime";
+import type { RiderAction } from "@/game/avatar/body-pose";
+import { PersonCollider } from "@/game/physics/PersonCollider";
+import { useNpcImpact } from "@/game/traffic/useNpcImpact";
+import { fixture, registerFixtures } from "@/game/world/roadside";
 import type { AvatarAnimation } from "@/game/avatar/avatar-source";
 import { VehicleModel } from "@/game/traffic/VehicleModel";
 import { LOW_QUALITY } from "@/game/engine/quality";
@@ -23,7 +39,10 @@ import {
   type RoadEvent,
 } from "./events";
 import { hazards, stalls, workshops, type Hazard, type Workshop } from "./places";
+import { Cones, type ConeSpot } from "./Cones";
 import { Landslide } from "./Landslide";
+import { askMechanic, say, workLine } from "./mechanic-talk";
+import { createMechanic, stepMechanic, tyrePose, TYRE_SECONDS, type Mechanic } from "./tyre-work";
 import { eventKey, readRoadside, useRoadside } from "./store";
 
 type Piece = [T.BufferGeometry, string, [number, number, number], [number, number, number]?];
@@ -203,6 +222,7 @@ function makeKit() {
     lubang: pothole(),
     cows: coats.map(([a, b]) => ({ body: cow(a, b), leg: leg(a) })),
     cone: build(cone(0, 0)),
+    tape: tape(),
     warning: build(warning(0, 0)),
     board: new T.MeshStandardMaterial({
       map: label("TAMBAL BAN", "#f7c52d", "#1d2733"),
@@ -218,36 +238,144 @@ function Person({
   at,
   yaw,
   pose = "Idle",
+  act,
+  children,
 }: {
   avatar: string;
   at: [number, number, number];
   yaw: number;
   pose?: AvatarAnimation;
+  /** Moves the person before each frame. The result replaces the walk or idle pose. */
+  act?: (
+    shell: T.Group,
+    animation: { current: AvatarAnimation | undefined },
+    dt: number,
+  ) => RiderAction | undefined;
+  /** Held things fall over with the person. */
+  children?: ReactNode;
 }) {
+  const shell = useRef<T.Group>(null),
+    body = useRef<T.Group>(null);
+  // The collider and the knock work in world space, whatever the incident group is turned to.
+  const world = useRef<T.Group>(null);
+  world.current ??= new T.Group();
+  const id = "jalan-" + useId();
+  const { knocked } = useNpcImpact(id, world, body, true);
+  const acting = useRef<RiderAction | undefined>(undefined);
+  const bodyAction = useCallback(() => acting.current, []);
+  useFrame((_, dt) => {
+    const g = world.current!;
+    if (act && shell.current)
+      acting.current = knocked ? undefined : act(shell.current, animation, Math.min(dt, 0.1));
+    shell.current?.getWorldPosition(g.position);
+    shell.current?.getWorldQuaternion(g.quaternion);
+    g.rotation.setFromQuaternion(g.quaternion, "YXZ");
+  }, -1);
   const speed = useRef(0);
   const animation = useRef<AvatarAnimation | undefined>(pose);
   return (
-    <group position={at} rotation={[0, yaw, 0]}>
-      <LodAvatar avatarId={avatar} speed={speed} animation={animation} groundToWorld={false} />
-    </group>
+    <>
+      <group ref={shell} position={at} rotation={[0, yaw, 0]}>
+        <group ref={body}>
+          <LodAvatar
+            avatarId={avatar}
+            speed={speed}
+            animation={animation}
+            groundToWorld={false}
+            bodyAction={bodyAction}
+          />
+          {children}
+        </group>
+      </group>
+      <PersonCollider target={world} npcId={id} disabled={knocked} />
+    </>
   );
 }
 
 function TyreShop({ shop }: { shop: Workshop }) {
   const { kiosk, board } = shapes();
+  const text = useRoadside((s) => (s.chat?.shop === shop.id ? s.chat.text : null));
+  const start = useMemo<[number, number, number]>(
+    () => [
+      shop.p[0] + 0.25 * Math.cos(shop.yaw) + 0.35 * Math.sin(shop.yaw),
+      shop.p[1] + 0.03,
+      shop.p[2] - 0.25 * Math.sin(shop.yaw) + 0.35 * Math.cos(shop.yaw),
+    ],
+    [shop],
+  );
+  const mechanic = useRef<Mechanic | null>(null);
+  mechanic.current ??= createMechanic(start[0], start[2], shop.yaw);
+  const nextTalk = useRef(0);
+  const lastJob = useRef<unknown>(undefined);
+  useEffect(
+    () => () => {
+      // Out of sight, the repair is simply done.
+      if (useRoadside.getState().service?.shop === shop.id) useRoadside.setState({ service: null });
+    },
+    [shop],
+  );
+  const act: ComponentProps<typeof Person>["act"] = (shell, animation, dt) => {
+    const m = mechanic.current!,
+      now = performance.now();
+    const { service, chat } = useRoadside.getState();
+    const job = service?.shop === shop.id ? service : undefined;
+    if (job && job !== lastJob.current) {
+      // Paid again before he got home from the previous vehicle.
+      m.tyre = m.worked = 0;
+      m.path = undefined;
+    }
+    lastJob.current = job;
+    const at = job && renderedVehicles.get(job.id);
+    const gone = !!job && (!at || Math.hypot(at.x - job.pose.x, at.z - job.pose.z) > 1.5);
+    const before = m.tyre;
+    const done = stepMechanic(m, dt, job && { ...job, gone });
+    if (chat?.shop === shop.id && now > chat.until) useRoadside.setState({ chat: null });
+    if (job) {
+      if (m.hub) {
+        const line = workLine(m.tyre, m.worked / TYRE_SECONDS);
+        if (chat?.text !== line) say(shop.id, line, 3);
+      } else if (before !== m.tyre && m.tyre === job.tyres.length)
+        say(shop.id, "Beres! Hati-hati di jalan, ya.", 5);
+      if (done) {
+        useRoadside.setState({ service: null });
+        m.tyre = 0;
+        m.path = undefined;
+      }
+      nextTalk.current = now + 12000;
+    } else if (now > nextTalk.current) {
+      const [x, , z] = useGame.getState().playerPos;
+      if (nextTalk.current && Math.hypot(x - m.x, z - m.z) < 14) askMechanic(shop.id);
+      nextTalk.current = now + 9000 + Math.random() * 9000;
+    }
+    const away = Math.min(1, Math.hypot(m.x - start[0], m.z - start[2]) / 4);
+    const y = start[1] + (job ? (job.pose.y - start[1]) * away : 0);
+    shell.position.set(m.x, y, m.z);
+    shell.rotation.y = m.yaw;
+    animation.current = m.speed ? "Walk" : "Idle";
+    return (
+      m.hub &&
+      tyrePose(m.hub, m, y, now / 1000, Math.min(1, m.worked * 3, (TYRE_SECONDS - m.worked) * 3))
+    );
+  };
   return (
-    <group name="TambalBan" position={shop.p} rotation={[0, shop.yaw, 0]}>
-      <mesh geometry={kiosk} material={paint} castShadow receiveShadow />
-      <mesh material={board} position={[0, 2.42, 1.56]}>
-        <planeGeometry args={[2.9, 0.68]} />
-      </mesh>
-      <Person avatar="npc-bang-jali" at={[0.25, 0.03, 0.35]} yaw={0} />
-      <RigidBody type="fixed" colliders={false}>
-        <CuboidCollider args={[2, 1.2, 0.08]} position={[0, 1.2, -1.12]} />
-        <CuboidCollider args={[0.38, 0.4, 0.38]} position={[1.45, 0.4, 0.5]} />
-        <CuboidCollider args={[0.55, 0.45, 0.28]} position={[-1.25, 0.45, 0.35]} />
-      </RigidBody>
-    </group>
+    <>
+      <Person avatar="npc-bang-jali" at={start} yaw={shop.yaw} act={act}>
+        {text && (
+          <SpeechBubble key={text} senderId={`tambal-${shop.id}`} text={text} height={2.1} />
+        )}
+      </Person>
+      <group name="TambalBan" position={shop.p} rotation={[0, shop.yaw, 0]}>
+        <mesh geometry={kiosk} material={paint} castShadow receiveShadow />
+        <mesh material={board} position={[0, 2.42, 1.56]}>
+          <planeGeometry args={[2.9, 0.68]} />
+        </mesh>
+        <RigidBody type="fixed" colliders={false}>
+          <CuboidCollider args={[2, 1.2, 0.08]} position={[0, 1.2, -1.12]} />
+          <CuboidCollider args={[0.38, 0.4, 0.38]} position={[1.45, 0.4, 0.5]} />
+          <CuboidCollider args={[0.55, 0.45, 0.28]} position={[-1.25, 0.45, 0.35]} />
+        </RigidBody>
+      </group>
+    </>
   );
 }
 
@@ -334,53 +462,48 @@ function Flagman({ event, direction }: { event: RoadEvent; direction: 1 | -1 }) 
       position={[post.x, post.y - 0.03, post.z]}
       rotation={[0, post.yaw + (direction > 0 ? Math.PI : 0), 0]}
     >
-      <Person avatar={direction > 0 ? "npc-tukang" : "npc-damkar"} at={[0, -0.02, 0]} yaw={0} />
-      <mesh position={[0.5, 0.95, 0.12]} castShadow>
-        <cylinderGeometry args={[0.025, 0.025, 1.95, 8]} />
-        <meshStandardMaterial color="#d8dcdd" />
-      </mesh>
-      <mesh position={[0.5, 2.12, 0.15]}>
-        <boxGeometry args={[1.3, 0.5, 0.03]} />
-        <meshStandardMaterial map={faces[go ? 1 : 0]!} roughness={0.7} />
-      </mesh>
+      <Person avatar={direction > 0 ? "npc-tukang" : "npc-damkar"} at={[0, -0.02, 0]} yaw={0}>
+        <mesh position={[0.5, 0.95, 0.12]} castShadow>
+          <cylinderGeometry args={[0.025, 0.025, 1.95, 8]} />
+          <meshStandardMaterial color="#d8dcdd" />
+        </mesh>
+        <mesh position={[0.5, 2.12, 0.15]}>
+          <boxGeometry args={[1.3, 0.5, 0.03]} />
+          <meshStandardMaterial map={faces[go ? 1 : 0]!} roughness={0.7} />
+        </mesh>
+      </Person>
     </group>
   );
 }
 
-/** Cones with warning tape along the centre line, and the solid core of the slide. */
-function Barrier({ side }: { side: number }) {
-  const line = useMemo(() => {
-    const pieces: Piece[] = [];
-    for (let z = -12; z <= 12; z += 4) {
-      pieces.push(...cone(side * 0.55, z));
-      if (z === 12) continue;
-      for (let i = 0; i < 10; i++) {
-        const t = (i + 0.5) / 10;
-        pieces.push([
-          box(0.012, 0.09, 0.402),
-          i % 2 ? "#1d1d1f" : "#f4c81f",
-          [side * 0.55, 0.64 - 0.5 * t * (1 - t), z + 4 * t],
-          [(0.5 * (1 - 2 * t)) / 4, 0, 0],
-        ]);
-      }
-    }
-    return build(pieces);
-  }, [side]);
-  useEffect(() => () => line.dispose(), [line]);
-  return (
-    <>
-      <mesh geometry={line} material={paint} castShadow />
-      <RigidBody type="fixed" colliders={false}>
-        <CuboidCollider args={[2.9, 0.7, 8.6]} position={[side * 5.6, 0.55, 0]} />
-      </RigidBody>
-    </>
+/** One piece of warning tape sagging between two cones 4 m apart. */
+const tape = () =>
+  build(
+    Array.from({ length: 10 }, (_, i): Piece => {
+      const t = (i + 0.5) / 10;
+      return [
+        box(0.012, 0.09, 0.402),
+        i % 2 ? "#1d1d1f" : "#f4c81f",
+        [0, 0.64 - 0.5 * t * (1 - t), 4 * t],
+        [(0.5 * (1 - 2 * t)) / 4, 0, 0],
+      ];
+    }),
   );
+/** Cones with warning tape along the centre line. */
+function Barrier({ side }: { side: number }) {
+  const { cone, tape } = shapes();
+  const spots = useMemo(
+    () => Array.from({ length: 7 }, (_, i): ConeSpot => [side * 0.55, 4 * i - 12]),
+    [side],
+  );
+  return <Cones spots={spots} cone={cone} tape={tape} material={paint} />;
 }
 
 function Stranded({ event }: { event: RoadEvent }) {
   const { side, p, yaw } = event.site;
   const { cone } = shapes();
   const at = strandedAt(event);
+  const spots = useMemo(() => [-7, -4].map((z): ConeSpot => [side * 2.6, side * z]), [side]);
   return (
     <>
       <group position={[side * 3.1, 0, 0]} rotation={[0, side > 0 ? 0 : Math.PI, -0.09]}>
@@ -389,15 +512,7 @@ function Stranded({ event }: { event: RoadEvent }) {
       <RigidBody type="fixed" colliders={false}>
         <CuboidCollider args={[0.35, 0.6, 0.95]} position={[side * 3.1, 0.6, 0]} />
       </RigidBody>
-      {[-7, -4].map((z) => (
-        <mesh
-          key={z}
-          geometry={cone}
-          material={paint}
-          position={[side * 2.6, 0, side * z]}
-          castShadow
-        />
-      ))}
+      <Cones spots={spots} cone={cone} material={paint} />
       <Person
         avatar="npc-pedestrian-1"
         at={[
@@ -420,6 +535,19 @@ const intro = {
 function Incident({ event }: { event: RoadEvent }) {
   const { site, kind } = event;
   const { warning } = shapes();
+  const posts = useMemo(
+    () =>
+      ([1, -1] as const).map((d) => {
+        const { x, y, z, yaw } = besideRoad(site, -d * (reach[kind] + 62), d * 6.5);
+        return { p: [x, y - 0.12, z] as const, yaw: yaw + (d > 0 ? Math.PI : 0) };
+      }),
+    [site, kind],
+  );
+  useEffect(
+    () =>
+      registerFixtures(posts.map(({ p }) => ({ ...fixture("lamp", ...p, 0.06), rooted: true }))),
+    [posts],
+  );
   const told = useRef(false);
   useFrame(() => {
     if (told.current) return;
@@ -441,18 +569,9 @@ function Incident({ event }: { event: RoadEvent }) {
           <Person avatar="npc-mang-udin" at={[7.6, -0.12, -3.4]} yaw={-Math.PI / 2} />
         )}
       </group>
-      {([1, -1] as const).map((d) => {
-        const sign = besideRoad(site, -d * (reach[kind] + 62), d * 6.5);
-        return (
-          <mesh
-            key={d}
-            geometry={warning}
-            material={paint}
-            position={[sign.x, sign.y - 0.12, sign.z]}
-            rotation={[0, sign.yaw + (d > 0 ? Math.PI : 0), 0]}
-          />
-        );
-      })}
+      {posts.map(({ p, yaw }, i) => (
+        <mesh key={i} geometry={warning} material={paint} position={p} rotation={[0, yaw, 0]} />
+      ))}
       {kind === "longsor" && <Landslide site={site} />}
       {kind === "longsor" &&
         ([1, -1] as const).map((d) => <Flagman key={d} event={event} direction={d} />)}

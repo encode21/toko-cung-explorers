@@ -97,7 +97,10 @@ function PassingCar({ slot }: { slot: Slot }) {
   const { half, centerY } = VEHICLE_DEFINITIONS[kind].collision;
   const near = useRef<RoadEvent>(undefined),
     looked = useRef(-Infinity),
-    lane = useRef(2.55);
+    lane = useRef(2.55),
+    drift = useRef(0),
+    roll = useRef(0),
+    lastYaw = useRef<number>(undefined);
   const group = useRef<Group>(null),
     body = useRef<RapierRigidBody>(null);
   useEffect(() => () => void trafficVehicles.delete(id), [id]);
@@ -114,9 +117,23 @@ function PassingCar({ slot }: { slot: Slot }) {
         : 2.55;
     // An incident can end while the car is beside it, so steer back instead of jumping.
     const turn = g.visible ? Math.min(0.1, dt) * 8 : Infinity;
-    lane.current += Math.max(-turn, Math.min(turn, wanted - lane.current));
+    const across = Math.max(-turn, Math.min(turn, wanted - lane.current));
+    lane.current += across;
     const p = carAt(car, slot.travel, lane.current);
     if (!p) return;
+    // The nose leads a lane change and the body leans out of it, as with real steering.
+    const moved = slot.speed * Math.min(0.1, dt);
+    if (g.visible && moved > 0.005) {
+      const angle = Math.atan(Math.max(-0.6, Math.min(0.6, across / moved)));
+      drift.current += (angle - drift.current) * (1 - Math.exp(-7 * dt));
+    }
+    p.yaw += drift.current;
+    const turned = p.yaw - (lastYaw.current ?? p.yaw);
+    lastYaw.current = p.yaw;
+    const rate = Math.atan2(Math.sin(turned), Math.cos(turned)) / Math.max(0.008, dt);
+    roll.current +=
+      (Math.max(-0.045, Math.min(0.045, rate * slot.speed * 0.011)) - roll.current) *
+      (1 - Math.exp(-5 * dt));
     if (seconds - looked.current > 1) {
       looked.current = seconds;
       near.current = active(seconds, p.x, p.z, 140)[0];
@@ -146,7 +163,7 @@ function PassingCar({ slot }: { slot: Slot }) {
     slot.speed = Math.min(slot.speed + dt * 2.5, followingSpeed(gap));
     slot.travel += slot.speed * Math.min(0.1, dt);
     g.position.set(p.x, p.y, p.z);
-    g.rotation.set(p.pitch, p.yaw, 0, "YXZ");
+    g.rotation.set(p.pitch, p.yaw, roll.current, "YXZ");
     if (!g.visible) {
       rb.setTranslation(p, true);
       rb.setRotation(g.quaternion, true);

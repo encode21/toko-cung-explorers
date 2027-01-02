@@ -1,5 +1,7 @@
 import * as panorama from "../src/game/touring/panorama.ts";
 import { inMandalika, onCircuitLand } from "../src/game/mandalika/model.ts";
+import { raise } from "../src/game/touring/raised.ts";
+import { lifting, liftProgress } from "../src/game/vehicles/boarding.ts";
 import * as pakis from "../src/game/touring/pakis.ts";
 import * as pakisWorld from "../src/game/touring/pakis-world.ts";
 import * as tour from "../src/game/touring/model.ts";
@@ -144,6 +146,9 @@ function setup(inside, world = { castShape: () => null, intersectionWithShape: (
     ...pakisWorld,
     ...land,
     gravelContact,
+    raise,
+    lifting,
+    liftProgress,
     ...bikeFeel,
     touchingSand: () => false,
     rideHazard: () => false,

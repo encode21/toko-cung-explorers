@@ -89,7 +89,9 @@ export function eventAt(site: Site, seconds: number): RoadEvent | null {
 
 /** Half the length of the blocked stretch, and where the first car stops before it. */
 export const reach = { sapi: 6, longsor: 15, mogok: 5 };
-/** Oncoming cars need 10 m past the obstacle to steer back into their own lane, and some air. */
+/** Metres a car takes to steer from one lane into the other. */
+const CHANGE = 17;
+/** Oncoming cars need that distance past the obstacle to return to their own lane, and some air. */
 export const stopLine = (kind: EventKind) => reach[kind] + (kind === "sapi" ? 4 : 22);
 const COWS = 60;
 const TURN = { longsor: 52, mogok: 36 };
@@ -142,7 +144,7 @@ const smooth = (t: number) => {
 /** Cars in the blocked lane use the other one past the obstacle. `along` is metres from the site. */
 export function laneAt({ kind, site }: RoadEvent, direction: number, along: number) {
   if (kind === "sapi" || direction !== site.side) return 2.55;
-  return 2.55 - 5.1 * smooth(1 - (Math.abs(along) - reach[kind]) / 10);
+  return 2.55 - 5.1 * smooth(1 - (Math.abs(along) - reach[kind]) / CHANGE);
 }
 
 export const HERD = 6;

@@ -5,6 +5,7 @@ import { tourRegion } from "../touring/model";
 import type { gravelContact } from "../touring/gravel";
 import { inBromo } from "@/game/bromo/model";
 import { useBromoTrip } from "@/game/bromo/trip";
+import { workPose } from "@/game/touring/roadside/tyre-work";
 import { setCarIgnition, useCarControls } from "./car-controls";
 import { pillionHold, type ApproachOrigin } from "./boarding";
 import { REVERSE_SPEED, rideSpeedLimit, vehiclePerformance } from "./performance";
@@ -13,7 +14,18 @@ import type { RideGearbox } from "../audio/ride-engine-params";
 import { topple, type Fall } from "../world/roadside";
 import { reportBump } from "../traffic/pursuit";
 import { busted, witnessContact } from "../traffic/police";
-import { bikeFalls, THROW_SPEED, validBikeFall, type BikeFall } from "./bike-fall";
+import {
+  bikeFall,
+  bikeFalls,
+  fallenBikes,
+  fallenRider,
+  THROW_SPEED,
+  validBikeFall,
+  type BikeFall,
+} from "./bike-fall";
+import { liftHands, liftProgress } from "./boarding";
+import { liftLimbs } from "./fall-motion";
+import type { RiderAction } from "../avatar/body-pose";
 import { useDents, recordImpact, queueImpact } from "./damage";
 import { CRASH_CAMERA_MS, HARD_IMPACT, MIN_IMPACT, type Dent, validDent } from "./collision";
 import { CITY_CARS } from "../traffic/city-routes";
@@ -214,6 +226,11 @@ export function publishImpact(
       solid: !pedestrian,
     });
     cancelVehicleBoost();
+    // A fatal crash stalls a car. The driver has to start it again.
+    if (!bikeModel(v.model) && useCarControls.getState().vehicleId === v.id) {
+      changeIgnition(null);
+      useGame.getState().setToast("Tabrakan keras! Mesin mati. Nyalakan lagi untuk jalan.");
+    }
   }
   void getActiveChannel()?.send({
     type: "broadcast",
@@ -419,6 +436,7 @@ function leaveFallenBike(p: RidePose, exits: BikeFall["exits"]) {
   void mobilityCommand("vehicle-leave", {
     vehicleAccess: exits[0],
     vehicleExits: exits,
+    vehicleGesture: "fall",
     vehiclePose: { ...p },
   });
 }
@@ -517,6 +535,7 @@ export function resetVehicles() {
   shoves.clear();
   rammed.clear();
   bikeFalls.clear();
+  fallenBikes.clear();
   impactCamera.at = -Infinity;
   rideJolt.level = 0;
   boardingOrigin.current = undefined;
@@ -780,6 +799,19 @@ export async function changeSeat(vehicle: RideVehicle, seat: number) {
   useVehicleInput.setState({ cabinVehicleId: null });
 }
 
+const mount = (
+  vehicleId: string,
+  action: BoardingAction,
+  vehicleAccess: [number, number, number],
+  seat: number,
+) =>
+  mobilityCommand(action, {
+    vehicleId,
+    vehicleAccess,
+    seat,
+    ...(seat === 0 && fallenBikes.has(vehicleId) ? { vehicleGesture: "lift" } : {}),
+  });
+
 export async function boardVehicle(vehicle: RideVehicle, action: BoardingAction, wanted = 0) {
   if (boarding || useMobility.getState().busy || !boardingAvailable()) return;
   const seat = boardingSeat(vehicle, action, wanted);
@@ -806,7 +838,12 @@ export async function boardVehicle(vehicle: RideVehicle, action: BoardingAction,
       const path = door && clear ? vehicleDoorPath(from, door, pose, half, clear) : null;
       return door && path ? [{ side, door, path }] : [];
     })
-    .sort((a, b) => a.path.length - b.path.length);
+    // Lift a fallen bike from the side it lies on.
+    .sort(
+      (a, b) =>
+        a.side * (fallenBikes.get(vehicle.id) ?? 0) - b.side * (fallenBikes.get(vehicle.id) ?? 0) ||
+        a.path.length - b.path.length,
+    );
   if (!way) {
     game.setToast(DOOR_BLOCKED);
     return;
@@ -817,7 +854,7 @@ export async function boardVehicle(vehicle: RideVehicle, action: BoardingAction,
   const seats = VEHICLE_DEFINITIONS[vehicle.model].seats;
   const reach = bikeModel(vehicle.model) || seats[seats[seat]?.doorSeat ?? seat]?.hinge ? 0.45 : 2;
   if (path.length === 1 && approachDistance(from, door) <= reach) {
-    await mobilityCommand(action, { vehicleId: vehicle.id, vehicleAccess: door, seat });
+    await mount(vehicle.id, action, door, seat);
     return;
   }
   boarding = { id: vehicle.id, action, seat, side, path, remaining: BOARDING_TIMEOUT };
@@ -888,7 +925,7 @@ export function vehicleBoardingWalkSpeed(
     const yaw = Math.atan2(pose.x - position.x, pose.z - position.z);
     game.setPlayerPos(from, game.inside, yaw);
     cancelVehicleBoarding();
-    void mobilityCommand(action, { vehicleId: id, vehicleAccess: door, seat });
+    void mount(id, action, door, seat);
     return 0;
   }
   direction.set(goal[0] - position.x, 0, goal[2] - position.z);
@@ -933,6 +970,28 @@ export function vehicleContextAction(): boolean {
   }
   void boardVehicle(v, "vehicle-mount");
   return true;
+}
+
+/** Whole-body pose of a rider who falls or pulls the bike up. */
+export function riderAction(id?: string): RiderAction | undefined {
+  if (!id) return;
+  const v = vehicleFor(useMobility.getState().vehicles ?? [], id);
+  const s = v?.occupants.find((s) => s.connectionId === id);
+  if (!v || !s) return id === connectionId ? workPose(useGame.getState().playerPos) : undefined;
+  const now = mobilityNow(),
+    p = renderedVehicles.get(v.id) ?? v.pose;
+  const fall = bikeFall(v, now);
+  if (fall?.exits[s.seat]) return fallenRider(fall, s.seat, p.yaw, now, p);
+  const at = bikeModel(v.model) ? liftProgress(s, now) : undefined;
+  if (at === undefined) return;
+  return {
+    ...liftLimbs(at),
+    weight: Math.min(1, at * 9, (1 - at) * 12),
+    ground: s.transition!.to[1] - 0.83,
+    contact: 1,
+    planted: true,
+    hands: liftHands(v, s, p),
+  };
 }
 
 export function carBoardingPose(id?: string) {

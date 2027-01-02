@@ -12,6 +12,9 @@ import {
   doorOpening,
   pillionHold,
   type ApproachOrigin,
+  lifting,
+  liftProgress,
+  liftStand,
   type CarBoardingPose,
 } from "./boarding.ts";
 import { chassisLift } from "../assets/cars/wheel-sizing.ts";
@@ -141,6 +144,7 @@ export function rideAnimation(v: RideVehicle, id: string, now: number) {
   if (fall?.exits[s.seat]) return fallAnimation(fall, now);
   if (bikeModel(v.model)) {
     const p = boardingProgress(s, now);
+    if (liftProgress(s, now) !== undefined) return "Idle" as const;
     if (p < 0.22) return s.transition?.phase === "entering" ? ("Walk" as const) : ("Idle" as const);
     return p < 0.74 ? ("RideMount" as const) : ("RideBike" as const);
   }
@@ -171,7 +175,7 @@ export function boardingPose(
   origin?: ApproachOrigin,
 ): CarBoardingPose | undefined {
   const door = boardingAccess(v, s);
-  if (!door) return;
+  if (!door || liftProgress(s, now) !== undefined) return;
   const anchor = rideSeatPose(v, pose, s.connectionId, now, visual, origin);
   const progress = boardingProgress(s, now);
   const lift = visual.lift + rideLift(v);
@@ -224,6 +228,11 @@ export function rideSeatPose(
   if (!t || t.phase === "seated") return target;
   if (bikeModel(v.model)) {
     const seat = VEHICLE_DEFINITIONS[v.model].seats[occupant.seat]!;
+    if (lifting(t)) {
+      const at = liftProgress(occupant, now);
+      origin = liftStand(v, p, t, at ?? 1);
+      if (at !== undefined) return { ...origin, rx: 0, rz: 0 };
+    }
     return motorcycleAnchor(p, t, seat, target, boardingProgress(occupant, now), origin);
   }
   const door = boardingDoor(v, occupant);

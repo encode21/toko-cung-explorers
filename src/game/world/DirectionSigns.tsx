@@ -4,6 +4,7 @@ import { useEffect, useMemo } from "react";
 import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { CulledOutdoorBatch, type OutdoorPart } from "./OutdoorBatch";
+import { fixture, registerFixtures, type Fixture } from "./roadside";
 import {
   signLayout,
   type DirectionSign,
@@ -165,12 +166,15 @@ function buildSigns(sites: readonly DirectionSign[], ground?: Ground) {
   const frames: OutdoorPart[] = [],
     poles: OutdoorPart[] = [];
   const panels: THREE.PlaneGeometry[] = [];
+  const posts: Fixture[] = [];
 
   for (const layout of layouts) {
     const { yaw, postX, width, height, y, top, offset, pos } = layout;
     if (postX !== null) {
       const [px, , pz] = pos(postX, 0);
-      addArm(poles, pos, yaw, postX, ground?.(px, pz) ?? 0, top, width + 2 * offset);
+      const foot = ground?.(px, pz) ?? 0;
+      posts.push({ ...fixture("lamp", px, foot, pz, 0.16), rooted: true });
+      addArm(poles, pos, yaw, postX, foot, top, width + 2 * offset);
     }
     if (offset)
       poles.push({ p: pos(0, y, 0.13), s: [0.21, height + 0.12, 0.21], color: "#c0ccd2" });
@@ -220,18 +224,22 @@ function buildSigns(sites: readonly DirectionSign[], ground?: Ground) {
   const map = new THREE.CanvasTexture(canvas);
   map.colorSpace = THREE.SRGBColorSpace;
   map.anisotropy = 4;
-  return { frames, poles, map, geometry: mergeGeometries(panels)! };
+  return { frames, poles, posts, map, geometry: mergeGeometries(panels)! };
 }
 
 // One atlas and three draws per cluster, including the hardware and solid backs.
 export function DirectionSigns({
   sites,
   ground,
+  solid = false,
 }: {
   sites: readonly DirectionSign[];
   ground?: Ground;
+  /** Posts stop vehicles and walkers. */
+  solid?: boolean;
 }) {
   const signs = useMemo(() => buildSigns(sites, ground), [sites, ground]);
+  useEffect(() => (solid ? registerFixtures(signs.posts) : undefined), [solid, signs]);
   useEffect(
     () => () => {
       signs.map.dispose();
