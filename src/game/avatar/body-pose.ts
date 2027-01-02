@@ -42,6 +42,14 @@ export type RiderAction = BodyPose & {
 export type SeatSurface = { top: number; floor: number };
 /** Height of the hip joints above whatever a seated body rests on. */
 const SEAT_PAD = 0.15;
+/** How somebody sits. Distances in metres, outward from the body: how far the foot stands from the
+ *  hip and the hand from the thigh, which way knee and elbow point, and where on the thigh the hand
+ *  lies (0 at the hip, 1 at the knee) and how far above its bone. */
+const sitting = {
+  wide: { foot: 0.13, toes: 0.3, knee: 0.75, hand: 0.01, along: 0.62, lift: 0.075, elbow: 1.5 },
+  closed: { foot: -0.035, toes: 0, knee: -0.05, hand: -0.055, along: 0.52, lift: 0.1, elbow: 0.45 },
+};
+export type Sitting = keyof typeof sitting;
 
 /** One pose layer for every avatar. Limbs are aimed in the body's own frame, so a T-pose rig and a
  *  relaxed one end up the same. */
@@ -224,7 +232,7 @@ export function createBodyPose(scene: Object3D) {
       : null,
   );
   /** Hips down on the seat, and the soles flat on the floor when it is within reach. */
-  function settle({ top, floor }: SeatSurface) {
+  function settle({ top, floor }: SeatSurface, style: (typeof sitting)[Sitting]) {
     shift(b.set(0, (top + SEAT_PAD - middle(a).y) * weight, 0));
     const size = scene.getWorldScale(d).y;
     legs.forEach((l, i) => {
@@ -243,9 +251,10 @@ export function createBodyPose(scene: Object3D) {
         0,
         Math.min(1.25 * hip.distanceTo(knee), Math.sqrt((0.98 * reach) ** 2 - drop * drop)),
       );
+      ahead.add(c.set(l.sign * style.foot, 0, 0).applyQuaternion(frame));
       const target = hip.add(ahead).setY(floor + foot.height * size);
-      grab(l, target, weight, new Vector3(l.sign * 0.1, 1, 0.6).applyQuaternion(frame));
-      set(foot, turn.identity());
+      grab(l, target, weight, new Vector3(l.sign * style.knee, 1, 0.6).applyQuaternion(frame));
+      set(foot, turn.setFromEuler(euler.set(0, l.sign * style.toes, 0)));
     });
   }
   const hands = arms.map(({ end }) =>
@@ -272,19 +281,21 @@ export function createBodyPose(scene: Object3D) {
   let resting = false;
   return {
     /** Put a seated clip on its real seat and lay both hands on the thighs. */
-    rest(amount: number, seat?: SeatSurface | null, free = true) {
+    rest(amount: number, seat?: SeatSurface | null, free = true, kind: Sitting = "closed") {
+      const style = sitting[kind];
       if (weight || amount <= 0) return;
       weight = Math.min(1, amount);
       save();
       scene.getWorldQuaternion(frame);
-      if (seat) settle(seat);
+      if (seat) settle(seat, style);
       if (!free) return;
       resting = true;
       legs.forEach((l, i) => {
         if (!arms[i]) return;
-        l.upper.bone.getWorldPosition(a).lerp(l.lower.bone.getWorldPosition(b), 0.5);
-        c.set(l.sign * 0.025, 0.1, 0).applyQuaternion(frame);
-        grab(arms[i], a.add(c), weight);
+        l.upper.bone.getWorldPosition(a).lerp(l.lower.bone.getWorldPosition(b), style.along);
+        c.set(l.sign * style.hand, style.lift, 0).applyQuaternion(frame);
+        const elbow = new Vector3(l.sign * style.elbow, -1, -0.5).applyQuaternion(frame);
+        grab(arms[i], a.add(c), weight, elbow);
         const hand = hands[i];
         if (!hand) return;
         hand.saved.copy(hand.bone.quaternion);

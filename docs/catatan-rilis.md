@@ -74,6 +74,7 @@ Lihat hasilnya di Penampilan pada Basic Casual, Toko Cung Starter, Midnight Come
 - Game-Fix: Lompatan kini setinggi orang biasa, dan langkah berjalan serta naik turun tangga tidak lagi terlalu lebar.
 - Game-Fix: Karakter yang memilih Duduk kini benar-benar duduk di tanah.
 - Game-Fix: Karakter di bangku dan kursi kini duduk tepat di permukaannya dan telapak kakinya menapak di lantai.
+- Game-New: Karakter pria kini duduk tegap dengan kaki terbuka, dan karakter wanita duduk rapat dengan tangan di pangkuan.
 - Game-Fix: Matahari tidak lagi terlihat seperti cincin, dan dua pemberitahuan tidak lagi saling menimpa.
 
 Dekati pemain lain lalu tekan G tiga kali. Kamu bisa menghindar dengan mundur sebelum pukulannya sampai.

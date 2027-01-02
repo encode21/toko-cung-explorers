@@ -41,6 +41,16 @@ test("a seated body rests on the seat with its soles on the floor, and hangs its
     }
     body.restore();
   }
+  const width = (kind) => {
+    body.rest(1, { top: 5.51, floor: 5 }, true, kind);
+    const gap = (name) => at(scene, "Left" + name).x - at(scene, "Right" + name).x;
+    const gaps = [gap("Leg"), gap("Foot")];
+    body.restore();
+    return gaps;
+  };
+  const wide = width("wide"),
+    closed = width("closed");
+  assert.ok(wide[0] > 0.4 && wide[1] > 0.4 && closed[0] < 0.25 && closed[1] < 0.2);
   body.rest(1, { top: 5.89, floor: 5 });
   assert.ok(at(scene, "LeftFoot").y > 5.3);
   body.restore();
